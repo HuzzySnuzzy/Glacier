@@ -129,6 +129,7 @@ local loaded = {
 	Glacier = { EnsureRemote = function() return remote end },
 	Registry = registryModule,
 	SoundKeys = { Defs = {} },
+	GameClock = {},
 	Gunsmith = {},   -- (what it looks like: not its numbers)
 }
 local tree

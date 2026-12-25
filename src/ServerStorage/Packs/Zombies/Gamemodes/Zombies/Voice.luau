@@ -34,6 +34,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local Cast = require(script.Parent:WaitForChild("Cast"))
 local Lines = require(script.Parent:WaitForChild("Lines"))
 local Bleep = require(script.Parent:WaitForChild("Bleep"))
@@ -106,7 +107,7 @@ local pairAt = {}           -- ["gerrit|horst"] = time
 local kills = {}            -- [Player] = { times }
 local breakState = { phase = nil, since = 0, done = false }
 
-local function now() return os.clock() end
+local function now() return GameClock.Now() end   -- (their recordings slow, and stop, with the game)
 
 function Voice.Enabled()
 	return Config.Get("sv_zombies_voices") ~= false
@@ -534,7 +535,7 @@ local function tryBanter()
 			end
 			if not stillHere then return end
 			local len = speak(p, c, step[2], nil)
-			task.wait(len + 0.35)
+			GameClock.Wait(len + 0.35)
 		end
 	end)
 end

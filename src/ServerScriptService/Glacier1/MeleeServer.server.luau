@@ -18,6 +18,7 @@ local Glacier  = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Config   = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 local Health   = require(script.Parent:WaitForChild("Health"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 
 -- THE KNIFE a player swings: the melee weapon in their hands, else theirs
@@ -152,7 +153,7 @@ local KnifeTrail = require(ReplicatedStorage:WaitForChild("GlacierModules"):Wait
 local function showStab(plr, knife, lunged)
 	local puppet = Glacier.PuppetOf(plr)
 	if not puppet then return end
-	local start = workspace:GetServerTimeNow()
+	local start = GameClock.Shared()
 	puppet:SetAttribute("PoseActLength", STAB_TIME)
 	puppet:SetAttribute("PoseActStart", start)
 	-- A lunge's blow is a stab straight ahead; any other, a swipe.
@@ -214,10 +215,10 @@ local function showStab(plr, knife, lunged)
 		local trail = KnifeTrail.Make(made, handPoint or (arm and (arm.CFrame * CFrame.new(0, -1, 0)).Position) or nil)
 		if trail then
 			trail.Enabled = true
-			task.delay(STAB_TIME * 0.6, function() if trail.Parent then trail.Enabled = false end end)
+			GameClock.Delay(STAB_TIME * 0.6, function() if trail.Parent then trail.Enabled = false end end)
 		end
 	end
-	task.delay(STAB_TIME + 0.05, function()
+	GameClock.Delay(STAB_TIME + 0.05, function()
 		if made then made:Destroy() end
 		if puppet.Parent and puppet:GetAttribute("PoseActStart") == start then
 			puppet:SetAttribute("PoseAct", nil)

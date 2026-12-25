@@ -107,6 +107,7 @@ GunsmithMenu.Init()
 GunLevels.Init()
 MyCareer.Init()
 require(script.FrontMenu).Init()   -- the main menu, and the class editor over it
+require(script.PauseSay).Init()    -- tells the server when the pause menu is up
 Bullets.onRecoilSync     = Weapons.ApplyRecoilSync
 Bullets.onShot           = Minimap.Shot
 Visuals.onWeaponEquipped = Weapons.OnEquipped
@@ -389,7 +390,7 @@ end)
 local updateLimp = nil
 
 local function frame(deltaTime)
-	local ts = math.clamp(Config.Values.host_timescale or 1, 0.01, 10)
+	local ts = require(ReplicatedStorage.GlacierModules.GameClock).Scale()
 	State.timeScale = ts
 
 	local sdt = deltaTime * ts
@@ -1048,12 +1049,10 @@ InventorySync.OnClientEvent:Connect(function(packet)
 	Inventory.ApplyPool(State, packet.ammoPool)
 	Inventory.ApplyAll(State, packet.slots)
 
+	-- The slot it has you holding -- unless you have switched since (Weapons).
 	if type(packet.activeSlot) == "number" then
-		State.activeSlot = packet.activeSlot
+		Weapons.ServerSlot(packet.activeSlot, tonumber(packet.heard), packet.moved ~= false)
 		Inventory.Pull(State)
-		-- What the server believes now: a later switch back to the slot we
-		-- last reported is sent again (Weapons.ServerSlot).
-		if Weapons and Weapons.ServerSlot then Weapons.ServerSlot(packet.activeSlot) end
 	end
 end)
 

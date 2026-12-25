@@ -188,7 +188,7 @@ local function heldItem(p, weaponName, slot)
 		local there = Inventory.Get(inv, slot)
 		if there and (not weaponName or namesItem(weaponName, there.class)) then
 			item = there
-			if inv.activeSlot ~= slot and Lifecycle.SetActiveSlot then Lifecycle.SetActiveSlot(p, slot) end
+			if inv.activeSlot ~= slot and Lifecycle.SetActiveSlot then Lifecycle.SetActiveSlot(p, slot, true) end
 		end
 	end
 	item = item or Inventory.Active(inv)
@@ -265,7 +265,7 @@ local function speedAt(p, t)
 	local d = b.cf.Position - a.cf.Position
 	-- Per GAME second, as the client's own velocity is: the history is in
 	-- real (server) time, and in slow motion a runner covers less of it.
-	return Vector3.new(d.X, 0, d.Z).Magnitude / dt / GameClock.Scale()
+	return Vector3.new(d.X, 0, d.Z).Magnitude / dt / math.max(GameClock.Scale(), 0.01)
 end
 
 if PuppetSync then

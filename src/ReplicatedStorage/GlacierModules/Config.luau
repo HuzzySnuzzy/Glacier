@@ -1395,8 +1395,9 @@ Define("cl_modmenu_hints", true, FCVAR.CLIENT)              -- the controls unde
 Define("cl_modmenu_freeze", false, FCVAR.CLIENT)            -- open, you stand still (you still look, aim and fire)
 Define("cl_modmenu_scroll", 0.07, FCVAR.CLIENT)             -- seconds between steps while a scroll is held
 Define("sv_slowmo", true, FCVAR.REPLICATED)                       -- the big moments in slow motion: a round's last kill, the kill that wins, the bomb, game over (Glacier.SlowMotion)
-Define("host_timescaleMin", 0.05, FCVAR.REPLICATED + FCVAR.CHEAT) -- hard floor; 0 stalls the accumulator entirely
+Define("host_timescaleMin", 0.05, FCVAR.REPLICATED + FCVAR.CHEAT) -- the slowest slow motion goes (host_timescale 0 is a pause)
 Define("host_timescaleHz", 20, FCVAR.REPLICATED + FCVAR.CHEAT)    -- network step rate during a ramp
+Define("sv_pause_all", false, FCVAR.REPLICATED)                   -- with every player's pause menu up, the game slows to a stop until one of them is back (GamePauseServer; Zombies turns it on)
 Define("sv_lockLoadout", false, FCVAR.REPLICATED + FCVAR.CHEAT)
 
 --=====================================================================

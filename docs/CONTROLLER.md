@@ -15,7 +15,7 @@ just picking the other one up.
 | A | jump | handbrake |
 | B | crouch (**hold**: prone; **sprinting, hold**: dive) | |
 | X | **tap** reload, **hold** use (pick up, open, buy) | get out |
-| Y | last weapon | get out |
+| Y | next weapon (round your guns) | get out |
 | RB | throw a grenade (hold to cook) | |
 | LB | hotbar wheel (hold, right stick picks) | |
 | L3 | sprint (click; lasts until you stop) | |

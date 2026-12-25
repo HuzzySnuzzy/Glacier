@@ -535,9 +535,9 @@ target it searches where they were last seen for `memory` seconds.
 is playing, read from its attributes. `PoseAct` names it -- `"Climb"` (the
 vault sets it), `"Rise"` (RiseNPC sets it: arms reaching up and hauling)
 or `"Tear"` (clawing at boards, arms by turns) -- from
-`PoseActStart` (the server's time, `workspace:GetServerTimeNow()`). A
+`PoseActStart` (the shared game time, `GameClock.Shared()`). A
 `Tear` is given a PULL (both hands in, then yanked back) by setting
-`PoseActBeat` to the server's time, and a SWIPE (one arm up high, then down
+`PoseActBeat` to that time, and a SWIPE (one arm up high, then down
 and across) by `PoseActSwipe`. A `Climb` or `Rise` runs `PoseActLength`
 seconds and is as big as `PoseActHeight` studs. Bodies in an act are not foot-planted.
 
@@ -574,7 +574,7 @@ seconds and is as big as `PoseActHeight` studs. Bodies in an act are not foot-pl
   an NPC's body) be: never its target, even when hurt by it. Zombies' companion
   spares each round's last zombie this way.
 - **Left be for a moment:** a Player's (or an NPC body's) `NPCGraceUntil`
-  attribute, a server time (`workspace:GetServerTimeNow()`), makes it
+  attribute, a shared game time (`GameClock.Shared()`), makes it
   nobody's target until then -- any NPC chasing it lets it go, and a blow
   already on its way misses. Zombies gives a player two seconds of this
   when they are revived.

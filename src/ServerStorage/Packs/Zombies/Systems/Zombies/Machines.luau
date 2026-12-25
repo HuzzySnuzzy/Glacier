@@ -31,6 +31,7 @@ local RunService        = game:GetService("RunService")
 local Workspace         = game:GetService("Workspace")
 
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local GameClock    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local Gunsmith     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Gunsmith"))
 local ModelAxis    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ModelAxis"))
 
@@ -42,7 +43,7 @@ local RISE = 1.6                  -- studs over the top the guns float
 local GLOW = Color3.fromRGB(120, 200, 255)
 local UPGRADE_GLOW = Color3.fromRGB(150, 70, 255)
 
-local function serverNow() return Workspace:GetServerTimeNow() end
+local function sharedNow() return GameClock.Shared() end   -- (the crate and the upgrader say when in it)
 local function smooth(a) a = math.clamp(a, 0, 1) return a * a * (3 - 2 * a) end
 
 local fxFolder = nil
@@ -422,7 +423,7 @@ function Machines.Start()
 		end
 	end)
 	RunService.RenderStepped:Connect(function(dt)
-		local now = serverNow()
+		local now = sharedNow()
 		for inst, rec in pairs(crates) do
 			if not inst.Parent then
 				dropCrate(inst)

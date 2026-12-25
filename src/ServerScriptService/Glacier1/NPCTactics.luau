@@ -165,7 +165,7 @@ end
 local function showKnife(npc, seconds, knifeClass)
 	local puppet = npc.model
 	if not (puppet and puppet.Parent) then return end
-	local start = workspace:GetServerTimeNow()
+	local start = GameClock.Shared()
 	puppet:SetAttribute("PoseActLength", seconds)
 	puppet:SetAttribute("PoseActStart", start)
 	puppet:SetAttribute("PoseAct", "Swipe")
@@ -229,7 +229,7 @@ local function showKnife(npc, seconds, knifeClass)
 		blade.Parent = made
 		made.Parent = puppet
 	end
-	task.delay(seconds + 0.05, function()
+	GameClock.Delay(seconds + 0.05, function()
 		if made then made:Destroy() end
 		for part, was in pairs(hidden) do
 			if part.Parent then part.Transparency = was end
@@ -475,11 +475,11 @@ local function throwInto(npc, at, now)
 	npc.busyUntil = now + 0.65
 	-- The throw on every screen.
 	local puppet = npc.model
-	local start = workspace:GetServerTimeNow()
+	local start = GameClock.Shared()
 	puppet:SetAttribute("PoseActLength", 0.65)
 	puppet:SetAttribute("PoseActStart", start)
 	puppet:SetAttribute("PoseAct", "Throw")
-	task.delay(0.7, function()
+	GameClock.Delay(0.7, function()
 		if puppet.Parent and puppet:GetAttribute("PoseActStart") == start then puppet:SetAttribute("PoseAct", nil) end
 	end)
 	GameClock.Delay(THROW_WINDUP, function()

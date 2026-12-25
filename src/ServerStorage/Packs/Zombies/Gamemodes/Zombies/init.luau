@@ -1974,7 +1974,7 @@ local function getUp(who, by, health)
 	-- a window) for a couple of seconds after you are up (NPCServer: graced).
 	local grace = math.max(tonumber(Config.Values.sv_zombies_revive_grace) or 2, 0)
 	if grace > 0 and typeof(who) == "Instance" then
-		who:SetAttribute("NPCGraceUntil", workspace:GetServerTimeNow() + grace)
+		who:SetAttribute("NPCGraceUntil", GameClock.Shared() + grace)
 	end
 	-- A revive, for the one who did it (not a soldier's own Second Wind).
 	if by and by ~= who then stat(crewOf(by) or by, "revives") end
@@ -4157,7 +4157,7 @@ local function playRound(gen)
 	eventAll("round", m.round, m.special and (m.special.name or m.special.id) or nil)
 	-- Someone says so (Voice): who they are, the first round of a game; what
 	-- it is, a special round's; else now and then, here they come.
-	task.delay(1.5, function()
+	GameClock.Delay(1.5, function()
 		if m.special then
 			Zombies.Voice.Say(nil, "special", { sub = m.special.id })
 		elseif m.voiceIntro then
@@ -4218,7 +4218,7 @@ local function playRound(gen)
 	for p in pairs(m.joined) do
 		if p.Parent then pcall(G.CareerEarn, p, "round", math.min(m.lasted, 20)) end
 	end
-	task.delay(1, function() Zombies.Voice.Say(nil, "round_end") end)
+	GameClock.Delay(1, function() Zombies.Voice.Say(nil, "round_end") end)
 	return true
 end
 
@@ -4476,6 +4476,7 @@ local EXTRA_ENV = {
 	nameOf = function(who) return nameOf(who) end,
 	ItemRegistry = ItemRegistry,
 	now = function() return GameClock.Now() end,
+	shared = function() return GameClock.Shared() end,
 	tagged = tagged,
 	useable = useable,
 	sound = sound,
@@ -4887,15 +4888,15 @@ local function run(gen)
 			-- the soldiers (not one just revived: NPCGraceUntil).
 			Victims = function()
 				local out = {}
-				local nowServer = workspace:GetServerTimeNow()
+				local shared = GameClock.Shared()
 				for _, p in ipairs(Players:GetPlayers()) do
-					if alive(p) and not isDown(p) and (tonumber(p:GetAttribute("NPCGraceUntil")) or 0) <= nowServer then
+					if alive(p) and not isDown(p) and (tonumber(p:GetAttribute("NPCGraceUntil")) or 0) <= shared then
 						local pos = positionOf(p)
 						if pos then table.insert(out, { who = p, pos = pos }) end
 					end
 				end
 				for _, b in ipairs(mm.bots) do
-					if botStanding(b) and (tonumber(b.model:GetAttribute("NPCGraceUntil")) or 0) <= nowServer then
+					if botStanding(b) and (tonumber(b.model:GetAttribute("NPCGraceUntil")) or 0) <= shared then
 						table.insert(out, { who = b.model, pos = b.model:GetPivot().Position })
 					end
 				end
@@ -5295,7 +5296,7 @@ local function onKilled(victim, attacker, group)
 			-- Standing, as far as the game is concerned, until they are up.
 			m.reviving = m.reviving or {}
 			m.reviving[plr] = GameClock.Now() + 6
-			task.delay(2.5, function()
+			GameClock.Delay(2.5, function()
 				if m ~= match then return end
 				if not plr.Parent or alive(plr) then
 					m.reviving[plr] = nil
@@ -5533,6 +5534,7 @@ local SETTINGS = {
 	mp_slotrules = "free",
 	mp_slots = 5,
 	mp_slots_shown = 4,
+	sv_pause_all = true,           -- everyone's pause menu up: the game slows down and waits for them
 	mp_shiftsprint = 1,            -- Shift sprints (Alt sneaks) for everyone
 	sv_movescale = 0.8,            -- a run at ~200 units, not CS's 250
 	sv_sprintspeed = 34,           -- sprint 1.5x a run (before the pace above)
@@ -6078,10 +6080,10 @@ function Zombies.Cheat.Blood(plr, seconds)
 	seconds = math.clamp(tonumber(seconds) or 30, 1, 600)
 	pcall(G.SetModifier, plr, "zombieblood", "NPCIgnore", true)
 	local token = {}
-	plr:SetAttribute("ZombieBloodUntil", workspace:GetServerTimeNow() + seconds)
+	plr:SetAttribute("ZombieBloodUntil", GameClock.Shared() + seconds)
 	m.bloodToken = m.bloodToken or {}
 	m.bloodToken[plr] = token
-	task.delay(seconds, function()
+	GameClock.Delay(seconds, function()
 		if m and m.bloodToken and m.bloodToken[plr] ~= token then return end
 		pcall(G.SetModifier, plr, "zombieblood", "NPCIgnore", nil)
 		if plr.Parent then plr:SetAttribute("ZombieBloodUntil", nil) end

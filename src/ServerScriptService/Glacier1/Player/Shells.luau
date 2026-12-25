@@ -812,6 +812,7 @@ end
 -- Every shell, each frame: settle the ones that have stopped, fade the ones
 -- near their end, and go quiet when none are left.
 local function step(dt)
+	if GameClock.Paused() then return end   -- (hanging in the air is not lying at rest)
 	local now = GameClock.Now()
 	local gdt = GameClock.Delta(dt)
 	local pace = math.max(GameClock.Scale(), 0.01)

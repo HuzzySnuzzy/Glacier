@@ -169,6 +169,17 @@ local function addPackLines(page)
 	end
 end
 
+-- EVERYONE'S MENU UP AND THE GAME WAITS (GamePauseServer): whether it does, and
+-- how many are paused when it does not. nil with none of that going on.
+local function pauseLine()
+	if ReplicatedStorage:GetAttribute("GlacierPaused") == true then
+		return "GAME PAUSED", "Back into the game, which goes on for everyone."
+	end
+	local up, of = string.match(tostring(ReplicatedStorage:GetAttribute("GlacierPausers") or ""), "^(%d+)/(%d+)$")
+	if not up or up == of then return nil end
+	return ("%s OF %s PAUSED"):format(up, of), "Back into the game. With everyone paused, the game waits."
+end
+
 local function resume()
 	local press = menuGui and menuGui:FindFirstChild("AskResume")
 	if press then press:Fire() end
@@ -185,6 +196,8 @@ pages.main = function(page)
 		or string.gsub(string.gsub(name and name:IsA("TextLabel") and name.Text or "GLACIER", "<[^>]*>", ""), "%s+", " "))
 	page.backdrop = art and "glacier" or "world"
 	page.accent = MenuScreen.Accent(match and match.game == "zm" and "zombies" or "glacier")
+	local waiting, resumed = pauseLine()
+	resumed = resumed or "Back into the game."
 
 	if match then
 		page.title = upper(match.label or GAMES[match.game or "mp"].title)
@@ -193,7 +206,7 @@ pages.main = function(page)
 		if not match.ready then
 			page:Add({ text = "SETTING UP", disabled = true, desc = "The server is getting the match ready. You go in when it is." })
 		elseif alive() then
-			page:Add({ text = "RESUME", desc = "Back into the game.", press = resume })
+			page:Add({ text = "RESUME", desc = resumed, press = resume })
 		else
 			page:Add({ text = "DEPLOY", desc = "Pick a class, and into the game.", press = resume, card = match.game == "mp" and ClassMenu.CardFor(ClassMenu.Chosen()) or nil })
 		end
@@ -201,7 +214,7 @@ pages.main = function(page)
 	else
 		page.subtitle = menuGui:GetAttribute("FrontSubtitle") or hub == nil and "CONNECTING" or (hub.role == "hub" or art) and "MAIN MENU" or upper(words(Config.mp_map))
 		if hub and hub.role ~= "hub" then
-			page:Add(alive() and { text = "RESUME", desc = "Back into the game.", press = resume }
+			page:Add(alive() and { text = "RESUME", desc = resumed, press = resume }
 				or { text = "JOIN GAME", desc = "Into this server, on the map that is up.", press = resume })
 		end
 		if hub and hub.offered then
@@ -220,6 +233,7 @@ pages.main = function(page)
 		page:Add({ text = "CREATE A CLASS", desc = "What you go in with in multiplayer: five classes of your own. (Zombies has five more, on its own page.)",
 			press = function() ClassMenu.Open(themeFor("glacier")) end })
 	end
+	if waiting then page.subtitle = waiting end
 	if match == nil or Config.sv_gunsmith ~= false then
 		page:Add({ text = "GUNSMITH", desc = "Your guns: attachments and a camo on each, yours whenever a game gives you one.",
 			press = function() pcall(G.OpenGunsmith, "presets", themeFor("glacier")) end })
@@ -630,6 +644,11 @@ function FrontMenu.Init()
 	menuGui:GetPropertyChangedSignal("Enabled"):Connect(sync)
 	menuGui:GetAttributeChangedSignal("Covered"):Connect(sync)
 	ReplicatedStorage:GetAttributeChangedSignal("GlacierMatch"):Connect(function() ask("state") end)
+	for _, name in ipairs({ "GlacierPaused", "GlacierPausers" }) do
+		ReplicatedStorage:GetAttributeChangedSignal(name):Connect(function()
+			if screen:Current() == "main" then refresh() end
+		end)
+	end
 	Config.OnChange("mp_map", refresh)
 	Config.OnChange("cl_menu_music", song)
 	menuGui:GetAttributeChangedSignal("FrontTitle"):Connect(refresh)

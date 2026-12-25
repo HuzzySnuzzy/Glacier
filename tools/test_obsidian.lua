@@ -155,6 +155,8 @@ local worn = {}
 Gunsmith.StateOf = function(class) return { base = class, attached = {}, camo = worn[class] } end
 stubs.SoundKeys = { Defs = {} }
 make("ModuleScript", "SoundKeys", modules)
+stubs.GameClock = { Shared = function() return 0 end, Delay = function(_, f) task.delay(0, f) end }
+make("ModuleScript", "GameClock", modules)
 local file = assert(io.open(PACK .. "Gamemodes/Zombies/Upgrader.luau"))
 local source = string.gsub(file:read("*a"), "([%w_%.]+) ([%+%-])= ", "%1 = %1 %2 ")   -- (Luau's a += b)
 file:close()

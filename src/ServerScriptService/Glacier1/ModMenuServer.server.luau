@@ -1410,7 +1410,7 @@ local LOBBY = {
 		local now = tonumber(Config.Get("host_timescale")) or 1
 		workspace:SetAttribute("ModMenuPaused", now)
 		Config.Exec("host_timescale 0", ctxFor(actor))
-		return "Game paused (as slow as it goes)"
+		return "Game paused"
 	end },
 	restartmap = { ADMIN, function(actor)
 		local ok, map = pcall(Glacier.CurrentMap)

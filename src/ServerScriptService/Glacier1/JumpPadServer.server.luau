@@ -15,6 +15,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("GlacierModules")
+local GameClock = require(Modules:WaitForChild("GameClock"))
 local JumpPads = require(Modules:WaitForChild("JumpPads"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
@@ -25,9 +26,9 @@ local STEP = 0.1          -- seconds between looks at who stands where
 local LIVE_AT_LEAST = 0.4 -- a charged pad stays live at least this long, for screens to see it
 
 local pads = {}           -- [pad] = { state, untilT }
-local thrown = {}         -- [player or NPC model] = server time last thrown
+local thrown = {}         -- [player or NPC model] = when last thrown (now, below)
 
-local function now() return workspace:GetServerTimeNow() end
+local function now() return GameClock.Shared() end   -- (a pad charges and rests in game time)
 
 -- Its effects (children named JumpPadFX) on while it charges and while live.
 local function setFX(pad, on)

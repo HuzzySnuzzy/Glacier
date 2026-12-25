@@ -256,7 +256,7 @@ function Powerups.Breath(t, phase)
 	return 0.8 + 0.3 * math.sin(t * 4.2 + phase) + 0.1 * math.sin(t * 11.3 + phase * 2)
 end
 
--- env: now(), sound(key, at), eventAll(...), players() -> standing players,
+-- env: now(), shared() (GameClock.Shared: the screens' own), sound(key, at), eventAll(...), players() -> standing players,
 --      positionOf(plr), bots() -> { { who = name, pos, avoids(id) } } (the
 --      soldiers on their feet: they take them too), refillAll(), killAll(),
 --      boardAll(), earnAll(n),
@@ -346,7 +346,7 @@ function Powerups:Glide(part, to)
 	local from = part.Position
 	local goal = to + Vector3.new(0, 2.5, 0)
 	local time = math.clamp((goal - from).Magnitude / GLIDE_SPEED, 1.5, 15)
-	local start = workspace:GetServerTimeNow()
+	local start = self.env.shared()
 	drop.glide = { from = from, to = goal, start = start, time = time }
 	drop.untilT = self.env.now() + time + self.life
 	part:SetAttribute("GlideFrom", from)
@@ -404,7 +404,7 @@ function Powerups:Step()
 		-- On its way (Glide): where it has got to, for who reaches it.
 		local g = drop.glide
 		if g and part.Parent then
-			local a = math.clamp((workspace:GetServerTimeNow() - g.start) / g.time, 0, 1)
+			local a = math.clamp((self.env.shared() - g.start) / g.time, 0, 1)
 			a = a * a * (3 - 2 * a)
 			part.CFrame = CFrame.new(g.from:Lerp(g.to, a))
 			if a >= 1 then drop.glide = nil end

@@ -61,7 +61,7 @@ function TimeScaleFX.Init()
 		for emitter, own in pairs(base) do emitter.TimeScale = own * new end
 		for _, name in ipairs({ "BulletFX", "Ragdolls" }) do
 			local fx = workspace:FindFirstChild(name)
-			if fx then GameClock.RescaleVelocities(fx:GetDescendants(), new / old) end
+			if fx then GameClock.Follow(fx:GetDescendants(), new, old) end
 		end
 	end)
 end

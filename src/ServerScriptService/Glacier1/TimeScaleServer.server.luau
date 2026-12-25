@@ -15,6 +15,10 @@
 -- screen is told which (ReplicatedStorage's GlacierSlowMotion) and draws what
 -- goes with it (Player/SlowMotionFX).
 --
+-- THE PAUSE (Registry.TimeScale.Pause(true / false), GamePauseServer's): time
+-- eases down and stops -- host_timescale 0 -- and eases back to what it was.
+-- Nothing else moves the scale while it lasts, but somebody typing one.
+--
 -- EVERYTHING FOLLOWS IT. Players' movement, animations and recoil run on
 -- their client's game time; every other gameplay timer, on either side, on
 -- ReplicatedStorage.GlacierModules.GameClock. And Roblox's own physics, which has no time
@@ -44,6 +48,10 @@ local lastApplied = nil
 local playing = nil        -- the moment being played: its def
 local handScale = 1        -- the time scale without the effect: what a moment comes back to
 
+local heading = nil        -- where a change under way will leave it, when that is meant to stay
+local paused = nil         -- { back }: the pause, and the time scale it goes back to
+local PAUSE_DOWN, PAUSE_UP = 0.9, 0.7   -- real seconds to stop, and to be going again
+
 -- Which moment it is, for every screen.
 local function show(kind)
 	ReplicatedStorage:SetAttribute("GlacierSlowMotion", kind)
@@ -69,22 +77,27 @@ local function apply(value)
 end
 
 local function ramp(target, duration, fromEffect)
+	if paused and fromEffect then return end   -- nothing is going on to be slowed
 	generation += 1
 	local myGen = generation
 
 	target = clampScale(target)
 	byEffect = fromEffect == true and target < 0.999
 	playing, handScale = nil, 1
+	heading = not byEffect and target or nil
+	if paused then paused.back = target end     -- typed: that is meant, and stays
 	show(byEffect and "effect" or nil)
 
 	if not duration or duration <= 0 then
 		apply(target)
+		heading = nil
 		return
 	end
 
 	local from = Config.Get("host_timescale") or 1
 	if math.abs(from - target) < 1e-3 then
 		apply(target)
+		heading = nil
 		return
 	end
 
@@ -108,16 +121,57 @@ local function ramp(target, duration, fromEffect)
 
 		if generation ~= myGen then return end
 		apply(target)   -- land exactly on it; the loop never quite does
+		heading = nil
 	end)
+end
+
+-- Down to a stop, or back from one.
+local looseAt = -math.huge   -- (when the loose parts were last gathered: below)
+local function glide(target, seconds)
+	generation += 1
+	local myGen = generation
+	playing, byEffect, handScale = nil, false, 1
+	show(nil)
+	heading = target > 0 and target or nil
+	looseAt = -math.huge     -- (everything in the air is stopped, and set going again)
+	local from = tonumber(Config.Get("host_timescale")) or 1
+	task.spawn(function()
+		local t0 = os.clock()
+		local step = 1 / math.max(1, tonumber(Config.Get("host_timescaleHz")) or 20)
+		while true do
+			local alpha = math.min((os.clock() - t0) / seconds, 1)
+			apply(alpha >= 1 and target or from + (target - from) * ease(alpha))
+			if alpha >= 1 then break end
+			task.wait(step)
+			if generation ~= myGen then return end   -- superseded
+			-- Set by hand meanwhile: that is meant, and stays.
+			if math.abs((tonumber(Config.Get("host_timescale")) or 1) - lastApplied) > 1e-4 then break end
+		end
+		heading = nil
+	end)
+end
+
+local function pause(on)
+	if (on == true) == (paused ~= nil) then return end
+	local from = tonumber(Config.Get("host_timescale")) or 1
+	local ours = lastApplied ~= nil and math.abs(from - lastApplied) < 1e-4
+	if on then
+		-- Back to: where it was on its way to, or was before an effect.
+		paused = { back = ours and (heading or (byEffect and handScale)) or from }
+		glide(0, PAUSE_DOWN)
+	else
+		local back = paused.back
+		paused = nil
+		if ours then glide(back, PAUSE_UP) end
+	end
 end
 
 -- ONE OF THE BIG MOMENTS. `own`: some of its numbers changed. Returns the real
 -- seconds until it starts to come back (when what it was about can be said),
 -- and until it is over; 0 and 0 when it is not played: there are none
 -- (sv_slowmo), or a bigger one is on.
-local looseAt = -math.huge   -- (when the loose parts were last gathered: below)
 local function moment(kind, own)
-	if Config.Get("sv_slowmo") == false then return 0, 0 end
+	if Config.Get("sv_slowmo") == false or paused then return 0, 0 end
 	local def = SlowMotion.Def(kind, own)
 	if not def then
 		warn(("[Timescale] there is no slow motion called %q"):format(tostring(kind)))
@@ -127,11 +181,11 @@ local function moment(kind, own)
 
 	local from = tonumber(Config.Get("host_timescale")) or 1
 	-- Somebody's own (host_timescale 0.5, typed) is what it comes back to.
-	local ours = byEffect and lastApplied ~= nil and math.abs(from - lastApplied) < 1e-4
-	if not ours then handScale = from end
+	local asLeft = lastApplied ~= nil and math.abs(from - lastApplied) < 1e-4
+	if not (byEffect and asLeft) then handScale = asLeft and heading or from end
 	generation += 1
 	local myGen = generation
-	playing, byEffect = def, true
+	playing, byEffect, heading = def, true, nil
 	looseAt = -math.huge     -- (what the last blow threw is slowed with the rest)
 	show(kind)
 
@@ -153,7 +207,7 @@ local function moment(kind, own)
 	return SlowMotion.Length(def)
 end
 
-Registry.TimeScale = { SlowMotion = moment }
+Registry.TimeScale = { SlowMotion = moment, Pause = pause }
 
 --=====================================================================
 -- BINDABLE
@@ -270,7 +324,7 @@ end)
 GameClock.ScaleChanged:Connect(function(new, old)
 	-- Someone else set gravity since: theirs is the new base, at the old scale.
 	if setGravity and math.abs(workspace.Gravity - setGravity) > 1e-3 then
-		baseGravity = workspace.Gravity / (old * old)
+		baseGravity = workspace.Gravity / (old > 0.005 and old * old or 1)
 	end
 	workspace.Gravity = baseGravity * new * new
 	setGravity = workspace.Gravity
@@ -282,5 +336,5 @@ GameClock.ScaleChanged:Connect(function(new, old)
 			if ok and owner == nil then table.insert(owned, part) end
 		end
 	end
-	GameClock.RescaleVelocities(owned, new / old)
+	GameClock.Follow(owned, new, old)
 end)

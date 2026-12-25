@@ -29,6 +29,8 @@
 -- one's upgrade too, a quarter as often: another weapon (the Flintlock's is
 -- the Hellock), or the gun made better, made as it comes out.
 
+local GameClock = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("GameClock"))
+
 local Crate = {}
 Crate.__index = Crate
 
@@ -68,13 +70,13 @@ local function setShown(spot, shown)
 	end
 end
 
-local function serverNow() return workspace:GetServerTimeNow() end
+local function sharedNow() return GameClock.Shared() end   -- (game time: a pause holds the crate too)
 
 -- What every screen draws (Machines): its state, when it began, and the rest.
 local function publish(spot, state, extra)
 	local inst = spot.inst
 	inst:SetAttribute("CrateState", state)
-	inst:SetAttribute("CrateAt", serverNow())
+	inst:SetAttribute("CrateAt", sharedNow())
 	inst:SetAttribute("CrateRoll", ROLL)
 	inst:SetAttribute("CrateOffer", OFFER)
 	extra = extra or {}
@@ -295,13 +297,13 @@ function Crate:moveOn(token)
 	if self.at then publish(self.at, "leaving") end
 	self:Refresh()
 	if self.at then env.sound("door_shut", topOf(self.at.inst)) end
-	task.wait(2)
+	GameClock.Wait(2)
 	if token ~= self.token then return end
 	local from = self.at
 	self.state = "away"
 	self:placeAt(nil)
 	env.eventAll("crate_moved")
-	task.wait(AWAY)
+	GameClock.Wait(AWAY)
 	if token ~= self.token then return end
 	local choices = {}
 	for _, s in ipairs(self.spots) do
@@ -336,8 +338,8 @@ function Crate:roll(plr, spot, cost, token)
 	while #shown > 24 do table.remove(shown) end
 	self.sign.Text = ""
 	publish(spot, "rolling", { guns = table.concat(shown, ",") })
-	local t0 = os.clock()
-	while os.clock() - t0 < ROLL do
+	local t0 = GameClock.Now()
+	while GameClock.Now() - t0 < ROLL do
 		if token ~= self.token then return end
 		task.wait(0.1)
 	end
@@ -379,13 +381,13 @@ function Crate:roll(plr, spot, cost, token)
 		elseif not chosen.upgraded and (chosen.w or avg) > avg * 1.15 then
 			moment = "box_bad"
 		end
-		task.delay(0.6, function() env.voice(plr, moment) end)
+		GameClock.Delay(0.6, function() env.voice(plr, moment) end)
 	end
 	self.sign.Text = self.offerName
 	publish(spot, "offer", { gun = class, upgraded = self.offerUpgraded, camo = self.offerCamo })
 	self:Refresh()
-	local until_ = os.clock() + OFFER
-	while os.clock() < until_ do
+	local until_ = GameClock.Now() + OFFER
+	while GameClock.Now() < until_ do
 		if token ~= self.token or self.state ~= "offer" then return end
 		task.wait(0.2)
 	end

@@ -232,6 +232,23 @@ to say who won, and until it is over; both 0 if it does not play
 `GlacierSlowMotion` attribute says which is playing; `Player/SlowMotionFX`
 draws what goes with it.
 
+**The pause.** `host_timescale 0` stops the game. `GameClock.Scale()` is then a
+ten-thousandth rather than nothing, since so much divides by it;
+`GameClock.Paused()` says so. Roblox puts parts that hardly move to sleep, so
+loose parts have their speed taken off them, and given back as time starts
+again (`GameClock.Follow`).
+
+`sv_pause_all` does it when every player has the pause menu up
+(`GamePauseServer`; each screen says when its menu goes up, `Player/PauseSay`).
+Everyone in the server counts, the dead and watching too, but not one still
+loading in, and nothing pauses with nobody alive. Time eases down over 0.9
+seconds and back over 0.7 (`Registry.TimeScale.Pause(true)` / `(false)`), to
+whatever it was; no slow motion plays while it lasts. `ReplicatedStorage`'s
+`GlacierPaused` and `GlacierPausers` ("1/3") say how it stands, and the pause
+menu shows them. **A timer on real time runs on through a pause**: count
+gameplay in game time, and use `GameClock.Shared()` for a moment the server and
+the screens must agree on (a pose's start, a crate's roll).
+
 **The safety.** It puts the scale back to 1 after 30 seconds, but only for
 slow motion an effect started (the `SetTimescale` bindable) that never came
 back. A value set by hand (`host_timescale 0.3`, `timescale`) stays.
@@ -256,6 +273,7 @@ back. A value set by hand (`host_timescale 0.3`, `timescale`) stays.
 | VehicleTuneServer, WeaponTuneServer | VehicleTune, WeaponTune |
 | Screenfx               | fx_Death |
 | Player_Gametuner       | ShowJoinUI, RequestSpawn |
+| GamePauseServer        | PauseSaid: a player's pause menu went up or down |
 | HubServer              | GlacierHub: the main menu's asks (find, create, join, list, leave), and what it shows |
 | LoadoutServer          | GlacierClasses, ClassPicked (server only) |
 | CareerServer           | GlacierCareer: what the store and the barracks ask for, and a player's own career; OnPromoted, OnBought (server only) |

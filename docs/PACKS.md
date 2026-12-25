@@ -798,7 +798,11 @@ stop the others.
 
 - `Now()`, instead of `os.clock()`;
 - `Wait(s)` and `Delay(s, fn)`, instead of `task.wait` and `task.delay`;
-- `Debris(inst, s)`, instead of `Debris:AddItem`.
+- `Debris(inst, s)`, instead of `Debris:AddItem`;
+- `Shared()`, instead of `workspace:GetServerTimeNow()`, for a moment the server
+  and the screens must agree on.
+
+What counts on the real clock runs on while the game is paused.
 
 For a big moment of your own in slow motion, call `Glacier.SlowMotion("kill")`
 on the server (docs/ARCHITECTURE.md, Time).

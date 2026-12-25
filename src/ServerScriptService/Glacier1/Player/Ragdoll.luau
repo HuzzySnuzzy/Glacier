@@ -1125,7 +1125,7 @@ function Ragdoll.Update(dt)
 				rec.model:Destroy()
 			end
 		else
-			if not rec.frozen then
+			if not rec.frozen and not GameClock.Paused() then
 				Ragdoll.Lift(rec)
 				local scale = math.max(GameClock.Scale and GameClock.Scale() or 1, 0.01)
 				local fastest, spin = 0, 0

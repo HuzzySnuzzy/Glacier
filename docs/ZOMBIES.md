@@ -330,6 +330,16 @@ players).
   then finishes the round's last zombie itself.
 - **Health comes back** a few seconds after you were last hurt
   (`sv_zombies_regen`).
+- **Switching guns.** Q (Triangle on a controller, Y on an Xbox one) goes
+  round your guns in order: first, second, the third if you have Third Hand,
+  and back to the first. Put away a shield and you have the gun you had before
+  it.
+- **Pausing.** With every player's pause menu up, the game slows down and
+  stops: zombies, bleeding out, power-ups, the crate, the break between
+  rounds. It goes on as soon as any one of you resumes. Alone, that is just
+  pausing. The menu says GAME PAUSED, or how many of you are ("1 OF 3
+  PAUSED"). Someone who is out and watching counts too. `sv_pause_all 0` turns
+  it off.
 - **Grenades.** You start each life with two dev nades (G throws one),
   topped up to two at each break.
 - **Game over** slows down as the last of you falls, then shows everyone the end screen: GAME OVER, the rounds you
@@ -1468,6 +1478,7 @@ The heartbeat when you are low (and while you are down) is the engine's
 | `sv_zombies_last_speed` | 22 | studs a second it runs at |
 | `sv_zombies_last_highlight` | true | the round's last zombie glows orange, seen through walls by everyone |
 | `sv_zombies_last_slowmo` | true | the round's last zombie, and all a Blast catches, fall in slow motion (`sv_slowmo 0`: no slow motion at all, game over's too) |
+| `sv_pause_all` | true (the engine's own is off) | everyone's pause menu up: the game stops until one of them resumes |
 | `sv_zombies_specials` | true | special rounds now and then (the Ice Round); 0 never |
 | `sv_zombies_voices` | true | the four talk (subtitles; audio once recorded); 0 quiet |
 | `sv_zombies_bot_characters` | true | companion soldiers become whichever of the four no player is (players first) and talk like them |

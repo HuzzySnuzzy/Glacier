@@ -805,7 +805,7 @@ local function huntsFaction(npc, faction)
 end
 
 -- LEFT BE FOR A MOMENT: a player (or an NPC's puppet) whose NPCGraceUntil
--- attribute -- the server's time -- is still to come is nobody's target
+-- attribute -- in GameClock.Shared() -- is still to come is nobody's target
 -- until then: just revived (Zombies), say, and given a moment to get clear.
 local function graced(who)
 	if typeof(who) ~= "Instance" then return false end
@@ -815,7 +815,7 @@ local function graced(who)
 	if who:GetAttribute("NPCIgnore") == true then return true end
 	if Config.Values.ai_ignoreplayers and who:IsA("Player") then return true end
 	local untilAt = who:GetAttribute("NPCGraceUntil")
-	return type(untilAt) == "number" and untilAt > workspace:GetServerTimeNow()
+	return type(untilAt) == "number" and untilAt > GameClock.Shared()
 end
 
 -- Alive and STANDING: one down in a last stand (Health: Downed) is no
@@ -2010,7 +2010,7 @@ function API.Clamber(npc, via, to)
 		npc.climbing = true
 		npc.model:SetAttribute("PoseActLength", first + math.max((to - via).Magnitude / 8, 0.2))
 		npc.model:SetAttribute("PoseActHeight", rise)
-		npc.model:SetAttribute("PoseActStart", workspace:GetServerTimeNow())
+		npc.model:SetAttribute("PoseActStart", GameClock.Shared())
 		npc.model:SetAttribute("PoseAct", "Climb")
 	end
 end
@@ -3558,7 +3558,7 @@ function AI:Stranded() return API.Stranded(self.model) end -- seconds since it f
 function AI:Despawn() return API.Despawn(self.model) end
 -- Its body's act on every screen (Player/BodyPose): "Tear", "Climb"...; nil ends it.
 function AI:SetAct(name)
-	if name then self.model:SetAttribute("PoseActStart", workspace:GetServerTimeNow()) end
+	if name then self.model:SetAttribute("PoseActStart", GameClock.Shared()) end
 	self.model:SetAttribute("PoseAct", name)
 end
 function AI:Act() return self.model:GetAttribute("PoseAct") end
@@ -3571,7 +3571,7 @@ function AI:Tune(t)
 end
 -- A beat within the act: "PoseActBeat" (a pull), "PoseActSwipe" (a swipe).
 function AI:Beat(which)
-	self.model:SetAttribute(which or "PoseActBeat", workspace:GetServerTimeNow())
+	self.model:SetAttribute(which or "PoseActBeat", GameClock.Shared())
 end
 -- Its walk, run and sprint times `scale` (1: as it spawned) -- a burst of
 -- rage, a limp.
@@ -3865,7 +3865,7 @@ function API.Vault(model, to, via, seconds)
 		local height = typeof(via) == "Vector3" and math.max(via.Y - npc.pos.Y, 0) or 0
 		model:SetAttribute("PoseActLength", total)
 		model:SetAttribute("PoseActHeight", height)
-		model:SetAttribute("PoseActStart", workspace:GetServerTimeNow())
+		model:SetAttribute("PoseActStart", GameClock.Shared())
 		model:SetAttribute("PoseAct", "Climb")
 	end
 	npc.nextThink = 0
@@ -3890,7 +3890,7 @@ function API.Rise(model, depth, seconds)
 	npc.climbing = true
 	model:SetAttribute("PoseActLength", total)
 	model:SetAttribute("PoseActHeight", depth)
-	model:SetAttribute("PoseActStart", workspace:GetServerTimeNow())
+	model:SetAttribute("PoseActStart", GameClock.Shared())
 	model:SetAttribute("PoseAct", "Rise")
 	npc.nextThink = 0
 	return true

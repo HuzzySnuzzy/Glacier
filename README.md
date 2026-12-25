@@ -1152,6 +1152,13 @@ banks (a kind with `swims = false` keeps out). See
 network keep real time. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 (Time).
 
+`host_timescale 0` is a **pause**: everything above stands still, what is in the
+air hangs there, and all of it goes on from where it was.
+
+With `sv_pause_all 1` the game pauses for you: when **every** player has the
+pause menu up it slows down and stops, until any one of them resumes. Zombies
+turns it on ([docs/ZOMBIES.md](docs/ZOMBIES.md)); multiplayer leaves it off.
+
 The big moments are slowed by themselves, and time comes back by itself:
 
 - **Multiplayer:** the kill that wins the match, a match ending on the clock or

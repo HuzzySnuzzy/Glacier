@@ -23,6 +23,7 @@
 --   GameClock.Delay(seconds, fn, ...)  task.delay in game time; returns the thread (task.cancel)
 --   GameClock.Debris(inst, seconds) destroy it after that much game time
 --   GameClock.ScaleChanged          (new, old) whenever the scale changes
+--   GameClock.Paused()              host_timescale is 0: nothing moves (below)
 --   GameClock.Shared()              SHARED game time: the same number on the
 --                                   server and every client (below)
 
@@ -34,9 +35,15 @@ local GameClock = {}
 
 local MIN, MAX = 0.01, 10
 
+-- PAUSED: host_timescale 0. Not quite nothing, because so much divides by the
+-- scale (a speed measured on screen, a sound's rate): a ten-thousandth, at
+-- which an hour's pause is a third of a second of the game.
+local PAUSED = 1e-4
+
 local function read()
 	local v = tonumber(Config.Values.host_timescale) or 1
 	if v ~= v then return 1 end
+	if v <= 0 then return PAUSED end
 	return math.clamp(v, MIN, MAX)
 end
 
@@ -62,6 +69,10 @@ end
 
 function GameClock.Scale()
 	return read()
+end
+
+function GameClock.Paused()
+	return read() <= PAUSED
 end
 
 function GameClock.Delta(dt)
@@ -140,6 +151,35 @@ function GameClock.RescaleVelocities(parts, ratio)
 			part.AssemblyLinearVelocity *= ratio
 			part.AssemblyAngularVelocity *= ratio
 		end
+	end
+end
+
+-- THE SAME, for a change of the scale (ScaleChanged's new and old), a pause
+-- among them: too slow to keep a speed at -- Roblox puts what hardly moves to
+-- sleep, and a shard in the air would hang there for good -- so it is taken
+-- off them, kept, and given back as time starts again.
+local held = {}   -- [part] = { its speed, its turning }, at full pace
+
+function GameClock.Follow(parts, new, old)
+	if new <= PAUSED then
+		for _, part in ipairs(parts) do
+			if part:IsA("BasePart") and not part.Anchored and part.AssemblyRootPart == part and not held[part] then
+				local speed, spin = part.AssemblyLinearVelocity, part.AssemblyAngularVelocity
+				if speed.Magnitude + spin.Magnitude > 1e-4 then
+					held[part] = { speed / old, spin / old }
+					part.AssemblyLinearVelocity, part.AssemblyAngularVelocity = speed * 0, spin * 0
+				end
+			end
+		end
+	elseif old <= PAUSED then
+		for part, was in pairs(held) do
+			held[part] = nil
+			if part.Parent and not part.Anchored then
+				part.AssemblyLinearVelocity, part.AssemblyAngularVelocity = was[1] * new, was[2] * new
+			end
+		end
+	else
+		GameClock.RescaleVelocities(parts, new / old)
 	end
 end
 

@@ -299,6 +299,7 @@ end
 
 -- Cycling and swapping, the way every shooter has them. Ordered after the
 -- slots and before 16, where the menu starts its Interface section.
+COMMANDS["nextgun"] = { order = 15.05, label = "Switch weapon", button = false }
 COMMANDS["invnext"] = { order = 15.1, label = "Next slot", button = false }
 COMMANDS["invprev"] = { order = 15.2, label = "Previous slot", button = false }
 COMMANDS["lastinv"] = { order = 15.3, label = "Last slot", button = false }
@@ -356,7 +357,7 @@ end
 -- partly over, so the stick click is always sprint.
 local GAMEPAD_DEFAULTS = {
 	{ "buttona", "+jump" }, { "buttonb", "+duck" },
-	{ "buttonx", "+usereload" }, { "buttony", "lastinv" },
+	{ "buttonx", "+usereload" }, { "buttony", "nextgun" },
 	{ "buttonr2", "+attack" }, { "buttonl2", "+attack2" },
 	{ "buttonr1", "+grenade" }, { "buttonl1", "+hotbarwheel" },
 	-- R3 MELEES; prone is B held (Physics: hold crouch to go prone).
@@ -467,6 +468,18 @@ local function holdable(index)
 end
 Input.Holdable = holdable
 
+-- The slot in hand, however it came to be: yours (selectSlot), or the server's
+-- (a gun off the wall goes straight into your hands). What was held before is
+-- kept, for the keys that go back to it -- and the last GUN by itself, for
+-- after a knife or a shield.
+function Input.HoldSlot(index)
+	local was = State.activeSlot
+	if index == was then return end
+	State.lastSlot = was
+	if was and Inventory.IsGun(Inventory.Get(State, was)) then State.lastGun = was end
+	State.activeSlot = index
+end
+
 -- Every way the held slot changes goes through here, so "last slot" always
 -- means the one you were holding before this one. False when it can't be
 -- held (a grenade).
@@ -474,8 +487,7 @@ Input.Holdable = holdable
 -- takes: Throwables' quick throw).
 local function selectSlot(index, force)
 	if not force and not holdable(index) then return false end
-	if index ~= State.activeSlot then State.lastSlot = State.activeSlot end
-	State.activeSlot = index
+	Input.HoldSlot(index)
 	return true
 end
 -- For what switches the hands itself (Throwables' quick throw).
@@ -597,6 +609,16 @@ local function applyPressInner(name)
 		for _ = 1, count do
 			at = (at - 1 + step) % count + 1
 			if selectSlot(at) then break end
+		end
+
+	elseif name == "nextgun" then
+		-- Q and Triangle: round the guns you carry, in order. With no other
+		-- one, the slot you had before (a knife, the one gun back from it).
+		local to = Inventory.NextGun(State, State.lastGun, State.throwBusy == true)
+		if to then
+			selectSlot(to)
+		elseif Inventory.Get(State, State.lastSlot or 0) then
+			applyPressInner("lastinv")
 		end
 
 	elseif name == "lastinv" then
@@ -1032,7 +1054,7 @@ end
 -- the same treatment (see LoadBindings).
 local extraDefaults = {   -- { key, command }, in definition order
 	-- Engine commands added after profiles were already being saved.
-	{ "mwheeldown", "invnext" }, { "mwheelup", "invprev" }, { "q", "lastinv" },
+	{ "mwheeldown", "invnext" }, { "mwheelup", "invprev" }, { "q", "nextgun" },
 	{ "5", "slot5" }, { "6", "slot6" }, { "7", "slot7" },
 	{ "8", "slot8" }, { "9", "slot9" }, { "0", "slot10" },
 	{ "alt", "+sprint" }, { "tab", "+showscores" },
@@ -1237,8 +1259,13 @@ function Input.ClearBind(command)
 end
 
 -- Both tables, under their set names.
+-- `v` counts the times a default key was given another command: a profile
+-- from before is moved over once (LoadBindings), and one that has been may
+-- have the old command on that key again, if its owner puts it there.
+local BINDS_VERSION = 2   -- 2: Q and Triangle switch guns (they were "last slot")
+
 function Input.SaveBindings()
-	return { player = table.clone(binds), vehicle = table.clone(vehicleBinds) }
+	return { v = BINDS_VERSION, player = table.clone(binds), vehicle = table.clone(vehicleBinds) }
 end
 
 -- READS THE OLD SHAPE TOO. A saved config from before the vehicle set existed
@@ -1265,6 +1292,7 @@ function Input.LoadBindings(data)
 		for keyName, cmd in pairs(data) do
 			if type(cmd) == "string" then Input.Bind(keyName, cmd) end
 		end
+		if binds["q"] == "lastinv" then Input.Bind("q", "nextgun") end
 		-- The vehicle keys have never been set on this profile, so they get
 		-- what they ship with rather than nothing at all.
 		for _, pair in ipairs(DEFAULT_BINDS) do
@@ -1300,10 +1328,16 @@ function Input.LoadBindings(data)
 	if binds["dpaddown"] == "+grenade" then Input.Bind("dpaddown", "drop") end
 	-- USE MOVED TO SQUARE (X), shared with reload: tap reloads, hold uses.
 	-- A profile still on the old pair (X reload, Y use) moves; Y becomes
-	-- the last weapon.
+	-- the next weapon.
 	if binds["buttonx"] == "+reload" and binds["buttony"] == "+use" then
 		Input.Bind("buttonx", "+usereload")
-		Input.Bind("buttony", "lastinv")
+		Input.Bind("buttony", "nextgun")
+	end
+	-- Q AND TRIANGLE went back to the last slot; they go round your guns now.
+	if (tonumber(data.v) or 1) < 2 then
+		for _, key in ipairs({ "q", "buttony" }) do
+			if binds[key] == "lastinv" then Input.Bind(key, "nextgun") end
+		end
 	end
 
 	-- MELEE is V and R3 now. A profile from before: V off third person

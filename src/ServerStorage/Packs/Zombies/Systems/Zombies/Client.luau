@@ -32,6 +32,7 @@ local SoundService      = game:GetService("SoundService")
 local TweenService      = game:GetService("TweenService")
 
 local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local HudImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudImages"))
 local Emblems = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
@@ -364,10 +365,10 @@ function Client.Start(ctx)
 			r = { label = l, name = name }
 			running[id] = r
 		end
-		r.untilT = os.clock() + seconds
+		r.untilT = GameClock.Now() + seconds   -- (game time: a pause holds them)
 	end
 	local function paintTimers()
-		local now = os.clock()
+		local now = GameClock.Now()
 		for id, r in pairs(running) do
 			local left = r.untilT - now
 			if left <= 0 then
@@ -394,7 +395,7 @@ function Client.Start(ctx)
 	-- then be taken for where it lies.
 	local seenPU = {}
 	RunService.RenderStepped:Connect(function()
-		local t = os.clock()
+		local t = GameClock.Now()
 		for part in pairs(seenPU) do
 			if not part:IsDescendantOf(workspace) then seenPU[part] = nil end
 		end
@@ -424,7 +425,7 @@ function Client.Start(ctx)
 				if typeof(to) == "Vector3" and typeof(from) == "Vector3" then
 					local time = math.max(tonumber(part:GetAttribute("GlideTime")) or 1, 0.1)
 					local start = tonumber(part:GetAttribute("GlideStart")) or 0
-					local a = math.clamp((workspace:GetServerTimeNow() - start) / time, 0, 1)
+					local a = math.clamp((GameClock.Shared() - start) / time, 0, 1)
 					a = a * a * (3 - 2 * a)
 					base = CFrame.new(from:Lerp(to, a))
 				end
@@ -903,7 +904,7 @@ function Client.Start(ctx)
 			PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3),
 		})
 		make("UICorner", line, { CornerRadius = UDim.new(0, 4) })
-		task.delay(math.clamp(tonumber(len) or 3, 1.5, 9), function()
+		GameClock.Delay(math.clamp(tonumber(len) or 3, 1.5, 9), function()
 			if not line.Parent then return end
 			local fade = TweenInfo.new(0.4)
 			TweenService:Create(line, fade, { TextTransparency = 1, TextStrokeTransparency = 1, BackgroundTransparency = 1 }):Play()
@@ -1126,9 +1127,9 @@ function Client.Start(ctx)
 		if downBox.Visible then
 			if revive.start then
 				-- Filling up, green: the revive under way.
-				downFill.Size = UDim2.fromScale(math.clamp((os.clock() - revive.start) / revive.len, 0, 1), 1)
+				downFill.Size = UDim2.fromScale(math.clamp((GameClock.Now() - revive.start) / revive.len, 0, 1), 1)
 			else
-				local leftFor = math.max(downUntil - os.clock(), 0)
+				local leftFor = math.max(downUntil - GameClock.Now(), 0)
 				downFill.Size = UDim2.fromScale(leftFor / downFor, 1)
 				if plr:GetAttribute("Downed") ~= true and leftFor < downFor - 0.5 then downBox.Visible = false end
 			end
@@ -1177,7 +1178,7 @@ function Client.Start(ctx)
 			elseif what == "downed" then
 				-- Down, not out: a teammate can get you up (Second Wind: yourself).
 				downFor = math.max(tonumber(a) or 30, 0.5)
-				downUntil = os.clock() + downFor
+				downUntil = GameClock.Now() + downFor
 				downText.Text = b and "Second Wind..." or "You're down -- hold on"
 				downText.TextColor3 = BAD
 				downFill.BackgroundColor3 = b and GOOD or BAD
@@ -1185,9 +1186,9 @@ function Client.Start(ctx)
 				downBox.Visible = true
 			elseif what == "reviving" then
 				-- Someone is getting you up: the bleed-out waits.
-				revive.left = math.max(downUntil - os.clock(), 0)
+				revive.left = math.max(downUntil - GameClock.Now(), 0)
 				revive.len = math.max(tonumber(b) or 3, 0.2)
-				revive.start = os.clock() - math.clamp(tonumber(c) or 0, 0, revive.len)
+				revive.start = GameClock.Now() - math.clamp(tonumber(c) or 0, 0, revive.len)
 				downText.Text = ("%s is reviving you"):format(tostring(a or "Someone"))
 				downText.TextColor3 = GOOD
 				downFill.BackgroundColor3 = GOOD
@@ -1195,7 +1196,7 @@ function Client.Start(ctx)
 			elseif what == "revive_stop" then
 				-- They stopped: the bleed-out goes on from where it was.
 				revive.start = nil
-				downUntil = os.clock() + math.max(tonumber(a) or revive.left, 0)
+				downUntil = GameClock.Now() + math.max(tonumber(a) or revive.left, 0)
 				downText.Text = "You're down -- hold on"
 				downText.TextColor3 = BAD
 				downFill.BackgroundColor3 = BAD

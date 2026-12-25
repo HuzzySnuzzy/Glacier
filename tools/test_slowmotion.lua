@@ -75,7 +75,10 @@ function Config.Set(k, v)
 	return true
 end
 local Clock = { Scale = function() return values.host_timescale end, ScaleChanged = changed,
-	RescaleVelocities = function(parts, ratio) for _, p in ipairs(parts) do p.speed = p.speed * ratio rescaled[p] = true end end }
+	-- (A pause's own part of it: tools/test_gamepause.lua, with the real one.)
+	Follow = function(parts, new, old)
+		for _, p in ipairs(parts) do p.speed = p.speed * math.max(new, 1e-4) / math.max(old, 1e-4) rescaled[p] = true end
+	end }
 local parts, added = {}, signal()
 local function part(speed) return { speed = speed, Parent = true, Anchored = false, IsA = function(_, c) return c == "BasePart" end, GetNetworkOwner = function() return nil end } end
 local world = { Gravity = 72, GetDescendants = function() local t = {} for i, p in ipairs(parts) do t[i] = p end return t end, DescendantAdded = added }

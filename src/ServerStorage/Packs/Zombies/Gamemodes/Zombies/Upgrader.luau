@@ -40,6 +40,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
 
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local Gunsmith = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Gunsmith"))
 
 local Upgrader = {}
@@ -74,7 +75,7 @@ local TAKE = 30     -- seconds to take it back before it's gone
 -- From paying to the gun in reach (what a soldier waits).
 Upgrader.WORK = SLIDE + WORK + SLIDE
 
-local function serverNow() return workspace:GetServerTimeNow() end
+local function sharedNow() return GameClock.Shared() end   -- (game time: a pause holds the machine too)
 
 local function centreOf(inst)
 	if inst:IsA("BasePart") then return inst.Position end
@@ -147,7 +148,7 @@ function Upgrader:show(mc, state, gun, upgraded, camo)
 	mc.state = state
 	local inst = mc.inst
 	inst:SetAttribute("UpgradeState", state ~= "" and state or nil)
-	inst:SetAttribute("UpgradeAt", serverNow())
+	inst:SetAttribute("UpgradeAt", sharedNow())
 	inst:SetAttribute("UpgradeGun", gun)
 	inst:SetAttribute("UpgradeUpgraded", upgraded == true or nil)
 	inst:SetAttribute("UpgradeCamo", upgraded and camo or nil)
@@ -172,14 +173,14 @@ function Upgrader:run(mc, from, target, camo, onReady)
 	mc.busy = true
 	self:show(mc, "in", from)
 	self.env.sound("power_switch", at)
-	task.delay(SLIDE, function()
+	GameClock.Delay(SLIDE, function()
 		if mc.token ~= token then return end
 		self:show(mc, "working")
-		task.delay(WORK, function()
+		GameClock.Delay(WORK, function()
 			if mc.token ~= token then return end
 			self.env.sound("power_up", at)
 			self:show(mc, "out", target, true, camo)
-			task.delay(SLIDE, function()
+			GameClock.Delay(SLIDE, function()
 				if mc.token ~= token then return end
 				onReady(token)
 			end)
@@ -403,9 +404,9 @@ function Upgrader:OnUsed(plr, inst)
 		if not plr.Parent then return self:clear(mc) end
 		mc.owner, mc.target, mc.slot = plr, target, slot
 		self:show(mc, "ready", target, true, camo)
-		mc.inst:SetAttribute("UpgradeUntil", serverNow() + TAKE)
+		mc.inst:SetAttribute("UpgradeUntil", sharedNow() + TAKE)
 		env.event(plr, "note", ("Take your gun -- %d seconds"):format(TAKE))
-		task.delay(TAKE, function()
+		GameClock.Delay(TAKE, function()
 			if mc.token ~= token or mc.state ~= "ready" then return end
 			-- Not taken: gone.
 			if plr.Parent then env.event(plr, "note", "Your upgraded gun is gone") end

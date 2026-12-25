@@ -212,7 +212,8 @@ do
 	local mods = { WaitForChild = function(s) return s end }
 	game = { GetService = function() return mods end }
 	local realRequire = require
-	require = function() return { Defs = {}, StateOf = function() return nil end } end
+	require = function() return { Defs = {}, StateOf = function() return nil end,
+		Shared = function() return clock end, Delay = task.delay } end   -- (GameClock)
 	local Upgrader = load51(Z .. "Upgrader.luau")
 	local machine = thing("Part", "Upgrader", vec(300, 2, -10), { Power = false })
 	local slots, got, points = { [1] = { class = "glock" } }, {}, 9000

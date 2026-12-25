@@ -19,7 +19,7 @@
 -- ACTS, the same way: a short piece of business asked of a body by its
 -- attributes, bent over whatever it plays, the torso leaning with it --
 --   PoseAct "Tear"   clawing at a barricade's boards, arms by turns (Zombies);
---                    PoseActBeat (the server's time) starts a PULL -- both
+--                    PoseActBeat (a time, below) starts a PULL -- both
 --                    hands in, then the board yanked back -- and
 --                    PoseActSwipe a SWIPE through the gap.
 --   PoseAct "Rise"   clawing up out of the ground (NPCServer's Rise),
@@ -28,11 +28,12 @@
 --                    hands on it, a knee up, legs over, dropping down the
 --                    far side, over PoseActLength seconds from
 --                    PoseActStart; as big a climb as PoseActHeight (studs).
--- Times are the server's (workspace:GetServerTimeNow()), so every screen
--- sees the same moment.
+-- Times are the shared game time (GameClock.Shared()), so every screen sees
+-- the same moment, and slow motion and a pause slow and hold it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local AnimDefs = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("AnimDefs"))
 local LookPose = require(script.Parent.LookPose)
 
@@ -236,7 +237,7 @@ local function actPose(puppet)
 	if type(act) ~= "string" or not ACTS[act] then return nil end
 	-- (A crawler has its own pose: lying down.)
 	if puppet:GetAttribute("Crawling") == true then return nil end
-	local now = workspace:GetServerTimeNow()
+	local now = GameClock.Shared()
 	local start = tonumber(puppet:GetAttribute("PoseActStart")) or now
 	if act == "Climb" or act == "Rise" or act == "Stab" or act == "Swipe" or act == "Throw" then
 		local length = math.max(tonumber(puppet:GetAttribute("PoseActLength")) or 1.5, 0.1)

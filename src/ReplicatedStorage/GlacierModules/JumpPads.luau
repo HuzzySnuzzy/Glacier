@@ -39,7 +39,7 @@
 --
 -- The server publishes JumpPadState on the pad: "ready" (an at-once pad,
 -- or a charge pad waiting for someone), "charging", "active", "resting";
--- with JumpPadUntil, the server time that state ends (charging, active,
+-- with JumpPadUntil, the shared game time (GameClock.Shared) that state ends (charging, active,
 -- resting).
 
 local JumpPads = {}

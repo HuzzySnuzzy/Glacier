@@ -115,10 +115,16 @@ local function pushInventory(plr)
 	InventorySync:FireClient(plr, {
 		slots      = Inventory.SerializeAll(inv),
 		activeSlot = inv.activeSlot,
+		-- Whether we put them on it, or are only saying what they last told
+		-- us -- and which of their reports that was: they may have switched
+		-- since (Player/Weapons.ServerSlot).
+		moved      = inv.activeSlot ~= inv.told,
+		heard      = inv.heard or 0,
 		-- What they carry of each ammo class (AmmoTypes), for guns that
 		-- reload from a pool rather than their own reserve.
 		ammoPool   = Inventory.SerializePool(inv),
 	})
+	inv.told = inv.activeSlot
 end
 
 local function clearInventory(plr)
@@ -833,12 +839,14 @@ end
 -- The client owns which slot is EQUIPPED (Input writes State.activeSlot on a
 -- keypress and nothing told the server), so it reports the change back here.
 -- Trusting it is safe: the only thing a lying client changes is which of its
--- OWN slots a give or a drop lands on.
-function Lifecycle_API.SetActiveSlot(plr, slot)
+-- OWN slots a give or a drop lands on. `theirs`: it is what they hold already
+-- (their report, a shot from it), not a slot to put them on.
+function Lifecycle_API.SetActiveSlot(plr, slot, theirs)
 	local inv = inventories[plr]
 	slot = Inventory.SlotIndex(slot)
 	if not (inv and slot) then return false end
 	inv.activeSlot = slot
+	if theirs then inv.told = slot end
 	return true
 end
 
@@ -919,7 +927,9 @@ end
 InventorySync.OnServerEvent:Connect(function(plr, packet)
 	if type(packet) ~= "table" then return end
 	if packet.activeSlot ~= nil then
-		Lifecycle_API.SetActiveSlot(plr, packet.activeSlot)
+		local inv = inventories[plr]
+		if inv and type(packet.n) == "number" then inv.heard = packet.n end
+		Lifecycle_API.SetActiveSlot(plr, packet.activeSlot, true)
 	end
 end)
 

@@ -40,7 +40,7 @@ leaves the keys alone), and sprinting works crouched too
 |-----|---|
 | Hold E (+use) | search a box, pick something up, open a crate or door, switch a lamp, craft at a bench, sleep in a bed, use a toilet, drink at a sink (or fill your empty bottles), strip junk for parts |
 | I | the backpack: your bag on the left, the hotbar and what is selected under it, crafting or the open container on the right. I, Escape or E closes it (E on release, so the box you just shut does not reopen) |
-| 1-9, 0 | hotbar slots 1 to 10; mouse wheel and Q (last used) as well |
+| 1-9, 0 | hotbar slots 1 to 10; mouse wheel as well, and Q (Triangle / Y) goes round your guns |
 | left click | with food or medicine in hand: use one (it takes a second) |
 | left click / R / right click | holding something to build: put it down / turn it / pack up the build you aim at (see **Building**) |
 | Alt / Shift | sprint / sneak -- or the other way round with `cl_shiftsprint 1` (Options > Controls > Shift sprints), which is how most survival games have it |

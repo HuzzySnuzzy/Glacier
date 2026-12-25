@@ -159,6 +159,14 @@ function Inventory.Stats(item)
 	return item and WeaponRegistry.Stats(item.class) or nil
 end
 
+-- A GUN, as the switch key means it: not a blade, nor what is thrown, a
+-- shield, or anything with no trigger to pull (a bandage, a plank).
+function Inventory.IsGun(item)
+	local s = Inventory.Stats(item)
+	return type(s) == "table" and type(s.fireRate) == "number" and s.throwable == nil
+		and s.shield == nil and s.slot ~= "melee"
+end
+
 --=====================================================================
 -- SLOTS
 --=====================================================================
@@ -177,6 +185,30 @@ end
 
 function Inventory.Get(state, slot)
 	return slots(state)[slot]
+end
+
+-- THE NEXT GUN, for the switch key (Input: nextgun): the guns carried, in the
+-- order of their slots and round again -- first, second, first; or, with a
+-- third, first, second, third, first. Empty slots and everything that is not a
+-- gun are passed over. Something else in hand (a knife, a shield): back to
+-- `last`, the gun held before it. `past`: on from `last` all the same (a
+-- grenade is being thrown: that gun is only out of sight for the moment).
+-- nil: there is no other gun.
+function Inventory.NextGun(state, last, past)
+	local count = Inventory.ShownCount()
+	local function gun(i)
+		return i ~= nil and i >= 1 and i <= count and Inventory.IsGun(Inventory.Get(state, i))
+	end
+	local at = state.activeSlot
+	if not gun(at) then
+		if gun(last) and not past then return last end
+		at = gun(last) and last or 0
+	end
+	for step = 1, count do
+		local i = (at - 1 + step) % count + 1
+		if gun(i) then return i ~= state.activeSlot and i or nil end
+	end
+	return nil
 end
 
 function Inventory.Active(state)

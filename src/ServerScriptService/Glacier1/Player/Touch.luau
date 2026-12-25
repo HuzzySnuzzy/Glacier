@@ -12,7 +12,7 @@
 --   RIGHT THUMB  drag anywhere that is not a button to look. FIRE is the big
 --                button; drag from it and you look while you fire. Round it:
 --                AIM (a tap in, a tap out), JUMP, CROUCH (tap; hold to go
---                prone), RELOAD, GRENADE, MELEE and SWAP (the next weapon).
+--                prone), RELOAD, GRENADE, MELEE and SWAP (the next gun).
 --                USE comes up when there is something to use (hold it).
 --   TOP          MENU, SCORES, CHAT, LIGHT, VIEW, and any a pack adds
 --                (Input.DefineCommand's `touch`, or Touch.AddButton).
@@ -99,7 +99,7 @@ local CLUSTER = {
 	{ id = "reload",  label = "RELOAD", cmd = "+reload",  kind = "hold",   x = 0.39, y = 0.36, r = 0.060, gun = true },
 	{ id = "grenade", label = "NADE",   cmd = "+grenade", kind = "hold",   x = 0.23, y = 0.42, r = 0.055 },
 	{ id = "melee",   label = "MELEE",  cmd = "+melee",   kind = "hold",   x = 0.62, y = 0.12, r = 0.055 },
-	{ id = "swap",    label = "SWAP",   cmd = "invnext",  kind = "tap",    x = 0.10, y = 0.55, r = 0.055 },
+	{ id = "swap",    label = "SWAP",   cmd = "nextgun",  kind = "tap",    x = 0.10, y = 0.55, r = 0.055 },
 	{ id = "use",     label = "USE",    cmd = "+use",     kind = "hold",   x = 0.42, y = 0.55, r = 0.070, needsTarget = true },
 }
 -- In a car: the stick drives; these replace the cluster.

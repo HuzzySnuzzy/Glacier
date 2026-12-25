@@ -696,16 +696,32 @@ local lastReportedSlot
 -- a pack's hotbar) and says so in its inventory push: what it last said is
 -- what it believes, so a slot is sent whenever ours differs from it -- not
 -- only when ours changes, which left it believing the old one.
-function Weapons.ServerSlot(slot)
-	lastReportedSlot = slot
+--
+-- AND EVERY OTHER PUSH SAYS IT TOO: ammo, a perk, a grenade picked up. One
+-- already on its way as you switched still names the gun you had, and put it
+-- back in your hands -- the switch key that "did not work". So each report is
+-- numbered, and a push says the last one the server had had (`heard`) and
+-- whether it moved you itself (`moved`): one that is only behind is not obeyed.
+local reports = 0
+
+function Weapons.ServerSlot(slot, heard, moved)
+	local behind = heard ~= nil and heard < reports
+	if not moved and (behind or State.activeSlot ~= lastReportedSlot)
+		and State.activeSlot ~= slot and Inventory.Get(State, State.activeSlot) then
+		return
+	end
+	Input.HoldSlot(slot)
+	-- (A report still on its way would leave the server on that one: said again.)
+	lastReportedSlot = not behind and slot or nil
 end
 
 local function reportActiveSlot()
 	local slot = State.activeSlot
 	if slot == lastReportedSlot then return end
 	lastReportedSlot = slot
+	reports += 1
 	local sync = remote("InventorySync")
-	if sync then sync:FireServer({ activeSlot = slot }) end
+	if sync then sync:FireServer({ activeSlot = slot, n = reports }) end
 end
 
 -- Drop and pickup are inventory changes, so the SERVER performs them: this
