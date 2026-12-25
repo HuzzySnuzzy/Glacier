@@ -1182,6 +1182,7 @@ Define("mp_defusetime", 7, FCVAR.REPLICATED)           -- and to defuse it
 Define("mp_bombtimer", 45, FCVAR.REPLICATED)           -- seconds from planted to bang
 Define("mp_bots", -1, FCVAR.REPLICATED)                -- a match is made up to this many with bots; 0: none, -1: the mode's own
 Define("mp_bots_most", 4, FCVAR.REPLICATED)            -- more players in it than this, and there are none
+Define("mp_bots_level", "mixed", FCVAR.REPLICATED)     -- how good they are: easy, normal, hard, pro; mixed: at random, with one pro on each side
 Define("mp_ignoreRoundWinConditions", false, FCVAR.REPLICATED)  -- rounds only end on the clock
 
 --=====================================================================

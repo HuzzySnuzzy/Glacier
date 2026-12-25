@@ -1,11 +1,13 @@
 -- ModuleScript: Bots (Multiplayer/Gamemodes/TeamDeathmatch/Core)
 --
--- BOTS IN A MATCH: easy ones, that make up the numbers while there are few
--- players about, and go as players come.
+-- BOTS IN A MATCH: they fill it up while there are few players about, and go
+-- as players come.
 --
 --   how many     BotRules.Want: made up to mp_bots in all (-1: the mode's
---                own, four a side), as many on each side. A player who joins
+--                own, six a side), as many on each side. A player who joins
 --                takes one's place. More players than mp_bots_most (4): none.
+--   how good     mp_bots_level: easy, normal, hard or pro, all of them; or
+--                mixed, at random with one pro on each side (Crew:Grade).
 --   who          an offline friend of somebody playing, in their own avatar
 --                (Glacier.OfflineFriend); with none to be had, BotKit makes one
 --                up. Kit and classes of their own either way, and the same
@@ -36,7 +38,7 @@ local Config   = G.Config
 local Bots = { Rules = BotRules, Kit = BotKit }
 
 local KIND = "mp_bot"
-local FACES = 14            -- how many different ones a server makes
+local FACES = 20            -- how many different ones a server makes
 local FRIENDS_IN = 3         -- seconds the first of them wait for whose friends to be
 local GIVE_UP = 5           -- seconds one too many waits to slip away unseen
 local LONG = 1e6
@@ -87,7 +89,7 @@ function Bot:Row()
 	pcall(G.ScoreBot, self.key, {
 		DisplayName = self.DisplayName, Team = self.m.side[self], Dead = not self:Alive(),
 		MpScore = a.MpScore or 0, MpAssists = a.MpAssists or 0, Kills = a.Kills or 0, Deaths = a.Deaths or 0,
-		Rank = a.Rank, Prestige = a.Prestige, ClanTag = a.ClanTag,
+		Rank = a.Rank, Prestige = a.Prestige, ClanTag = a.ClanTag, BotLevel = self.who.level or "",
 	})
 end
 
@@ -131,6 +133,7 @@ function Bot:Spawn(at)
 	local gun = class.primary or class.secondary
 	if not gun then return false, "there is nothing here for a bot to carry" end
 	local skill, stats = self.who.skill, G.WeaponStats(gun)
+	self.temper, self.turn = self.who.temper, skill.turn
 	-- As fast on its feet as a player with that gun.
 	local function pace(key, own)
 		return (tonumber(Config.Get(key)) or own) * (tonumber(Config.Get("sv_movescale")) or 1)
@@ -145,7 +148,8 @@ function Bot:Spawn(at)
 		knife = { damage = skill.knifeDamage, range = 3.8, cooldown = 1.1, time = 0.5, model = class.melee },
 	}
 	for key, value in pairs(skill) do own[key] = value end
-	if class.grenade and random() < 0.7 then
+	own.turn, own.nades, own.knifeDamage = nil, nil, nil     -- (ours, not the engine's)
+	if class.grenade and random() < skill.nades then
 		own.grenades = { count = random() < 0.25 and 2 or 1, item = class.grenade, crowd = 1, min = 24, max = 60, cooldown = 14, first = { 5, 30 } }
 	end
 	define()
@@ -243,6 +247,28 @@ function Crew:Somebody()
 	return who
 end
 
+-- HOW GOOD EACH OF THEM IS (mp_bots_level; BotRules.Grade): mixed, one pro on
+-- each side and the rest at random; or all of them alike. One who is on their
+-- feet plays that life out as they are.
+function Crew:Grade()
+	local setting = string.lower(tostring(Config.Get("mp_bots_level") or "mixed"))
+	local fresh = self.graded ~= nil and self.graded ~= setting
+	self.graded = setting
+	for _, side in ipairs(self.m.def.teams and { "CT", "T" } or { "FFA" }) do
+		local on, levels = self:On(side), {}
+		for i, bot in ipairs(on) do levels[i] = not fresh and bot.who.level or false end
+		for i, level in ipairs(BotRules.Grade(levels, setting, random)) do
+			local bot, who = on[i], on[i].who
+			if who.level ~= level then
+				who.level = level
+				who.skill, who.temper = BotRules.Skill(level, random), BotRules.Temper(level, random)
+				if not who.rank then who.rank, who.prestige = BotRules.Career(level, random) end
+				bot:Row()
+			end
+		end
+	end
+end
+
 -- One in, on this side. `later`: it comes in with everyone else.
 function Crew:Join(side, later)
 	local m = self.m
@@ -251,11 +277,13 @@ function Crew:Join(side, later)
 	self.made += 1
 	local bot = setmetatable({
 		bot = true, Name = who.name, DisplayName = who.name, UserId = -1000 - self.made, key = "mpbot_" .. self.made,
-		Parent = Players, attrs = { MpScore = 0, MpAssists = 0, Kills = 0, Deaths = 0, Rank = who.rank, Prestige = who.prestige, ClanTag = who.tag },
-		who = who, temper = who.temper, m = m, crew = self,
+		Parent = Players, attrs = { MpScore = 0, MpAssists = 0, Kills = 0, Deaths = 0, ClanTag = who.tag },
+		who = who, m = m, crew = self,
 	}, Bot)
 	m.side[bot] = side
 	table.insert(self.list, bot)
+	self:Grade()
+	bot.attrs.Rank, bot.attrs.Prestige, bot.temper = who.rank, who.prestige, who.temper
 	bot:Row()
 	if not later and m:maySpawn(bot) then task.spawn(m.spawn, m, bot, m.at == "countdown") end
 	return bot
@@ -270,6 +298,7 @@ function Crew:Leave(bot)
 	bot.Parent = nil
 	bot.who.busy = nil
 	pcall(G.ScoreBot, bot.key, nil)
+	self:Grade()
 end
 
 function Crew:Clear()
@@ -282,6 +311,7 @@ function Crew:Move(bot, side)
 	if m.hooks.left then pcall(m.hooks.left, m, bot) end
 	bot:Gone()
 	m.side[bot] = side
+	self:Grade()
 	bot:Row()
 	if m:maySpawn(bot) then m:back(bot, 1.5) end
 end
@@ -320,12 +350,12 @@ function Crew:Watched(bot)
 end
 
 -- Who goes first: the dead, then one nobody is looking at, then whoever has
--- done least.
+-- done least; its side's pro last.
 function Crew:Spare(side)
 	local best, bestCost, unseen = nil, math.huge, false
 	for _, bot in ipairs(self:On(side)) do
 		local seen = self:Watched(bot)
-		local cost = (bot:Alive() and 1000 or 0) + (seen and 10000 or 0) + (bot.attrs.MpBomb and 500 or 0) + math.min(bot.attrs.MpScore or 0, 400)
+		local cost = (bot:Alive() and 1000 or 0) + (seen and 10000 or 0) + (bot.attrs.MpBomb and 500 or 0) + (bot.who.level == "pro" and 2000 or 0) + math.min(bot.attrs.MpScore or 0, 400)
 		if cost < bestCost then best, bestCost, unseen = bot, cost, not seen end
 	end
 	return best, unseen
@@ -353,6 +383,7 @@ function Crew:Fit()
 			end
 		end
 	end
+	self:Grade()
 	for _, side in ipairs(names) do
 		for _ = 1, -off[side] do self:Join(side, true) end
 	end
@@ -371,6 +402,7 @@ function Crew:Step()
 	for _, bot in ipairs(self.list) do
 		if bot.who.friend and Players:GetPlayerByUserId(bot.who.friend) then return self:Leave(bot) end
 	end
+	if self.graded and self.graded ~= string.lower(tostring(Config.Get("mp_bots_level") or "mixed")) then self:Grade() end
 	local off, names = self:Off()
 	-- (In a round, those still alive in it stay to the end of it.)
 	local bound = m.def.rounds and m.at == "live"

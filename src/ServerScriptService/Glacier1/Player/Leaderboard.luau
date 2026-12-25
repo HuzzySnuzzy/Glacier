@@ -195,6 +195,8 @@ end
 local function tagsOf(p)
 	local tags = {}
 	if isBot(p) then
+		-- (`BotLevel`: how good it is. Only the best are worth a warning.)
+		if p:GetAttribute("BotLevel") == "pro" then table.insert(tags, { "PRO", GOLD }) end
 		table.insert(tags, { "BOT", Color3.fromRGB(150, 210, 150) })
 		local state = stateOf(p)
 		if state == "dead" then table.insert(tags, { "DEAD", Color3.fromRGB(230, 110, 100) }) end

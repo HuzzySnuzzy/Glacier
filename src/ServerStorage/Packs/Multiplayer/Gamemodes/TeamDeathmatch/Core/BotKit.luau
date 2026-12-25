@@ -269,7 +269,8 @@ function BotKit.Class(random)
 	return class
 end
 
--- Somebody new: a name nobody has, a look, their kit, two classes. `friend`
+-- Somebody new: a name nobody has, a look, their kit, two classes. (How good
+-- they are, and how far along: Bots' Grade.) `friend`
 -- ({ id, name }, Glacier.OfflineFriend): them, in their own avatar, with no more
 -- over it than their side's band on the arm.
 function BotKit.Someone(taken, random, friend)
@@ -292,12 +293,8 @@ function BotKit.Someone(taken, random, friend)
 		look = look,
 		pieces = pieces,
 		cloth = BotRules.Pick(BotKit.CLOTH, random),
-		skill = BotRules.Skill(random),
-		temper = BotRules.Temper(random),
 		classes = {},
 		worn = {},      -- [side] = { [point] = model }
-		-- As far along as the people it stands in for: most of them not very.
-		rank = math.floor(random() * 11) + 1, prestige = random() < 0.35 and math.floor(random() ^ 2 * 6) + 1 or 0,
 		tag = random() < 0.4 and BotRules.Pick(BotKit.TAGS, random) or nil,
 	}
 end

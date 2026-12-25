@@ -35,6 +35,10 @@ local function bots(n, label)
 	return { label = label, run = "mp_bots " .. n, on = function() return tonumber(require(game:GetService("ReplicatedStorage"):WaitForChild("Glacier")).Get("mp_bots")) == n end }
 end
 
+local function level(name, label)
+	return { label = label, run = "mp_bots_level " .. name, on = function() return require(game:GetService("ReplicatedStorage"):WaitForChild("Glacier")).Get("mp_bots_level") == name end }
+end
+
 return {
 	commands = {
 		mp_match_restart = {
@@ -85,6 +89,9 @@ return {
 			} },
 			{ label = "Bots", items = {
 				bots(-1, "As the Mode Has It"), bots(0, "None"), bots(4, "Up to 4"), bots(6, "Up to 6"), bots(8, "Up to 8"), bots(10, "Up to 10"), bots(12, "Up to 12"),
+			} },
+			{ label = "Bot Difficulty", items = {
+				level("mixed", "Mixed, One Pro a Side"), level("easy", "Easy"), level("normal", "Normal"), level("hard", "Hard"), level("pro", "Pro"),
 			} },
 			{ label = "+10 for CT", run = "mp_match_score CT 10" },
 			{ label = "+10 for T", run = "mp_match_score T 10" },

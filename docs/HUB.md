@@ -313,8 +313,9 @@ page (`mp_match_restart`, `mp_match_end`, `mp_match_score CT 10`).
 | `mp_flagtime` | 8 | seconds one person takes to take a flag |
 | `mp_planttime`, `mp_defusetime` | 5, 7 | seconds holding use |
 | `mp_bombtimer` | 45 | seconds from planted to bang |
-| `mp_bots` | -1 | bots make a match up to this many; 0 none, -1 the mode's own (8, or 6 in Free for All) |
+| `mp_bots` | -1 | bots make a match up to this many; 0 none, -1 the mode's own (12, or 8 in Free for All) |
 | `mp_bots_most` | 4 | more players in the match than this, and there are no bots |
+| `mp_bots_level` | mixed | how good they are: `easy`, `normal`, `hard`, `pro`; `mixed`: at random, with one pro on each side |
 
 ### Dead
 
@@ -339,8 +340,8 @@ you give its puppet); 0 for nobody, nil for the usual.
 
 ### Bots
 
-Easy ones fill a match up while there are few players: four a side, or six
-in Free for All. A player who joins takes a bot's place on their side, and
+They fill a match up while there are few players: six a side, or eight in
+Free for All. A player who joins takes a bot's place on their side, and
 **with more than four players there are none** (in Search and Destroy they
 finish the round first). They slip away when nobody is looking, or after
 five seconds.
@@ -353,8 +354,23 @@ five seconds.
   now and then, stop to watch a lane, chase one they have hit or let go,
   break off when badly hurt and come back once they have mended. They only
   know what they have seen or heard.
-- **Easy:** slow to react, a wide aim that trails anyone moving, 80% of a
-  gun's damage. No two are quite alike.
+- **Four levels.** A mixed match (`mp_bots_level`) has **one pro on each
+  side**, and the rest are easy, normal or hard at random. The pro is the last
+  of its side to make room for a player, and if it goes another becomes one,
+  from its next life on. Pros are tagged PRO on the scoreboard. No two of a
+  level are quite alike.
+
+  | | reacts in | aim error | headshots | gun damage | drops you in, 25 / 55 studs |
+  |---|---|---|---|---|---|
+  | easy | 0.6 to 1.1 s | 3.5 to 5.4° | 2 to 7% | 80% | 4.9 / 12 s or more |
+  | normal | 0.4 to 0.7 s | 2.6 to 3.5° | 5 to 9% | 90% | 2.6 / 4.7 s |
+  | hard | 0.3 to 0.45 s | 1.8 to 2.5° | 8 to 13% | all of it | 1.5 / 2.4 s |
+  | pro | 0.2 to 0.3 s | 1.1 to 1.6° | 14 to 20% | all of it | 0.9 / 1.2 s |
+
+  (The last column: worked out for a rifle, from coming into view, on someone
+  with no armour running across.) Better ones also trail a moving target
+  less, fire longer bursts, turn on whoever shoots them in the back sooner,
+  hear further, stand about less, and know when to get out.
 - **Each is a friend who is not playing:** an offline friend of somebody in
   the match, by their display name, in their own avatar (R6) with only a band
   in their side's colour on the arm. One who comes in themselves takes the
@@ -368,8 +384,9 @@ five seconds.
 - They are tagged BOT on the scoreboard, kills on them count, and you can
   watch your own side's while you are dead.
 
-`mp_bots` and `mp_bots_most` set how many, a custom game has **Bots** among
-its rules, and the mod menu's Multiplayer page has them too. The code is in
+`mp_bots` and `mp_bots_most` set how many and `mp_bots_level` how good; a
+custom game has **Bots** and **Bot difficulty** among its rules, and the mod
+menu's Multiplayer page has them too. The code is in
 `TeamDeathmatch/Core`: `Bots` (who comes and goes), `BotBrain` (what they
 do), `BotRules` (numbers, tested by `tools/test_mpbots.lua`), and `BotKit`,
 whose lists of names, clothes and kit are there to add to.

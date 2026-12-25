@@ -319,7 +319,9 @@ end
 function Brain.Hurt(ai, _, attacker)
 	local me = ai.memory
 	-- Hit by someone it cannot see: it takes a moment to turn round.
-	if attacker and not ai:Sees() and not me.flee and not me.alarm then me.alarm = ai:Now() + rand(0.3, 0.8) end
+	local bot = ai.data.bot
+	local turn = bot and bot.turn
+	if attacker and not ai:Sees() and not me.flee and not me.alarm then me.alarm = ai:Now() + rand(turn and turn[1] or 0.3, turn and turn[2] or 0.8) end
 end
 
 function Brain.Died(ai)

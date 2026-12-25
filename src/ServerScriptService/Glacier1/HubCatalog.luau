@@ -18,6 +18,8 @@
 --             Official = true,          -- official servers play it
 --             Rules = { { Key = "sv_mp_score", Label = "Score limit",
 --                 Desc = "...", Choices = { 50, 75 }, Names = nil } } },
+--                 (Names: a name for every choice, in their order; or for some
+--                 of them, by the choice itself: { [0] = "None" })
 --       },
 --   }
 --
@@ -78,6 +80,18 @@ local function mapLabel(map)
 end
 HubCatalog.MapLabel = mapLabel
 
+-- A rule's names as a list in its choices' order ("" for one without), which
+-- is what gets to a client in one piece.
+local function namesOf(r)
+	if type(r.Names) ~= "table" then return nil end
+	local whole, out = #r.Names >= #r.Choices, {}
+	for i, choice in ipairs(r.Choices) do
+		local name = r.Names[whole and i or choice]
+		out[i] = name ~= nil and tostring(name) or ""
+	end
+	return out
+end
+
 local function cleanMode(raw, packName)
 	if type(raw) ~= "table" or type(raw.Mode) ~= "string" then return nil end
 	local rules = {}
@@ -85,7 +99,7 @@ local function cleanMode(raw, packName)
 		if type(r) == "table" and type(r.Key) == "string" and type(r.Choices) == "table" then
 			table.insert(rules, {
 				key = r.Key, label = tostring(r.Label or r.Key), desc = tostring(r.Desc or ""),
-				choices = r.Choices, names = r.Names, fmt = r.Fmt,
+				choices = r.Choices, names = namesOf(r), fmt = r.Fmt,
 				default = r.Default == nil and Config.GetDefault(r.Key) or r.Default,
 			})
 		end

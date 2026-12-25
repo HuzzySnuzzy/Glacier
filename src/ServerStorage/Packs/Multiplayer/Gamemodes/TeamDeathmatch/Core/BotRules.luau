@@ -15,7 +15,7 @@ local BotRules = {}
 
 -- How many are playing, bots and all, where mp_bots leaves it to the mode;
 -- and the most a mode ever holds.
-BotRules.FILL = { teams = 8, alone = 6 }
+BotRules.FILL = { teams = 12, alone = 8 }
 BotRules.MOST = { teams = 12, alone = 8 }
 
 -- How many bots there should be:
@@ -75,40 +75,125 @@ local function weighted(list, weigh, random)
 end
 BotRules.Weighted = weighted
 
--- HOW GOOD: easy, and no two quite alike. `q` runs from the worst of them
--- (0) to the best (1). NPCServer's own fields (docs/NPC.md).
-function BotRules.Skill(random)
-	local q = random()
-	local function from(worst, best) return worst + (best - worst) * q end
+-- HOW GOOD. Four levels, and in a mixed match (mp_bots_level) a side's bots are
+-- easy, normal and hard as the dice have it, with ONE PRO among them.
+BotRules.LEVELS = { "easy", "normal", "hard", "pro" }
+
+-- Each level from its worst to its best: no two bots are quite alike. The
+-- first of these are NPCServer's own fields (docs/NPC.md); a pair in a pair is
+-- a range at the worst and one at the best. From coming into view to dead, a
+-- rifle on somebody running across, 25 and 55 studs off: easy about 5 and 12
+-- seconds, normal 2.6 and 4.7, hard 1.5 and 2.4, pro 0.9 and 1.2.
+local HOW = {
+	easy = {
+		reaction = { 1.05, 0.62 }, noticeTime = { 1.15, 0.8 }, spread = { 5.4, 3.5 }, trackLag = { 0.27, 0.18 },
+		swingRate = { 210, 320 }, switchSpread = { 0.9, 0.9 }, headshotChance = { 0.02, 0.07 }, damageScale = { 0.8, 0.8 },
+		burst = { { 2, 4 }, { 2, 6 } }, burstPause = { { 0.4, 1.1 }, { 0.4, 0.8 } }, pistolPace = { { 0.38, 0.75 }, { 0.3, 0.6 } },
+		strafe = { { 1.4, 3.2 }, { 0.7, 2 } }, hearing = { 18, 18 }, gunHearing = { 90, 90 }, knifeDamage = { 50, 50 },
+		turn = { 0.3, 0.8 }, nades = 0.6, rank = { 1, 6 }, prestige = 0.05,
+	},
+	normal = {
+		reaction = { 0.62, 0.45 }, noticeTime = { 0.8, 0.6 }, spread = { 3.5, 2.6 }, trackLag = { 0.18, 0.13 },
+		swingRate = { 320, 440 }, switchSpread = { 0.75, 0.75 }, headshotChance = { 0.05, 0.09 }, damageScale = { 0.9, 0.9 },
+		burst = { { 3, 5 }, { 3, 7 } }, burstPause = { { 0.35, 0.85 }, { 0.3, 0.65 } }, pistolPace = { { 0.32, 0.6 }, { 0.26, 0.48 } },
+		strafe = { { 1, 2.6 }, { 0.6, 1.8 } }, hearing = { 20, 22 }, gunHearing = { 100, 100 }, knifeDamage = { 55, 55 },
+		turn = { 0.25, 0.6 }, nades = 0.7, rank = { 3, 9 }, prestige = 0.2,
+	},
+	hard = {
+		reaction = { 0.42, 0.32 }, noticeTime = { 0.55, 0.42 }, spread = { 2.5, 1.8 }, trackLag = { 0.12, 0.09 },
+		swingRate = { 450, 600 }, switchSpread = { 0.6, 0.6 }, headshotChance = { 0.08, 0.13 }, damageScale = { 1, 1 },
+		burst = { { 3, 7 }, { 4, 9 } }, burstPause = { { 0.28, 0.6 }, { 0.22, 0.45 } }, pistolPace = { { 0.26, 0.46 }, { 0.21, 0.36 } },
+		strafe = { { 0.8, 2 }, { 0.5, 1.4 } }, hearing = { 24, 26 }, gunHearing = { 120, 120 }, knifeDamage = { 65, 65 },
+		turn = { 0.18, 0.4 }, nades = 0.8, rank = { 6, 11 }, prestige = 0.5,
+	},
+	pro = {
+		reaction = { 0.27, 0.2 }, noticeTime = { 0.36, 0.26 }, spread = { 1.6, 1.1 }, trackLag = { 0.07, 0.05 },
+		swingRate = { 700, 900 }, switchSpread = { 0.4, 0.4 }, headshotChance = { 0.14, 0.2 }, damageScale = { 1, 1 },
+		burst = { { 5, 10 }, { 6, 13 } }, burstPause = { { 0.18, 0.38 }, { 0.14, 0.28 } }, pistolPace = { { 0.2, 0.32 }, { 0.17, 0.26 } },
+		strafe = { { 0.5, 1.3 }, { 0.35, 0.9 } }, hearing = { 28, 32 }, gunHearing = { 140, 140 }, knifeDamage = { 75, 75 },
+		turn = { 0.1, 0.25 }, nades = 0.9, rank = { 8, 11 }, prestige = 1,
+	},
+}
+
+-- What each of a side's bots is to be.
+--   levels   { "easy", false, "pro", ... }: what each is now (false: new)
+--   setting  mp_bots_level: one of LEVELS, and they are all that; anything else
+--            is mixed: exactly one pro (one there is stays it, a new one before
+--            somebody already playing), the rest as they are, or by the dice
+function BotRules.Grade(levels, setting, random)
+	local out = {}
+	if HOW[setting] then
+		for i in ipairs(levels) do out[i] = setting end
+		return out
+	end
+	local pro, new = nil, {}
+	for i, level in ipairs(levels) do
+		if level == "pro" then pro = pro or i elseif not HOW[level] then table.insert(new, i) end
+	end
+	if not pro and #levels > 0 then
+		pro = #new > 0 and new[math.min(math.floor(random() * #new) + 1, #new)] or math.min(math.floor(random() * #levels) + 1, #levels)
+	end
+	for i, level in ipairs(levels) do
+		if i == pro then
+			out[i] = "pro"
+		elseif level ~= "pro" and HOW[level] then
+			out[i] = level
+		else
+			out[i] = BotRules.LEVELS[math.min(math.floor(random() * 3) + 1, 3)]
+		end
+	end
+	return out
+end
+
+-- How one of that level shoots, sees and hears; `turn` is how long it takes to
+-- turn on somebody shooting it in the back, `nades` how likely it is to bring
+-- a grenade.
+function BotRules.Skill(level, random)
+	local how = HOW[level] or HOW.easy
+	local q = random()          -- from the worst of them (0) to the best (1)
+	local function from(pair) return pair[1] + (pair[2] - pair[1]) * q end
+	local function range(pair) return { from({ pair[1][1], pair[2][1] }), from({ pair[1][2], pair[2][2] }) } end
 	return {
-		reaction = from(1.05, 0.62) + between(random, -0.06, 0.06),
-		noticeTime = from(1.15, 0.8),
-		spread = from(5.4, 3.5),
-		switchSpread = 0.9,
-		swingRate = from(210, 320),
-		trackLag = from(0.27, 0.18),
-		headshotChance = from(0.02, 0.07),
-		damageScale = 0.8,
+		reaction = from(how.reaction) * between(random, 0.94, 1.06),
+		noticeTime = from(how.noticeTime),
+		spread = from(how.spread),
+		switchSpread = from(how.switchSpread),
+		swingRate = from(how.swingRate),
+		trackLag = from(how.trackLag),
+		headshotChance = from(how.headshotChance),
+		damageScale = from(how.damageScale),
 		npcDamageScale = 1,
-		burst = { 2, from(4, 6) },
-		burstPause = { 0.4, from(1.1, 0.8) },
-		pistolPace = { from(0.38, 0.3), from(0.75, 0.6) },
+		burst = range(how.burst),
+		burstPause = range(how.burstPause),
+		pistolPace = range(how.pistolPace),
 		crouchChance = between(random, 0.1, 0.35),
-		strafe = { every = { from(1.4, 0.7), from(3.2, 2) }, far = { 3, 8 } },
-		knifeDamage = 50,
+		strafe = { every = range(how.strafe), far = { 3, 8 } },
+		hearing = from(how.hearing), gunHearing = from(how.gunHearing),
+		knifeDamage = from(how.knifeDamage),
+		turn = { how.turn[1], how.turn[2] }, nades = how.nades,
 	}
 end
 
--- WHAT IT IS LIKE: how it plays, besides how well. All shares of 0 to 1.
-function BotRules.Temper(random)
+-- WHAT IT IS LIKE: how it plays, besides how well. All shares of 0 to 1. The
+-- better ones stand about less, go after what they have hit, and know when
+-- to get out.
+function BotRules.Temper(level, random)
+	local up = ({ normal = 0.08, hard = 0.14, pro = 0.2 })[level] or 0
 	return {
-		chase = between(random, 0.35, 0.8),    -- runs after one it lost sight of
-		flee = between(random, 0.15, 0.6),     -- breaks off when badly hurt
-		camp = between(random, 0.05, 0.4),     -- stops and holds where it gets to
-		sprint = between(random, 0.55, 0.95),  -- in a hurry
-		hop = between(random, 0, 0.35),        -- jumps about on the way
-		look = between(random, 0.3, 0.75),     -- looks aside on the way
+		chase = between(random, 0.35, 0.8) + up,       -- runs after one it lost sight of
+		flee = between(random, 0.15, 0.6) + up,        -- breaks off when badly hurt
+		camp = between(random, 0.05, 0.4) * (1 - up * 2), -- stops and holds where it gets to
+		sprint = math.min(between(random, 0.55, 0.95) + up, 1), -- in a hurry
+		hop = between(random, 0, 0.35),                -- jumps about on the way
+		look = math.min(between(random, 0.3, 0.75) + up, 1), -- looks aside on the way
 	}
+end
+
+-- How far along it is, by its level: a rank, and a prestige (0 for most).
+function BotRules.Career(level, random)
+	local how = HOW[level] or HOW.easy
+	local rank = math.min(math.floor(between(random, how.rank[1], how.rank[2] + 1)), how.rank[2])
+	return rank, random() < how.prestige and math.floor(random() ^ 2 * 6) + 1 or 0
 end
 
 --=====================================================================

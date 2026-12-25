@@ -20,17 +20,18 @@ local function teams(ct, t, fill, most)
 	return w.CT .. "+" .. w.T
 end
 check(teams(0, 0) == "0+0", "nobody playing: no bots")
-check(teams(1, 0) == "3+4", "one player: four a side, was " .. teams(1, 0))
-check(teams(1, 1) == "3+3" and teams(2, 1) == "2+3" and teams(2, 2) == "2+2", "a player takes a bot's place")
+check(teams(1, 0) == "5+6", "one player: six a side, was " .. teams(1, 0))
+check(teams(1, 1) == "5+5" and teams(2, 1) == "4+5" and teams(2, 2) == "4+4", "a player takes a bot's place")
 check(teams(3, 2) == "0+0" and teams(5, 0) == "0+0" and teams(6, 6) == "0+0", "more than four players: none")
-check(teams(4, 0) == "0+4", "four on one side: four against them")
-check(teams(1, 0, 0) == "0+0" and teams(1, 0, -1) == "3+4", "0 is none, -1 the mode's own")
+check(teams(4, 0) == "2+6", "four on one side: two with them, six against")
+check(teams(4, 0, 8) == "0+4", "made up to eight: four against them")
+check(teams(1, 0, 0) == "0+0" and teams(1, 0, -1) == "5+6", "0 is none, -1 the mode's own")
 check(teams(1, 0, 4) == "1+2" and teams(3, 0, 4) == "0+3", "sides come out even: " .. teams(3, 0, 4))
 check(teams(1, 1, 40) == "5+5", "never more than the mode holds")
 check(teams(3, 3, 12, 8) == "3+3", "mp_bots_most says when")
 local function alone(n, fill, most) return R.Want({ teams = false, humans = { FFA = n }, fill = fill, most = most }).FFA end
-check(alone(0) == 0 and alone(1) == 5 and alone(4) == 2 and alone(5) == 0, "free for all: six in all")
-check(alone(1, 8) == 7 and alone(3, 4) == 1 and alone(4, 4) == 0 and alone(1, 0) == 0, "or as many as asked")
+check(alone(0) == 0 and alone(1) == 7 and alone(4) == 4 and alone(5) == 0, "free for all: eight in all")
+check(alone(1, 6) == 5 and alone(3, 4) == 1 and alone(4, 4) == 0 and alone(1, 0) == 0, "or as many as asked")
 for ct = 0, 6 do
 	for t = 0, 6 do
 		for _, fill in ipairs({ -1, 0, 4, 6, 8, 10, 12 }) do
@@ -42,19 +43,66 @@ for ct = 0, 6 do
 	end
 end
 
--- HOW GOOD: easy, whatever the dice.
+-- HOW GOOD
 local seed = 7
 local function random()
 	seed = (seed * 16807) % 2147483647
 	return (seed - 1) / 2147483646
 end
-for _ = 1, 300 do
-	local s = R.Skill(random)
-	check(s.reaction >= 0.5 and s.reaction <= 1.2, "slow to react: " .. s.reaction)
-	check(s.spread >= 3.4 and s.spread <= 5.5 and s.headshotChance <= 0.08 and s.damageScale < 1, "a poor shot")
-	check(s.burst[1] < s.burst[2] and s.burstPause[1] < s.burstPause[2] and s.strafe.every[1] < s.strafe.every[2] and s.pistolPace[1] < s.pistolPace[2], "ranges the right way round")
-	for key, v in pairs(R.Temper(random)) do check(v >= 0 and v <= 1, key .. " is a share") end
+-- Each level a step up from the one before, whatever the dice: the best of one
+-- no better than the worst of the next.
+local LESS = { "reaction", "noticeTime", "spread", "trackLag", "switchSpread" }
+local MORE = { "swingRate", "headshotChance", "damageScale", "hearing", "gunHearing", "knifeDamage" }
+local lo, hi = {}, {}
+for _, level in ipairs(R.LEVELS) do
+	lo[level], hi[level] = {}, {}
+	for _ = 1, 300 do
+		local s = R.Skill(level, random)
+		check(s.burst[1] < s.burst[2] and s.burstPause[1] < s.burstPause[2] and s.strafe.every[1] < s.strafe.every[2] and s.pistolPace[1] < s.pistolPace[2]
+			and s.turn[1] < s.turn[2] and s.burst[1] >= 1 and s.nades <= 1, level .. ": ranges the right way round")
+		for key, v in pairs(R.Temper(level, random)) do check(v >= 0 and v <= 1, level .. "'s " .. key .. " is a share: " .. v) end
+		for _, list in ipairs({ LESS, MORE }) do
+			for _, key in ipairs(list) do
+				lo[level][key], hi[level][key] = math.min(lo[level][key] or 1e9, s[key]), math.max(hi[level][key] or 0, s[key])
+			end
+		end
+		local rank, prestige = R.Career(level, random)
+		check(rank >= 1 and rank <= 11 and rank % 1 == 0 and prestige >= 0 and prestige <= 10 and prestige % 1 == 0, "a rank there is")
+		if level == "pro" then check(prestige >= 1 and rank >= 8, "a pro has been round before") end
+	end
 end
+check(hi.easy.spread <= 5.5 and lo.easy.reaction > 0.5 and hi.easy.headshotChance <= 0.08 and hi.easy.damageScale < 1, "easy is easy")
+check(lo.pro.reaction > 0.15 and lo.pro.spread > 0.9 and hi.pro.headshotChance <= 0.2 and hi.pro.damageScale == 1, "a pro is a person, not a machine")
+for i = 2, 4 do
+	local a, b = R.LEVELS[i - 1], R.LEVELS[i]
+	for _, key in ipairs(LESS) do check(hi[b][key] <= lo[a][key] * 1.13 and lo[b][key] < lo[a][key], b .. " over " .. a .. ": " .. key) end
+	for _, key in ipairs(MORE) do check(lo[b][key] >= hi[a][key] * 0.7 and hi[b][key] >= hi[a][key], b .. " over " .. a .. ": " .. key) end
+end
+
+-- WHO IS WHAT: one pro on a side, the rest as the dice have it.
+local function count_(list, level) local n = 0 for _, l in ipairs(list) do if l == level then n = n + 1 end end return n end
+local tally = {}
+for n = 1, 8 do
+	for _ = 1, 120 do
+		local new = {}
+		for i = 1, n do new[i] = false end
+		local got = R.Grade(new, "mixed", random)
+		check(#got == n and count_(got, "pro") == 1, "one pro in " .. n)
+		for _, l in ipairs(got) do tally[l] = (tally[l] or 0) + 1 end
+	end
+end
+check(math.abs(tally.easy - tally.normal) < tally.easy * 0.2 and math.abs(tally.easy - tally.hard) < tally.easy * 0.2, "easy, normal and hard as often: " .. tally.easy .. " " .. tally.normal .. " " .. tally.hard)
+check(#R.Grade({}, "mixed", random) == 0, "nobody: nothing")
+for _ = 1, 50 do
+	check(table.concat(R.Grade({ "easy", "pro", "hard" }, "mixed", random), " ") == "easy pro hard", "as they are, if it is right")
+	local g = R.Grade({ "easy", "pro", "pro", "normal" }, "mixed", random)
+	check(g[1] == "easy" and g[2] == "pro" and g[3] ~= "pro" and g[4] == "normal", "two of them: the second is one no more")
+	g = R.Grade({ "easy", "normal", false }, "mixed", random)
+	check(g[1] == "easy" and g[2] == "normal" and g[3] == "pro", "none: somebody new before anybody playing")
+	check(count_(R.Grade({ "easy", "easy" }, "mixed", random), "pro") == 1, "or one who is")
+	check(count_(R.Grade({ "easy", "easy" }, "rubbish", random), "pro") == 1, "a word it does not know: mixed")
+end
+for _, level in ipairs(R.LEVELS) do check(count_(R.Grade({ "easy", false, "pro", "hard" }, level, random), level) == 4, "all " .. level) end
 
 -- WHAT THEY CARRY
 local GUNS = {

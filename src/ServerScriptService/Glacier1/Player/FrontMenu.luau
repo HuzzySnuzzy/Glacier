@@ -449,7 +449,7 @@ end
 
 local function ruleText(rule, v)
 	for i, choice in ipairs(rule.choices) do
-		if choice == v and rule.names and rule.names[i] then return rule.names[i] end
+		if choice == v and rule.names and (rule.names[i] or "") ~= "" then return rule.names[i] end
 	end
 	if type(v) == "boolean" then return v and "On" or "Off" end
 	return tostring(v) .. (rule.fmt or "")
