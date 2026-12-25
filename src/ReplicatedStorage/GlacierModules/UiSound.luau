@@ -5,7 +5,9 @@
 -- for what is in the world.
 --
 --   UiSound.Play("medal")          once; true if it played
---   UiSound.Loop("clock_low", on, "lobby")   round and round while it is on
+--   UiSound.Tick("clock_low", left, "lobby")   once as each of the last ten
+--                                  seconds comes up; true when it does
+--   UiSound.Loop("my_hum", on, "mine")   round and round while it is on
 --   UiSound.Stop("medal")          cut short
 --   UiSound.Menu("move")           a menu's: "move" (onto another line),
 --                                  "click", "back"
@@ -15,6 +17,7 @@
 -- What a key may say of itself, on top of what every key has:
 --   voices  how many of it may be heard at once (1: the next cuts it off)
 --   gap     seconds before it plays again: what comes sooner is dropped
+--   cut     seconds of it that are played, once: the rest is left off
 --   by      a setting that is its volume, times Master
 --   on      a setting that turns it off
 -- One with several ids plays them in turn, at random, never the same twice.
@@ -109,11 +112,45 @@ function UiSound.Play(key, volume)
 	s.PlaybackSpeed = tonumber(def.speed) or 1
 	s.TimePosition = 0
 	s:Play()
+	local cut = tonumber(def.cut)
+	if cut then
+		task.delay(cut, function()
+			-- (Unless it has been played again since.)
+			if p.at == now and p.last == i then s:Stop() end
+		end)
+	end
 	return true
 end
 
 function UiSound.Stop(key)
 	each(key, function(s) s:Stop() end)
+end
+
+-- A COUNTDOWN, asked every frame with the seconds left (nil: none is on). Once
+-- as each whole second comes up, as a clock shows it (3.2 left is "4"), from
+-- `from` (10) down to 1. Come upon in the middle of a second -- a menu closed,
+-- a match joined -- it waits for the next. True when it is a new second, for
+-- the number on the screen to change with it.
+local START = 0.3          -- this far into a second is still its start
+local counts = {}          -- [key] = { [who] = the second it is }
+
+function UiSound.Tick(key, left, who, from)
+	who = who or "any"
+	local at = counts[key]
+	if not at then
+		at = {}
+		counts[key] = at
+	end
+	left = tonumber(left)
+	if not left then
+		at[who] = nil
+		return false
+	end
+	local second, was = math.ceil(left), at[who]
+	if second == was then return false end
+	at[who] = second
+	if second >= 1 and second <= (from or 10) and (was or second - left < START) then UiSound.Play(key) end
+	return true
 end
 
 -- `who` asks for it: it plays for as long as any of them does. (Asked as often

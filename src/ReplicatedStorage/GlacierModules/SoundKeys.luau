@@ -153,9 +153,10 @@ SoundKeys.Defs = {
 	rankup_high    = { ids = {"rbxassetid://9046536508"}, volume = 1.6, range = 0, by = "snd_hud_volume" },
 	--   A MATCH WON: one of these.
 	victory        = { ids = {"rbxassetid://9047024402", "rbxassetid://9047024260"}, volume = 1.8, range = 0, by = "snd_hud_volume" },
-	--   THE CLOCK RUNNING OUT, or a game about to start: a loop, for the last
-	--   ten seconds.
-	clock_low      = { ids = {"rbxassetid://107785733040651"}, volume = 1.1, range = 0, loop = true, by = "snd_hud_volume" },
+	--   THE CLOCK RUNNING OUT, or a game about to start: a tick as each of the
+	--   last ten seconds comes up (UiSound.Tick). The recording goes on
+	--   ticking, so only its first `cut` seconds are played.
+	clock_low      = { ids = {"rbxassetid://107785733040651"}, volume = 1.1, range = 0, cut = 0.3, gap = 0.5, by = "snd_hud_volume" },
 	--   THE MENUS: picking something, moving onto another line, going back.
 	ui_click       = { ids = {"rbxassetid://111174530730534"}, volume = 1.1, range = 0, voices = 2, by = "snd_ui_volume" },
 	ui_move        = { ids = {"rbxassetid://116080744084010"}, volume = 0.6, range = 0, voices = 3, gap = 0.04, by = "snd_ui_volume" },

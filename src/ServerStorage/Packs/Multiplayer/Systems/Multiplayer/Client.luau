@@ -344,6 +344,17 @@ function Client.Start(ctx)
 		return false
 	end
 
+	-- THE CLOCK, for a match's last ten seconds and the last ten before one
+	-- starts: what is left of them. (Not with a bomb down: that beeps for
+	-- itself.)
+	local function ticking()
+		local phase = get("Phase")
+		if phase ~= "live" and phase ~= "countdown" then return nil end
+		local seconds = left()
+		if seconds and seconds <= 10 and planted() then return nil end
+		return seconds
+	end
+
 	local function draw()
 		local phase = get("Phase")
 		local seconds = left()
@@ -424,10 +435,6 @@ function Client.Start(ctx)
 			end
 			shownPhase = phase
 		end
-		-- THE CLOCK, for a match's last ten seconds and the last ten before
-		-- one starts. (Not with a bomb down: that beeps for itself.)
-		UiSound.Loop("clock_low", (live or phase == "countdown") and seconds ~= nil and seconds > 0 and seconds <= 10
-			and not planted(), "match")
 		-- Taking the lead, or losing it.
 		if live and not rounds then
 			local now = ahead > 0 and "us" or (ahead < 0 and "them" or nil)
@@ -559,9 +566,10 @@ function Client.Start(ctx)
 		else
 			world:Hide()
 			board(nil)
-			UiSound.Loop("clock_low", false, "match")
 		end
 		acc += dt
+		-- (The number changes with the tick, not up to a tenth after it.)
+		if UiSound.Tick("clock_low", on and ticking() or nil, "match") then acc = 0.1 end
 		if on and acc >= 0.1 then
 			acc = 0
 			draw()

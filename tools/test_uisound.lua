@@ -103,14 +103,28 @@ Ui.Loop("clock_low", false, "lobby") check(going() == 0, "it stops") Ui.Loop("cl
 Ui.Loop("clock_low", true, "match") check(going() == 1 and said() == "clock_low", "and again") Ui.Loop("clock_low", false, "match")
 Config.Values.snd_hud_volume = 1
 
+-- ---- a countdown: one tick as each second comes up, and only one
+local function count(from, to, dt, who) local ticks, at = 0, {} local left = from
+	while left > to do local new = Ui.Tick("clock_low", left, who or "match") local k = #said() > 0 if k then ticks = ticks + 1 table.insert(at, math.ceil(left)) check(new, "the number changes with it") end frame(dt or 1 / 60) left = left - (dt or 1 / 60) end
+	return ticks, table.concat(at, " ") end
+frame(5) said()
+local c, at = count(12.5, -0.5) check(c == 10 and at == "10 9 8 7 6 5 4 3 2 1", "ten of them: " .. c .. " at " .. at)
+Ui.Tick("clock_low", nil, "match") frame(1)
+c, at = count(5, -0.2) check(at == "5 4 3 2 1", "one that starts at five, all of it: " .. at) Ui.Tick("clock_low", nil, "match") frame(1)
+c, at = count(5, 3.4) Ui.Tick("clock_low", nil, "match") frame(0.6) local c2, at2 = count(2.5, -0.2) check(at .. "|" .. at2 == "5 4|2 1", "come upon mid-second, it waits for the next: " .. at .. "|" .. at2) Ui.Tick("clock_low", nil, "match") frame(1)
+c, at = count(10, 0, 0.25) check(c == 10, "at four frames a second too: " .. c) Ui.Tick("clock_low", nil, "match") frame(1)
+Ui.Tick("clock_low", 3, "match") check(going() == 1, "it is heard") for _, s in ipairs(sounds) do if s.playing then check(s.Looped == false and s.Name == "clock_low", "not round and round") end end
+frame(0.2) check(going() == 1, "for a moment") frame(0.15) check(going() == 0, "and the rest of the recording is left off") said()
+Ui.Tick("clock_low", 2.99, "match") check(said() == "", "the same second, no more") Ui.Tick("clock_low", nil, "match")
+
 -- ---- every menu goes through it, and no key is asked for that is not there
 local function uses(p, what) check(read(p):find(what, 1, true), p .. ": " .. what) end
 uses(G .. "MenuScreen.luau", 'UiSound.Menu("move")') uses(G .. "MenuScreen.luau", 'UiSound.Menu("back")') uses(G .. "MenuScreen.luau", '"OwnSounds", true')
 uses("src/ServerStorage/Packs/Zombies/Systems/Zombies/Lobby.luau", '"OwnSounds", true')
 uses("src/ServerScriptService/Glacier1/Player/init.client.luau", "script.MenuSounds")
 uses("src/ServerScriptService/Glacier1/Player/Bullets.luau", "UiSound.Hit(hit)")
-local p = assert(io.popen("grep -rhoE 'UiSound\\.(Play|Loop)\\(\"[a-z_]+\"' '" .. ROOT .. "/src'"))
-for line in p:lines() do local key = line:match('"([%l_]+)"') check(key:sub(-1) == "_" or SoundKeys.Defs[key], "a key there is: " .. tostring(key)) end p:close()
+local p = assert(io.popen("grep -rhE '^[^-]*UiSound\\.(Play|Loop|Tick)\\(\"[a-z_]+\"' '" .. ROOT .. "/src'"))
+for line in p:lines() do local key = line:match('UiSound%.%u%l+%("([%l_]+)"') check(key:sub(-1) == "_" or SoundKeys.Defs[key], "a key there is: " .. tostring(key)) end p:close()
 os.clock = real
 print(("uisound: %d checks, %d bad"):format(n, bad))
 if bad > 0 then os.exit(1) end

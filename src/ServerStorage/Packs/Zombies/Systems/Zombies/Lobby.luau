@@ -1123,7 +1123,7 @@ function Lobby.Start(ctx)
 		pcall(G.CloseFriends)
 		-- The next lobby starts with nobody ready and no countdown.
 		countdownEnds = nil
-		UiSound.Loop("clock_low", false, "lobby")
+		UiSound.Tick("clock_low", nil, "lobby")
 		if state then state.ready, state.countdown = {}, nil end
 		pcall(function() require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("MenuMusic")).Stop("title") end)
 		pcall(function() if Input then Input.SetModal(OWNER, false) end end)
@@ -1260,8 +1260,7 @@ function Lobby.Start(ctx)
 	-- second; "STARTING" at 0, while the server puts everyone in.
 	local shownSecond = nil
 	local function paintCountdown()
-		local till = countdownEnds and countdownEnds - os.clock()
-		UiSound.Loop("clock_low", till ~= nil and till > 0 and till <= 10.5, "lobby")
+		UiSound.Tick("clock_low", countdownEnds and countdownEnds - os.clock() or nil, "lobby")
 		if not countdownEnds then
 			countdown.Visible = false
 			aboveCountdown.Text = ""

@@ -1155,14 +1155,17 @@ their own speed whatever slow motion does:
 | a medal (docs/MEDALS.md) | `medal` | Medals and rank ups |
 | a rank up: a rank or a gun's level; an officer's rank or a gun's last level; the last rank or a prestige | `rankup_low`, `rankup_medium`, `rankup_high` | Medals and rank ups |
 | a match won, Zombies' easter egg done | `victory` | Medals and rank ups |
-| the last ten seconds of a match, or before one starts | `clock_low` | Medals and rank ups |
+| each of the last ten seconds of a match, or before one starts | `clock_low` | Medals and rank ups |
 | a menu: a press, moving or hovering, going back | `ui_click`, `ui_move`, `ui_back` | Menu sounds |
 
 Every button in every menu, a pack's too, clicks by itself (`Player/MenuSounds`).
 Give it, or anything it is in, the attribute `MenuSound` = "back" for the way
 out, or "none" for silence. From a script: `UiSound.Play("medal")`,
-`UiSound.Loop("clock_low", on, "mine")`. A key says how many may be heard at once
-(`voices`), how soon again (`gap`) and which setting is its volume (`by`).
+`UiSound.Loop("my_hum", on, "mine")`, or for a countdown, every frame,
+`UiSound.Tick("clock_low", secondsLeft, "mine")`: one tick as each of the last
+ten comes up. A key says how many may be heard at once (`voices`), how soon again
+(`gap`), how many seconds of it are played (`cut`) and which setting is its
+volume (`by`).
 How loud each is to begin with is its `volume` in `GlacierModules/SoundKeys`; a
 player's own sliders for them (Settings > Audio > Feedback) go to 200%.
 
