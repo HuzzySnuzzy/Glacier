@@ -49,6 +49,8 @@ for key, id in pairs({ hitmarker = "137166459647708", hitmarker_crit = "75881627
 	check(d and Config.Values[d.by] ~= nil and (d.on == nil or Config.Values[d.on] ~= nil), key .. ": a setting for how loud")
 	check(read(G .. "Config.luau"):find('Define("' .. d.by .. '"', 1, true), key .. ": that there is")
 end
+-- (Doubled by its slider, each is still under a Sound's most, 10.)
+for key, d in pairs(SoundKeys.Defs) do if d.by then check(d.volume * 2 <= 10, key .. ": room for its slider") end end
 check(SoundKeys.Defs.victory.ids[1] == "rbxassetid://9047024402" and SoundKeys.Defs.victory.ids[2] == "rbxassetid://9047024260", "victory's two")
 check(read("src/ServerStorage/Packs/Multiplayer/Sounds.luau"):find("120703690335120", 1, true), "the bomb")
 check(read("src/ServerStorage/Packs/Zombies/Sounds.luau"):find("88953322380025", 1, true), "the box")

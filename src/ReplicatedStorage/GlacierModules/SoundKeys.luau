@@ -132,35 +132,36 @@ SoundKeys.Defs = {
 	-- A CARD (Player/CardHand): drawn off the deck, and burning away in the
 	-- hand: assets/sounds/card_pull.ogg and card_burn.ogg
 	-- (tools/make_card_sounds.py).
-	card_pull    = { ids = {"rbxassetid://94029164218759"}, volume = 1.3, range = 30 },
-	card_burn    = { ids = {"rbxassetid://128446508665618"}, volume = 1.4, range = 60 },
+	card_pull    = { ids = {"rbxassetid://94029164218759"}, volume = 1.9, range = 30 },
+	card_burn    = { ids = {"rbxassetid://128446508665618"}, volume = 2, range = 60 },
 
 	-- HEARD BY YOU ALONE, from nowhere in the world (GlacierModules/UiSound,
 	-- which says what voices, gap, by and on are).
-	-- (Set higher than a gun's own 0.3 to 0.8: they have to be heard over the
-	-- shooting. 1 is as recorded, 10 the most.)
+	-- (Far higher than a gun's own 0.3 to 0.8: they have to be heard over the
+	-- shooting, and most were recorded quietly. 1 is as recorded, 10 the most;
+	-- a slider at 200% doubles these, so 5 is as far as one goes.)
 	--   A HIT: a tick, and a heavier one for a headshot.
 	hitmarker      = { ids = {"rbxassetid://137166459647708"}, volume = 1.5, range = 0, voices = 3, gap = 0.03, by = "snd_hitsound_volume", on = "snd_hitsound" },
 	hitmarker_crit = { ids = {"rbxassetid://75881627871349"}, volume = 1.8, range = 0, voices = 3, gap = 0.03, by = "snd_hitsound_volume", on = "snd_hitsound" },
 	--   XP or points for a kill, a flag, an assist.
-	xp_gain        = { ids = {"rbxassetid://116080744084010"}, volume = 1, range = 0, voices = 2, gap = 0.12, by = "snd_hud_volume" },
+	xp_gain        = { ids = {"rbxassetid://116080744084010"}, volume = 2.5, range = 0, voices = 2, gap = 0.12, by = "snd_hud_volume" },
 	--   A MEDAL (Player/MedalStrip). Several quickly are one stinger, not a
 	--   stutter of its first notes.
-	medal          = { ids = {"rbxassetid://1843650492"}, volume = 1.4, range = 0, gap = 1.4, by = "snd_hud_volume" },
+	medal          = { ids = {"rbxassetid://1843650492"}, volume = 3.5, range = 0, gap = 1.4, by = "snd_hud_volume" },
 	--   A RANK UP, by how much of one it is (Player/MyCareer, GunLevels).
-	rankup_low     = { ids = {"rbxassetid://9047014318"}, volume = 1.3, range = 0, by = "snd_hud_volume" },
-	rankup_medium  = { ids = {"rbxassetid://9046538585"}, volume = 1.4, range = 0, by = "snd_hud_volume" },
-	rankup_high    = { ids = {"rbxassetid://9046536508"}, volume = 1.6, range = 0, by = "snd_hud_volume" },
+	rankup_low     = { ids = {"rbxassetid://9047014318"}, volume = 3.2, range = 0, by = "snd_hud_volume" },
+	rankup_medium  = { ids = {"rbxassetid://9046538585"}, volume = 3.5, range = 0, by = "snd_hud_volume" },
+	rankup_high    = { ids = {"rbxassetid://9046536508"}, volume = 4, range = 0, by = "snd_hud_volume" },
 	--   A MATCH WON: one of these.
-	victory        = { ids = {"rbxassetid://9047024402", "rbxassetid://9047024260"}, volume = 1.8, range = 0, by = "snd_hud_volume" },
+	victory        = { ids = {"rbxassetid://9047024402", "rbxassetid://9047024260"}, volume = 4.5, range = 0, by = "snd_hud_volume" },
 	--   THE CLOCK RUNNING OUT, or a game about to start: a tick as each of the
 	--   last ten seconds comes up (UiSound.Tick). The recording goes on
 	--   ticking, so only its first `cut` seconds are played.
-	clock_low      = { ids = {"rbxassetid://107785733040651"}, volume = 1.1, range = 0, cut = 0.3, gap = 0.5, by = "snd_hud_volume" },
+	clock_low      = { ids = {"rbxassetid://107785733040651"}, volume = 3, range = 0, cut = 0.3, gap = 0.5, by = "snd_hud_volume" },
 	--   THE MENUS: picking something, moving onto another line, going back.
-	ui_click       = { ids = {"rbxassetid://111174530730534"}, volume = 1.1, range = 0, voices = 2, by = "snd_ui_volume" },
-	ui_move        = { ids = {"rbxassetid://116080744084010"}, volume = 0.6, range = 0, voices = 3, gap = 0.04, by = "snd_ui_volume" },
-	ui_back        = { ids = {"rbxassetid://122835655736085"}, volume = 1.1, range = 0, by = "snd_ui_volume" },
+	ui_click       = { ids = {"rbxassetid://111174530730534"}, volume = 2.8, range = 0, voices = 2, by = "snd_ui_volume" },
+	ui_move        = { ids = {"rbxassetid://116080744084010"}, volume = 1.5, range = 0, voices = 3, gap = 0.04, by = "snd_ui_volume" },
+	ui_back        = { ids = {"rbxassetid://122835655736085"}, volume = 2.8, range = 0, by = "snd_ui_volume" },
 
 	-- DOORS (MoverServer), on every toggle mover unless it says otherwise:
 	-- MoverSoundOpen / Close / Shut / Locked / Unlock / Lock on the door name

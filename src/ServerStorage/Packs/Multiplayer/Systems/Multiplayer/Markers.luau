@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Modules   = ReplicatedStorage:WaitForChild("GlacierModules")
 local HudImages = require(Modules:WaitForChild("HudImages"))
 local SoundKeys = require(Modules:WaitForChild("SoundKeys"))
+local Config    = require(Modules:WaitForChild("Config"))
 
 local LOOK = HudImages.Look
 local EDGE = 70               -- px it keeps from the screen's edge
@@ -182,8 +183,9 @@ function Markers:bomb(entry, dt)
 		local def = SoundKeys.Defs.mp_beep or {}
 		self.beeper = make("Part", workspace, { Name = "MpBeep", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(0.2, 0.2, 0.2), Position = at })
 		make("Sound", self.beeper, {
-			SoundId = def.ids and def.ids[1] or "", Volume = def.volume or 0.8, PlaybackSpeed = def.speed or 1,
-			RollOffMaxDistance = def.range or 110, RollOffMinDistance = 8, RollOffMode = Enum.RollOffMode.InverseTapered,
+			SoundId = def.ids and def.ids[1] or "", PlaybackSpeed = def.speed or 1,
+			-- (As loud as it gets over the whole of a site, not only beside it.)
+			RollOffMaxDistance = def.range or 110, RollOffMinDistance = 20, RollOffMode = Enum.RollOffMode.InverseTapered,
 		})
 		self.beepAt = 0
 	end
@@ -192,7 +194,11 @@ function Markers:bomb(entry, dt)
 	if self.beepAt <= 0 and left > 0 then
 		self.beepAt = math.clamp(left / 40, 0.1, 1)
 		local sound = self.beeper:FindFirstChildOfClass("Sound")
-		if sound then sound:Play() end
+		if sound then
+			local def = SoundKeys.Defs.mp_beep or {}
+			sound.Volume = Config.cl_soundsEnabled == false and 0 or math.clamp((def.volume or 0.8) * (tonumber(Config.volume) or 1), 0, 10)
+			sound:Play()
+		end
 		local model = workspace:FindFirstChild("MpBomb")
 		local light = model and model:FindFirstChild("Light")
 		local glow = light and light:FindFirstChildOfClass("PointLight")
