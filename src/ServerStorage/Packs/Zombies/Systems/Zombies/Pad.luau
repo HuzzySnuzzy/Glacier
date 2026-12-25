@@ -1,4 +1,4 @@
--- ModuleScript: Zombies/Pad -- the d-pad, bottom right beside the ammo
+-- ModuleScript: Zombies/Pad -- the d-pad, bottom right by the ammo
 --
 --   UP     burns the card in your hand, the one a card machine gave you (Z
 --          on a keyboard)
@@ -11,10 +11,11 @@
 -- runs (Input.Overlay): your own binds stay as they are, and any of the four
 -- can be put on another key or button (Settings, Controls: "Zombies: ...").
 --
--- Drawn: the card you hold, its name as it changes (ZombieCard); the mines left
--- (ZombieMines); the shield, as full as it is (ZombieShield); the item (ZombieEggItem). The
--- arms of the cross have the keys on them for a keyboard, and light for what
--- there is to use. On a touch screen each has a button in the top row.
+-- What there is to use is read here: the card you hold (ZombieCard), the mines
+-- left (ZombieMines), the shield, as full as it is (ZombieShield), the item
+-- (ZombieEggItem). DIAL draws it, the device your ammo is in; until its picture
+-- is uploaded (GlacierModules.DialImages) a plain cross beside the ammo does. On
+-- a touch screen each has a button in the top row.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,6 +26,7 @@ local Modules = ReplicatedStorage:WaitForChild("GlacierModules")
 local Config = require(Modules:WaitForChild("Config"))
 local CardImages = require(Modules:WaitForChild("CardImages"))
 local Cards = require(Modules:WaitForChild("Cards"))
+local DialImages = require(Modules:WaitForChild("DialImages"))
 local HudImages = require(Modules:WaitForChild("HudImages"))
 local Inventory = require(Modules:WaitForChild("Inventory"))
 
@@ -32,11 +34,6 @@ local Pad = {}
 
 local plr = Players.LocalPlayer
 local LOOK = HudImages.Look
-local W, H = 144, 164
-local CARD_H = 70
-local CROSS, ARM = 58, 20         -- the cross, and how wide its arms are
-local CX, CY = W / 2, CARD_H + 4 + CROSS / 2
-local LIT, OFF = Color3.fromRGB(236, 231, 216), Color3.fromRGB(58, 60, 64)
 
 -- The arms: where, and the command each is for.
 local ARMS = {
@@ -91,10 +88,16 @@ local function commands(G)
 	Input.DefineCommand("zombies_item", { label = "Zombies: Quest Item", order = 41.3 }, "n")
 end
 
--- `gui`: the Zombies HUD's ScreenGui. `G`: Glacier.
-function Pad.Start(gui, G)
-	local Input = G.Input
-	commands(G)
+--=====================================================================
+-- THE PLAIN ONE: a cross in flat shapes, beside the engine's ammo
+--=====================================================================
+
+local function plain(gui)
+	local W, H = 144, 164
+	local CARD_H = 70
+	local CROSS, ARM = 58, 20         -- the cross, and how wide its arms are
+	local CX, CY = W / 2, CARD_H + 4 + CROSS / 2
+	local LIT, OFF = Color3.fromRGB(236, 231, 216), Color3.fromRGB(58, 60, 64)
 
 	local root = make("Frame", gui, {
 		Name = "Pad", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -420, 1, -14),
@@ -112,7 +115,7 @@ function Pad.Start(gui, G)
 		})
 		make("UICorner", arm, { CornerRadius = UDim.new(0, 4) })
 		arms[a.id] = {
-			frame = arm, def = a,
+			frame = arm,
 			key = text(arm, { Size = UDim2.fromScale(1, 1), TextSize = 15, TextColor3 = Color3.fromRGB(16, 18, 20), TextStrokeTransparency = 1 }),
 		}
 	end
@@ -125,10 +128,6 @@ function Pad.Start(gui, G)
 	local card = CardImages.Make(root, nil, {
 		Name = "Held", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(CX, 0),
 		Size = UDim2.fromOffset(math.floor(CARD_H * CardImages.W / CardImages.H + 0.5), CARD_H), Visible = false,
-	})
-	local name = text(root, {
-		Name = "CardName", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromOffset(CX, -4), Size = UDim2.fromOffset(240, 22), TextSize = 20,
-		TextTransparency = 1, TextStrokeTransparency = 1,
 	})
 
 	-- ---- right: a mine, drawn, and how many ----
@@ -164,23 +163,6 @@ function Pad.Start(gui, G)
 	make("UICorner", item, { CornerRadius = UDim.new(0, 6) })
 	local itemLetters = text(item, { Size = UDim2.fromScale(1, 1), TextSize = 16 })
 
-	-- =================================================================
-
-	local shown = nil          -- the card that is up
-	local nameToken = 0
-	local function say(id)
-		nameToken += 1
-		local token = nameToken
-		local def = Cards.Get(id)
-		if not def then return end
-		name.Text, name.TextColor3 = def.name, CardImages.Colour(id)
-		name.TextTransparency, name.TextStrokeTransparency = 0, 0.5
-		task.delay(2.4, function()
-			if token ~= nameToken then return end
-			TweenService:Create(name, TweenInfo.new(0.5), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-		end)
-	end
-
 	local function itemIcon(what)
 		local raw = ReplicatedStorage:GetAttribute("ZombiesIcons")
 		if type(raw) ~= "string" then return nil end
@@ -190,71 +172,46 @@ function Pad.Start(gui, G)
 		return nil
 	end
 
-	local function paint()
-		local lit = {}
-		-- The card.
-		local id = plr:GetAttribute("ZombieCard")
-		card.Visible = Cards.Get(id) ~= nil
-		if card.Visible then
-			if id ~= shown then
-				CardImages.Set(card, id)
-				say(id)
-				card.Position = UDim2.fromOffset(CX, 8)
-				TweenService:Create(card, TweenInfo.new(0.16), { Position = UDim2.fromOffset(CX, 0) }):Play()
-			end
-			lit.card = true
+	local self = {}
+	local shown = nil          -- the card that is up
+
+	function self.Paint(s)
+		card.Visible = s.card ~= nil
+		if s.card and s.card ~= shown then
+			CardImages.Set(card, s.card)
+			card.Position = UDim2.fromOffset(CX, 8)
+			TweenService:Create(card, TweenInfo.new(0.16), { Position = UDim2.fromOffset(CX, 0) }):Play()
 		end
-		shown = card.Visible and id or nil
-		-- The mines (or the gun in hand's other way of firing).
-		local n = tonumber(plr:GetAttribute("ZombieMines"))
-		mine.Visible = n ~= nil
-		mines.Text = n and tostring(n) or ""
-		mines.TextColor3 = n == 0 and LOOK.low or LOOK.text
-		lit.gear = (n or 0) > 0 or Pad.alt == true
-		if Pad.alt then
-			mine.Visible, mines.Text, mines.TextColor3 = false, "ALT", LOOK.key
-		end
-		-- The shield.
-		local whole = plr:GetAttribute("ZombieShield")
-		shield.Visible = type(whole) == "number"
-		if shield.Visible then
-			local colour = whole < 0.3 and LOOK.low or (whole < 0.6 and LOOK.key or LOOK.text)
+		shown = s.card
+		mine.Visible = s.mines ~= nil and not s.alt
+		mines.Text = s.alt and "ALT" or (s.mines and tostring(s.mines) or "")
+		mines.TextColor3 = s.alt and LOOK.key or (s.mines == 0 and LOOK.low or LOOK.text)
+		shield.Visible = s.shield ~= nil
+		if s.shield then
+			local colour = s.shield < 0.3 and LOOK.low or (s.shield < 0.6 and LOOK.key or LOOK.text)
 			shield.ImageColor3, shield.BackgroundColor3 = colour, colour
-			lit.shield = true
 		end
-		-- The item.
-		local carried = plr:GetAttribute("ZombieEggItem")
-		item.Visible = type(carried) == "string" and carried ~= ""
-		if item.Visible then
-			local icon = itemIcon(carried)
+		item.Visible = s.item ~= nil
+		if s.item then
+			local icon = itemIcon(s.item)
 			item.Image, item.BackgroundTransparency = icon or "", icon and 1 or 0
 			local letters = ""
-			for word in string.gmatch(carried, "%a+") do letters ..= string.sub(word, 1, 1) end
+			for word in string.gmatch(s.item, "%a+") do letters ..= string.sub(word, 1, 1) end
 			itemLetters.Text = icon and "" or string.upper(string.sub(letters, 1, 3))
-			lit.item = true
 		end
 		-- The arms, with the keys they are on.
-		local pad, touch = Input.UsingPad(), plr:GetAttribute("GlacierTouch") == true
-		for id2, arm in pairs(arms) do
-			arm.frame.BackgroundColor3 = lit[id2] and LIT or OFF
-			local key = ""
-			if not pad and not touch then
-				key = Input.KeyLabel(arm.def.command, true) or (arm.def.key and Input.KeyLabel(arm.def.key, true)) or ""
-			end
+		local lit = { card = s.card ~= nil, gear = (s.mines or 0) > 0 or s.alt, shield = s.shield ~= nil, item = s.item ~= nil }
+		for id, arm in pairs(arms) do
+			arm.frame.BackgroundColor3 = lit[id] and LIT or OFF
+			local key = s.key(id)
 			arm.key.Text = #key <= 3 and key or ""
-			arm.key.TextColor3 = lit[id2] and Color3.fromRGB(16, 18, 20) or LOOK.dim
+			arm.key.TextColor3 = lit[id] and Color3.fromRGB(16, 18, 20) or LOOK.dim
 		end
-		root.Visible = card.Visible or mine.Visible or Pad.alt == true or shield.Visible or item.Visible
+		root.Visible = card.Visible or mine.Visible or s.alt or shield.Visible or item.Visible
 	end
-
-	for _, what in ipairs({ "ZombieCard", "ZombieMines", "ZombieShield", "ZombieEggItem" }) do
-		plr:GetAttributeChangedSignal(what):Connect(paint)
-	end
-	Input.DeviceChanged:Connect(paint)
-	Input.BindingChanged.Event:Connect(function() task.defer(paint) end)
 
 	-- A narrow screen: smaller; a touch screen: up beside the round.
-	local function relayout()
+	function self.Layout()
 		local touch = plr:GetAttribute("GlacierTouch") == true
 		local cam = workspace.CurrentCamera
 		local wide = cam and cam.ViewportSize.X or 1280
@@ -265,8 +222,60 @@ function Pad.Start(gui, G)
 			root.AnchorPoint, root.Position = Vector2.new(1, 1), UDim2.new(1, -420, 1, -14)
 			scale.Scale = math.clamp(wide / 1280, 0.65, 1)
 		end
+	end
+	function self.Burning() end
+	function self.Over() end
+	self.Layout()
+	return self
+end
+
+--=====================================================================
+
+local face = nil          -- what draws it: Dial's, or the plain one
+
+-- A card of yours that lasts has been burnt; one is over (nil: all are).
+function Pad.Burning(id, seconds) if face then face.Burning(id, seconds) end end
+function Pad.Over(id) if face then face.Over(id) end end
+
+-- `gui`: the Zombies HUD's ScreenGui. `G`: Glacier.
+function Pad.Start(gui, G)
+	local Input = G.Input
+	commands(G)
+	if DialImages.Has() then
+		local ok, made = pcall(function() return require(script.Parent:WaitForChild("Dial")).New(gui, G) end)
+		if ok then face = made else warn("[Zombies] the dial did not start, a plain one instead: " .. tostring(made)) end
+	end
+	face = face or plain(gui)
+
+	local def = {}
+	for _, a in ipairs(ARMS) do def[a.id] = a end
+	-- What is on an arm: nothing on a controller, whose d-pad it is, or a
+	-- touch screen, which has buttons.
+	local function key(id)
+		if Input.UsingPad() or plr:GetAttribute("GlacierTouch") == true then return "" end
+		return Input.KeyLabel(def[id].command, true) or (def[id].key and Input.KeyLabel(def[id].key, true)) or ""
+	end
+	local function paint()
+		local id, whole, carried = plr:GetAttribute("ZombieCard"), plr:GetAttribute("ZombieShield"), plr:GetAttribute("ZombieEggItem")
+		face.Paint({
+			card = Cards.Get(id) and id or nil,
+			mines = tonumber(plr:GetAttribute("ZombieMines")),
+			alt = Pad.alt == true,
+			shield = type(whole) == "number" and whole or nil,
+			item = type(carried) == "string" and carried ~= "" and carried or nil,
+			key = key,
+		})
+	end
+	local function relayout()
+		face.Layout()
 		paint()
 	end
+
+	for _, what in ipairs({ "ZombieCard", "ZombieMines", "ZombieShield", "ZombieEggItem" }) do
+		plr:GetAttributeChangedSignal(what):Connect(paint)
+	end
+	Input.DeviceChanged:Connect(paint)
+	Input.BindingChanged.Event:Connect(function() task.defer(paint) end)
 	plr:GetAttributeChangedSignal("GlacierTouch"):Connect(relayout)
 	relayout()
 
@@ -280,15 +289,16 @@ function Pad.Start(gui, G)
 		for _, b in ipairs(TOUCH) do
 			if want then G.Touch.AddButton(b[1], b[2], b[3], b[4]) else G.Touch.RemoveButton(b[1]) end
 		end
+		if not want then face.Over(nil) end
 		paint()
 	end
 	ReplicatedStorage:GetAttributeChangedSignal("ZombiesActive"):Connect(lay)
 	lay()
 
 	-- Whether the gun in your hands has another way of firing; the screen's
-	-- width. (A few times a second: nothing says when either changes.)
+	-- size. (A few times a second: nothing says when either changes.)
 	local okS, State = pcall(function() return G.State end)
-	local since, lastWide = 0, 0
+	local since, last = 0, Vector2.zero
 	RunService.RenderStepped:Connect(function(dt)
 		since += dt
 		if since < 0.2 or not laid then return end
@@ -301,8 +311,8 @@ function Pad.Start(gui, G)
 			paint()
 		end
 		local cam = workspace.CurrentCamera
-		if cam and cam.ViewportSize.X ~= lastWide then
-			lastWide = cam.ViewportSize.X
+		if cam and cam.ViewportSize ~= last then
+			last = cam.ViewportSize
 			relayout()
 		end
 	end)

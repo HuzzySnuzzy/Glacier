@@ -819,6 +819,24 @@ function Glacier.MinimapMark(name, at, colour, letter, look)
 	m.at, m.colour, m.letter, m.look = at, colour or Color3.new(1, 1, 1), letter and tostring(letter) or "", look
 end
 
+-- YOUR OWN AMMO HUD (client), in place of the engine's (Player/AmmoHud). `face`:
+--   draw(now, held, grenades, low)   each frame the HUD is up. `held`, what is in
+--                                    your hands, or nil: { class, slot, stats,
+--                                    mag, reserve, stack, reloading, note, key }
+--   anchor, at                       where the box goes that the gun's name, its
+--                                    XP and what you pick up are written in
+--                                    (320 x 78, the name along its bottom)
+-- Those the engine still draws, and "Press R to reload" under the crosshair.
+-- Glacier.AmmoFace(nil) gives it back. One at a time.
+Glacier.ammoFace = nil
+function Glacier.AmmoFace(face)
+	if not IS_CLIENT then error("[Glacier] AmmoFace is client-only.", 2) end
+	if face ~= nil and (type(face) ~= "table" or type(face.draw) ~= "function") then
+		error("[Glacier] AmmoFace needs { draw = function } or nil.", 2)
+	end
+	Glacier.ammoFace = face
+end
+
 -- DOWNED (server): a player on their back, legs out, crawling at
 -- mv_downedSpeed with their gun -- no standing, jumping or sprinting -- until
 -- it is turned off or they respawn. A game mode's last stand: reviving

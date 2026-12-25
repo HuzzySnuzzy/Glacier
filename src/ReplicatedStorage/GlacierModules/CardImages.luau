@@ -30,6 +30,9 @@ local W, H, ACROSS, DOWN = 204, 341, 5, 3
 CardImages.W, CardImages.H = W, H
 -- The plate its name goes on: x, y, wide, high, as shares of the card.
 CardImages.PLATE = { 20 / W, 285 / H, 164 / W, 42 / H }
+-- A square out of its picture, in the sheet's px from the card's corner: x, y, how
+-- large (the core of the Zombies HUD's dial).
+CardImages.PICTURE = { 10, 52, 184 }
 
 local function asset(id)
 	return type(id) == "number" and ("rbxassetid://%.0f"):format(id) or tostring(id)

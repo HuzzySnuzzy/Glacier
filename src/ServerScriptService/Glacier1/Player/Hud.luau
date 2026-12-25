@@ -21,6 +21,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local Inventory = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 local AmmoTypes = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("AmmoTypes"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local State = require(script.Parent.State)
 local Input = require(script.Parent.Input)
 local GunLevels = require(script.Parent.GunLevels)
@@ -323,8 +324,7 @@ local function applyLayout(touch)
 		leftBox.Position = touch and UDim2.fromOffset(14, 6) or UDim2.new(0, 20, 1, -20)
 	end
 	if rightBox then
-		rightBox.AnchorPoint = touch and Vector2.new(1, 0) or Vector2.new(1, 1)
-		rightBox.Position = touch and UDim2.new(1, -14, 0, 6) or UDim2.new(1, -20, 1, -20)
+		AmmoHud.Home(touch and Vector2.new(1, 0) or Vector2.new(1, 1), touch and UDim2.new(1, -14, 0, 6) or UDim2.new(1, -20, 1, -20))
 	end
 	buildHotbar()
 end
@@ -420,7 +420,7 @@ function Hud.Update()
 		end
 		Hud.grenades = n
 	end
-	local solid = AmmoHud.Update(now, hand, Hud.grenades)
+	local solid = AmmoHud.Update(now, hand, Hud.grenades, Glacier.ammoFace)
 
 	-- The held gun's level: with its name, and as XP comes in.
 	local amount, ago = GunLevels.LastGain()

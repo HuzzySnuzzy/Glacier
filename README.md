@@ -692,6 +692,12 @@ uses too. A gun's module can say which round it shows: `hudRound = "shell"`
 (pistol, rifle, shell, big, rocket, rod, knife).
 `tools/art/hud_examples.py` draws the HUD as its code lays it out.
 
+Zombies has its own ammo, in one device with the d-pad
+([docs/ZOMBIES.md](docs/ZOMBIES.md), The d-pad): `assets/hud/dial.png`, modelled
+and rendered by `tools/art/dial.py`, its id in `GlacierModules/DialImages`. At 0
+the ammo above and a plain cross stand in. Your pack can do the same with
+`Glacier.AmmoFace`.
+
 **The minimap**, top left (`cl_minimap`; `Player/Minimap`): the map's own
 parts seen straight down by an orthographic camera, turning with your view
 (`cl_minimap_rotate 0` keeps north up). What starts over your head is left

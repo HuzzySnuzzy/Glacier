@@ -7,7 +7,8 @@
 --   a cell for each part, lit once someone has found it. Shown while some
 --   are found and it isn't built yet; it flashes when a part is picked up.
 --   THE SHIELD, bottom right over everyone's points: how much is left of
---   yours (your ZombieShield attribute), red as it gets low.
+--   yours (your ZombieShield attribute), red as it gets low. (Not with the
+--   device in the corner, which says so itself: Dial.)
 --   (Your grenades are by the ammo count: the engine's Player/AmmoHud.)
 --   D-PAD DOWN (zombies_shield; Pad has the d-pad): your shield up, or back
 --   to your gun. Key 4 does the same off the hotbar.
@@ -21,6 +22,7 @@ local Modules = ReplicatedStorage:WaitForChild("GlacierModules")
 local Config = require(Modules:WaitForChild("Config"))
 local Inventory = require(Modules:WaitForChild("Inventory"))
 local HudImages = require(Modules:WaitForChild("HudImages"))
+local DialImages = require(Modules:WaitForChild("DialImages"))
 
 local CraftHud = {}
 local shieldBar = nil   -- { row, fill, track } once Start has made it
@@ -175,7 +177,7 @@ function CraftHud.Start(gui, G)
 
 	local function paintShield()
 		local left = plr:GetAttribute("ZombieShield")
-		if type(left) ~= "number" then
+		if type(left) ~= "number" or DialImages.Has() then
 			shieldRow.Visible = false
 			return
 		end

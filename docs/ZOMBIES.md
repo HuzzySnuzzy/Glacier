@@ -917,8 +917,21 @@ and how many spots the map has, and
 
 ### The d-pad
 
-Beside the ammo, and on the pad's d-pad or the keys Z, 4, B and N
-(docs/CONTROLLER.md). On a touch screen each has a button in the top row.
+On the pad's d-pad, or the keys Z, 4, B and N (docs/CONTROLLER.md). On a touch
+screen each has a button in the top row.
+
+**The device in the corner** has it and your ammo in one, as Black Ops 3's: a
+block of ice with the ammo glowing in it (red as it runs low, a grenade for each
+you carry), clamped to a dial. Each of its plates lights up while there is
+something to use there, the card's in its rarity's colour, the shield's going
+yellow and red. The windows beside them have the mines left and how much of
+the shield. The card in your hand is in the glass core; one that is burning
+stays there with a ring running out round it and its seconds on top. Your
+points stand over it.
+
+It is one picture, `assets/hud/dial.png` (made by `tools/art/dial.py`). Upload it
+and put its id in `GlacierModules/DialImages` (`SHEET`): **till then a plain cross
+stands beside the engine's own ammo.** `Systems/Zombies/Dial` draws it.
 
 - **Up, your card** burns. You have one from a **card machine**: the first pull
   of a round is free, and each after it dearer. All of it: [CARDS.md](CARDS.md).
@@ -935,7 +948,7 @@ Beside the ammo, and on the pad's d-pad or the keys Z, 4, B and N
   it; else you are told what it is.
 
 `Gamemodes/Zombies/Gear` is the mines, the other way of firing and the item;
-`Systems/Zombies/Pad` draws it and has the commands: `zombies_card`,
+`Systems/Zombies/Pad` has the commands: `zombies_card`,
 `zombies_shield`, `zombies_gear`, `zombies_item`.
 
 ### Power-ups

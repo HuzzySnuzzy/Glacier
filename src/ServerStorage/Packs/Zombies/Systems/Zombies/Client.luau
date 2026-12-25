@@ -163,6 +163,9 @@ function Client.Start(ctx)
 		local okCraft, whyCraft = pcall(function() require(script.Parent:WaitForChild("CraftHud")).Start(gui, G) end)
 		local okPad, whyPad = pcall(function() require(script.Parent:WaitForChild("Pad")).Start(gui, G) end)
 		if not okPad then warn("[Zombies] the d-pad did not start: " .. tostring(whyPad)) end
+		-- The card you have just taken, and what it does.
+		local okPop, whyPop = pcall(function() require(script.Parent:WaitForChild("CardPop")).Start(gui, G) end)
+		if not okPop then warn("[Zombies] a card taken won't be shown: " .. tostring(whyPop)) end
 		if not okCraft then warn("[Zombies] no parts box: " .. tostring(whyCraft)) end
 	end
 
@@ -344,6 +347,8 @@ function Client.Start(ctx)
 		shrink[inst] = make("UIScale", inst, { Scale = 1 })
 	end
 	local listLayout = others:FindFirstChildOfClass("UIListLayout")
+	-- (The device in the corner, when its picture is there: the points go over it.)
+	local dial = require(ReplicatedStorage.GlacierModules:WaitForChild("DialImages")).Has() and require(script.Parent:WaitForChild("Dial")) or nil
 	local function relayout()
 		local touch = plr:GetAttribute("GlacierTouch") == true
 		local s = touch and 0.6 or 1
@@ -358,6 +363,10 @@ function Client.Start(ctx)
 			others.AnchorPoint, others.Position = Vector2.new(1, 0), UDim2.new(1, -14, 0, 192)
 			if listLayout then listLayout.VerticalAlignment = Enum.VerticalAlignment.Top end
 			timers.Position = UDim2.new(0.5, 0, 1, -72)
+			if dial and dial.LIFT then
+				-- (Under the device your ammo is in.)
+				pointsBox.Position, others.Position = UDim2.new(1, -14, 0, 60 + dial.LIFT), UDim2.new(1, -14, 0, 108 + dial.LIFT)
+			end
 		else
 			round.AnchorPoint, round.Position = Vector2.new(0, 1), UDim2.new(0, 24, 1, -HUD_CLEAR)
 			tally.AnchorPoint, tally.Position = Vector2.new(0, 1), UDim2.new(0, 24, 1, -HUD_CLEAR)
@@ -367,8 +376,12 @@ function Client.Start(ctx)
 			others.AnchorPoint, others.Position = Vector2.new(1, 1), UDim2.new(1, -20, 1, -HUD_CLEAR - 52)
 			if listLayout then listLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom end
 			timers.Position = UDim2.new(0.5, 0, 1, -HUD_CLEAR - 10)
+			if dial and dial.LIFT then
+				pointsBox.Position, others.Position = UDim2.new(1, -20, 1, -dial.LIFT - 2), UDim2.new(1, -20, 1, -dial.LIFT - 54)
+			end
 		end
 	end
+	if dial then dial.Moved = relayout end
 	relayout()
 	plr:GetAttributeChangedSignal("GlacierTouch"):Connect(relayout)
 
@@ -1198,6 +1211,7 @@ function Client.Start(ctx)
 				refuse(tostring(a))
 			elseif what == "downed" then
 				-- Down, not out: a teammate can get you up (Second Wind: yourself).
+				require(script.Parent.CardPop).Hide()
 				downFor = math.max(tonumber(a) or 30, 0.5)
 				downUntil = GameClock.Now() + downFor
 				downText.Text = b and "Second Wind..." or "You're down -- hold on"
@@ -1294,6 +1308,7 @@ function Client.Start(ctx)
 				-- lasts; c, who burnt an Exotic (that is everyone's).
 				local card, colour = Cards.Get(a), CardImages.Colour(a)
 				if card then
+					require(script.Parent.Pad).Burning(a, tonumber(b))
 					if c then announce(card.name, "burnt by " .. tostring(c), colour) end
 					local waits = a == "Haggle"
 					if tonumber(b) or waits then
@@ -1303,8 +1318,12 @@ function Client.Start(ctx)
 						r.label.Size = UDim2.fromOffset(math.max(150, #r.name * 11 + 44), 30)
 					end
 				end
+			elseif what == "card_got" then
+				-- Out of the machine and in your hand: what it is.
+				require(script.Parent.CardPop).Show(a)
 			elseif what == "card_end" then
 				-- One is over (a), or all of them.
+				require(script.Parent.Pad).Over(a)
 				for id, r in pairs(running) do
 					if a and id == "card_" .. a or not a and string.sub(id, 1, 5) == "card_" then
 						r.label:Destroy()

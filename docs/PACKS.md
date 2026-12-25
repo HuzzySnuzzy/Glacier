@@ -868,6 +868,13 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
 - **`Glacier.AddMenuButton(text, onClick, order)`** (client): a button in
   the main menu under Options, for your pack's own page; `Glacier.MenuOpen()`
   to close the page with the menu. Entropy Station's station page uses it.
+- **`Glacier.AmmoFace(face)`** (client): your own ammo HUD in place of the
+  engine's magazine, count and grenades. `face.draw(now, held, grenades, low)`
+  is called each frame the HUD is up, `held` being what is in the hands
+  (`class`, `stats`, `mag`, `reserve`, `stack`, `reloading`) or nil. The engine
+  still writes the gun's name, its XP and rounds picked up, in a box that goes
+  where `face.anchor` and `face.at` say. `AmmoFace(nil)` gives it back. Zombies'
+  device is one (`Systems/Zombies/Dial`).
 - **`Glacier.MinimapMark(name, at, colour, letter)`** (client): a letter on
   the minimap at a point in the world, held at its edge when it is further
   off; the same name again moves it, `MinimapMark(name)` alone takes it off.

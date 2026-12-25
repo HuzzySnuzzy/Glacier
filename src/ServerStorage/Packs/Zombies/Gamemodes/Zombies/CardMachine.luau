@@ -129,6 +129,7 @@ function CardMachine:take(plr, one, at)
 		return
 	end
 	env.sound("door_unlock", at)
+	env.event(plr, "card_got", one.id)
 	self:rest(one, true)
 end
 

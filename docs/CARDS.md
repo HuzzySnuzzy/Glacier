@@ -78,7 +78,9 @@ alone**.
   machine takes it back. It is **not used up**: you have as many as before.
   The pull is gone, and what it cost.
 - **Taking it is what uses it up** (one fewer of it, unless it is a common or
-  an Exotic).
+  an Exotic). As you do, it comes up on the screen for 6 seconds: the card
+  turned over, its name and rarity, what it does, how long it lasts and what
+  burns it (`Systems/Zombies/CardPop`; `STAYS`). Burn it and that goes at once.
 - **You hold one card.** Another takes its place, and the one you held is gone.
 - All of your five come out once before any comes again, and never the one in
   your hand.
@@ -98,7 +100,8 @@ Hill and on the Rooftops. They are on the minimap, `MapColor` and
 
 ## Burning it
 
-D-pad up or Z burns the card in your hand. It is on the screen, beside the ammo.
+D-pad up or Z burns the card in your hand. It is on the screen, in the core of
+the device your ammo is in ([ZOMBIES.md](ZOMBIES.md), The d-pad).
 
 - One that would do nothing is not spent: Cold Snap with no zombie near, On
   the House with every perk, Boarded In on a map with no windows. You are told

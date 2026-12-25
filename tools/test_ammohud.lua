@@ -133,5 +133,55 @@ for _, sheet in ipairs({ 0, 5 }) do
 	check(Ammo.Update(50, nil, 0) == 0 and count.Text == "", by .. ": empty hands")
 end
 
+-- A PACK'S OWN (Glacier.AmmoFace) --------------------------------------------------------
+do
+	local A = fresh()
+	local box = { AnchorPoint = { X = 1, Y = 1 }, Position = { X = -20, Y = -20 } }
+	A.Init(box, {})
+	local function find(name) for _, o in ipairs(made) do if o.Name == name then return o end end end
+	local gun = { class = "ak47", slot = 1, stats = { name = "AK-47", magSize = 30, ammoType = "ar" }, mag = 3, reserve = 90, key = "R" }
+	A.Update(1, gun, 2)
+	check(find("Count").Visible and find("Rounds").Visible and find("Grenades").Visible ~= false, "the engine's own")
+	local told
+	local face = { draw = function(...) told = { ... } end, anchor = "there", at = "over there" }
+	A.Update(2, gun, 2, face)
+	check(told and told[1] == 2 and told[2] == gun and told[3] == 2 and told[4] == true, "told what is held, the grenades, that it is low")
+	check(not find("Count").Visible and not find("Rounds").Visible and not find("Grenades").Visible and not find("Back").Visible, "and the engine's own is away")
+	check(box.AnchorPoint == "there" and box.Position == "over there", "the box where it wants it")
+	check(find("LowAmmo").Visible and find("Weapon").TextTransparency < 1, "the warning and the gun's name still the engine's")
+	A.Home("home", "sweet home")
+	A.Update(3, gun, 2, face)
+	check(box.Position == "over there", "a new layout under it changes nothing yet")
+	A.Update(4, gun, 2)
+	check(find("Count").Visible and find("Rounds").Visible and find("Grenades").Visible and find("Back").Visible and box.Position == "sweet home", "given back: all of it, where it lives")
+end
+
+-- THE DEVICE ZOMBIES HAS FOR ONE (DialImages) ----------------------------------------------
+do
+	local D = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/DialImages.luau"))()
+	local names = {}
+	for name, p in pairs(D.PIECES) do
+		check(p[1] >= 0 and p[2] >= 0 and p[1] + p[3] <= 1024 and p[2] + p[4] <= 1024, "dial: " .. name .. " is on the sheet")
+		for other, q in pairs(D.PIECES) do
+			check(name == other or p[1] + p[3] <= q[1] or q[1] + q[3] <= p[1] or p[2] + p[4] <= q[2] or q[2] + q[4] <= p[2], "dial: " .. name .. " and " .. other .. " are apart")
+		end
+	end
+	for _, name in ipairs({ "up", "down", "left", "right", "icon_up", "icon_down", "icon_left", "icon_right", "channel", "lens", "slab", "window_up", "window_right", "window_down" }) do
+		local a = D.AT[name]
+		check(a and a[1] >= 0 and a[2] >= 0 and a[1] + a[3] <= D.PIECES.body[3] and a[2] + a[4] <= D.PIECES.body[4], "dial: " .. name .. " is on the body")
+	end
+	for _, way in ipairs({ "up", "down", "left", "right" }) do
+		check(D.AT[way][3] == D.PIECES[way][3] and D.AT[way][4] == D.PIECES[way][4], "dial: the plate " .. way .. " goes on as large as it is")
+	end
+	local sheet = assert(io.open(root .. "/assets/hud/dial.png", "rb")):read(24)
+	check(sheet:byte(19) * 256 + sheet:byte(20) == 1024 and sheet:byte(23) * 256 + sheet:byte(24) == 1024, "dial: the picture is 1024 x 1024")
+	local image = {}
+	Vector2 = { new = function(x, y) return { X = x, Y = y } end }
+	D.SHEET = 0
+	check(not D.Has() and D.Put(image, "body") == false and image.Image == nil, "dial: nothing without the sheet")
+	D.SHEET = 12345678901234
+	check(D.Put(image, "body") and image.Image == "rbxassetid://12345678901234" and D.Put(image, "nothing") == false, "dial: and with it")
+end
+
 print(fails == 0 and "ammo hud: ok" or ("ammo hud: %d failed"):format(fails))
 os.exit(fails == 0 and 0 or 1)

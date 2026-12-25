@@ -15,6 +15,10 @@
 --   and under the crosshair, when it is low: Press R to reload, Low ammo, No
 --   ammo.
 --
+-- A pack can draw the magazine, the count and the grenades its own way
+-- (Glacier.AmmoFace, which Player/Hud passes on: Update's `face`); the rest is
+-- still this.
+--
 -- Which round a gun shows goes by its ammoType and how it fires (Kind); its
 -- module can name one itself: hudRound = "shell" (HudImages.PIECES).
 
@@ -85,6 +89,8 @@ function AmmoHud.Low(mag, reserve, size)
 	return true, mag <= 0 and "empty" or "low"
 end
 
+local smear, faced       -- the box's back; the face in use
+local home = { anchor = Vector2.new(1, 1), at = UDim2.new(1, -20, 1, -20) }
 local box, rounds, countLabel, nameLabel, warnLabel, grenades
 local icons = {}        -- the pool: { image, corner, gradient, x, y }
 local laid = nil        -- what the rounds were last laid out for
@@ -111,7 +117,7 @@ end
 -- `gui`: the HUD's ScreenGui.
 function AmmoHud.Init(right, gui)
 	box = right
-	HudImages.Back(box, {
+	smear = HudImages.Back(box, {
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 40, 0, -12), Size = UDim2.fromOffset(400, 104),
 	}, Color3.new(0, 0, 0))
 
@@ -170,6 +176,22 @@ function AmmoHud.Init(right, gui)
 		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -30, 0.5, 0), Size = UDim2.fromOffset(60, 24),
 		TextSize = 20, TextXAlignment = Enum.TextXAlignment.Right,
 	})
+end
+
+-- Where the box goes: here, unless a face has a place of its own for it.
+function AmmoHud.Home(anchor, at)
+	home.anchor, home.at = anchor, at
+end
+
+local function place(face)
+	local anchor, at = face and face.anchor or home.anchor, face and face.at or home.at
+	if box.AnchorPoint ~= anchor then box.AnchorPoint = anchor end
+	if box.Position ~= at then box.Position = at end
+	if (face ~= nil) ~= (faced ~= nil) then
+		smear.Visible, countLabel.Visible, grenades.frame.Visible = face == nil, face == nil, face == nil
+		if face then rounds.Visible = false end
+	end
+	faced = face
 end
 
 -- A round in the magazine, or the mark of one gone.
@@ -297,17 +319,22 @@ end
 --   { class, stats, mag, reserve, stack, reloading, note, key }
 -- (`stack`: how many of a thing that is not a gun; `note`: said after the
 -- name, its ammo and level; `key`: the reload one.) `grenadeCount`: how many
--- you carry. `now`: os.clock(). Returns how solid the name is (what goes
--- with it fades with it).
-function AmmoHud.Update(now, held, grenadeCount)
+-- you carry. `now`: os.clock(). `face`: what draws the ammo instead, or nil.
+-- Returns how solid the name is (what goes with it fades with it).
+function AmmoHud.Update(now, held, grenadeCount, face)
+	place(face)
 	local stats = held and held.stats
 	local size = stats and type(stats.magSize) == "number" and stats.magSize or nil
 	local gun = size ~= nil and size ~= math.huge and not held.stack
 
 	-- The rounds, and the count.
-	drawRounds(now, held and held.class, AmmoHud.Kind(stats), gun and held.mag or nil, gun and size or nil)
 	local low, say = false, nil
 	if gun then low, say = AmmoHud.Low(held.mag, held.reserve, size) end
+	if face then
+		face.draw(now, held, grenadeCount or 0, low)
+	else
+		drawRounds(now, held and held.class, AmmoHud.Kind(stats), gun and held.mag or nil, gun and size or nil)
+	end
 	local beat = 0.5 + 0.5 * math.sin(now * 7)
 	if held and held.stack then
 		countLabel.Text = "x" .. held.stack
