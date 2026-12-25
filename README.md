@@ -695,15 +695,19 @@ uses too. A gun's module can say which round it shows: `hudRound = "shell"`
 **It hangs in front of you** (`GlacierModules/HudMotion`): it lags as you look
 round and swings after you, leans as you strafe, drops as you jump and bounces
 as you land, jumps at you with each shot, and is thrown about by what throws
-your view about. Half as much down the sights; still when you are. Settings >
-HUD > HUD movement (`cl_hud_motion`, 0 to 2; 0 off), and off with Roblox's
-Reduce Motion. A pack's HUD can hang there too: `Glacier.HudMount`.
+your view about. Half as much down the sights; still when you are. **How much**
+is `HudMotion.STRENGTH` (0.5; at the top of the module) for the whole game, times
+each player's own Settings > HUD > HUD movement (`cl_hud_motion`, 0 to 2; 0 off);
+none with Roblox's Reduce Motion. A pack's HUD can hang there too:
+`Glacier.HudMount`.
 
 **The device** (`GlacierModules/HudDevice`): ammo and d-pad in one, a ball of
 energy in the middle and a pouch for a card on top. Zombies uses it
 ([docs/ZOMBIES.md](docs/ZOMBIES.md), The d-pad), and any mode can put one up
 with its own things on it: `Glacier.HudDevice`
-([docs/PACKS.md](docs/PACKS.md)). Three pictures to upload:
+([docs/PACKS.md](docs/PACKS.md)). How big is `SIZE` at the top of the module,
+times each player's Settings > HUD > Ammo device size (`cl_hud_device_size`, 0.6
+to 1.6). Three pictures to upload:
 
 | Picture | Drawn by | Its id goes in |
 | --- | --- | --- |

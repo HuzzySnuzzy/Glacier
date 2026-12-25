@@ -613,7 +613,7 @@ for _, cvar in ipairs({
 	"fov", "cl_showViewmodelMode", "cl_firstPersonBody", "cl_bobEnabled",
 	"cl_crosshair", "cl_dynamiccrosshair", "cl_crosshairsize", "cl_crosshairgap", "cl_crosshairthickness",
 	"cl_crosshairdot", "cl_crosshaircolor", "cl_crosshairHitMarker",
-	"cl_hud", "cl_hud_motion", "cl_hotbar", "cl_scoreboard", "cl_minimap", "cl_names", "cl_lowhealth", "cl_chat", "cl_chat_size",
+	"cl_hud", "cl_hud_motion", "cl_hud_device_size", "cl_hotbar", "cl_scoreboard", "cl_minimap", "cl_names", "cl_lowhealth", "cl_chat", "cl_chat_size",
 	-- Effects
 	"cl_tracers", "cl_camo_motion", "cl_shells", "cl_impactFX", "cl_impactBlood", "cl_muzzleflash", "cl_weaponfx", "cl_muzzledust",
 	"cl_bulletHoles", "cl_explosion_shake", "cl_gore", "cl_ragdolls", "r_glare", "r_flare",
@@ -1624,6 +1624,7 @@ newPage("hud", "HUD", "What is drawn over the game.")
 section("On screen")
 toggle("cl_hud", "Health and ammo", "Health and armour bottom left; what you hold and its ammo bottom right.")
 slider("cl_hud_motion", "HUD movement", "It hangs in front of you: swings after you as you look round, leans as you run, jumps with each shot. 0 keeps it still.", 0, 2, 0.1, times, { keywords = "sway 3d overlay motion shake" })
+slider("cl_hud_device_size", "Ammo device size", "How big the device in the corner is, where a mode has one (Zombies).", 0.6, 1.6, 0.05, times, { keywords = "dial dpad d-pad hud scale" })
 toggle("cl_hotbar", "Hotbar", "Every slot along the bottom: its key, what is in it, its ammo.")
 toggle("cl_hotbar_fade", "Hotbar only when you switch", "It comes up as you change weapon and goes again. Off keeps it on screen.", { keywords = "slots hide" })
 toggle("cl_scoreboard", "Leaderboard in the corner", "Hold Tab for the full scoreboard. On also keeps a small one top right.", { keywords = "scores" })

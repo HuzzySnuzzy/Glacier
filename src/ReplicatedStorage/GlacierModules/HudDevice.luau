@@ -26,7 +26,7 @@
 --   d.Card({ image, offset, size,   a card in the pouch; nil: none
 --       name, colour, id })         (id: another one slides in)
 --   d.Flare(0.5)                    the ball, for a moment
---   d.Layout()                      again, after the screen or the device changed
+--   d.Layout()                      again (how big: cl_hud_device_size), after the screen or the device changed
 --   d.Room                          { side, up }: px from the right edge, and from the
 --                                   bottom (on a touch screen from the top), that are
 --                                   clear of it, for what else is in that corner
@@ -38,6 +38,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Modules = script.Parent
+local Config = require(Modules:WaitForChild("Config"))
 local DialImages = require(Modules:WaitForChild("DialImages"))
 local GameClock = require(Modules:WaitForChild("GameClock"))
 local HudFont = require(Modules:WaitForChild("HudFont"))
@@ -47,7 +48,8 @@ local HudMotion = require(Modules:WaitForChild("HudMotion"))
 local HudDevice = {}
 
 local plr = Players.LocalPlayer
-local W = 400                               -- px across, at 900 high
+local W = 400                               -- px across, as it is laid out below
+local SIZE, SIZE_TOUCH = 0.62, 0.4          -- times that on a screen 900 high, and on a phone
 local K = W / DialImages.PIECES.body[3]     -- the picture's px to those
 local H = math.floor(DialImages.PIECES.body[4] * K + 0.5)
 local MARGIN = 8
@@ -131,7 +133,7 @@ function HudDevice.New(G, o)
 		make("UICorner", pouch.card, { CornerRadius = UDim.new(0.04, 0) })
 		picture(body, "Pouch", "pouch", px, py, pw, ph, 3)
 		local n = P.name
-		pouch.name = words("CardName", (P.x + (n[1] + n[3] / 2 - 160) * P.scale) * K, (P.y + (n[2] + n[4] / 2) * P.scale) * K, n[3] * k - 10, 10.5, 13)
+		pouch.name = words("CardName", (P.x + (n[1] + n[3] / 2 - 160) * P.scale) * K, (P.y + (n[2] + n[4] / 2) * P.scale) * K, n[3] * k - 8, 14, 13)
 		LIFT = -(lip - P.out * K)
 	end
 
@@ -148,11 +150,11 @@ function HudDevice.New(G, o)
 		icon.ScaleType, icon.Visible = Enum.ScaleType.Fit, false
 		-- Its key: beside the icon, or under it where the plate is narrow.
 		local tall = way == "up" or way == "down"
-		local key = words(way .. "Key", tall and ix + 27 or ix, tall and iy or iy + 23, 26, 8.5, 13)
+		local key = words(way .. "Key", tall and ix + 28 or ix, tall and iy or iy + 24, 28, 12, 13)
 		plates[way] = { glow = glow, icon = icon, key = key, was = nil }
 		if way ~= "left" then
 			local wx, wy, ww = at("window_" .. way)
-			plates[way].count = words(way .. "Count", wx, wy, ww - 3, way == "right" and 14 or 12, 13)
+			plates[way].count = words(way .. "Count", wx, wy, ww - 3, way == "right" and 17 or 15, 13)
 		end
 	end
 	local function icon(image, what, lit)
@@ -193,16 +195,16 @@ function HudDevice.New(G, o)
 	local slab = DialImages.AT.slab
 	local function ice(x, y) return (slab[1] + x) * K, (slab[2] + y) * K end
 	local mx, my = ice(118, 121)
-	local mag = words("Mag", mx, my, 186 * K, 40, 12, true, "right")
+	local mag = words("Mag", mx, my, 186 * K, 48, 12, true, "right")
 	local bx, by = ice(282, 160)
-	local reserve = words("Reserve", bx, by, 112 * K, 19, 12, true, "left")
+	local reserve = words("Reserve", bx, by, 112 * K, 25, 12, true, "left")
 	-- A pocket each for what you throw: lethal, and tactical.
 	local pockets = {}
 	for i, sort in ipairs({ "LETHAL", "TACTICAL" }) do
 		local x, y = ice(i == 1 and 238 or 306, 72)
 		local pocket = {
 			icon = words(i == 1 and "Lethal" or "Tactical", x, y, 24, 20, 12, true),
-			count = words(i == 1 and "LethalCount" or "TacticalCount", x + 19, y + 5, 16, 9, 14, false, "left"),
+			count = words(i == 1 and "LethalCount" or "TacticalCount", x + 19, y + 4, 16, 12, 14, false, "left"),
 		}
 		pocket.icon.Set(HudFont[sort])
 		pockets[i] = pocket
@@ -221,7 +223,7 @@ function HudDevice.New(G, o)
 
 	-- The gun's name, on its plate.
 	local nx, ny, nw = at("window_name")
-	local name = words("Name", nx, ny, nw - 10, 11.5, 13)
+	local name = words("Name", nx, ny, nw - 10, 16, 13)
 
 	local function whole(n)
 		if n == nil then return "" end
@@ -360,7 +362,7 @@ function HudDevice.New(G, o)
 		local touch = plr:GetAttribute("GlacierTouch") == true
 		local cam = workspace.CurrentCamera
 		local high = cam and cam.ViewportSize.Y or 900
-		local s = touch and 0.5 or math.clamp(high / 900, 0.62, 1.4)
+		local s = (touch and SIZE_TOUCH or SIZE * math.clamp(high / 900, 0.7, 1.6)) * math.clamp(tonumber(Config.Values.cl_hud_device_size) or 1, 0.6, 1.6)
 		scale.Scale = s
 		local iceX = (DialImages.AT.window_name[1] + DialImages.AT.window_name[3]) * K
 		local iceY = (DialImages.AT.window_name[2] - 36) * K        -- (over its plate, the gun's level between)
@@ -379,6 +381,7 @@ function HudDevice.New(G, o)
 		if self.Moved then self.Moved() end
 	end
 	self.Layout()
+	local forget = Config.OnChange("cl_hud_device_size", function() self.Layout() end)
 
 	function self.On(on)
 		on = on == true
@@ -423,6 +426,7 @@ function HudDevice.New(G, o)
 	function self.Destroy()
 		self.On(false)
 		loop:Disconnect()
+		if forget then forget() end
 		mount:Destroy()
 	end
 	return self

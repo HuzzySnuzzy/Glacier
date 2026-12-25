@@ -18,14 +18,17 @@
 -- to the next.) At rest it is exactly where it was put.
 --
 -- What moves it is the camera alone, wherever that is and whatever moves it (on
--- foot, in a car, watching somebody). cl_hud_motion: how much, 0 to 2, 0 not at all;
--- nor with Roblox's Reduce Motion on.
+-- foot, in a car, watching somebody). How much: STRENGTH below, for the game; and
+-- times that cl_hud_motion, the player's own (Settings > HUD > HUD movement), 0 to 2,
+-- 0 not at all; nor with Roblox's Reduce Motion on.
 
 local HudMotion = {}
 
 --=====================================================================
 -- HOW IT MOVES (degrees; and shares of the screen's height)
 --=====================================================================
+
+HudMotion.STRENGTH = 0.5                    -- OF ALL OF IT: 1 is twice this, 0 none
 
 local LOOK, LOOK_MAX = 0.0075, 1.0          -- a degree a second of turning
 local TILT, TILT_MAX = 0.010, 1.2           -- ...of the camera's own roll
@@ -93,12 +96,15 @@ function HudMotion.Step(s, dt, see)
 end
 
 -- A shot, `much` 0 to 1: at you, up, and a little to one side or the other (`side`,
--- -1 to 1). A burst builds up only so far.
-function HudMotion.Shove(s, much, side)
-	s.vz = clamp(s.vz - 1.7 * much, -1.6, 1.6)
-	s.vpitch = clamp(s.vpitch + 34 * much, -40, 40)
-	s.vyaw = clamp(s.vyaw + 14 * much * side, -30, 30)
-	s.vroll = clamp(s.vroll + 26 * much * side, -30, 30)
+-- -1 to 1). A burst builds up only so far. `k`: how much of it all, 1 if not said.
+function HudMotion.Shove(s, much, side, k)
+	k = k or 1
+	if k <= 0 then return end
+	much = much * k
+	s.vz = clamp(s.vz - 1.7 * much, -1.6 * k, 1.6 * k)
+	s.vpitch = clamp(s.vpitch + 34 * much, -40 * k, 40 * k)
+	s.vyaw = clamp(s.vyaw + 14 * much * side, -30 * k, 30 * k)
+	s.vroll = clamp(s.vroll + 26 * much * side, -30 * k, 30 * k)
 	s.still = false
 end
 
@@ -163,10 +169,10 @@ function HudMotion.Layer(frame, depth)
 end
 
 function HudMotion.Kick(much)
-	if last then HudMotion.Shove(state, clamp(tonumber(much) or 0, 0, 1) * HudMotion.Much(), math.random() * 2 - 1) end
+	if last then HudMotion.Shove(state, clamp(tonumber(much) or 0, 0, 1), math.random() * 2 - 1, HudMotion.Much()) end
 end
 
--- How much it moves, by the setting.
+-- How much it moves: the game's strength, times the player's setting.
 function HudMotion.Much()
 	local now = os.clock()
 	if now - askedAt > 2 then
@@ -175,7 +181,7 @@ function HudMotion.Much()
 		reduced = ok and on == true
 	end
 	if reduced then return 0 end
-	return clamp(tonumber(HudMotion.setting and HudMotion.setting()) or 1, 0, 2)
+	return HudMotion.STRENGTH * clamp(tonumber(HudMotion.setting and HudMotion.setting()) or 1, 0, 2)
 end
 
 local LAYER_MAX = 7        -- px a layer goes at most

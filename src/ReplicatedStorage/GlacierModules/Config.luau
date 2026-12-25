@@ -958,6 +958,7 @@ Define("sv_names_range", 300, FCVAR.REPLICATED)  -- studs: past this, not under 
 -- over your head.
 Define("cl_minimap", true, FCVAR.CLIENT)
 Define("cl_minimap_rotate", true, FCVAR.CLIENT)  -- turns with your view; 0: north stays up
+Define("cl_hud_device_size", 1, FCVAR.CLIENT)        -- how big the device in the corner is (HudDevice: Zombies' ammo and d-pad), 0.6..1.6
 Define("cl_minimap_size", 200, FCVAR.CLIENT)     -- px across, 100..400 (a phone: 0.6 of it)
 Define("cl_minimap_range", 140, FCVAR.CLIENT)    -- studs across it, 40..600
 Define("cl_minimap_zone", true, FCVAR.CLIENT)    -- the name of where you are, under it (a region's DisplayName)
