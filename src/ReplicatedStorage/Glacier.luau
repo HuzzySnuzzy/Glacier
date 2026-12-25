@@ -1027,6 +1027,15 @@ function Glacier.SameSide(a, b)
 	return side ~= nil and side == Glacier.SideOf(b)
 end
 
+-- A FRIEND, for whatever picks its own targets: on the same side, two players
+-- in a co-op game (mp_coop, teams or none), or an NPC that is nobody's enemy.
+function Glacier.Friendly(a, b)
+	if Glacier.SameSide(a, b) then return true end
+	if typeof(a) ~= "Instance" or typeof(b) ~= "Instance" then return false end
+	if a:IsA("Player") and b:IsA("Player") then return cfg().Values.mp_coop == true end
+	return a:GetAttribute("NPCPeaceful") == true or b:GetAttribute("NPCPeaceful") == true
+end
+
 -- MAY THIS PLAYER USE THAT (a thing tagged GlacierUse), as far as its own
 -- attributes say -- the one answer the prompt and the server both go by:
 --   UseEnabled   false: nobody            Broken    true: nobody

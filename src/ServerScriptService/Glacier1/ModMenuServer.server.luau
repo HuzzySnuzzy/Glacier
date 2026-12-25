@@ -780,19 +780,20 @@ local function fx(kind, ...)
 	ModMenuAction:FireAllClients("fx", kind, ...)
 end
 
--- Bodies near a point (NPCs and players), nearest first.
-local function bodiesNear(pos, radius, except)
+-- Enemies of `by` near a point (NPCs and players), nearest first.
+local function enemiesNear(pos, radius, by)
 	local out = {}
 	if Registry.NPC then
 		for _, npc in ipairs(Registry.NPC.List()) do
 			local at = npc.pos
-			if npc.alive ~= false and typeof(at) == "Vector3" and (at - pos).Magnitude <= radius then
+			if npc.alive ~= false and typeof(at) == "Vector3" and (at - pos).Magnitude <= radius
+				and not Glacier.Friendly(by, npc.model) then
 				table.insert(out, { pos = at + Vector3.new(0, 2.5, 0), d = (at - pos).Magnitude })
 			end
 		end
 	end
 	for _, p in ipairs(Players:GetPlayers()) do
-		if p ~= except then
+		if p ~= by and not Glacier.Friendly(by, p) then
 			local at = positionOf(p)
 			if at and (at - pos).Magnitude <= radius then table.insert(out, { pos = at, d = (at - pos).Magnitude }) end
 		end
@@ -1228,7 +1229,7 @@ local BULLETS = {
 	end,
 	lightning = function(p, at, _, _, _, origin)
 		local points = { origin }
-		for i, b in ipairs(bodiesNear(at, 35, p)) do
+		for i, b in ipairs(enemiesNear(at, 35, p)) do
 			if i > 4 then break end
 			quiet(b.pos, 4, 70, p, "lightning")
 			table.insert(points, b.pos)
@@ -1237,7 +1238,7 @@ local BULLETS = {
 		fx("lightning", points)
 	end,
 	magic = function(p, at, _, _, _, origin)
-		local b = bodiesNear(at, 60, p)[1]
+		local b = enemiesNear(at, 60, p)[1]
 		if not b then return end
 		quiet(b.pos, 3, 60, p, "magic bullet")
 		fx("lightning", { origin, b.pos })

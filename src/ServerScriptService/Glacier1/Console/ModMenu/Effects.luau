@@ -108,6 +108,12 @@ return function(ctx)
 		return out
 	end
 
+	-- Not one to aim at: on your side (a player or a bot), any other player in
+	-- a co-op game, or an NPC that is nobody's enemy.
+	local function friendly(t)
+		return Glacier.Friendly(plr, t.player or t.model)
+	end
+
 	local AIM_PARTS = { Head = { "Head" }, Chest = { "Torso", "UpperTorso" }, Feet = { "Left Leg", "LeftFoot", "Right Leg" } }
 
 	local function aimPartOf(model)
@@ -141,9 +147,9 @@ return function(ctx)
 
 	-- ---- the aimbot ----
 	-- Aimbot (given by the server, the Aimbot attribute, so the host can give
-	-- it): while you aim, the view snaps to the nearest one you can see near
+	-- it): while you aim, the view snaps to the nearest enemy you can see near
 	-- your crosshair. Unfair Aimbot: any of them, anywhere, through walls,
-	-- aiming or not. Auto Shoot pulls the trigger while it is locked on.
+	-- aiming or not. Never a teammate, friendly fire or not. Auto Shoot pulls the trigger while it is locked on.
 
 	local autoFiring = false
 	local function releaseTrigger()
@@ -166,7 +172,7 @@ return function(ctx)
 		local look = cam.CFrame.LookVector
 		local best, bestScore = nil, math.huge
 		for _, t in ipairs(aimTargets()) do
-			local part = aimPartOf(t.model)
+			local part = not friendly(t) and aimPartOf(t.model)
 			if part then
 				local d = part.Position - from
 				local dist = d.Magnitude

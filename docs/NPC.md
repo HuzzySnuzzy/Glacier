@@ -613,6 +613,8 @@ in a match: its own team's players and NPCs are friends, whatever their
 kind, and everyone else is not (on the team `FFA`, everyone). Multiplayer's
 bots have it (docs/HUB.md). `Glacier.SideOf(x)` is the side a player or an
 NPC's body is on, and `Glacier.SameSide(a, b)` whether two share one.
+`Glacier.Friendly(a, b)` is what to ask before picking a target: the same side, two
+players in a co-op game, or an NPC that is nobody's enemy.
 
 **One alone.** `SpawnNPC`'s `own` is a table of definition fields for that
 one, over its kind's: its look, its aim, its speed. `Glacier.DespawnNPC(model)`
