@@ -14,8 +14,8 @@
 
 local DialImages = {}
 
-DialImages.SHEET = 0   -- dial.png   1024 x 1024
-DialImages.CORE = 0    -- core.png   1024 x 1024
+DialImages.SHEET = 70424063574155   -- dial.png   1024 x 1024
+DialImages.CORE = 108855513528091   -- core.png   1024 x 1024
 
 -- x, y, width, height on the first. The body is in its own colours, with nothing
 -- lit; the plates alight and the icons are white and greys and take the colour they
