@@ -1203,12 +1203,28 @@ local function sweep(npc, delta, bottom, clip)
 			out += remaining
 			break
 		end
-		local move = remaining.Unit * math.max(hit.Distance - HullCollision.SKIN, 0)
+		-- The gap kept off the FACE, not along the way it goes (as Player/
+		-- Physics): met at a shallow angle, a wall was left no gap at all,
+		-- and the next panel of it standing a hair proud stopped them dead.
+		local into = -hit.Normal:Dot(remaining.Unit)
+		local back = into > 0.01 and HullCollision.SKIN / into or HullCollision.SKIN
+		local move = remaining.Unit * math.max(hit.Distance - back, 0)
 		out += move
 		local n = flat(hit.Normal)
 		if n.Magnitude < 1e-3 then break end
 		n = n.Unit
 		local left = remaining - move
+		-- Round a corner it only clips, as a player goes (mv_cornerSlide),
+		-- keeping its pace. (No way round: not looked for again at once.)
+		if into > 0.5 and os.clock() >= (npc.cornerAt or 0) then
+			local reach = math.clamp(tonumber(Config.Values.mv_cornerSlide) or 0.25, 0, 1)
+			local side = HullCollision.WayRound(center + out, size, n, remaining, reach, solid())
+			if side then
+				out += side * math.min(left.Magnitude, reach)
+				break
+			end
+			npc.cornerAt = os.clock() + 0.25
+		end
 		remaining = left - n * left:Dot(n)
 		if clip then npc.vel -= n * math.min(npc.vel:Dot(n), 0) end
 	end

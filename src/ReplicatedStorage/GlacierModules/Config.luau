@@ -276,6 +276,12 @@ Define("mv_airStepHeight", 1.63, FCVAR.REPLICATED + FCVAR.CHEAT)  -- 18 units, s
 -- what surf is, and stepping over one instead skips it entirely.
 Define("mv_airStepMaxNormalY", 0.3, FCVAR.REPLICATED + FCVAR.CHEAT)
 
+-- ROUND CORNERS. You move as a box, and a box catches on every edge: a door
+-- frame, a trim, a pillar met a little off. If going up to this many studs to
+-- one side would clear what stopped you, you slip round it and keep your
+-- speed (Physics, RoundCorner). 0: stopped dead, as Source is.
+Define("mv_cornerSlide", 0.25, FCVAR.REPLICATED + FCVAR.CHEAT)
+
 -- Reports, once a second at most, every time the slide resolver costs you more
 -- than half your horizontal speed in a single tick -- naming which branch did
 -- it and how many planes were involved. The console captures client warnings,

@@ -53,6 +53,9 @@ local accumulator = 0
 
 local MAX_BUMPS = 4          -- planes resolved against per move
 local SKIN = 0.02            -- gap kept between hull and geometry
+local UPRIGHT_Y = 0.3        -- a face whose normal leans less than this is a wall
+local WEDGED_SPEED = 20      -- studs/s: held between two steep faces only when slower than this
+local DIVE_LONGEST = 2.5     -- seconds a dive may hold the controls
 local GROUND_NORMAL_Y = 0.75 -- steeper than this is not walkable (~41 degrees)
 local CARRY_MAX = 25        -- studs a floor may move under you in one tick and still carry you
 -- The floor's speed is measured over the time since it LAST moved, not one
@@ -339,8 +342,9 @@ local Depenetrate = HullCollision.Depenetrate
 -- noUp: while grounded, never let a clip produce upward velocity. Clipping a
 -- flat vector against a slope yields +Y, which launches us off ramps.
 -- Step-up owns climbing.
--- Returns pos, vel, blocked, blockNormal. The normal is the first surface that
--- actually stopped progress; the caller needs it to tell a wall from a ramp.
+-- Returns pos, vel, blocked, blockNormal, wallNormal. blockNormal is the first
+-- surface that actually stopped progress; the caller needs it to tell a wall
+-- from a ramp. wallNormal is the upright face met most squarely (or nil).
 -- Rate-limited, because a wedge reports every tick and would bury the console.
 local lastStopReport = 0
 
@@ -364,6 +368,9 @@ local function MoveAndSlide(pos, vel, size, dt, params, noUp)
 	local planes = {}
 	local blocked = false
 	local blockNormal = nil
+	local wallNormal, squarest = nil, -0.5
+	local going = Vector3.new(vel.X, 0, vel.Z)
+	going = going.Magnitude > 0.001 and going.Unit or Vector3.zero
 	local overbounce = Config.mv_surfOverbounce or 1.0
 	local boostFix = Config.mv_slopeBoostFix
 
@@ -380,8 +387,19 @@ local function MoveAndSlide(pos, vel, size, dt, params, noUp)
 
 		blocked = true
 		if not blockNormal then blockNormal = hit.Normal end
+		if math.abs(hit.Normal.Y) < UPRIGHT_Y and hit.Normal:Dot(going) < squarest then
+			wallNormal, squarest = hit.Normal, hit.Normal:Dot(going)
+		end
 
-		local travel = math.max(hit.Distance - SKIN, 0)
+		-- THE GAP IS KEPT OFF THE FACE, as Quake's trace keeps it, not along
+		-- the way you are going. Kept along the way, a wall met at a shallow
+		-- angle was left a hair's breadth away -- 0.0007 studs at two degrees
+		-- -- and sliding on from there, a wall panel standing 0.005 proud of
+		-- the last, or a seam the cast catches on, was a face met head on:
+		-- from a sprint to a dead stop against nothing you could see.
+		local into = -hit.Normal:Dot(vel.Unit)
+		local back = into > 0.01 and SKIN / into or SKIN
+		local travel = math.max(hit.Distance - back, 0)
 		pos = pos + vel.Unit * travel
 		remaining = remaining - (travel / vel.Magnitude)
 
@@ -487,7 +505,7 @@ local function MoveAndSlide(pos, vel, size, dt, params, noUp)
 		end
 	end
 
-	return pos, vel, blocked, blockNormal
+	return pos, vel, blocked, blockNormal, wallNormal
 end
 
 --=====================================================================
@@ -511,10 +529,10 @@ end
 -- suppress exactly the +Y that clipping against a ramp produces. That is surf.
 local function MoveWithStep(pos, vel, size, dt, params, op, maxStep, grounded)
 	local noUp = grounded
-	local flatPos, flatVel, blocked, blockNormal = MoveAndSlide(pos, vel, size, dt, params, noUp)
+	local flatPos, flatVel, blocked, blockNormal, wall = MoveAndSlide(pos, vel, size, dt, params, noUp)
 
 	if not blocked or maxStep <= 0 then
-		return flatPos, flatVel
+		return flatPos, flatVel, wall
 	end
 
 	-- AIRBORNE: only step over near-VERTICAL faces.
@@ -531,19 +549,19 @@ local function MoveWithStep(pos, vel, size, dt, params, op, maxStep, grounded)
 	if not grounded and blockNormal then
 		local limit = Config.mv_airStepMaxNormalY or 0.3
 		if math.abs(blockNormal.Y) > limit then
-			return flatPos, flatVel
+			return flatPos, flatVel, wall
 		end
 	end
 
 	local upHit = Sweep(pos, size, Vector3.new(0, maxStep, 0), params)
 	local upDist = upHit and math.max(upHit.Distance - SKIN, 0) or maxStep
-	if upDist <= 0.01 then return flatPos, flatVel end
+	if upDist <= 0.01 then return flatPos, flatVel, wall end
 
 	local stepPos = pos + Vector3.new(0, upDist, 0)
 
 	-- Never move across from a position we haven't confirmed is clear: sweeps
 	-- originating inside geometry return nil and we'd pass straight through.
-	if IsOccupied(stepPos, size, op) then return flatPos, flatVel end
+	if IsOccupied(stepPos, size, op) then return flatPos, flatVel, wall end
 
 	local acrossPos, acrossVel = MoveAndSlide(stepPos, vel, size, dt, params, noUp)
 
@@ -553,7 +571,7 @@ local function MoveWithStep(pos, vel, size, dt, params, op, maxStep, grounded)
 		-- On the ground a step is only a step if it ends somewhere you can
 		-- stand: landing on a 60-degree face is a slide, not a stair.
 		if not downHit or downHit.Normal.Y < GROUND_NORMAL_Y then
-			return flatPos, flatVel
+			return flatPos, flatVel, wall
 		end
 		acrossPos = acrossPos + Vector3.new(0, -math.max(downHit.Distance - SKIN, 0), 0)
 	else
@@ -575,13 +593,13 @@ local function MoveWithStep(pos, vel, size, dt, params, op, maxStep, grounded)
 		-- those still step.
 		if downHit and blockNormal and downHit.Normal.Y < GROUND_NORMAL_Y
 			and downHit.Normal:Dot(blockNormal) > 0.95 and upDist - drop > 0.05 then
-			return flatPos, flatVel
+			return flatPos, flatVel, wall
 		end
 		acrossPos = acrossPos + Vector3.new(0, -math.min(drop, upDist), 0)
 	end
 
 	-- The drop only checks the column beneath acrossPos, not what we straddle.
-	if IsOccupied(acrossPos, size, op) then return flatPos, flatVel end
+	if IsOccupied(acrossPos, size, op) then return flatPos, flatVel, wall end
 
 	local flatGain = (Vector3.new(flatPos.X, 0, flatPos.Z) - Vector3.new(pos.X, 0, pos.Z)).Magnitude
 	local stepGain = (Vector3.new(acrossPos.X, 0, acrossPos.Z) - Vector3.new(pos.X, 0, pos.Z)).Magnitude
@@ -605,7 +623,27 @@ local function MoveWithStep(pos, vel, size, dt, params, op, maxStep, grounded)
 		return acrossPos, acrossVel
 	end
 
-	return flatPos, flatVel
+	return flatPos, flatVel, wall
+end
+
+--=====================================================================
+-- ROUND A CORNER  (mv_cornerSlide)
+--=====================================================================
+
+-- The upright face `wall` stopped you; if you would clear it by going a
+-- little to one side (HullCollision.WayRound), you go round it: that way, at
+-- the speed you had, which you keep. A step or two and you are past.
+local function RoundCorner(from, vel, pos, slid, wall, size, dt, params)
+	local reach = math.clamp(tonumber(Config.mv_cornerSlide) or 0.25, 0, 1)
+	local flat = Vector3.new(vel.X, 0, vel.Z)
+	local speed = flat.Magnitude
+	if reach <= 0 or speed < 0.5 then return pos, slid end
+	-- Most of the speed kept: a slide, not a stop.
+	if Vector3.new(slid.X, 0, slid.Z).Magnitude > speed * 0.7 then return pos, slid end
+	local side = HullCollision.WayRound(pos, size, wall, flat, reach, params)
+	if not side then return pos, slid end
+	local went = Vector3.new(pos.X - from.X, 0, pos.Z - from.Z).Magnitude
+	return pos + side * math.clamp(speed * dt - went, 0, reach), Vector3.new(vel.X, slid.Y, vel.Z)
 end
 
 -- HOW FAST you may go that way: sv_backspeed of your speed straight back,
@@ -652,6 +690,27 @@ local function AssistWishDir(wishDir, horizontalVel, targetSpeed, deltaTime, cap
 	if ideal.Magnitude < 0.001 then return wishDir end
 
 	return wishDir:Lerp(ideal.Unit, assist).Unit
+end
+
+--=====================================================================
+-- HELD BETWEEN STEEP FACES
+--=====================================================================
+
+-- Down between two faces too steep to stand on -- a V of rocks, a slope and
+-- a wall -- nothing under you counts as ground: no jump, no walking, only a
+-- crawl of air control, for good. If the face under you cannot be slid down
+-- because something stands in the way, what holds you is ground enough to
+-- walk and jump from. (At speed it is a surf ramp's foot, and is left alone.)
+local function wedgedOn(hit, pos, size, vel, params)
+	if not hit or hit.Normal.Y >= GROUND_NORMAL_Y or hit.Normal.Y < 0.05 then return false end
+	if Vector3.new(vel.X, 0, vel.Z).Magnitude > WEDGED_SPEED then return false end
+	local n = hit.Normal
+	local down = -Vector3.yAxis + n * n.Y
+	if down.Magnitude < 0.01 then return false end
+	down = down.Unit
+	local stop = Sweep(pos, size, down * 0.3, params)
+	return stop ~= nil and stop.Normal:Dot(down) < -0.1
+		and -stop.Normal:Dot(down) * stop.Distance < SKIN * 4
 end
 
 --=====================================================================
@@ -825,6 +884,17 @@ function Physics.Step(deltaTime)
 	-- you are, looking about but going nowhere.
 	if Players.LocalPlayer:GetAttribute("Frozen") == true then
 		State.velocity = Vector3.zero
+		-- Standing still to the drawing too: it draws you between the last
+		-- two places, and left apart those shook the view the whole time.
+		State.prevBodyPos = State.curBodyPos
+		-- And nothing pressed meanwhile is kept for the moment it ends (a
+		-- jump asked for in the freeze before a round went off as it began).
+		State.jumpBufferTimer = 0
+		State.standJumpUntil = nil
+		State.diveRequested, State.diveHeld = false, false
+		State.isSprinting = false
+		State.lunge = nil
+		State.carryPart, State.carryCF, State.carryVel = nil, nil, Vector3.zero
 		return
 	end
 
@@ -1011,6 +1081,23 @@ function Physics.Step(deltaTime)
 		State.waterJumpUntil, State.waterJumpPush = nil, nil
 	end
 	local swimming = waterLevel >= Water.WAIST and not State.waterJumpUntil
+	-- A DIVE ENDS IN THE WATER: you swim from there. It ended on the ground
+	-- alone, and until then nothing steers -- so dived into deep water you
+	-- could not swim a stroke, ever again. (And one that has gone on longer
+	-- than any dive does gives the controls back.) Nor is anyone prone in it.
+	if State.isDiving and (swimming
+		or (State.gameTime or 0) - (State.diveStartTime or 0) > DIVE_LONGEST) then
+		State.isDiving = false
+		State.isCrouching = State.cIsHeld == true
+		State.wantsStand = false
+	end
+	if swimming then
+		State.proneOnLanding = false
+		if State.isProne and not State.isDowned then
+			State.isProne = false
+			State.wantsStand = false
+		end
+	end
 	-- Into it from a height: a splash, as hard as the fall.
 	if prevWater == Water.DRY and waterLevel >= Water.FEET and -vel.Y > 8 then
 		Sounds.Push("splash", -vel.Y)
@@ -1083,6 +1170,19 @@ function Physics.Step(deltaTime)
 		State.wantsStand = false
 	end
 
+	-- PRONE NEEDS THE GROUND. The hull ducks at once in the air and its feet
+	-- come up, not its head down: that is the crouch-jump. Prone did it too,
+	-- by three and a half studs -- a jump with prone in it got onto ledges
+	-- nearly twice as high as a jump does. Asked for in the air, it waits for
+	-- the landing (section 3); asked for again before then, it is forgotten.
+	if State.isGrounded or swimming or downed then
+		State.wasProne = State.isProne
+	elseif State.isProne and not State.wasProne then
+		State.isProne = false
+		State.isCrouching = State.cIsHeld == true
+		State.proneOnLanding = not State.proneOnLanding
+	end
+
 	local landLocked = State.landLockUntil ~= nil and (State.gameTime or 0) < State.landLockUntil
 	if landLocked then
 		State.isCrouching = true
@@ -1106,11 +1206,14 @@ function Physics.Step(deltaTime)
 		end
 	end
 
+	local currentY = body.Size.Y
 	local targetSizeY = standY
 	if State.isCrouching then
 		targetSizeY = duckY
 	elseif State.isProne then
 		targetSizeY = proneY
+		-- (Put down in the air: lying down waits for the ground, as above.)
+		if not State.isGrounded and not swimming then targetSizeY = math.max(math.min(currentY, standY), proneY) end
 	end
 
 	-- Duck-lift fires on the tick the duck is REQUESTED, not on every tick the
@@ -1126,7 +1229,6 @@ function Physics.Step(deltaTime)
 	-- what makes the crouch-jump snap the feet up. Uncrouching inverts it:
 	-- fast on the ground, slow in the air, so you can't insta-extend to grab
 	-- a ledge. Set all four times to 0 for the old instant behaviour.
-	local currentY = body.Size.Y
 	local newY = targetSizeY
 	local delta = targetSizeY - currentY
 
@@ -1168,7 +1270,26 @@ function Physics.Step(deltaTime)
 		if sizeDiffY < 0 or not IsOccupied(candidatePos, candidateHull, op) then
 			body.Size = candidateSize
 			hullSize = candidateHull
+			-- IN THE AIR THE HEAD STAYS WHERE IT IS and the feet move, so
+			-- the hull's middle jumps -- a whole stud, on the tick a crouch
+			-- is pressed. The eye, the drawn body and the place both are
+			-- drawn from are all measured off that middle, and eased: the
+			-- view and the body hopped up with it and sank back. They are
+			-- moved with it here, so nothing seen moves at all.
+			if not State.isGrounded then
+				local hop = candidatePos.Y - pos.Y
+				if State.curBodyPos then State.curBodyPos += Vector3.new(0, hop, 0) end
+				if State.currentCamHeight then State.currentCamHeight -= hop end
+				if State.puppetFootReach then State.puppetFootReach += sizeDiffY end
+			end
 			pos = candidatePos
+		elseif State.isGrounded and targetSizeY == standY then
+			-- NO ROOM AFTER ALL (you walked under something half way up): back
+			-- down into the crouch until there is, rather than running on at
+			-- full speed bent double under it.
+			State.isCrouching = true
+			State.isProne = false
+			State.wantsStand = true
 		end
 	end
 
@@ -1338,9 +1459,26 @@ function Physics.Step(deltaTime)
 		local probeSize = Vector3.new(hullSize.X * 0.95, hullSize.Y, hullSize.Z * 0.95)
 		local groundHit = Sweep(pos, probeSize, Vector3.new(0, -(0.15 * bodyScale), 0), params)
 
-		if groundHit and groundHit.Normal.Y >= GROUND_NORMAL_Y then
+		-- STILL ON THE EDGE: the narrower probe is off a step a twentieth
+		-- before the hull is, and the hull is what section 8 steps down with.
+		-- Between the two you were in the air, off every other stair on the
+		-- way down: no friction, no jump, a landing on each. Whoever was on
+		-- the ground stays on it while any of the hull is.
+		-- (And asked of the hull too when something stopped the fall that is
+		-- no ground: what you may be held between, below.)
+		local wedged = false
+		if not (groundHit and groundHit.Normal.Y >= GROUND_NORMAL_Y) and (wasGrounded or State.fallHeld) then
+			local edge = Sweep(pos, hullSize, Vector3.new(0, -(0.15 * bodyScale), 0), params)
+			if edge and wasGrounded and edge.Normal.Y >= GROUND_NORMAL_Y then
+				groundHit = edge
+			elseif wedgedOn(edge, pos, hullSize, vel, params) then
+				groundHit, wedged = edge, true
+			end
+		end
+
+		if groundHit and (groundHit.Normal.Y >= GROUND_NORMAL_Y or wedged) then
 			State.isGrounded = true
-			groundNormal = groundHit.Normal
+			groundNormal = wedged and Vector3.yAxis or groundHit.Normal
 			State.groundInstance = groundHit.Instance
 			-- The cast's own: terrain's is the cell's (grass, sand), where
 			-- Terrain.Material is nothing useful.
@@ -1358,6 +1496,16 @@ function Physics.Step(deltaTime)
 					State.wantsStand = false
 				end
 			end
+			-- Prone asked for in the air (section 1): now.
+			if State.proneOnLanding then
+				State.proneOnLanding = false
+				if Config.mv_canProne ~= false and not State.isDowned then
+					State.isProne = true
+					State.isCrouching = false
+					State.wantsStand = false
+				end
+			end
+			State.wasProne = State.isProne
 		else
 			State.isGrounded = false
 		end
@@ -1513,6 +1661,10 @@ function Physics.Step(deltaTime)
 	if State.standJumpUntil then
 		if (State.gameTime or 0) > State.standJumpUntil or State.isDowned or not State.isGrounded then
 			State.standJumpUntil = nil
+			-- No room to stand, so no jump -- and the standing up it asked for
+			-- goes with it. Kept, it stood you up the moment you crawled
+			-- clear, crouch still held or not.
+			if State.isProne or keepCrouched then State.wantsStand = false end
 		elseif not State.isProne and not State.isCrouching and body.Size.Y >= standY - 0.05 then
 			State.standJumpUntil = nil
 			if canJump then wantsJump = true end
@@ -1647,7 +1799,9 @@ function Physics.Step(deltaTime)
 	-- LADDER_MOUNT_TIMEOUT: without it, pushing off a ladder re-grabs it on
 	-- the very next tick because we're still inside the grab volume.
 	local ladderPart, ladderNormal, ladderTopY
-	if State.ladderTimeout <= 0 then
+	-- (Nor is one caught in the middle of a dive: nothing steers a dive, so
+	-- nothing could climb it or let it go.)
+	if State.ladderTimeout <= 0 and not State.isDiving then
 		-- triggerOp, not op: see MakeTriggerParams. A ladder does not collide.
 		ladderPart, ladderNormal, ladderTopY = findLadder(pos, hullSize, triggerOp)
 	end
@@ -2040,7 +2194,17 @@ function Physics.Step(deltaTime)
 	end
 
 	vel = clipIntoNPCs(pos, vel, hullSize)
-	pos, vel = MoveWithStep(pos, vel, hullSize, deltaTime, params, op, maxStep, grounded)
+	do
+		local from, asked = pos, vel
+		local wall
+		pos, vel, wall = MoveWithStep(pos, vel, hullSize, deltaTime, params, op, maxStep, grounded)
+		if wall and not State.onLadder then
+			pos, vel = RoundCorner(from, asked, pos, vel, wall, hullSize, deltaTime, params)
+		end
+		-- Falling, and hardly fell: something under you that may not be
+		-- ground (section 3, wedgedOn).
+		State.fallHeld = not grounded and asked.Y < 0 and from.Y - pos.Y < -asked.Y * deltaTime * 0.25
+	end
 	pos, vel = blockByNPCs(pos, vel, hullSize, params)
 
 	-- FinishGravity: the second half, after the move, where Source puts it.

@@ -53,6 +53,7 @@
 		-- (A death mid-dive must not land the new body prone.)
 		State.isDiving, State.diveHeld, State.diveRequested, State.padDuckDive = false, false, false, false
 		State.standJumpUntil = nil
+		State.proneOnLanding, State.wasProne, State.fallHeld = false, false, false
 
 		workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
 		Character.UpdateVisibility()

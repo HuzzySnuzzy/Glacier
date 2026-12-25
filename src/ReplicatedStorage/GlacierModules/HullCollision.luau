@@ -245,6 +245,32 @@ local function Depenetrate(pos, size, op)
 	return pos, pushes
 end
 
+--=====================================================================
+-- ROUND A CORNER  (mv_cornerSlide)
+--=====================================================================
+
+-- A box catches on every edge a round body slips past: a door frame met a
+-- hand's width off, a pillar, a trim, a wall panel standing proud of the
+-- next. A hull at `pos`, going along `going`, was stopped by an upright face
+-- (`wall`, its normal). Would going no more than `reach` studs to one side
+-- clear it? That side, a flat unit vector, or nil: a wall you are square to
+-- is a wall. The way it leans is tried first.
+function HullCollision.WayRound(pos, size, wall, going, reach, params)
+	local ahead = Vector3.new(-wall.X, 0, -wall.Z)
+	if reach <= 0 or ahead.Magnitude < 1e-3 then return nil end
+	ahead = ahead.Unit
+	local side = Vector3.new(-ahead.Z, 0, ahead.X)
+	if going:Dot(side) < 0 then side = -side end
+	for i = 1, 2 do
+		local over = side * (i == 1 and reach or -reach)
+		if not workspace:Blockcast(CFrame.new(pos), size, over, params)
+			and not workspace:Blockcast(CFrame.new(pos + over), size, ahead * 0.5, params) then
+			return i == 1 and side or -side
+		end
+	end
+	return nil
+end
+
 HullCollision.IntersectOBB = IntersectOBB
 HullCollision.IsBoxShaped = IsBoxShaped
 HullCollision.ExactPush = ExactPush

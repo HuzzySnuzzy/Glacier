@@ -347,6 +347,23 @@ A knife module's `meleeDamage` is what its blow does, in place of
 `sv_melee_damage`.
 (`Player/Weapons`, `Glacier1/MeleeServer`.)
 
+## Walls, corners and stairs
+
+You move as a box (`Player/Physics`), and it does not catch on what you
+would brush past:
+
+- **Corners.** A door frame, a trim or a pillar met up to `mv_cornerSlide`
+  studs off (0.25) is slipped round at the speed you had; zombies, bots and
+  NPCs do it too. 0 stops you dead at it, as Source does. A wall you are
+  square to is always a wall.
+- **Wall panels** a hair out of line with each other are one wall.
+- **Stairs.** Going down steps of up to `sv_stepsize` you are on the ground
+  all the way: you can jump, stop and turn on any of them.
+- **Wedged** between two faces too steep to stand on, you can stand there,
+  and jump out.
+
+`tools/test_movement.lua` runs the real thing over all of these.
+
 ## Prone and downed
 
 - **Prone** is X on a keyboard. On a controller, hold B (Circle) a moment
@@ -356,13 +373,16 @@ A knife module's `meleeDamage` is what its blow does, in place of
   still the crouch-jump); sprint from either gets you up and running
   (a crouch stays one with `mv_crouchSprint` on). You
   lie face down, arms out ahead with the gun, and crawl at `mv_proneSpeed`.
+  Pressed in the air, it is done when you land (pressed again before then,
+  it isn't); nobody lies down in water deep enough to swim in.
   `mv_canProne 0` turns it off.
 - **Dive**: sprinting, hold crouch a moment (`mv_diveHoldTime`, 0.12 s; a
   tap still crouches), press prone, or a `dive` key, and you throw yourself
   forward onto your front (at least `mv_diveForceForward` studs a second, or
   your run times `mv_diveSpeedScale`, with a hop of `mv_diveForceUp`) and
   land prone, sliding on what is left of the run. No steering and no firing
-  in the air; letting go of crouch afterwards leaves you down. On a
+  in the air; letting go of crouch afterwards leaves you down. Into deep
+  water, you come out of it swimming. On a
   controller hold B (Circle) while sprinting. `sv_dive 0` turns it off for
   a mode.
   Prone, a dive and a last stand all play the lying animations in `AnimDefs`;

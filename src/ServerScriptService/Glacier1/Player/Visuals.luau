@@ -2689,10 +2689,16 @@ function Visuals.Update(deltaTime)
 		if hip then
 			-- On the ground, the feet of the pose playing go on the bottom of
 			-- the hull (feetBelowRoot); in the air the rest pose does, so a
-			-- tucked jump lifts the feet rather than dropping the body.
+			-- tucked jump lifts the feet rather than dropping the body -- and
+			-- a hull crouched in the air has pulled its feet up by as much as
+			-- it is shorter: the body hangs from where its head is, not
+			-- stood on those feet at its full height, two studs higher.
 			-- Bounded, so a broken animation cannot bury or launch the rig,
 			-- and eased, so stepping between poses does not pop.
 			local reach = hip
+			if not State.isGrounded and State.baseSize then
+				reach = hip - math.max(State.baseSize.Y * bodyScale - body.Size.Y, 0)
+			end
 			if State.isGrounded and Config.cl_plantFeet ~= false then
 				local measured = feetBelowRoot(puppet)
 				if measured then reach = math.clamp(measured, hip * 0.3, hip * 1.2) end

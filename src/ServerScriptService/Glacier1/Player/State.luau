@@ -68,6 +68,9 @@ return {
 	diveHeldAt = 0,
 	diveRequested = false,   -- Physics makes the dive on its next tick (Config sv_dive)
 	diveSwallow = false,     -- the crouch that dived: its release does nothing (you stay prone)
+	proneOnLanding = false,  -- prone pressed in the air: lie down on landing (Physics)
+	wasProne = false,        -- lying down as of the last tick on the ground (Physics)
+	fallHeld = false,        -- something that is no ground stopped the last tick's fall (Physics)
 	standJumpUntil = nil,    -- a jump from prone or a crouch, waiting for you to be fully up (Physics)
 	isGrounded = false,
 	isJumping = false,
