@@ -325,6 +325,11 @@ end
 -- up and down still go to the next row, and B (the settings panel) back.
 function MenuKit.PadSteps(gui, onStep, onGained, onLost)
 	local UserInputService = game:GetService("UserInputService")
+	local UiSound = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("UiSound"))
+	local function change(dir)
+		UiSound.Menu("move")
+		onStep(dir)
+	end
 	gui.NextSelectionLeft = gui
 	gui.NextSelectionRight = gui
 	local conns = {}
@@ -342,11 +347,11 @@ function MenuKit.PadSteps(gui, onStep, onGained, onLost)
 			local kc = input.KeyCode
 			local dir = (kc == Enum.KeyCode.DPadLeft and -1) or (kc == Enum.KeyCode.DPadRight and 1) or nil
 			if not dir then return end
-			onStep(dir)
+			change(dir)
 			task.spawn(function()
 				task.wait(0.35)
 				while #conns > 0 and UserInputService:IsGamepadButtonDown(input.UserInputType, kc) do
-					onStep(dir)
+					change(dir)
 					task.wait(0.06)
 				end
 			end)
@@ -360,11 +365,11 @@ function MenuKit.PadSteps(gui, onStep, onGained, onLost)
 			stickToken += 1
 			if dir == 0 then return end
 			local mine = stickToken
-			onStep(dir)
+			change(dir)
 			task.spawn(function()
 				task.wait(0.4)
 				while stickToken == mine and #conns > 0 do
-					onStep(dir)
+					change(dir)
 					task.wait(0.08)
 				end
 			end)

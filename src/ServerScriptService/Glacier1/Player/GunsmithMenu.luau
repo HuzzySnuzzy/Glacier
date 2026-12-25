@@ -38,6 +38,7 @@ local UserInputService  = game:GetService("UserInputService")
 local GuiService        = game:GetService("GuiService")
 
 local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local UiSound      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UiSound"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 local Inventory    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 local Gunsmith     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Gunsmith"))
@@ -849,11 +850,13 @@ function GunsmithMenu.Init()
 				if t.key == gunTab then at = i end
 			end
 			gunTab = shownTabs[(at - 1 + step) % #shownTabs + 1].key
+			UiSound.Menu("click")
 			wantFocus = { list = "slots" }
 			refresh()
 			return
 		end
 		if kc == Enum.KeyCode.Escape or kc == Enum.KeyCode.Backspace or kc == Enum.KeyCode.ButtonB then
+			UiSound.Menu("back")
 			-- Back a step: from a slot's options to the slots, from a
 			-- preset's slots to the list of guns (on the gun it was), then shut.
 			local sel = GuiService.SelectedObject

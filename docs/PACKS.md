@@ -678,7 +678,9 @@ client (which plays them), the same way on both, in install order.
   `speed` (its playback speed, as Studio's PlaybackSpeed) to 0.05..4; `eq`
   is an equalizer over it, `{ low = -8.9, mid = 0, high = 0 }` in dB
   (-80..10), as Studio's EqualizerSoundEffect; a `fallback` must name a key
-  that exists. Anything else in an entry is ignored.
+  that exists. For one played with `UiSound` (heard from no place; README,
+  Sound): `voices` (1..8), `gap` (seconds), `by` and `on` (settings). Anything
+  else in an entry is ignored.
 - What was refused or changed is printed with the pack's install notes, and
   `sound_list` in the console lists the packs' keys and every problem.
 

@@ -259,7 +259,8 @@ it waits for two, except in Studio and in somebody's own game). Everyone
 picks a class on the way in (above). It counts
 down with everyone held at their spawn, plays, shows who won, and
 goes on to another map. Sides are kept even. Health comes back after 5
-seconds unhurt.
+seconds unhurt. Kills, streaks and objectives win medals (docs/MEDALS.md). The
+last ten seconds, and the ten before it starts, tick.
 
 The kill that wins a match, a Search and Destroy round's last kill or defuse,
 and the bomb going off are in slow motion (`sv_slowmo 0`: not). Everyone is

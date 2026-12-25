@@ -1497,6 +1497,9 @@ The pack's own sound keys are in its `Sounds` module; change an id there
 | `zombies_door` | a door's debris clearing as it opens | played at 0.35 speed with the lows cut (`speed`, `eq`) |
 | `fire_upgraded` | an upgraded gun's shot | |
 | `zombies_egg` | a part of the easter egg done, and a hidden song part found | |
+| `zombies_box_gone` | the mystery box leaving for somewhere else | |
+
+Medals for kills in one go, a revive, a round unhurt and more: docs/MEDALS.md.
 
 The heartbeat when you are low (and while you are down) is the engine's
 `heartbeat`, a loop.

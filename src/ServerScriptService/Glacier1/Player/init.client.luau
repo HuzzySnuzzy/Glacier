@@ -107,10 +107,12 @@ Interact.Init()
 Grenades.Init()
 Throwables.Init()
 HotbarWheel.Init()
+require(script.MenuSounds).Init()    -- every button on the screen: a tick onto it, a click on it
 GunsmithMenu.Init()
 GunLevels.Init()
 MyCareer.Init()
 MyCards.Init()
+require(script.MedalStrip).Init()    -- the medals you win, across the top
 require(script.CardHand).Init()    -- a card burnt, in your hand and in others'
 require(script.FrontMenu).Init()   -- the main menu, and the class editor over it
 require(script.PauseSay).Init()    -- tells the server when the pause menu is up

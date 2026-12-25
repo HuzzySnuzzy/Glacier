@@ -1222,6 +1222,7 @@ local function newMatch(map)
 		windows = {}, wallBuys = {}, doors = {}, perkMachines = {}, switches = {}, lights = {}, spawns = {},
 		zombies = {}, points = {}, perks = {}, joined = {}, queued = {}, lastHurt = {}, lastPos = {},
 		boardPoints = {}, lastBoard = {}, lastHit = {},
+		medals = G.Medals.Horde(),   -- when one is won (GlacierModules/Medals)
 		-- The game's tally for the end screen (stat): by player, or by a
 		-- soldier's name.
 		stats = {},
@@ -2022,6 +2023,7 @@ local function getUp(who, by, health)
 	if by and by ~= who then
 		stat(crewOf(by) or by, "revives")
 		if isPlayer(by) and m.cards then m.cards:Did(by, "revive") end
+		if isPlayer(by) then pcall(G.Medal, by, "lifeline") end
 	end
 	local double = m.down[who].double
 	clearDown(who)
@@ -4245,6 +4247,7 @@ local function playRound(gen)
 	m.lastZombie = nil
 	m.boardPoints = {}
 	publishState()
+	m.medals:Begin(m.round, livingPlayers())
 	eventAll("round", m.round, m.special and (m.special.name or m.special.id) or nil)
 	-- Someone says so (Voice): who they are, the first round of a game; what
 	-- it is, a special round's; else now and then, here they come.
@@ -4307,6 +4310,9 @@ local function playRound(gen)
 	-- round -- of those they have been through, not the number it is up to.
 	m.lasted = (m.lasted or 0) + 1
 	if m.cards then m.cards:RoundOver() end
+	for _, p in ipairs(livingPlayers()) do
+		for _, won in ipairs(m.medals:Over(m.round, p)) do pcall(G.Medal, p, won.id, won.note) end
+	end
 	for p in pairs(m.joined) do
 		if p.Parent then pcall(G.CareerEarn, p, "round", math.min(m.lasted, 20)) end
 	end
@@ -5405,6 +5411,7 @@ local function onUsed(plr, inst)
 			setPower(true)
 			sound(SOUND.power, at)
 			eventAll("power", plr.DisplayName)
+			pcall(G.Medal, plr, "power")
 			Zombies.Voice.Say(plr, "power")
 			return
 		end
@@ -5451,6 +5458,7 @@ local function onDamaged(model, damage, attacker, group, _armor, cause, explosiv
 	local plr, kind = G.Identify(model)
 	if kind == "player" and plr then
 		m.lastHurt[plr] = GameClock.Now()
+		if (damage or 0) > 0 then m.medals:Hurt(plr) end
 		-- Badly hurt: they say so, now and then (Voice).
 		local hp, most = tonumber(model:GetAttribute("Health")) or 0, tonumber(model:GetAttribute("MaxHealth")) or 100
 		if hp > 0 and most > 0 and hp / most < 0.35 then Zombies.Voice.Say(plr, "hurt_low") end
@@ -5604,6 +5612,11 @@ local function onKilled(victim, attacker, group)
 			stat(attacker, "kills")
 			if group == "head" then stat(attacker, "heads") end
 			if m.cards then m.cards:OnKill(attacker, group == "head", melee) end
+			-- MEDALS (GlacierModules/Medals): several at once, heads in a row.
+			for _, won in ipairs(m.medals:Kill(attacker, { t = GameClock.Now(), head = group == "head" })) do
+				pcall(G.Medal, attacker, won.id, won.note)
+			end
+			if m.left == 0 and m.phase == "round" then pcall(G.Medal, attacker, "last") end
 		end
 	end
 end
@@ -5927,6 +5940,7 @@ function Zombies.Start()
 		if m.nades then m.nades[plr] = nil end
 		for _, list in ipairs({ m.asking or {}, m.chose or {} }) do list[plr] = nil end
 		m.lastHurt[plr], m.lastPos[plr], m.boardPoints[plr], m.lastBoard[plr], m.lastHit[plr] = nil, nil, nil, nil, nil
+		m.medals:Forget(plr)
 	end))
 
 	task.spawn(run, gen)

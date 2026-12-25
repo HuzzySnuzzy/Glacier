@@ -36,6 +36,7 @@ local function statsFor(name)
 end
 
 local Crosshair = require(script.Parent:WaitForChild("Crosshair"))
+local UiSound = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UiSound"))
 local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
 local Shells = require(script.Parent:WaitForChild("Shells"))
 local Gore = require(script.Parent:WaitForChild("Gore"))
@@ -373,10 +374,12 @@ local function onBulletFX(packet)
 
 	-- Server-confirmed hit. No shooter field on this packet.
 	if packet.hitmarker then
-		Crosshair.HitMarker({
+		local hit = {
 			healed = packet.healed == true, killed = packet.killed == true,
 			headshot = packet.headshot == true, damage = tonumber(packet.damage),
-		})
+		}
+		Crosshair.HitMarker(hit)
+		UiSound.Hit(hit)
 		return
 	end
 

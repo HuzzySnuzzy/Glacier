@@ -61,6 +61,7 @@ local Modules      = ReplicatedStorage:WaitForChild("GlacierModules")
 local ItemRegistry = require(Modules:WaitForChild("ItemRegistry"))
 local HubLogic     = require(Modules:WaitForChild("HubLogic"))
 local Emblems      = require(Modules:WaitForChild("Emblems"))
+local Medals       = require(Modules:WaitForChild("Medals"))
 local Rules        = require(script:WaitForChild("Rules"))
 local Bots         = require(script:WaitForChild("Bots"))
 local Config       = G.Config
@@ -382,6 +383,41 @@ function Match:points(plr, n, why, quiet)
 	-- (Their career: a kill has paid for itself.)
 	if not isBot(plr) and why ~= "KILL" and why ~= "HEADSHOT" then
 		if why == "ASSIST" then pcall(G.CareerEarn, plr, "assist") else pcall(G.CareerEarn, plr, "objective", n) end
+	end
+end
+
+-- A medal (Glacier.Medal), for a player: bots win none.
+function Match:medal(plr, what, note)
+	if plr and not isBot(plr) and plr.Parent == Players then pcall(G.Medal, plr, what, note) end
+end
+
+-- What killing `plr` has won `killer` (nil: nobody's kill, or a mate's), as
+-- it was done. Asked of every death in a live match: streaks end with them.
+function Match:medalsFor(killer, plr, cause, head)
+	local how = { t = os.clock(), head = head, melee = cause == "melee", blast = cause == "explosion" }
+	if killer and not isBot(killer) then
+		local from, to = where(killer), where(plr)
+		how.distance = from and to and (from - to).Magnitude or nil
+		local mine = G.PuppetOf(killer)
+		local hp, most = mine and tonumber(mine:GetAttribute("Health")), mine and tonumber(mine:GetAttribute("MaxHealth"))
+		how.health = hp and most and most > 0 and hp / most or nil
+	end
+	for _, id in ipairs(self.medals:Kill(killer, plr, how)) do self:medal(killer, id) end
+	if not killer then return end
+	-- AN OBJECTIVE FOUGHT OVER: they stood in one of yours, or you do; or it
+	-- was theirs, and they stood in it.
+	local side = self.side[killer]
+	local function at(who)
+		local zone = who:GetAttribute("MpZone")
+		return zone and self.state:FindFirstChild(zone) or nil
+	end
+	local theirs, mine = at(plr), at(killer)
+	local held = theirs or mine
+	local owner = held and held:GetAttribute("Owner")
+	if owner == side then
+		self:medal(killer, "defender")
+	elseif theirs and owner and owner == self.side[plr] then
+		self:medal(killer, "assault")
 	end
 end
 
@@ -778,6 +814,7 @@ function Match:onKilled(victim, attacker, group)
 	if at then self.crew:Noise(at) end
 
 	if self.at == "live" then
+		self:medalsFor((not mate) and killer or nil, plr, cause, head)
 		if killer and not mate then
 			local pts = Rules.POINTS
 			self:points(killer, pts.kill + (head and pts.headshot or 0), head and "HEADSHOT" or "KILL")
@@ -796,6 +833,7 @@ function Match:onKilled(victim, attacker, group)
 		if killer and not self.def.rounds and not self.decided and Rules.Winner(self:sides(), self.limit, false) then
 			self.decided = true
 			self:slow("final")
+			self:medal(killer, "final")
 		end
 	end
 	self.hurt[plr] = nil
@@ -838,6 +876,7 @@ function Match:onLeft(plr)
 		list[plr] = nil
 	end
 	for _, list in pairs(self.hurt) do list[plr] = nil end
+	if self.medals then self.medals:Forget(plr) end
 end
 
 --=====================================================================
@@ -883,6 +922,7 @@ function Match:reset()
 	self.score = { CT = 0, T = 0 }
 	self.kills, self.hurt, self.lastHurt, self.deadUntil = {}, {}, {}, {}
 	self.round, self.attackers, self.hot = nil, nil, nil
+	self.medals = Medals.Versus()
 	self:set("Limit", self.limit)
 	self:set("ScoreCT", 0)
 	self:set("ScoreT", 0)
@@ -1125,7 +1165,7 @@ function Core.Mode(id, hooks)
 			on = true, id = id, def = def, hooks = hooks, state = state, at = "waiting",
 			event = G.EnsureRemote("MultiplayerEvent", "RemoteEvent"),
 			showJoin = G.Remote("ShowJoinUI"),
-			inside = {}, side = {}, kills = {}, deadUntil = {}, pending = {}, hurt = {}, lastHurt = {}, shieldUntil = {},
+			inside = {}, side = {}, kills = {}, deadUntil = {}, pending = {}, hurt = {}, lastHurt = {}, shieldUntil = {}, medals = Medals.Versus(),
 			asking = {}, due = {}, picked = {},      -- (Match:ask)
 			eager = {},                              -- (Match:comeBack)
 			score = { CT = 0, T = 0 }, spots = {}, limit = def.score, minutes = def.time, respawn = def.respawn,

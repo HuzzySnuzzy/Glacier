@@ -895,6 +895,7 @@ Define("mp_slots_shown", 0, FCVAR.REPLICATED)
 Define("mp_slotrules", "strict", FCVAR.REPLICATED)
 Define("cl_hotbar", true, FCVAR.CLIENT)              -- the slot bar along the bottom
 Define("cl_hotbar_fade", true, FCVAR.CLIENT)         -- ...only as you switch (it stays on touch, and past five slots)
+Define("cl_medals", true, FCVAR.CLIENT)              -- medals crossing the top of the screen (Player/MedalStrip)
 Define("cl_scoreboard", true, FCVAR.CLIENT)          -- keep the leaderboard docked top right; it always shows while Tab is held
 
 --=====================================================================
@@ -1061,6 +1062,8 @@ Define("sv_sprintsteps", true, FCVAR.REPLICATED)
 
 Define("snd_hitsound", true, FCVAR.CLIENT)
 Define("snd_hitsound_volume", 1, FCVAR.CLIENT)
+Define("snd_hud_volume", 1, FCVAR.CLIENT)       -- medals, XP, rank ups, a match won, the clock running out (GlacierModules/UiSound)
+Define("snd_ui_volume", 1, FCVAR.CLIENT)        -- the menus: moving, picking, going back
 Define("snd_impact_volume", 1, FCVAR.CLIENT)
 
 Define("snd_checkAssets", true, FCVAR.CLIENT)             -- check each sound loads once; one that does not plays its fallback (0: play every id as given)

@@ -243,6 +243,7 @@ local MODULES = {
 	Career         = { vm = "both",   get = sharedModule("Career") },     -- credits, ranks and prices: the rules
 	Emblems        = { vm = "both",   get = sharedModule("Emblems") },    -- a rank's emblem, and a name with it
 	Cards          = { vm = "both",   get = sharedModule("Cards") },      -- cards, decks and Essence: the rules
+	Medals         = { vm = "both",   get = sharedModule("Medals") },     -- medals: what they are, and when they are won
 	CardImages     = { vm = "client", get = sharedModule("CardImages") }, -- a card, drawn
 	OnlyFor        = { vm = "both",   get = sharedModule("OnlyFor") },    -- content only some players (UserIds) see
 	Loadouts       = { vm = "both",   get = sharedModule("Loadouts") },   -- players' classes: five kits each
@@ -1999,6 +2000,27 @@ function Glacier.Owns(plr, kind, name)
 	return api == nil or api.Owns(plr, kind, name)
 end
 
+-- MEDALS (docs/MEDALS.md). Server. One across the top of that player's screen:
+-- one of GlacierModules/Medals' by its id ("double", "defused"), or the
+-- mode's own, { name = "Goal", mark = "G", tier = 3, image = "rbxassetid://1" }
+-- (tier 1 iron, 2 copper, 3 silver, 4 gold, 5 ice). `note`: a few words under
+-- it. Anyone else -- a bot -- gets none. True if it was given.
+function Glacier.Medal(plr, what, note)
+	requireServer("Medal")
+	if typeof(plr) ~= "Instance" or not plr:IsA("Player") or plr.Parent ~= Players then return false end
+	local Medals = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Medals"))
+	local clean = Medals.Clean(what)
+	if not clean then
+		warn(("[Glacier] Medal: no such medal as %s"):format(tostring(type(what) == "table" and what.name or what)))
+		return false
+	end
+	note = type(note) == "string" and note ~= "" and note:sub(1, 60) or nil
+	Glacier.EnsureRemote("GlacierMedal", "RemoteEvent"):FireClient(plr, clean, note)
+	local told = game:GetService("ServerStorage"):FindFirstChild("OnMedal")
+	if told then told:Fire(plr, clean, note) end
+	return true
+end
+
 -- CARDS (CardServer; docs/CARDS.md). Server. Kept in the player's save for
 -- the whole game; Glacier.Cards is the shared rules. Essence comes with what
 -- CareerEarn is told of; the rest is a mode's:
@@ -2640,6 +2662,18 @@ local SIGNALS = {
 	Bought = { vm = "server", get = function()
 		local e = game:GetService("ServerStorage"):FindFirstChild("OnBought")
 		return e and e.Event or nil
+	end },
+	-- (plr, medal, note): a player was given a medal (Medal): its id, or a
+	-- mode's own as a table.
+	Medal = { vm = "server", get = function()
+		local ServerStorage = game:GetService("ServerStorage")
+		local e = ServerStorage:FindFirstChild("OnMedal")
+		if not e then
+			e = Instance.new("BindableEvent")
+			e.Name = "OnMedal"
+			e.Parent = ServerStorage
+		end
+		return e.Event
 	end },
 	-- (body, attacker, group): a body with a last stand went down instead of
 	-- dying (SetLastStand).

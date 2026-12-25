@@ -20,12 +20,11 @@
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService        = game:GetService("RunService")
-local SoundService      = game:GetService("SoundService")
 local TweenService      = game:GetService("TweenService")
 local UserInputService  = game:GetService("UserInputService")
 
 local Modules   = ReplicatedStorage:WaitForChild("GlacierModules")
-local SoundKeys = require(Modules:WaitForChild("SoundKeys"))
+local UiSound   = require(Modules:WaitForChild("UiSound"))
 local HudImages = require(Modules:WaitForChild("HudImages"))
 local Emblems   = require(Modules:WaitForChild("Emblems"))
 local Markers   = require(script.Parent:WaitForChild("Markers"))
@@ -57,18 +56,7 @@ local function label(parent, props)
 	return l
 end
 
-function Client.Cue(key, volume)
-	local def = SoundKeys.Defs[key]
-	local id = def and def.ids and def.ids[1]
-	if not id then return end
-	local s = Instance.new("Sound")
-	s.SoundId = id
-	s.Volume = math.clamp((tonumber(def.volume) or 0.6) * (volume or 1), 0, 2)
-	s.PlaybackSpeed = tonumber(def.speed) or 1
-	pcall(function() SoundService:PlayLocalSound(s) end)
-	task.delay(6, function() s:Destroy() end)
-end
-local cue = Client.Cue
+local cue = UiSound.Play
 
 local function hex(c)
 	return ("#%02x%02x%02x"):format(math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5))
@@ -233,7 +221,7 @@ function Client.Start(ctx)
 		for _, l in ipairs({ total, reason }) do l.TextTransparency, l.TextStrokeTransparency = 0, 0.5 end
 		total.TextSize = 40
 		TweenService:Create(total, TweenInfo.new(0.18), { TextSize = 32 }):Play()
-		cue("mp_points")
+		cue("xp_gain")
 		task.delay(1.6, function()
 			if sumAt ~= t then return end
 			for _, l in ipairs({ total, reason }) do TweenService:Create(l, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play() end
@@ -305,6 +293,7 @@ function Client.Start(ctx)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonA then askBack() end
 	end)
 	local lowPress = make("TextButton", low, { Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Selectable = false, Visible = false })
+	lowPress:SetAttribute("MenuSound", "none")
 	lowPress.Activated:Connect(askBack)
 	local function backLine(wait_)
 		local for_ = plr:GetAttribute("MpAuto")
@@ -336,7 +325,7 @@ function Client.Start(ctx)
 	end
 
 	-- ---- every so often ---------------------------------------------------
-	local lastTick, shownPhase = nil, nil
+	local shownPhase = nil
 	local wasLeading = nil
 	-- A match is over: who won, large, and then the whole scoreboard, up till
 	-- the next map.
@@ -346,6 +335,13 @@ function Client.Start(ctx)
 		if (info ~= nil) == boardUp or not G.ShowScoreboard then return end
 		boardUp = info ~= nil
 		pcall(G.ShowScoreboard, info)
+	end
+
+	local function planted()
+		for _, e in ipairs(state:GetChildren()) do
+			if e:GetAttribute("Planted") == true then return true end
+		end
+		return false
 	end
 
 	local function draw()
@@ -390,8 +386,6 @@ function Client.Start(ctx)
 			show(rounds and ("ROUND %d"):format(get("Round") or 1) or get("Label"), tostring(n),
 				rounds and (attacking and "ATTACKING: PLANT THE BOMB" or "DEFENDING: STOP THE BOMB") or string.upper(get("Goal") or ""),
 				nil, LOOK.key)
-			if n ~= lastTick and n <= 5 and n > 0 then cue("mp_tick") end
-			lastTick = n
 		elseif phase == "roundover" then
 			local won = get("RoundWinner") == mine
 			show(("ROUND %d"):format(get("Round") or 1), won and "ROUND WON" or "ROUND LOST", get("Why"), ("<font color='%s'>%d</font>  -  <font color='%s'>%d</font>"):format(hex(OURS), a[1], hex(THEIRS), b[1]), won and OURS or THEIRS)
@@ -421,7 +415,7 @@ function Client.Start(ctx)
 			if phase == "roundover" then cue(get("RoundWinner") == mine and "mp_won" or "mp_lost") end
 			if phase == "over" then
 				local won = get("Teams") and get("Winner") == mine or (not get("Teams") and get("WinnerId") == plr.UserId)
-				cue(won and "mp_won" or "mp_lost")
+				cue(won and "victory" or (get("Winner") == "draw" and "mp_won" or "mp_lost"))
 			end
 			if phase == "countdown" or phase == "loading" then lastDeath, wasLeading = nil, nil end
 			if phase ~= "over" then
@@ -430,6 +424,10 @@ function Client.Start(ctx)
 			end
 			shownPhase = phase
 		end
+		-- THE CLOCK, for a match's last ten seconds and the last ten before
+		-- one starts. (Not with a bomb down: that beeps for itself.)
+		UiSound.Loop("clock_low", (live or phase == "countdown") and seconds ~= nil and seconds > 0 and seconds <= 10
+			and not planted(), "match")
 		-- Taking the lead, or losing it.
 		if live and not rounds then
 			local now = ahead > 0 and "us" or (ahead < 0 and "them" or nil)
@@ -537,7 +535,7 @@ function Client.Start(ctx)
 	-- ---- a match, or none -------------------------------------------------
 	local function look()
 		state = ReplicatedStorage:FindFirstChild("MultiplayerMatch")
-		shownPhase, lastTick, lastDeath, wasLeading = nil, nil, nil, nil
+		shownPhase, lastDeath, wasLeading = nil, nil, nil
 		if not state then
 			overAt = nil
 			board(nil)
@@ -556,7 +554,13 @@ function Client.Start(ctx)
 	RunService.RenderStepped:Connect(function(dt)
 		local on = state ~= nil and not G.MenuOpen() and not G.ClassesOpen()
 		if gui.Enabled ~= on then gui.Enabled = on end
-		if on then world:Step(state, dt) else world:Hide() board(nil) end
+		if on then
+			world:Step(state, dt)
+		else
+			world:Hide()
+			board(nil)
+			UiSound.Loop("clock_low", false, "match")
+		end
 		acc += dt
 		if on and acc >= 0.1 then
 			acc = 0

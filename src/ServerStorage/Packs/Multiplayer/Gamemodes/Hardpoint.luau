@@ -52,7 +52,12 @@ return Core.Mode("Hardpoint", {
 			for _, plr in ipairs(who) do m:points(plr, Rules.POINTS.hold * made, "HARDPOINT", hp.tick % 5 ~= 0) end
 			hp.tick += made
 		end
-		if owner ~= before and owner then m:tellEvent(nil, "held", owner) end
+		if owner ~= before and owner then
+			m:tellEvent(nil, "held", owner)
+			for _, plr in ipairs(who) do
+				if m.side[plr] == owner then m:medal(plr, "captured", "Hardpoint") end
+			end
+		end
 		m:mark(zone.entry, "Owner", owner)
 		m:mark(zone.entry, "Contested", hp.contested)
 		local on = {}

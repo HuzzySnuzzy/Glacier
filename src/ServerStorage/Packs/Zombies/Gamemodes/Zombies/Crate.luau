@@ -296,7 +296,7 @@ function Crate:moveOn(token)
 	self.sign.Text = "Bye bye!"
 	if self.at then publish(self.at, "leaving") end
 	self:Refresh()
-	if self.at then env.sound("door_shut", topOf(self.at.inst)) end
+	if self.at then env.sound("zombies_box_gone", topOf(self.at.inst)) end
 	GameClock.Wait(2)
 	if token ~= self.token then return end
 	local from = self.at

@@ -719,8 +719,9 @@ local function session()
 
 		-- Positional hit sound at the ATTACKER's location, matching the original
 		-- behaviour. Swap to G.Identify(model) if you meant the victim.
+		-- (A player's own is on their screen already: the hit marker's.)
 		local attackerEntity, attackerKind = G.Identify(attacker)
-		playSoundAt(attackerEntity, attackerKind, SND_HIT)
+		if attackerKind ~= "player" then playSoundAt(attackerEntity, attackerKind, SND_HIT) end
 	end))
 
 	print("[Gungame] started")

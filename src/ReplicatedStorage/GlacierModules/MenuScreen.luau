@@ -97,6 +97,7 @@ local TweenService      = game:GetService("TweenService")
 local MenuBackdrop = require(script.Parent:WaitForChild("MenuBackdrop"))
 local BoxNav       = require(script.Parent:WaitForChild("BoxNav"))
 local Emblems      = require(script.Parent:WaitForChild("Emblems"))
+local UiSound      = require(script.Parent:WaitForChild("UiSound"))
 
 local MenuScreen = {}
 MenuScreen.__index = MenuScreen
@@ -220,6 +221,7 @@ function MenuScreen.new(opts)
 	self.conns = {}
 	self.stick = { x = 0, y = 0 }
 	self.movedAt, self.revealing, self.noticeToken = -1, 0, 0
+	self.pressedAt = -1    -- when they last pressed something (see Back)
 
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 	local gui = make("ScreenGui", playerGui, {
@@ -227,6 +229,7 @@ function MenuScreen.new(opts)
 		DisplayOrder = opts.order or 49, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	})
 	pcall(function() gui.ScreenInsets = Enum.ScreenInsets.None end)
+	gui:SetAttribute("OwnSounds", true)      -- (its own, here: not Player/MenuSounds')
 	self.gui = gui
 
 	-- ---- behind ----
@@ -283,7 +286,11 @@ function MenuScreen.new(opts)
 	if MEDIUM then self.heading.FontFace = MEDIUM end
 	self.heading.MouseEnter:Connect(function() if #self.stack > 1 then self.heading.TextColor3 = self.accent end end)
 	self.heading.MouseLeave:Connect(function() self.heading.TextColor3 = IDLE end)
-	self.heading.Activated:Connect(function() if self:Live() then self:Back() end end)
+	self.heading.Activated:Connect(function()
+		if not self:Live() then return end
+		self.pressedAt = os.clock()
+		self:Back()
+	end)
 
 	-- ---- a board of boxes, and what is said of one below it ----
 	self.board = make("ScrollingFrame", root, {
@@ -393,7 +400,10 @@ function MenuScreen.new(opts)
 		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(500, 24),
 		Text = "Click, or press back, to close", TextSize = 16, TextColor3 = IDLE, TextXAlignment = Enum.TextXAlignment.Center,
 	})
-	self.big.Activated:Connect(function() self.big.Visible = false end)
+	self.big.Activated:Connect(function()
+		self.big.Visible = false
+		UiSound.Menu("back")
+	end)
 
 	self.fade = make("Frame", gui, {
 		Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0,
@@ -504,6 +514,8 @@ end
 
 -- Back to the page under this one -- or, from the first, what `onBack` does.
 function MenuScreen:Back(to)
+	-- (Heard when it was asked for: not when a page is done with by itself.)
+	if os.clock() - self.pressedAt < 0.05 and (self.big.Visible or #self.stack > 1 or self.opts.onBack) then UiSound.Menu("back") end
 	if self.big.Visible then
 		self.big.Visible = false
 		return
@@ -906,7 +918,10 @@ function MenuScreen:build(fresh)
 			self:press(i)
 		end)
 		button.MouseButton2Click:Connect(function()
-			if self:Live() and item.step and not item.disabled then item.step(-1) end
+			if self:Live() and item.step and not item.disabled then
+				UiSound.Menu("click")
+				item.step(-1)
+			end
 		end)
 	end
 	self.list.CanvasSize = UDim2.fromOffset(0, math.max(0, y - ROW_GAP))
@@ -1008,7 +1023,9 @@ end
 
 function MenuScreen:setCursor(i)
 	if #self.items == 0 then return end
-	self.cursor = math.clamp(i, 1, #self.items)
+	i = math.clamp(i, 1, #self.items)
+	if i ~= self.cursor then UiSound.Menu("move") end
+	self.cursor = i
 	self.slow = 1      -- (what the buttons do on this one: said at once)
 	self:paint()
 end
@@ -1039,8 +1056,11 @@ function MenuScreen:press(i)
 	if item.disabled then
 		if item.why then self:Say(item.why, true) end
 	elseif item.press then
+		if item.back then self.pressedAt = os.clock() end
+		UiSound.Menu("click")
 		item.press()
 	elseif item.step then
+		UiSound.Menu("click")
 		item.step(1)
 	end
 end
@@ -1165,18 +1185,19 @@ local KEYS = {
 }
 
 function MenuScreen:act(what)
-	if self.big.Visible then
-		self.big.Visible = false
-		return
-	end
+	self.pressedAt = os.clock()
+	if self.big.Visible then return self:Back() end
 	local item = self.items[self.cursor]
 	if what == "alt" then
-		if item and item.alt and not item.disabled then item.alt() end
+		if item and item.alt and not item.disabled then
+			UiSound.Menu("click")
+			item.alt()
+		end
 		return
 	end
 	if self.page and self.page.board and what ~= "pick" then
 		if what == "back" then
-			if not (self.page.goBack and self.page.goBack()) then self:Back() end
+			if self.page.goBack and self.page.goBack() then UiSound.Menu("back") else self:Back() end
 			return
 		end
 		local to = BoxNav.Next(self.items, self.cursor, what)
@@ -1203,9 +1224,17 @@ function MenuScreen:act(what)
 	elseif what == "back" then
 		self:Back()
 	elseif what == "left" then
-		if item and item.step and not item.disabled then item.step(-1) elseif #self.stack > 1 then self:Back() end
+		if item and item.step and not item.disabled then
+			UiSound.Menu("move")
+			item.step(-1)
+		elseif #self.stack > 1 then
+			self:Back()
+		end
 	elseif what == "right" then
-		if item and item.step and not item.disabled then item.step(1) end
+		if item and item.step and not item.disabled then
+			UiSound.Menu("move")
+			item.step(1)
+		end
 	end
 end
 

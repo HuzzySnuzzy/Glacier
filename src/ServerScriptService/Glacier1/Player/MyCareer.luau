@@ -20,6 +20,7 @@ local Career       = require(Modules:WaitForChild("Career"))
 local Emblems      = require(Modules:WaitForChild("Emblems"))
 local Gunsmith     = require(Modules:WaitForChild("Gunsmith"))
 local ItemRegistry = require(Modules:WaitForChild("ItemRegistry"))
+local UiSound      = require(Modules:WaitForChild("UiSound"))
 
 local MyCareer = {}
 MyCareer.Changed = Instance.new("BindableEvent")
@@ -162,6 +163,7 @@ local function nextBanner()
 	showing = true
 	local b = table.remove(queue, 1)
 	Emblems.Set(emblem, b)
+	UiSound.Rank(b.sound)
 	head.Text, name.Text, under.Text = b.head, string.upper(b.name), b.under
 	banner.Visible, banner.GroupTransparency, banner.Position = true, 1, UDim2.new(0.5, 0, 0.16, 90)
 	TweenService:Create(banner, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
@@ -193,6 +195,7 @@ local function promoted(was, now)
 	queue = { {
 		rank = now.rank, prestige = now.prestige, head = up > 0 and ("PRESTIGE %d"):format(now.prestige) or "PROMOTED", name = now.name,
 		under = paid > 0 and ("+%s CREDITS"):format(Career.Words(paid)) or "",
+		sound = Career.Fanfare(was, now),
 	} }
 	nextBanner()
 end
@@ -214,6 +217,8 @@ function OPS.earn(what, _, credits, now)
 	local was = MyCareer.Rank()
 	mine.xp, mine.total, mine.credits = now.xp, now.total, now.credits
 	if now.count then mine.count[what] = now.count end
+	-- (What a mode pays for, it says itself.)
+	if what ~= "objective" and what ~= "assist" then UiSound.Play("xp_gain") end
 	if (tonumber(credits) or 0) > 0 then
 		if os.clock() - gained.at > 1.6 then gained.credits = 0 end
 		gained.credits += credits

@@ -275,6 +275,7 @@ back. A value set by hand (`host_timescale 0.3`, `timescale`) stays.
 | Player_Gametuner       | ShowJoinUI, RequestSpawn |
 | GamePauseServer        | PauseSaid: a player's pause menu went up or down |
 | HubServer              | GlacierHub: the main menu's asks (find, create, join, list, leave), and what it shows |
+| `Glacier.Medal`        | GlacierMedal: a medal, to whoever won it; OnMedal (server only) |
 | LoadoutServer          | GlacierClasses, ClassPicked (server only) |
 | CareerServer           | GlacierCareer: what the store and the barracks ask for, and a player's own career; OnPromoted, OnBought (server only) |
 

@@ -40,6 +40,7 @@ local UserInputService  = game:GetService("UserInputService")
 local GuiService        = game:GetService("GuiService")
 local TweenService      = game:GetService("TweenService")
 local Emblems           = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
+local UiSound           = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UiSound"))
 
 local Lobby = {}
 
@@ -159,6 +160,7 @@ function Lobby.Start(ctx)
 		-- Under the menu (50): Options opens over the lobby, from it.
 		DisplayOrder = 49, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	})
+	gui:SetAttribute("OwnSounds", true)      -- (its own, here: not Player/MenuSounds')
 
 	-- ---- behind ----
 	local back = make("ImageButton", gui, {
@@ -502,6 +504,7 @@ function Lobby.Start(ctx)
 
 	local function goBack()
 		if menu == "main" then return end
+		UiSound.Menu("back")
 		local was = menu
 		menu = PARENT[was] or "main"
 		cursor = cameFrom[was] or 1
@@ -787,7 +790,9 @@ function Lobby.Start(ctx)
 
 	local function setCursor(i, fromPad)
 		if #items == 0 then return end
-		cursor = math.clamp(i, 1, #items)
+		i = math.clamp(i, 1, #items)
+		if i ~= cursor then UiSound.Menu("move") end
+		cursor = i
 		paint()
 		if not fromPad and rows[cursor] and GuiService.SelectedObject ~= nil then
 			GuiService.SelectedObject = rows[cursor].button
@@ -820,6 +825,7 @@ function Lobby.Start(ctx)
 	local function press(i)
 		local item = items[i]
 		if not item then return end
+		if item.step or item.press or item.rule then UiSound.Menu("click") end
 		if item.step and not item.press then
 			item.step(1)
 		elseif item.press then
@@ -894,6 +900,7 @@ function Lobby.Start(ctx)
 				press(i)
 			end)
 			button.MouseButton2Click:Connect(function()
+				if item.rule or item.step then UiSound.Menu("click") end
 				if item.rule then stepRule(item.rule, -1) elseif item.step then item.step(-1) end
 			end)
 		end
@@ -1116,6 +1123,7 @@ function Lobby.Start(ctx)
 		pcall(G.CloseFriends)
 		-- The next lobby starts with nobody ready and no countdown.
 		countdownEnds = nil
+		UiSound.Loop("clock_low", false, "lobby")
 		if state then state.ready, state.countdown = {}, nil end
 		pcall(function() require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("MenuMusic")).Stop("title") end)
 		pcall(function() if Input then Input.SetModal(OWNER, false) end end)
@@ -1188,6 +1196,7 @@ function Lobby.Start(ctx)
 		elseif what == "back" then
 			goBack()
 		elseif what == "left" then
+			if item and (item.rule or item.step) then UiSound.Menu("move") end
 			if item and item.rule then
 				stepRule(item.rule, -1)
 			elseif item and item.step then
@@ -1196,6 +1205,7 @@ function Lobby.Start(ctx)
 				goBack()
 			end
 		elseif what == "right" then
+			if item and (item.rule or item.step) then UiSound.Menu("move") end
 			if item and item.rule then
 				stepRule(item.rule, 1)
 			elseif item and item.step then
@@ -1250,6 +1260,8 @@ function Lobby.Start(ctx)
 	-- second; "STARTING" at 0, while the server puts everyone in.
 	local shownSecond = nil
 	local function paintCountdown()
+		local till = countdownEnds and countdownEnds - os.clock()
+		UiSound.Loop("clock_low", till ~= nil and till > 0 and till <= 10.5, "lobby")
 		if not countdownEnds then
 			countdown.Visible = false
 			aboveCountdown.Text = ""

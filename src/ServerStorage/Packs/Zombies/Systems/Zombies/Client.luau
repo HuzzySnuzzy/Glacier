@@ -36,6 +36,7 @@ local TweenService      = game:GetService("TweenService")
 local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local UiSound = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UiSound"))
 local HudImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudImages"))
 local Emblems = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
 local CardImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("CardImages"))
@@ -307,7 +308,7 @@ function Client.Start(ctx)
 
 	-- ---- the easter egg ----
 	local eggLine = label(gui, {
-		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 96), Size = UDim2.fromOffset(700, 24),
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.16, 0), Size = UDim2.fromOffset(700, 24),   -- (under the medals)
 		TextSize = 23, TextColor3 = GOLD, TextTransparency = 1, TextStrokeTransparency = 1,
 	})
 	local eggToken = 0
@@ -1360,6 +1361,7 @@ function Client.Start(ctx)
 				elseif a == "done" then
 					announce("Easter egg complete", b or "Something waits for you", GOLD)
 					cue(CUE.power)
+					UiSound.Play("victory")
 				end
 			elseif what == "note" then
 				refusal.TextColor3 = Color3.fromRGB(230, 230, 230)

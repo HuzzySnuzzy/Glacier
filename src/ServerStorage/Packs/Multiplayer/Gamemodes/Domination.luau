@@ -33,6 +33,7 @@ return Core.Mode("Domination", {
 				if what and m.side[plr] == by then
 					m:points(plr, what == "captured" and Rules.POINTS.capture or Rules.POINTS.neutral,
 						what == "captured" and "CAPTURED " .. flag.letter or "NEUTRALISED " .. flag.letter)
+					if what == "captured" then m:medal(plr, "captured", "Flag " .. flag.letter) end
 				end
 			end
 			if what == "captured" then

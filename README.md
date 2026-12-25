@@ -127,7 +127,8 @@ src/
                               four characters who talk (subtitles, banter),
                               special weapons, traps, a teleporter, the
                               card machines (docs/CARDS.md), the
-                              end screen (docs/ZOMBIES.md);
+                              end screen (docs/ZOMBIES.md), medals
+                              (docs/MEDALS.md);
                               `gamemode Zombies`
 docs/examples/Base/           the old starter pack, to copy weapons and items from
                               (not built; the core content is the Glacier1 Base
@@ -732,7 +733,7 @@ paint on steel.
 Settings > HUD > Instrument (`cl_hud_dial`) puts the plain ammo back. Tested by
 `tools/test_hudsteel.lua`.
 
-Five pictures to upload:
+Six pictures to upload:
 
 | Picture | Drawn by | Its id goes in |
 | --- | --- | --- |
@@ -741,6 +742,7 @@ Five pictures to upload:
 | `assets/hud/hudfont.png` | `tools/art/hudfont.py` | `GlacierModules/HudFont`, `SHEET` |
 | `assets/hud/holo.png` | `tools/art/holo.py` | `GlacierModules/HoloImages`, `SHEET` |
 | `assets/hud/steel.png` | `tools/art/steel.py` | `GlacierModules/SteelImages`, `SHEET` |
+| `assets/hud/medals.png` | `tools/art/medals.py` | `GlacierModules/MedalImages`, `SHEET` (docs/MEDALS.md) |
 
 Without the first two the ammo above stays in Zombies (which draws a plain cross
 beside it); without `holo.png` it stays in Multiplayer, without `steel.png`
@@ -1141,6 +1143,25 @@ Audio > Voices (`snd_voices`), and while one talks to you the rest of the
 game's sound dips (Quieter under voices, `snd_voice_ducking`; to How quiet,
 `snd_voice_duck`, 50%; `Sounds.Duck`, an `AudioFader` at the end of the
 client's audio graph).
+
+**Sounds that are in no place** (`GlacierModules/UiSound`), each a sound key, at
+their own speed whatever slow motion does:
+
+| Heard | Key | How loud (Settings > Audio) |
+| --- | --- | --- |
+| your round hits, or hits a head | `hitmarker`, `hitmarker_crit` | Hit sound |
+| XP for a kill, points | `xp_gain` | Medals and rank ups |
+| a medal (docs/MEDALS.md) | `medal` | Medals and rank ups |
+| a rank up: a rank or a gun's level; an officer's rank or a gun's last level; the last rank or a prestige | `rankup_low`, `rankup_medium`, `rankup_high` | Medals and rank ups |
+| a match won, Zombies' easter egg done | `victory` | Medals and rank ups |
+| the last ten seconds of a match, or before one starts | `clock_low` | Medals and rank ups |
+| a menu: a press, moving or hovering, going back | `ui_click`, `ui_move`, `ui_back` | Menu sounds |
+
+Every button in every menu, a pack's too, clicks by itself (`Player/MenuSounds`).
+Give it, or anything it is in, the attribute `MenuSound` = "back" for the way
+out, or "none" for silence. From a script: `UiSound.Play("medal")`,
+`UiSound.Loop("clock_low", on, "mine")`. A key says how many may be heard at once
+(`voices`), how soon again (`gap`) and which setting is its volume (`by`).
 
 ## Attachments and camos
 

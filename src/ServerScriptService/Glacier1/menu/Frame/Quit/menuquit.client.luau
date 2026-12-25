@@ -20,6 +20,8 @@ local Players           = game:GetService("Players")
 local UserInputService  = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local UiSound = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UiSound"))
+
 local plr = Players.LocalPlayer
 
 local button = script.Parent
@@ -86,6 +88,7 @@ local escapeConn
 local function hide()
 	if not open then return end
 	open = false
+	if gui.Enabled then UiSound.Menu("back") end
 	if escapeConn then escapeConn:Disconnect() escapeConn = nil end
 	closePanel()
 end

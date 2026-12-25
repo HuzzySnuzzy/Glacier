@@ -75,8 +75,8 @@ local function relayout()
 	local cam = workspace.CurrentCamera
 	scale.Scale = math.clamp((cam and cam.ViewportSize.Y or 900) / 900, 0.6, 1.25)
 	if touch then
-		-- (Thumbs are over the bottom: up at the top instead.)
-		root.AnchorPoint, root.Position = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 96)
+		-- (Thumbs are over the bottom: up at the top instead, under the medals.)
+		root.AnchorPoint, root.Position = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0.11, 50)
 	else
 		root.AnchorPoint, root.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -156)
 	end

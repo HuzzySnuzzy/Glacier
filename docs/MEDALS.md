@@ -1,0 +1,110 @@
+# Medals
+
+Win something and its medal crosses the top of your screen: in from the right, a
+moment in the middle, out to the left with the next one behind it. Several at
+once go by quickly; the last stays about two seconds. Multiplayer and Zombies
+give them, and any mode or pack can.
+
+Settings > HUD > Medals (`cl_medals`) turns them off, for you. They wait while
+a menu is up. The sound is the `medal` key, and how loud is Settings > Audio >
+Medals and rank ups. To look at one: `medal_show triple` in the console, or
+`medal_show` for a few.
+
+A medal's edge says how good it is: iron, copper, silver, gold, ice.
+
+## Multiplayer
+
+| Medal | | Won for |
+| --- | --- | --- |
+| Headshot (`headshot`) | iron | A kill with a shot to the head |
+| Longshot (`longshot`) | copper | A kill from a long way off |
+| Cold Steel (`melee`) | iron | A kill with a blade |
+| Thin Ice (`thinice`) | copper | A kill with next to no health left |
+| Shattered (`blast`) | iron | A kill with an explosion |
+| Double Kill (`double`) | iron | Two kills, one right after the other |
+| Triple Kill (`triple`) | copper | Three |
+| Quad Kill (`quad`) | silver | Four |
+| Penta Kill (`penta`) | gold | Five |
+| Avalanche (`avalanche`) | ice | Six, and every one after that |
+| Cold Streak (`streak5`) | copper | Five kills without dying |
+| Blizzard (`streak10`) | silver | Ten |
+| Whiteout (`streak15`) | gold | Fifteen |
+| Ice Age (`streak20`) | ice | Twenty, and every five after that |
+| First Strike (`first`) | silver | The first kill of the match |
+| Payback (`payback`) | iron | You got the one who got you |
+| Comeback (`comeback`) | copper | A kill after three deaths without one |
+| Meltdown (`meltdown`) | silver | You ended somebody's streak of five or more |
+| Defender (`defender`) | copper | A kill in defence of what your side holds |
+| Assault (`assault`) | copper | You killed one of those holding an objective |
+| Bomb Planted (`planted`) | copper | You planted the bomb |
+| Bomb Defused (`defused`) | silver | You made it safe |
+| Captured (`captured`) | copper | You took an objective |
+| Clutch (`clutch`) | ice | The last of your side, against two or more, and you won the round |
+| Final Kill (`final`) | gold | The kill that won the match |
+| Intercepted (`carrier`) | copper | You stopped the one with the bomb |
+
+- "One right after the other" is within 4 seconds (`Medals.SOON`); a long way is
+  120 studs (`Medals.LONG`); next to no health is 20% (`Medals.LOW`).
+- After 20 without dying, Ice Age again every five.
+- Clutch says how many there were: "1 v 3". Only in modes with rounds.
+- Bots win none, but count: killing one that has five without dying is a
+  Meltdown. A kill of your own side is no medal, and ends nothing.
+
+## Zombies
+
+| Medal | | Won for |
+| --- | --- | --- |
+| Pile-Up (`pileup`) | copper | Five of them in one go |
+| Landslide (`landslide`) | silver | Ten in one go |
+| Wipeout (`wipeout`) | ice | Twenty, and every ten after that |
+| Lifeline (`lifeline`) | copper | You got somebody back up |
+| Untouched (`untouched`) | silver | A whole round without a scratch |
+| Holding Out (`rounds`) | silver | Every five rounds you live to see |
+| Lights On (`power`) | iron | You turned the power on |
+| Last One Down (`last`) | iron | The last of a round |
+| Exterminator (`exterminator`) | gold | 100, 250, 500, 1000 kills in one game |
+| Sharpshooter (`sharpshooter`) | silver | Ten kills in a row, all to the head |
+
+- "In one go" is each kill within 1.25 seconds of the last (`Medals.TOGETHER`).
+- Untouched and Holding Out are for whoever was in the round from its start
+  and is still up at its end.
+
+## From a mode or a pack (server)
+
+```lua
+Glacier.Medal(plr, "captured", "Flag B")          -- one of these, words under it
+Glacier.Medal(plr, { name = "Goal", mark = "G",   -- your own
+	tier = 4, image = "rbxassetid://123" })
+Glacier.On("Medal", function(plr, medal, note) end)
+```
+
+`tier` is 1 (iron) to 5 (ice); without `image` it is a disc with `mark` on it. A
+bot, or somebody who has left, gets none, and it says false.
+
+When they are won is in `GlacierModules/Medals` too, to use as it is:
+
+```lua
+local kills = Glacier.Medals.Versus()             -- players against players
+for _, id in ipairs(kills:Kill(killer, victim, { t = os.clock(), head = true })) do
+	Glacier.Medal(killer, id)
+end
+kills:Forget(plr)                                 -- when they leave
+
+local horde = Glacier.Medals.Horde()              -- against a horde
+for _, won in ipairs(horde:Kill(plr, { t = os.clock(), head = true })) do
+	Glacier.Medal(plr, won.id, won.note)
+end
+```
+
+Make a new one for each match. Tell `Versus` of every death, with `killer` nil
+when it was nobody's: that is what ends a streak.
+
+## Their pictures
+
+`assets/hud/medals.png` (1020 x 1020, six across), drawn by `tools/art/medals.py`
+in the order of `Medals.List`. Upload it and put its id in
+`GlacierModules/MedalImages`, `SHEET`; at 0 each is a disc with its mark on it.
+To add one: a line at the end of the list, its sign in `tools/art/medals.py`, and
+draw the sheet again.
+
+`tools/test_medals.lua` tests the rules and the order they go by in.

@@ -168,6 +168,7 @@ local function plant(m, plr, site)
 	m:set("Until", b.boom)
 	show(m)
 	m:points(plr, Rules.POINTS.plant, "PLANTED")
+	m:medal(plr, "planted", "Site " .. site.letter)
 	m:tellEvent(nil, "planted", site.letter, plr.DisplayName)
 end
 
@@ -188,6 +189,7 @@ local function use(m, plr, inst)
 		b.model:SetAttribute("UseEnabled", false)
 		show(m)
 		m:points(plr, Rules.POINTS.defuse, "DEFUSED")
+		m:medal(plr, "defused")
 		m:tellEvent(nil, "defused", plr.DisplayName)
 		return true
 	end
@@ -229,6 +231,12 @@ local function bang(m)
 	pcall(G.Explode, at, { grade = "large", radius = 55, damage = 700, attacker = b.planter and b.planter.Parent and m:body(b.planter) or nil, cause = "bomb" })
 end
 
+-- THE LAST OF A SIDE, with two or more still against them: whose round it is
+-- to win alone (m.lone[side] = { who, how many }).
+local function alone(m, side, ours, theirs)
+	if not m.lone[side] and #ours == 1 and #theirs >= 2 then m.lone[side] = { who = ours[1], against = #theirs } end
+end
+
 -- One round, from the countdown to who won it.
 local function playRound(m)
 	m.attackers = Rules.Swapped(m.round - 1, m.def.swap) and "CT" or "T"
@@ -249,14 +257,18 @@ local function playRound(m)
 	if #people > 0 then give(m, people[math.random(#people)]) end
 	m:phase("live", m.minutes > 0 and m.minutes * 60 or nil)
 	m:release()
+	m.lone, m.lastKill = {}, nil
 
 	while m.on and not m.ended do
 		task.wait(0.1)
 		if not m.on or #m:players() == 0 then return nil end
 		local b, t = m.bomb, Core.now()
 		local living = m:living(m.attackers)
+		local against = m:living(m:other(m.attackers))
 		m:set("Alive" .. m.attackers, #living)
-		m:set("Alive" .. m:other(m.attackers), #m:living(m:other(m.attackers)))
+		m:set("Alive" .. m:other(m.attackers), #against)
+		alone(m, m.attackers, living, against)
+		alone(m, m:other(m.attackers), against, living)
 		if b.state == "carried" then
 			b.last = b.carrier and m:where(b.carrier) or b.last
 			if not (b.carrier and m:alive(b.carrier)) then
@@ -298,6 +310,9 @@ local function play(m)
 		-- the match -- before who won is said. (The bomb going off: bang. A
 		-- round that ran out of time just ends.)
 		local won = Rules.Winner(m:sides(), m.limit, false)
+		local lone, final = m.lone[side], m.lastKill
+		if lone then m:medal(lone.who, "clutch", "1 v " .. lone.against) end
+		if won and final and Core.now() - final.at < 1 and m.side[final.who] == side then m:medal(final.who, "final") end
 		if why ~= Rules.TIME_UP then
 			m:slow(won and "final" or "kill")
 		elseif won then
@@ -339,7 +354,11 @@ return Core.Mode("SearchAndDestroy", {
 	end,
 	killed = function(m, victim, killer)
 		local b = m.bomb
-		if killer and b and b.carrier == victim then m:points(killer, Rules.POINTS.carrier, "BOMB CARRIER") end
+		if killer and b and b.carrier == victim then
+			m:points(killer, Rules.POINTS.carrier, "BOMB CARRIER")
+			m:medal(killer, "carrier")
+		end
+		m.lastKill = killer and { who = killer, at = Core.now() } or nil
 		dropIf(m, victim)
 	end,
 	left = function(m, plr)

@@ -275,4 +275,13 @@ function Career.Clean(raw)
 	return c
 end
 
+-- HOW BIG A RANK UP IT IS (UiSound.Rank), from what they were to what they
+-- are, each { rank, prestige }: a prestige, or the last rank there is, "high";
+-- an officer's rank, the upper half of them, "medium"; else "low".
+function Career.Fanfare(was, now)
+	local last = #Career.Settings().ranks
+	if now.prestige > was.prestige or now.rank >= last then return "high" end
+	return now.rank > math.ceil(last / 2) and "medium" or "low"
+end
+
 return Career

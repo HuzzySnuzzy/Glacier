@@ -14,6 +14,7 @@ local Players           = game:GetService("Players")
 local TweenService      = game:GetService("TweenService")
 
 local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local UiSound      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UiSound"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 local Rules        = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponXP"))
 local OnlyFor      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("OnlyFor"))
@@ -137,6 +138,7 @@ local function nextBanner()
 	if showing or #queue == 0 then return end
 	showing = true
 	local item = table.remove(queue, 1)
+	UiSound.Rank(item.top and "medium" or "low")
 	bannerLevel.Text = item.top and "MAX LEVEL" or ("LEVEL " .. item.level)
 	bannerGun.Text = string.upper(item.gunName)
 	bannerUnlocks.Text = #item.unlocks > 0 and ("Unlocked: " .. table.concat(item.unlocks, ", ")) or ""
@@ -195,6 +197,7 @@ function GunLevels.Init()
 				xpOf[a] = after
 				local amount = tonumber(c) or (after - before)
 				if amount > 0 then
+					UiSound.Play("xp_gain")
 					if os.clock() - gained.at > 1.6 or gained.gun ~= a then gained.amount = 0 end
 					gained.amount += amount
 					gained.at = os.clock()

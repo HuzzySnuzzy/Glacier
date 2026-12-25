@@ -347,10 +347,11 @@ local function build()
 		Position = UDim2.fromOffset(22, 40), Size = UDim2.new(1, -80, 0, 16),
 		Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = ACCENT, TextWrapped = false,
 	})
-	button(panel, "X", function() PacksPage.Close() end, {
+	local shut = button(panel, "X", function() PacksPage.Close() end, {
 		AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 14), Size = UDim2.fromOffset(30, 30),
 		BackgroundColor3 = Color3.fromRGB(110, 40, 40),
 	})
+	shut:SetAttribute("MenuSound", "back")
 	make("Frame", {   -- a rule under the title
 		Position = UDim2.fromOffset(20, 64), Size = UDim2.new(1, -40, 0, 1), BackgroundColor3 = ACCENT,
 		BackgroundTransparency = 0.6, BorderSizePixel = 0,

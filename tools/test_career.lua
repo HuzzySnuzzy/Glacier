@@ -126,6 +126,13 @@ check(not Career.Buy(c, "hat", "ak47", 1) and c.credits == 100, "no such kind")
 check(not Career.Owns(c, "camo", "ak47", 1), "a gun is not a camo")
 check(Career.Words(1234567) == "1,234,567" and Career.Words(999) == "999", "thousands")
 
+-- ---- how big a rank up it is ----
+local function up(a, b, x, y) return Career.Fanfare({ rank = a, prestige = b }, { rank = x, prestige = y }) end
+local last = #settings.ranks
+check(up(1, 0, 2, 0) == "low" and up(5, 0, 6, 0) == "low", "an ordinary rank")
+check(up(6, 0, 7, 0) == "medium" and up(1, 2, last - 1, 2) == "medium", "an officer's")
+check(up(last - 1, 0, last, 0) == "high" and up(last, 0, 1, 1) == "high", "the last, and a prestige")
+
 -- ---- tags ----
 check(Career.Tag(" ice ") == "ice" and Career.Tag("") == "" and Career.Tag(nil) == "", "a tag, or none")
 check(Career.Tag("GLCR") == "GLCR" and Career.Tag("GLACR") == nil and Career.Tag("a-b") == nil and Career.Tag("^1a") == nil, "four letters, no codes")

@@ -135,6 +135,30 @@ SoundKeys.Defs = {
 	card_pull    = { ids = {"rbxassetid://94029164218759"}, volume = 0.6, range = 30 },
 	card_burn    = { ids = {"rbxassetid://128446508665618"}, volume = 0.7, range = 60 },
 
+	-- HEARD BY YOU ALONE, from nowhere in the world (GlacierModules/UiSound,
+	-- which says what voices, gap, by and on are).
+	--   A HIT: a tick, and a heavier one for a headshot.
+	hitmarker      = { ids = {"rbxassetid://137166459647708"}, volume = 0.5, range = 0, voices = 3, gap = 0.03, by = "snd_hitsound_volume", on = "snd_hitsound" },
+	hitmarker_crit = { ids = {"rbxassetid://75881627871349"}, volume = 0.6, range = 0, voices = 3, gap = 0.03, by = "snd_hitsound_volume", on = "snd_hitsound" },
+	--   XP or points for a kill, a flag, an assist.
+	xp_gain        = { ids = {"rbxassetid://116080744084010"}, volume = 0.4, range = 0, voices = 2, gap = 0.12, by = "snd_hud_volume" },
+	--   A MEDAL (Player/MedalStrip). Several quickly are one stinger, not a
+	--   stutter of its first notes.
+	medal          = { ids = {"rbxassetid://1843650492"}, volume = 0.5, range = 0, gap = 1.4, by = "snd_hud_volume" },
+	--   A RANK UP, by how much of one it is (Player/MyCareer, GunLevels).
+	rankup_low     = { ids = {"rbxassetid://9047014318"}, volume = 0.45, range = 0, by = "snd_hud_volume" },
+	rankup_medium  = { ids = {"rbxassetid://9046538585"}, volume = 0.5, range = 0, by = "snd_hud_volume" },
+	rankup_high    = { ids = {"rbxassetid://9046536508"}, volume = 0.6, range = 0, by = "snd_hud_volume" },
+	--   A MATCH WON: one of these.
+	victory        = { ids = {"rbxassetid://9047024402", "rbxassetid://9047024260"}, volume = 0.7, range = 0, by = "snd_hud_volume" },
+	--   THE CLOCK RUNNING OUT, or a game about to start: a loop, for the last
+	--   ten seconds.
+	clock_low      = { ids = {"rbxassetid://107785733040651"}, volume = 0.4, range = 0, loop = true, by = "snd_hud_volume" },
+	--   THE MENUS: picking something, moving onto another line, going back.
+	ui_click       = { ids = {"rbxassetid://111174530730534"}, volume = 0.45, range = 0, voices = 2, by = "snd_ui_volume" },
+	ui_move        = { ids = {"rbxassetid://116080744084010"}, volume = 0.22, range = 0, voices = 3, gap = 0.04, by = "snd_ui_volume" },
+	ui_back        = { ids = {"rbxassetid://122835655736085"}, volume = 0.45, range = 0, by = "snd_ui_volume" },
+
 	-- DOORS (MoverServer), on every toggle mover unless it says otherwise:
 	-- MoverSoundOpen / Close / Shut / Locked / Unlock / Lock on the door name
 	-- another key here ("none" for silence), MoverSounds = false silences
@@ -357,7 +381,8 @@ end
 local MAX_IDS = 16
 local FIELDS = { ids = true, id = true, volume = true, range = true, loop = true,
 	reach = true, distant = true, gunshot = true, speed = true, eq = true,
-	rate = true, fallback = true, replaces = true, note = true, weapon = true, pitch = true }
+	rate = true, fallback = true, replaces = true, note = true, weapon = true, pitch = true,
+	voices = true, gap = true, by = true, on = true }
 
 -- An equalizer's three gains (dB, -80 .. 10), as Studio's
 -- EqualizerSoundEffect has them: { low = -8.9, mid = 0, high = 0 }.
@@ -423,6 +448,11 @@ function SoundKeys.Clean(def)
 		weapon = type(def.weapon) == "boolean" and def.weapon or nil,   -- follows the Weapons volume when heard from others
 		-- PLAYBACK SPEED (Studio's PlaybackSpeed): slower is lower and longer.
 		speed = tonumber(def.speed) and math.clamp(tonumber(def.speed), 0.05, 4) or nil,
+		-- HEARD BY YOU ALONE (GlacierModules/UiSound, which says what these are).
+		voices = tonumber(def.voices) and math.clamp(math.floor(tonumber(def.voices)), 1, 8) or nil,
+		gap = tonumber(def.gap) and math.clamp(tonumber(def.gap), 0, 60) or nil,
+		by = type(def.by) == "string" and def.by or nil,
+		on = type(def.on) == "string" and def.on or nil,
 		-- AN EQUALIZER over it (Studio's EqualizerSoundEffect): gains in dB.
 		eq = cleanEq(def.eq),
 	}, notes
