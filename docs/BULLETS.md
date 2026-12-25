@@ -457,7 +457,9 @@ ads = {
   3D view, then line the sights up on its dot. (One put in `ScopeIn` instead is used the
   same way; the other Scope slots are for guns with a `scope`.) `FireAim` is the shot while aimed; with
   none, no fire animation plays over the sights (the kick still moves the
-  gun). Sounds `AimIn` and `AimOut`.
+  gun). `AimIn` and `AimOut` are its **sounds**, in `sounds`: an animation put
+  there fails in play with "Asset type does not match requested type". Dev
+  Tools asks Roblox what an id is as you add it, and says where it goes.
 - **With none**, it's placed for you: the gun's sight is put on the line of
   fire, dead centre, turned so the line from the sight to the muzzle points
   straight ahead (at most 25 degrees). The sight is `ads.sight`, else an

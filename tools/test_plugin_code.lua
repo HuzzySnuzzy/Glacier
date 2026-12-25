@@ -368,6 +368,32 @@ end
 
 -- THE WEAPONS TAB: reading and rewriting a weapon module as text.
 do
+	-- What a pasted id is: an animation among the sounds is caught.
+	do
+		local AK = require("AssetKind")
+		local asked = 0
+		local infos = { [130364057923377] = { AssetTypeId = 24, Name = "ak47_ads" }, [111122223333] = { AssetTypeId = 3, Name = "click" }, [444455556666] = { AssetTypeId = 13, Name = "pic" }, [777788889999] = { AssetTypeId = 61, Name = "wave" } }
+		local savedService, savedEnum = game.GetService, Enum
+		Enum = { InfoType = { Asset = 0 } }
+		function game:GetService(n)
+			if n ~= "MarketplaceService" then return savedService(self, n) end
+			return { GetProductInfo = function(_, id) asked = asked + 1 return infos[id] or error("HTTP 404") end }
+		end
+		local slots = { viewmodelAnims = { "Fire", "Reload", "Aim" }, sounds = { "Fire", "Reload", "AimIn" } }
+		local function refuse(id, field, slot) local kind, name = AK.Of(id) return AK.Refuse(kind, name, field, slot, slots) end
+		local why, field, slot = refuse("rbxassetid://130364057923377", "sounds", "AimIn")
+		check(why == 'That id is an animation ("ak47_ads"), not a sound. It goes under Animations, as Aim.' and field == "viewmodelAnims" and slot == "Aim", "AssetKind: an animation among the sounds: " .. tostring(why))
+		check(refuse(130364057923377, "viewmodelAnims", "Aim") == nil and refuse(111122223333, "sounds", "AimIn") == nil, "AssetKind: each where it belongs is let by")
+		check(asked == 2, "AssetKind: asked once for each, " .. asked)
+		why, field, slot = refuse("111122223333", "viewmodelAnims", "Reload")
+		check(why and field == "sounds" and slot == "Reload", "AssetKind: a sound among the animations goes by the same name")
+		why, field, slot = refuse("130364057923377", "sounds", "Mine")
+		check(why and field == "viewmodelAnims" and slot == nil, "AssetKind: a slot of their own has no other half")
+		why, field = refuse("444455556666", "sounds", "Fire")
+		check(why == 'That id is a decal ("pic"), not a sound.' and field == nil, "AssetKind: a picture goes nowhere: " .. tostring(why))
+		check(refuse("777788889999", "viewmodelAnims", "Fire") == nil and refuse("999900001111", "sounds", "Fire") == nil and AK.Of("junk") == nil, "AssetKind: what is not known is let by")
+		game.GetService, Enum = savedService, savedEnum
+	end
 	local WS = require("WeaponSource")
 	local compiles = function(text) return loadstring(text) ~= nil end
 	for _, name in ipairs({ "ak47", "M4A1", "USP", "glock", "negev", "flintlock", "hellock", "Knife" }) do

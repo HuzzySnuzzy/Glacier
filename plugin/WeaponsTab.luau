@@ -37,6 +37,7 @@ local Registry = require(script.Parent.Registry)
 local CodeIndex = require(script.Parent.CodeIndex)
 local Editor = require(script.Parent.Editor)
 local SoundWriter = require(script.Parent.SoundWriter)
+local AssetKind = require(script.Parent.AssetKind)
 local WeaponSource = require(script.Parent.WeaponSource)
 local WeaponPreview = require(script.Parent.WeaponPreview)
 local AnimRig = require(script.Parent.AnimRig)
@@ -1501,8 +1502,10 @@ local SLOT_NOTE = {
 	AimIdle = "held while aimed down the sights (none: the arms are frozen while aimed)",
 	AimWalk = "walking while aimed down the sights (none: AimIdle, or frozen)",
 	FireAim = "each shot aimed down the sights (none: no fire animation while aimed)",
-	AimIn = "aiming down the sights", AimOut = "lowering from the sights",
+	AimIn = "a sound as you aim (the animation is Aim, above)", AimOut = "a sound as you stop aiming",
 }
+local SLOTS = { viewmodelAnims = ANIM_SLOTS, sounds = SOUND_SLOTS }
+local ASK_FOR = 4          -- seconds Roblox has to say what an id is; then it is taken as given
 local OTHER = "Other..."
 
 local function assetId(text)
@@ -1545,6 +1548,31 @@ local function rewrite(ctx, label, change)
 	ctx.rebuild()
 end
 
+-- `go()` once `id` is known to be what the slot wants. One that is not is
+-- refused, with what it is and where it goes, and is put in that slot's box.
+local function checked(ctx, id, field, slot, go)
+	local module, settled = state.module, false
+	local function finish(kind, name)
+		if settled then return end
+		settled = true
+		if state.module ~= module then return end      -- another weapon by now
+		local why, other, to = AssetKind.Refuse(kind, name, field, slot, SLOTS)
+		if not why then
+			go()
+			return
+		end
+		ctx.setStatus(why, true)
+		if to then
+			state.pick[other] = to
+			state.paste = { field = other, slot = to, id = id }
+			ctx.rebuild()
+		end
+	end
+	ctx.setStatus("Checking the id...")
+	task.delay(ASK_FOR, finish)
+	task.spawn(function() finish(AssetKind.Of(id)) end)
+end
+
 local function mediaSection(body, ctx, stats)
 	local sec = UI.Section(body, "Animations & sounds")
 	UI.Label(sec, "Paste an asset id (a number, rbxassetid://..., or a link to it) and press Enter. Add one from the list.", { dim = true, small = true })
@@ -1577,8 +1605,10 @@ local function mediaSection(body, ctx, stats)
 					box.Text = was
 					return
 				end
-				rewrite(ctx, field .. "." .. n, function(text)
-					return WeaponSource.SetEntryId(text, field .. "." .. n, id, make(n))
+				checked(ctx, id, field, n, function()
+					rewrite(ctx, field .. "." .. n, function(text)
+						return WeaponSource.SetEntryId(text, field .. "." .. n, id, make(n))
+					end)
 				end)
 			end)
 			if isSound then
@@ -1637,6 +1667,9 @@ local function mediaSection(body, ctx, stats)
 			nameBox.FocusLost:Connect(function() state.customName[field] = nameBox.Text end)
 		end
 		local idBox = UI.TextBox(r, "asset id", UDim.new(1, chosen == OTHER and -268 or -182))
+		-- (One just refused in the other half: ready to Add here.)
+		local paste = state.paste
+		if paste and paste.field == field and paste.slot == chosen then idBox.Text = paste.id end
 		UI.Button(r, "Add", function()
 			local name = chosen
 			if chosen == OTHER then
@@ -1651,10 +1684,13 @@ local function mediaSection(body, ctx, stats)
 				ctx.setStatus("Paste its asset id first", true)
 				return
 			end
-			state.customName[field] = nil
-			state.dropOpen = nil
-			rewrite(ctx, field .. "." .. name, function(text)
-				return WeaponSource.SetEntryId(text, field .. "." .. name, id, make(name))
+			checked(ctx, id, field, name, function()
+				state.paste = nil
+				state.customName[field] = nil
+				state.dropOpen = nil
+				rewrite(ctx, field .. "." .. name, function(text)
+					return WeaponSource.SetEntryId(text, field .. "." .. name, id, make(name))
+				end)
 			end)
 		end, { width = 50, active = true })
 		if state.dropOpen == field then
