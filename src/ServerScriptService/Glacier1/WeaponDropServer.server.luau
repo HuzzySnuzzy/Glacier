@@ -183,6 +183,7 @@ local function preparePhysics(object, root)
 			part.CanQuery = true      -- but they still stop a pickup raycast
 			part.CanTouch = false
 			part.Massless = true
+			part.CastShadow = false   -- (flat on the floor: nothing to see of it)
 			part.CollisionGroup = DROP_GROUP
 
 			-- Welded rather than left loose: an unwelded multi-part rifle

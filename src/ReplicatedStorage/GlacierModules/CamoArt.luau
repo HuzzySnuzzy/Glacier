@@ -497,7 +497,7 @@ KINDS.magma = { fine = 256, glows = true, moving = function(s, rand)
 	end
 end }
 
-KINDS.stars = { fine = 256, glows = true, colors = { { 12, 14, 46 }, { 74, 30, 140 }, { 196, 48, 158 }, { 34, 128, 196 } }, moving = function(s, rand, size)
+KINDS.stars = { fine = 256, glows = true, colors = { { 12, 14, 46 }, { 74, 30, 140 }, { 196, 48, 158 }, { 34, 128, 196 } }, moving = function(s, rand, size, rest)
 	local c, PH, D = s.colors, PH * s.detail, 22 * s.detail
 	local w1, w2, n1, n2, n3, hue = noise(rand, 3), noise(rand, 3), noise(rand, 3), noise(rand, 7), noise(rand, 17), noise(rand, 2)
 	local stars, at = {}, {}
@@ -508,6 +508,7 @@ KINDS.stars = { fine = 256, glows = true, colors = { { 12, 14, 46 }, { 74, 30, 1
 	end
 	local LV = 5
 	for i, st in ipairs(stars) do
+		if rest and i % 8 == 0 then rest() end
 		local reach = st.big and st.r * 5.5 or st.r * 1.6 + 1 / size
 		for py = floor((st.y - reach) * size), floor((st.y + reach) * size) do
 			for px = floor((st.x - reach) * size), floor((st.x + reach) * size) do
@@ -588,7 +589,7 @@ end }
 
 -- Glitter: flakes of foil lying every way, each flashing as the light comes
 -- round to it, and here and there a spark that flares and is gone.
-KINDS.glitter = { fine = 256, glows = true, colors = { { 158, 8, 84 }, { 255, 84, 172 }, { 255, 255, 255 } }, moving = function(s, rand, size)
+KINDS.glitter = { fine = 256, glows = true, colors = { { 158, 8, 84 }, { 255, 84, 172 }, { 255, 255, 255 } }, moving = function(s, rand, size, rest)
 	local c, T, F = s.colors, 6 * s.detail, 24 * s.detail
 	local n = 52
 	local near = scatter(rand, n, 0.45)
@@ -603,6 +604,7 @@ KINDS.glitter = { fine = 256, glows = true, colors = { { 158, 8, 84 }, { 255, 84
 		sparks[i] = { x = rand(0, 1), y = rand(0, 1), r = r, when = rand(0, 1), fast = rand(0.22, 0.5) }
 	end
 	for i, sp in ipairs(sparks) do
+		if rest then rest() end
 		for py = floor((sp.y - sp.r) * size), floor((sp.y + sp.r) * size) do
 			for px = floor((sp.x - sp.r) * size), floor((sp.x + sp.r) * size) do
 				local dx, dy = abs((px + 0.5) / size - sp.x) / sp.r, abs((py + 0.5) / size - sp.y) / sp.r

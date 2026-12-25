@@ -38,6 +38,10 @@
 -- a body or a gun in its hands may have Roblox build it again, every triangle,
 -- so that is done seldom: the sheen and the clothes in SHINE_STEPS steps, a
 -- few bodies at a time, and beads put on once and taken off once.
+-- Everyone is seen to once in EVERY seconds, but never all in one frame: a
+-- round of them is shared out over the frames until the next (ROUNDS). A body
+-- that dies hands what it has to its ragdoll, picture and all; the hidden one
+-- it leaves behind is nobody's business.
 --
 -- cl_weather_wet, cl_weather_frost: how wet, how frozen it looks, 0..2 (0 none).
 
@@ -60,7 +64,7 @@ local Water = require(Modules:WaitForChild("Water"))
 local Wetness = {}
 
 local EVERY = 0.2          -- seconds between steps
-local RELOOK = 3           -- seconds before a body is looked over again (new gear)
+local RELOOK = 4           -- seconds before a body is looked over again (new gear)
 local SOAK = 0.12          -- wetter a second, at rain amount 1
 local DRY = 1 / 30         -- drier a second under a roof
 local FREEZE = 1 / 14      -- more frozen a second, at frost amount 1
@@ -79,6 +83,7 @@ local BEAD_SIZE = 256      -- pixels a side of a live picture of beads
 local TEST_SIZE = 8        -- of one that only finds out whether a Texture will have one
 local SPARE_MOST = 8       -- of what they are drawn in, kept to be used again
 local BEAD_STEPS = 40      -- steps from the first drop, or crystal, to all of them
+local STRIDE = 4           -- of those, drawn in one frame at most for a body that comes with them
 local PLAIN_ON, PLAIN_OFF = 0.35, 0.15   -- how wet, for beads that can't gather
 local SHINE_STEPS = 5      -- steps from dry to the full sheen
 local SHINE_TURNS = 3      -- bodies given one at once
@@ -132,22 +137,36 @@ end
 -- `prop` of `inst` at `look` ({ wet, ice }), of which it takes `k` and
 -- `frozen`; none of either puts the dry one back. `ice`: what it goes toward
 -- frozen, for a colour.
+-- (item[prop]: what was last put there. item[its key]: its dry look, once
+-- read or found; false: known to have none noted.)
+local DRY_KEY = { Color = "DryColor", Reflectance = "DryReflectance", Color3 = "DryColor3", VertexColor = "DryVertexColor" }
+local function get(inst, prop) return inst[prop] end
+local function put(inst, prop, value) inst[prop] = value end
+
 local function wetten(item, inst, prop, look, k, frozen, ice)
-	local ok, now = pcall(function() return inst[prop] end)
+	local ok, now = pcall(get, inst, prop)
 	if not ok or now == nil then return end
-	local key = "Dry" .. prop
+	local key = DRY_KEY[prop]
 	local wrote = item[prop]
-	local dry = inst:GetAttribute(key)
-	if dry == nil or (wrote ~= nil and not same(now, wrote)) then
+	if item[key] == nil then
+		local noted = inst:GetAttribute(key)
+		if noted == nil then noted = false end
+		item[key] = noted
+	end
+	local dry = item[key]
+	if dry == false or (wrote ~= nil and not same(now, wrote)) then
 		dry = now   -- first seen, or changed by something else
 	end
 	if look.wet <= 0 and look.ice <= 0 then
-		if now ~= dry then pcall(function() inst[prop] = dry end) end   -- exactly, not nearly
-		if inst:GetAttribute(key) ~= nil then inst:SetAttribute(key, nil) end
-		item[prop] = nil
+		if now ~= dry then pcall(put, inst, prop, dry) end   -- exactly, not nearly
+		if item[key] ~= false then inst:SetAttribute(key, nil) end
+		item[prop], item[key] = nil, false
 		return
 	end
-	if inst:GetAttribute(key) ~= dry then inst:SetAttribute(key, dry) end
+	if item[key] ~= dry then
+		inst:SetAttribute(key, dry)
+		item[key] = dry
+	end
 	-- (Under the frost the wet does not show.)
 	local wet = k * look.wet * (1 - math.min(look.ice, 1))
 	local want
@@ -158,18 +177,19 @@ local function wetten(item, inst, prop, look, k, frozen, ice)
 		if look.ice > 0 then want = icier(want, ice, frozen * look.ice) end
 	end
 	if not same(now, want) then
-		if not pcall(function() inst[prop] = want end) then return end
+		if not pcall(put, inst, prop, want) then return end
 		now = inst[prop]
 	end
 	item[prop] = now
 end
 
--- (`seldom`: the look, for what is set seldom.)
+-- (`seldom`: the look, for what is set seldom; nil: that is as it was.)
 local function applyItem(inst, item, look, seldom)
 	local of = item.gun and "gun" or "body"
+	if item.kind == "part" and not item.gun then wetten(item, inst, "Color", look, DARK.body, ICY.body, ICE) end
+	if not seldom then return end
 	if item.kind == "part" then
 		wetten(item, inst, "Reflectance", seldom, SHINE[of], GLAZE[of])
-		if not item.gun then wetten(item, inst, "Color", look, DARK.body, ICY.body, ICE) end
 	elseif item.kind == "cloth" then
 		wetten(item, inst, "Color3", seldom, DARK.cloth, ICY.cloth, ICE_CLOTH)
 	elseif item.kind == "mesh" then
@@ -190,14 +210,21 @@ end
 -- A BODY'S PARTS
 --=====================================================================
 
-local function isGun(inst, root)
-	local node = inst.Parent
-	while node and node ~= root do
-		if node.Name == "LocalWeapon" or node.Name == "Holding" or node:GetAttribute("WeaponClass") ~= nil then return true end
-		node = node.Parent
+-- (`known`: [what holds things] = whether it is, or is in, a gun.)
+local function inGun(node, root, known)
+	if not node or node == root then return false end
+	if known[node] == nil then
+		known[node] = node.Name == "LocalWeapon" or node.Name == "Holding" or node:GetAttribute("WeaponClass") ~= nil
+			or inGun(node.Parent, root, known)
 	end
-	return false
+	return known[node]
 end
+
+-- What each sort of thing on a body is, here (the rest is passed over).
+local KINDS = {
+	Part = "part", MeshPart = "part", UnionOperation = "part", WedgePart = "part", CornerWedgePart = "part", TrussPart = "part",
+	Shirt = "cloth", Pants = "cloth", SpecialMesh = "mesh", SurfaceAppearance = "surface",
+}
 
 -- A head that looks round: how wide and how high it looks, and its middle
 -- from the part's. (The classic mesh is 1.2 studs at its usual scale of 1.25,
@@ -223,38 +250,36 @@ end
 local function lookOver(model, rec)
 	rec.lookAt = os.clock()
 	rec.gun = model:FindFirstChild("LocalWeapon") or model:FindFirstChild("Holding")
-	local items = {}
+	local items, known, more, count = {}, {}, false, 0
 	for _, d in ipairs(model:GetDescendants()) do
-		local kind = nil
-		if d:IsA("BasePart") then
+		local kind, item = KINDS[d.ClassName], rec.items[d]
+		if kind and not item then
 			-- (One already wet stays so: a barrel glowing hot looks like glass.)
-			if rec.items[d] or not Gunsmith.IsGlass(d) then kind = "part" end
-		elseif d:IsA("Shirt") or d:IsA("Pants") then
-			kind = "cloth"
-		elseif d:IsA("SpecialMesh") and d.TextureId ~= "" then
-			kind = "mesh"
-		elseif d:IsA("SurfaceAppearance") then
-			kind = "surface"
+			if (kind == "part" and Gunsmith.IsGlass(d)) or (kind == "mesh" and d.TextureId == "") then kind = nil end
 		end
 		if kind then
-			local item = rec.items[d] or { kind = kind }
-			item.gun = isGun(d, model)
-			-- Whose dip in the water it goes by.
-			if kind == "part" then
-				item.from = d
-			elseif kind ~= "cloth" then
-				item.from = d.Parent
-			elseif d:IsA("Pants") then
-				item.from = firstOf(model, "Left Leg", "LeftLowerLeg")
-			else
-				item.from = firstOf(model, "Torso", "UpperTorso")
+			local holder = d.Parent
+			if not item or item.on ~= holder then
+				item = item or { kind = kind }
+				item.on, item.gun = holder, inGun(holder, model, known)
+				-- Whose dip in the water it goes by.
+				if kind == "part" then
+					item.from = d
+				elseif kind ~= "cloth" then
+					item.from = holder
+				elseif d:IsA("Pants") then
+					item.from = firstOf(model, "Left Leg", "LeftLowerLeg")
+				else
+					item.from = firstOf(model, "Torso", "UpperTorso")
+				end
+				more = true
 			end
-			items[d] = item
+			items[d], count = item, count + 1
 		end
 	end
-	rec.items = items
+	if more or count ~= rec.count then rec.beadParts, rec.limbs = nil, nil end
+	rec.items, rec.count = items, count
 	rec.shown = nil   -- all of it set again
-	rec.beadParts = nil
 	for part in pairs(rec.beads or {}) do
 		if not part.Parent then rec.beads[part] = nil end   -- the last gun's
 	end
@@ -426,8 +451,50 @@ local function gather(p, much, afresh)
 	end
 end
 
+-- One already wet or frozen through when it comes near: all of its picture at
+-- once would hold a frame up, so one is kept that nobody wears, taken to what
+-- is wanted a few steps a frame, and copied.
+local ahead = nil          -- { out, at, clear, coats, want }
+
+local function stepsOf(much)
+	return { math.floor(much[WET] * BEAD_STEPS + 0.5), math.floor(much[FROST] * BEAD_STEPS + 0.5) }
+end
+
+-- A frame's worth nearer. Whether it is there.
+local function nearer()
+	local there = true
+	for k = WET, FROST do
+		local at, want = ahead.at[k] or 0, coats[k] and ahead.want[k] or 0
+		if at ~= want and there then
+			Live.Lay(coats, ahead, k, at + math.clamp(want - at, -STRIDE, STRIDE))
+			there = math.abs(want - at) <= STRIDE
+		elseif at ~= want then
+			there = false
+		end
+	end
+	return there
+end
+
+-- What a picture as wet and as frozen as `much` is drawn from: true, nothing (a
+-- few steps are as soon drawn); a table, that; false, it is not ready yet.
+local function drawnAhead(much)
+	local want, clear = stepsOf(much), (coats[FROST] or coats[WET]).clear
+	if want[WET] + want[FROST] <= STRIDE then return true end
+	if not ahead or ahead.clear ~= clear or ahead.of[WET] ~= coats[WET] or ahead.of[FROST] ~= coats[FROST] then
+		ahead = Live.Empty(BEAD_SIZE, clear, ahead)
+		ahead.clear, ahead.of = clear, { coats[WET], coats[FROST] }
+	end
+	-- (One within a few steps of it does: the rest is drawn as it is put on.)
+	ahead.want = want
+	local off = 0
+	for k = WET, FROST do if coats[k] then off = off + math.abs((ahead.at[k] or 0) - want[k]) end end
+	return off <= STRIDE and ahead or false
+end
+
 local function newPicture(much)
 	local clear = (coats[FROST] or coats[WET]).clear
+	local from = drawnAhead(much)
+	if not from then return nil, true end
 	if not tried then
 		local test = Live.New(TEST_SIZE)
 		if not test then return nil end
@@ -437,6 +504,10 @@ local function newPicture(much)
 	local image = not noLive and Live.New(BEAD_SIZE)
 	if not image then return nil end
 	local p = Live.Empty(BEAD_SIZE, clear, table.remove(spare))
+	if from ~= true then
+		buffer.copy(p.out, 0, from.out, 0, BEAD_SIZE * BEAD_SIZE * 4)
+		p.at = { from.at[WET], from.at[FROST] }
+	end
 	p.image = image
 	gather(p, much, true)
 	return p
@@ -446,6 +517,7 @@ end
 local function beadTexture(part, face, tile, look, hid)
 	local t = Instance.new("Texture")
 	t.Name = MARK
+	t.Archivable = false   -- a copy of the body has its own put on it
 	if not (look.image and Live.Put(t, look.image)) then t.Texture = look.id end
 	t.Face = face
 	t.StudsPerTileU, t.StudsPerTileV = tile, tile
@@ -609,7 +681,8 @@ local function partBare(rec, part)
 end
 
 -- (One picture does for all of a body, so of one wet only to the knees the
--- rest has none: what is less than half as wet as the wettest.)
+-- rest has none: what is less than half as wet as the wettest.) true: its
+-- picture is still being drawn.
 local function beadsOn(rec, much)
 	local want = { much[WET] > 0 and Rain.Image(NAMES[WET]) ~= nil, much[FROST] > 0 and Rain.Image(NAMES[FROST]) ~= nil }
 	if not (want[WET] or want[FROST] or rec.beads) then return end
@@ -624,7 +697,9 @@ local function beadsOn(rec, much)
 	else
 		if live and not rec.beads then
 			if not any then return end   -- being read
-			rec.picture = newPicture(much)
+			local later
+			rec.picture, later = newPicture(much)
+			if later then return true end     -- being drawn
 			if rec.picture then rec.look = { image = rec.picture.image, clear = 1 - OPAQUE } end
 		end
 		if not rec.picture then
@@ -665,6 +740,7 @@ end
 local function emitter(part, name, texture, small)
 	local e = Instance.new("ParticleEmitter")
 	e.Name = name
+	e.Archivable = false
 	e.Texture = texture
 	e.Shape = Enum.ParticleEmitterShape.Box
 	e.LightInfluence = 0.85
@@ -710,15 +786,39 @@ end
 
 local MIST = "rbxasset://textures/particles/smoke_main.dds"
 
-local function rateOf(part, name, image, small, rate)
-	local e = part:FindFirstChild(name)
-	if not e then
+-- (rec.off: [name] = { [part] = { e, rate } }, what it has.)
+local function rateOf(rec, part, name, image, small, rate)
+	local of = rec.off[name]
+	if not of then
+		of = {}
+		rec.off[name] = of
+	end
+	local has = of[part]
+	if not has then
 		local id = rate > 0 and (image == "mist" and MIST or Rain.Image(image))
 		if not id then return end
-		e = emitter(part, name, id, small)
+		has = { e = part:FindFirstChild(name) or emitter(part, name, id, small), rate = 0 }
+		of[part] = has
 	end
-	if part.LocalTransparencyModifier > 0.5 then rate = 0 end   -- hidden: nothing off it either
-	if math.abs(e.Rate - rate) > 0.2 or rate == 0 then e.Rate = rate end
+	if rate > 0 and part.LocalTransparencyModifier > 0.5 then rate = 0 end   -- hidden: nothing off it either
+	if rate ~= has.rate and (math.abs(has.rate - rate) > 0.2 or rate == 0) then has.e.Rate, has.rate = rate, rate end
+end
+
+-- The parts things come off.
+local function limbsOf(model, rec)
+	local l = rec.limbs
+	if l and (not l.torso or l.torso.Parent == model) then return l end
+	local function limb(a, b)
+		local part = firstOf(model, a, b)
+		return part and part:IsA("BasePart") and part or nil
+	end
+	l = { head = limb("Head", "Head"), torso = limb("Torso", "UpperTorso"),
+		arms = { limb("Left Arm", "LeftLowerArm") or false, limb("Right Arm", "RightLowerArm") or false },
+		legs = { limb("Left Leg", "LeftLowerLeg") or false, limb("Right Leg", "RightLowerLeg") or false } }
+	-- (An ice zombie has cold air of its own.)
+	l.airs = l.torso ~= nil and l.torso:FindFirstChild("Frost") ~= nil
+	rec.limbs = l
+	return l
 end
 
 -- The gun's biggest part, for what comes off it.
@@ -742,12 +842,12 @@ local function offIt(model, rec, amount, wet, ice, wetness)
 		return d ~= nil and d.under == true
 	end
 	local function spray(part, rate, small)
-		if part and part:IsA("BasePart") then
-			rateOf(part, MARK .. "Spray", "splash", small, under(part) and 0 or rate * amount)
+		if part then
+			rateOf(rec, part, MARK .. "Spray", "splash", small, under(part) and 0 or rate * amount)
 		end
 	end
 	local function drip(part, rate, small)
-		if not (part and part:IsA("BasePart")) then return end
+		if not part then return end
 		local d, runs = dipOf(rec, part), wet
 		if d then
 			-- Just out of the water it streams off; nothing drips in it.
@@ -755,27 +855,27 @@ local function offIt(model, rec, amount, wet, ice, wetness)
 			runs = math.max(runs, math.min(d.at * wetness, 1) * (1 - ice))
 			if runs > 0.25 then rate = rate * (1 + STREAM * fresh) end
 		end
-		rateOf(part, MARK .. "Drip", "drip", small, runs > 0.25 and not under(part) and rate * runs or 0)
+		rateOf(rec, part, MARK .. "Drip", "drip", small, runs > 0.25 and not under(part) and rate * runs or 0)
 	end
 	local function mist(part, rate, small)
-		if part and part:IsA("BasePart") then
-			rateOf(part, MARK .. "Mist", "mist", small, ice > 0.3 and rate * ice or 0)
+		if part then
+			rateOf(rec, part, MARK .. "Mist", "mist", small, ice > 0.3 and rate * ice or 0)
 		end
 	end
-	local torso = model:FindFirstChild("Torso") or model:FindFirstChild("UpperTorso")
-	-- (An ice zombie has cold air of its own.)
-	if not mine and not (torso and torso:FindFirstChild("Frost")) then mist(torso, 3) end
 	if not mine then
+		local l = limbsOf(model, rec)
+		local torso = l.torso
+		if not l.airs then mist(torso, 3) end
 		local s = rec.round and shellOf(rec.round)
 		-- (Hidden with its head, which the cap does not know of.)
-		spray(s and s.cap or model:FindFirstChild("Head"), s and s.hid > 0.5 and 0 or 9)
+		spray(s and s.cap or l.head, s and s.hid > 0.5 and 0 or 9)
 		spray(torso, 14)
-		drip(model:FindFirstChild("Left Arm") or model:FindFirstChild("LeftLowerArm"), 3)
-		drip(model:FindFirstChild("Right Arm") or model:FindFirstChild("RightLowerArm"), 3)
+		drip(l.arms[1], 3)
+		drip(l.arms[2], 3)
 		drip(torso, 4)
 		if next(rec.dips) ~= nil or rec.legs then   -- (rain runs off the rest)
 			rec.legs = next(rec.dips) ~= nil
-			for _, leg in ipairs({ firstOf(model, "Left Leg", "LeftLowerLeg") or false, firstOf(model, "Right Leg", "RightLowerLeg") or false }) do
+			for _, leg in ipairs(l.legs) do
 				if leg then
 					local d = dipOf(rec, leg)
 					drip(leg, d and 3 or 0)
@@ -795,15 +895,14 @@ end
 local function quiet(rec)
 	beadsOff(rec)
 	if rec.round then dropShell(rec.round) end
-	for inst in pairs(rec.items) do
-		for _, name in ipairs({ MARK .. "Spray", MARK .. "Drip", MARK .. "Mist" }) do
-			local e = inst:FindFirstChild(name)
-			if e then e:Destroy() end
-		end
+	for _, of in pairs(rec.off) do
+		for _, has in pairs(of) do has.e:Destroy() end
 	end
+	rec.off = {}
 end
 
--- What a copy of a wet body came with: made afresh if it is wanted.
+-- What was left on a body by one before (a copy comes without): made afresh if
+-- it is wanted.
 local function clean(model)
 	for _, d in ipairs(model:GetDescendants()) do
 		if (d.Name == MARK and d:IsA("Texture"))
@@ -830,19 +929,22 @@ end
 -- EVERYONE
 --=====================================================================
 
--- { { model, at, mine } }: your arms and gun, every body near, nearest first.
+-- { { model, at, mine, corpse } }: your arms and gun, every body near, nearest
+-- first. Not one that lies dead and hidden: its ragdoll is there for it.
 local function everyone(cam)
 	local eye, list = cam.CFrame.Position, {}
 	local vm = State.viewmodel
 	if vm and vm.Parent and not State.isThirdPerson then
 		table.insert(list, { model = vm, at = eye, d = -1, mine = true })
 	end
-	local function add(puppet)
+	local function add(puppet, corpse)
 		if not (puppet and puppet:IsA("Model")) then return end
+		local down = not corpse and Ragdoll.Of(puppet)
+		if down and not down.limp then return end
 		local at = puppet:FindFirstChild("Head") or puppet.PrimaryPart
 		if not (at and at:IsA("BasePart")) then return end
 		local d = (at.Position - eye).Magnitude
-		if d < NEAR then table.insert(list, { model = puppet, at = at.Position, d = d }) end
+		if d < NEAR then table.insert(list, { model = puppet, at = at.Position, d = d, corpse = corpse }) end
 	end
 	for _, p in ipairs(Players:GetPlayers()) do
 		local body = Workspace:FindFirstChild(p.UserId .. "RawBody")
@@ -852,7 +954,7 @@ local function everyone(cam)
 	if npcs then
 		for _, body in ipairs(npcs:GetChildren()) do add(body:FindFirstChild("Puppet")) end
 	end
-	for _, corpse in ipairs(Ragdoll.Folder():GetChildren()) do add(corpse) end
+	for _, corpse in ipairs(Ragdoll.Folder():GetChildren()) do add(corpse, true) end
 	table.sort(list, function(a, b) return a.d < b.d end)
 	return list
 end
@@ -885,15 +987,16 @@ end
 local function same2(a, b) return a.wet == b.wet and a.ice == b.ice end
 
 -- All of it as it is to look now: `rec.shown` and `rec.seldom`, and wetter
--- where it was in the water.
-local function show(rec, wetness)
-	local look, seldom = rec.shown, rec.seldom
+-- where it was in the water. `all`: what is set seldom too (that has changed,
+-- or it has just been looked over); or only the colour of what is not a gun.
+local function show(rec, wetness, all)
+	local look, seldom = rec.shown, all and rec.seldom or nil
 	for inst, item in pairs(rec.items) do
-		if inst.Parent then
+		if (all or (item.kind == "part" and not item.gun)) and inst.Parent then
 			local d = dipOf(rec, item.from)
 			if d then
 				applyItem(inst, item, { wet = math.max(look.wet, d.shown * wetness), ice = look.ice },
-					{ wet = math.max(seldom.wet, d.seldom * wetness), ice = seldom.ice })
+					seldom and { wet = math.max(seldom.wet, d.seldom * wetness), ice = seldom.ice })
 			else
 				applyItem(inst, item, look, seldom)
 			end
@@ -901,10 +1004,13 @@ local function show(rec, wetness)
 	end
 end
 
--- wetness, frostiness: how much of each is wanted (the settings); cold: how
--- cold the weather is; places: whether some region is; water: whether there
--- may be any.
-local function step(dt, wetness, frostiness, cold, places, water)
+-- A ROUND: everyone near, each seen to once, a few a frame. wetness, frostiness:
+-- how much of each is wanted (the settings); cold: how cold the weather is;
+-- places: whether some region is; water: whether there may be any; dt: since the
+-- last one began.
+local round = nil          -- { all, nth = the next, each = a frame, beaded, turns, newly, seen, ... }
+
+local function begin(dt, frames, wetness, frostiness, cold, places, water)
 	local cam = Workspace.CurrentCamera
 	if not cam then return end
 	if frostiness <= 0 then cold, places = 0, false end
@@ -914,92 +1020,127 @@ local function step(dt, wetness, frostiness, cold, places, water)
 		if asked[WET] ~= "none" then asked[WET] = nil end
 		for _, rec in pairs(bodies) do beadsOff(rec) end
 	end
-	local beaded, seen, turns, newly = 0, {}, SHINE_TURNS, false
-	local all = everyone(cam)
+	local r = { all = everyone(cam), nth = 1, dt = dt, beaded = 0, seen = {}, turns = SHINE_TURNS, newly = false,
+		wetness = wetness, frostiness = frostiness, cold = cold, places = places, water = water, eye = cam.CFrame.Position }
+	r.last = math.min(#r.all, MOST)
+	r.each = math.max(math.ceil(r.last / math.max(frames, 1)), 1)
 	-- Who has beads keeps them a little further off than one gets them: a horde
 	-- milling about would swap them back and forth.
-	for i, who in ipairs(all) do
+	for i, who in ipairs(r.all) do
 		local rec = bodies[who.model]
 		if rec and rec.beads and not who.mine then
-			if i > MOST or who.d > BEADS_KEEP then beadsOff(rec) else beaded = beaded + 1 end
+			if i > MOST or who.d > BEADS_KEEP then beadsOff(rec) else r.beaded = r.beaded + 1 end
 		end
 	end
-	for i, who in ipairs(all) do
-		if i > MOST then break end
-		seen[who.model] = true
-		local rec = bodies[who.model]
-		local amount = wetness > 0 and Rain.Over(who.at) or 0
-		local frost = cold > 0 and math.min(cold, 1) * (Rain.Open(who.at) and 1 or INDOORS) or 0
-		local warmth = (frost > 0 or places or rec) and Regions.TemperatureAt(who.at) or Temperature.COMFORTABLE
-		if frostiness > 0 then frost = Temperature.Frost(warmth, frost) end
-		local top = water and waterOn(who, cam.CFrame.Position) or nil
-		local was = not rec and (who.model:GetAttribute(MARK) or who.model:GetAttribute(MARK .. "Frost") or who.model:GetAttribute(DIP))
-		if not rec and (amount > 0 or frost > 0 or was or top) then
-			rec = { wet = tonumber(who.model:GetAttribute(MARK)) or 0, ice = tonumber(who.model:GetAttribute(MARK .. "Frost")) or 0,
-				items = {}, mine = who.mine, dips = {}, copied = was and true or nil }
-			-- Your arms and your body are one as far as the weather goes.
-			local other = who.mine and State.playerPuppet and bodies[State.playerPuppet]
-			if other then
-				rec.wet, rec.ice = other.wet, other.ice
-				local arm = other.dips[firstOf(State.playerPuppet, "Right Arm", "RightLowerArm") or false]
-				if arm then rec.all = { at = arm.at, shown = 0, seldom = 0 } end
-			end
-			if was then clean(who.model) else rec.seldom = BARE end
-			bodies[who.model] = rec
+	round = r
+end
+
+-- A corpse has what its body had: how wet and how frozen, and the picture it
+-- wears (one all drawn is dear to make).
+local function handOver(corpse)
+	local from = Ragdoll.Original(corpse)
+	local old = from and bodies[from]
+	if not old then return nil end
+	bodies[from] = nil
+	if old.round then dropShell(old.round) end
+	return { wet = old.wet, ice = old.ice, items = {}, dips = {}, off = {}, seldom = old.seldom,
+		copied = corpse:GetAttribute(DIP) and true or nil,
+		picture = old.picture, look = old.picture and old.look or nil, beads = old.picture and {} or nil }
+end
+
+local function see(r, who)
+	local model, dt, wetness, frostiness, cold = who.model, r.dt, r.wetness, r.frostiness, r.cold
+	if not model.Parent then return end
+	r.seen[model] = true
+	local rec = bodies[model]
+	local amount = wetness > 0 and Rain.Over(who.at) or 0
+	local frost = cold > 0 and math.min(cold, 1) * (Rain.Open(who.at) and 1 or INDOORS) or 0
+	local warmth = (frost > 0 or r.places or rec) and Regions.TemperatureAt(who.at) or Temperature.COMFORTABLE
+	if frostiness > 0 then frost = Temperature.Frost(warmth, frost) end
+	local top = r.water and waterOn(who, r.eye) or nil
+	if not rec and who.corpse then
+		rec = handOver(model)
+		bodies[model] = rec
+	end
+	local was = not rec and (model:GetAttribute(MARK) or model:GetAttribute(MARK .. "Frost") or model:GetAttribute(DIP))
+	if not rec and (amount > 0 or frost > 0 or was or top) then
+		rec = { wet = tonumber(model:GetAttribute(MARK)) or 0, ice = tonumber(model:GetAttribute(MARK .. "Frost")) or 0,
+			items = {}, mine = who.mine, dips = {}, off = {}, copied = was and true or nil }
+		-- Your arms and your body are one as far as the weather goes.
+		local other = who.mine and State.playerPuppet and bodies[State.playerPuppet]
+		if other then
+			rec.wet, rec.ice = other.wet, other.ice
+			local arm = other.dips[firstOf(State.playerPuppet, "Right Arm", "RightLowerArm") or false]
+			if arm then rec.all = { at = arm.at, shown = 0, seldom = 0 } end
 		end
-		if rec then
-			local gun = who.model:FindFirstChild("LocalWeapon") or who.model:FindFirstChild("Holding")
-			weather(rec, dt, amount, frost * (1 - GUN_HEAT * BarrelHeat.Of(gun)), Temperature.Heat(warmth))
-			if wetness <= 0 then rec.wet, rec.all, rec.dips = 0, nil, {} end
-			if frostiness <= 0 then rec.ice = 0 end
-			if rec.wet <= 0 and rec.ice <= 0 and amount <= 0 and frost <= 0 and not top and not dipped(rec) and not rec.copied then
-				dryOff(who.model, rec)
-				bodies[who.model] = nil
-			else
-				if not rec.lookAt or os.clock() - rec.lookAt > RELOOK or gun ~= rec.gun then lookOver(who.model, rec) end
-				-- (In the cold it freezes on, as the rain on it does.)
-				local moved, took = dip(rec, dt, top, frost > 0 and FREEZE or DRY * (1 + BAKED * Temperature.Heat(warmth)), turns > 0)
-				if took then turns = turns - 1 end
-				-- In steps too small to see, so most steps set nothing.
-				local look = { wet = math.floor(rec.wet * wetness * 25 + 0.5) / 25, ice = math.floor(rec.ice * frostiness * 25 + 0.5) / 25 }
-				-- The sheen in bigger ones, a few bodies at a time.
-				local seldom = rec.seldom or look
-				if turns > 0 and not same2(seldom, look) and (rec.still
-					or stepOff(look.wet, seldom.wet, wetness) or stepOff(look.ice, seldom.ice, frostiness)) then
-					seldom = look
-					turns = turns - 1
-				end
-				if moved or not rec.shown or not same2(look, rec.shown) or seldom ~= rec.seldom then
-					rec.shown, rec.seldom = look, seldom
-					who.model:SetAttribute(MARK, rec.wet)
-					who.model:SetAttribute(MARK .. "Frost", rec.ice)
-					who.model:SetAttribute(DIP, dipped(rec) or nil)
-					show(rec, wetness)
-				end
-				-- (Another body's put on one body a step.)
-				local free = not newly and beaded < BEADS_MOST and who.d < BEADS_NEAR
-				if who.mine or rec.beads or free then
-					local had = rec.beads
-					beadsOn(rec, { math.max(rec.wet, deepest(rec)), math.min(look.ice, 1) })
-					if rec.beads and not had and not who.mine then
-						beaded, newly = beaded + 1, true
-					end
-				end
-				local ice = math.min(look.ice, 1)
-				-- What drips: the wet that is not frozen, and what melts.
-				local runs = math.min(look.wet, 1) * (1 - ice)
-				if rec.melting and wetness > 0 then runs = math.max(runs, 0.6) end
-				offIt(who.model, rec, amount * math.min(wetness, 1), runs, ice, wetness)
-			end
+		if was then clean(model) else rec.seldom = BARE end
+		bodies[model] = rec
+	end
+	if not rec then return end
+	local gun = model:FindFirstChild("LocalWeapon") or model:FindFirstChild("Holding")
+	weather(rec, dt, amount, frost * (1 - GUN_HEAT * BarrelHeat.Of(gun)), Temperature.Heat(warmth))
+	if wetness <= 0 then rec.wet, rec.all, rec.dips = 0, nil, {} end
+	if frostiness <= 0 then rec.ice = 0 end
+	if rec.wet <= 0 and rec.ice <= 0 and amount <= 0 and frost <= 0 and not top and not dipped(rec) and not rec.copied then
+		dryOff(model, rec)
+		bodies[model] = nil
+		return
+	end
+	-- (Nothing is put on a corpse once it lies there.)
+	if not rec.lookAt or (not who.corpse and os.clock() - rec.lookAt > RELOOK) or gun ~= rec.gun then
+		lookOver(model, rec)
+		r.busy = true
+	end
+	-- (In the cold it freezes on, as the rain on it does.)
+	local moved, took = dip(rec, dt, top, frost > 0 and FREEZE or DRY * (1 + BAKED * Temperature.Heat(warmth)), r.turns > 0)
+	if took then r.turns = r.turns - 1 end
+	-- In steps too small to see, so most steps set nothing.
+	local look = { wet = math.floor(rec.wet * wetness * 25 + 0.5) / 25, ice = math.floor(rec.ice * frostiness * 25 + 0.5) / 25 }
+	-- The sheen in bigger ones, a few bodies at a time.
+	local seldom = rec.seldom or look
+	if r.turns > 0 and not same2(seldom, look) and (rec.still
+		or stepOff(look.wet, seldom.wet, wetness) or stepOff(look.ice, seldom.ice, frostiness)) then
+		seldom = look
+		r.turns = r.turns - 1
+	end
+	if moved or not rec.shown or not same2(look, rec.shown) or seldom ~= rec.seldom then
+		local all = moved or not rec.shown or seldom ~= rec.seldom
+		rec.shown, rec.seldom = look, seldom
+		model:SetAttribute(MARK, rec.wet)
+		model:SetAttribute(MARK .. "Frost", rec.ice)
+		model:SetAttribute(DIP, dipped(rec) or nil)
+		show(rec, wetness, all)
+	end
+	-- (Another body's put on one body a round.)
+	local free = not r.newly and r.beaded < BEADS_MOST and who.d < BEADS_NEAR
+	if who.mine or rec.beads or free then
+		local had = rec.beads
+		-- (One picture is drawn ahead at a time: nobody else asks for another.)
+		if beadsOn(rec, { math.max(rec.wet, deepest(rec)), math.min(look.ice, 1) }) then
+			r.newly = true
+		elseif rec.beads and not had then
+			r.busy = true
+			if not who.mine then r.beaded, r.newly = r.beaded + 1, true end
 		end
 	end
+	local ice = math.min(look.ice, 1)
+	-- What drips: the wet that is not frozen, and what melts.
+	local runs = math.min(look.wet, 1) * (1 - ice)
+	if rec.melting and wetness > 0 then runs = math.max(runs, 0.6) end
+	offIt(model, rec, amount * math.min(wetness, 1), runs, ice, wetness)
+end
+
+-- Everyone near seen to: those who are gone, and those too far off to see.
+local function finish(r)
+	round = nil
 	for model, rec in pairs(bodies) do
 		if not model.Parent then
 			beadsOff(rec)   -- its picture for the next one
+			if rec.round then dropShell(rec.round) end
 			bodies[model] = nil
-		elseif not seen[model] then
-			-- Too far off to see: nothing off it, and dry once the weather is over.
-			if Rain.Amount() <= 0 and cold <= 0 and not places then
+		elseif not r.seen[model] then
+			-- Nothing off it, and dry once the weather is over.
+			if Rain.Amount() <= 0 and r.cold <= 0 and not r.places then
 				dryOff(model, rec)
 				bodies[model] = nil
 			elseif not rec.quiet then
@@ -1012,6 +1153,18 @@ local function step(dt, wetness, frostiness, cold, places, water)
 	end
 end
 
+local function goOn()
+	local r = round
+	if not r then return end
+	r.busy = false       -- (one looked over, or given its beads, is enough for a frame)
+	for _ = 1, r.each do
+		if r.nth > r.last or r.busy then break end
+		r.nth = r.nth + 1
+		see(r, r.all[r.nth - 1])
+	end
+	if r.nth > r.last then finish(r) end
+end
+
 local function setting(v) return math.clamp(tonumber(v) or 1, 0, 2) end
 
 -- Every frame, after the weather's. cold: its frost.
@@ -1021,7 +1174,12 @@ function Wetness.Update(dt, cold)
 	local places = Regions.AnyCold()
 	local water = wetness > 0 and Water.Any()
 	-- Read before anyone gets in: it is all there at once then, not gathering.
-	if water and Rain.Image(NAMES[WET]) then ready(WET) end
+	-- (The same for frost: whoever comes along is frozen already.)
+	for k, wanted in pairs({ [WET] = water, [FROST] = frostiness > 0 and (cold > 0 or places) }) do
+		if wanted and not ahead and Rain.Image(NAMES[k]) and ready(k) then
+			drawnAhead({ k == WET and 1 or 0, k == FROST and 1 or 0 })
+		end
+	end
 	if (wetness <= 0 and frostiness <= 0) or (next(bodies) == nil and Rain.Amount() <= 0 and cold <= 0 and not places and not water) then
 		if next(bodies) ~= nil then
 			for model, rec in pairs(bodies) do
@@ -1029,16 +1187,21 @@ function Wetness.Update(dt, cold)
 			end
 			bodies = {}
 		end
+		round = nil
 		for head in pairs(shells) do dropShell(head) end
 		return
 	end
 	stepShells()
+	if ahead and ahead.want then nearer() end
 	due = due + dt
 	local now = os.clock()
-	if now - stepAt < EVERY then return end
-	stepAt = now
-	step(math.min(due, 1), wetness, frostiness, cold, places, water)
-	due = 0
+	if not round and now - stepAt >= EVERY then
+		stepAt = now
+		-- (Done a little before the next is due.)
+		begin(math.min(due, 1), math.floor(EVERY * 0.8 / math.max(dt, 0.001)), wetness, frostiness, cold, places, water)
+		due = 0
+	end
+	goOn()
 end
 
 -- How frozen you are, 0..1 (Player/FrostEdge).

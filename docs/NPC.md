@@ -920,6 +920,7 @@ All optional.
 | `walkPace`, `runPace` | `sv_maxspeed`, `sv_sprintspeed` | studs a second its `Walk` and run are made for: each plays at 1 there |
 | `animations.IdleConfused` | Idle | looped: standing lost (below) |
 | `corpseTime` | `sv_npc_corpsetime` | |
+| `wardrobe` | none | a table you keep for one that comes back again and again (a multiplayer bot): its body, dressed, is kept there after its first life and copied for the next ones, so the look is not put on all over again |
 | `deathEffect` | none | `"shatter"`: it breaks like glass on every screen when it dies -- shards of every part, thrown the way the blow went, glass breaking -- with no ragdoll, gore or pool (give it a short `corpseTime`) |
 | `bloodColor` | blood | a Color3: what its hits throw (ice, oil) |
 | `dropWeapon` | true | its gun falls where it dies, with what was in it (`sv_dropOnDeath`); false keeps it, for a kind whose `onDeath` drops its own |

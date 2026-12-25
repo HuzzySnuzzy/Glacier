@@ -37,6 +37,7 @@ local ExplosionFX = require(script.Parent.Explosions)
 local Inventory = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 local WeaponRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponRegistry"))
 local Shells = require(script.Parent:WaitForChild("Shells"))
+local LazyTracks = require(script.Parent:WaitForChild("LazyTracks"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 local LookPose = require(script.Parent.LookPose)
 local BodyPose = require(script.Parent.BodyPose)
@@ -224,6 +225,7 @@ local baseSpeed = {}
 -- every rate set on the track is multiplied by it, so a run authored fast
 -- can be slowed in one place for every body that plays it.
 local playRate = setmetatable({}, { __mode = "k" })
+local cameIn = {}          -- [asset id] = true: seen to load
 
 local function safePlay(track, fade, key)
 	if not trackAlive(track) then return false end
@@ -252,50 +254,67 @@ local function safeSpeed(track, speed)
 	pcall(track.AdjustSpeed, track, base * (State.timeScale or 1))
 end
 
+-- One animation's track, or nil: none given, or one that will not load.
+local function loadTrack(animator, name, def, defaultPriority)
+	-- NORMALISED, not merely validated. A bare number is what the Toolbox
+	-- and the URL bar give you, so it is what people write; rejecting it
+	-- as malformed was technically true and no help at all.
+	-- `content` is a copy made here at runtime (armsOnly, below), whose
+	-- rbxtemp:// id is not an asset id and is used as it is.
+	local assetId = def.content or AssetId.Resolve(def.id)
+
+	-- Deliberate stub; skip silently.
+	if def.content == nil and AssetId.IsBlank(def.id) then return nil end
+	if not assetId then
+		warnOnce("malformed_" .. name,
+			"Unusable AnimationId for '%s': %s -- expected an asset id, " ..
+			"a number, or a roblox.com link", name, tostring(def.id))
+		return nil
+	end
+	local anim = Instance.new("Animation")
+	anim.AnimationId = assetId
+	local ok, track = pcall(animator.LoadAnimation, animator, anim)
+	if not (ok and track) then
+		warnOnce("load_" .. name, "LoadAnimation failed for '%s' (%s): %s",
+			name, assetId, tostring(track))
+		return nil
+	end
+	if def.looped ~= nil then track.Looped = def.looped end
+	pcall(function() track.Priority = def.priority or defaultPriority end)
+	if tonumber(def.speed) then playRate[track] = math.max(tonumber(def.speed), 0) end
+
+	if not cameIn[assetId] then
+		task.delay(5, function()
+			if not trackAlive(track) then return end
+			if track.Length == 0 then
+				warnOnce("badasset_" .. name,
+					"'%s' (%s) never loaded -- wrong owner, deleted asset, or restricted.",
+					name, assetId)
+			else
+				cameIn[assetId] = true
+			end
+		end)
+	end
+	return track
+end
+
 local function loadTrackSet(animator, defs, defaultPriority)
 	local out = {}
 	if not (animator and defs) then return out end
-
-	for name, def in pairs(defs) do
-		-- NORMALISED, not merely validated. A bare number is what the Toolbox
-		-- and the URL bar give you, so it is what people write; rejecting it
-		-- as malformed was technically true and no help at all.
-		-- `content` is a copy made here at runtime (armsOnly, below), whose
-		-- rbxtemp:// id is not an asset id and is used as it is.
-		local assetId = def.content or AssetId.Resolve(def.id)
-
-		if def.content == nil and AssetId.IsBlank(def.id) then
-			-- Deliberate stub; skip silently.
-		elseif not assetId then
-			warnOnce("malformed_" .. name,
-				"Unusable AnimationId for '%s': %s -- expected an asset id, " ..
-				"a number, or a roblox.com link", name, tostring(def.id))
-		else
-			local anim = Instance.new("Animation")
-			anim.AnimationId = assetId
-			local ok, track = pcall(animator.LoadAnimation, animator, anim)
-
-			if ok and track then
-				if def.looped ~= nil then track.Looped = def.looped end
-				pcall(function() track.Priority = def.priority or defaultPriority end)
-				if tonumber(def.speed) then playRate[track] = math.max(tonumber(def.speed), 0) end
-				out[name] = track
-
-				local capturedName, capturedId = name, assetId
-				task.delay(5, function()
-					if trackAlive(track) and track.Length == 0 then
-						warnOnce("badasset_" .. capturedName,
-							"'%s' (%s) never loaded -- wrong owner, deleted asset, or restricted.",
-							capturedName, capturedId)
-					end
-				end)
-			else
-				warnOnce("load_" .. name, "LoadAnimation failed for '%s' (%s): %s",
-					name, assetId, tostring(track))
-			end
-		end
-	end
+	for name, def in pairs(defs) do out[name] = loadTrack(animator, name, def, defaultPriority) end
 	return out
+end
+
+-- Another body's: each loaded when it first plays (Player/LazyTracks).
+local function lazyTrackSet(animator, defs, defaultPriority, loaded)
+	local ids = {}
+	for _, def in pairs(defs) do
+		-- (A copy made here, armsOnly's, is here already.)
+		local id = not (def.content or AssetId.IsBlank(def.id)) and AssetId.Resolve(def.id)
+		if id then table.insert(ids, id) end
+	end
+	LazyTracks.Warm(ids)
+	return LazyTracks.New(defs, function(name, def) return loadTrack(animator, name, def, defaultPriority) end, loaded)
 end
 
 -- THE IDLE, HELD ON ITS FIRST FRAME (IdleHeld): what the arms do while you
@@ -1143,6 +1162,9 @@ local function forgetRemote(puppet)
 	remoteState[puppet] = nil
 end
 
+-- Dead, and a ragdoll lies there for it: nothing of its own to play any more.
+Visuals.ForgetRemote = forgetRemote
+
 -- A BODY'S OWN ANIMATIONS: the players' set, with any the body carries as
 -- attributes (Anim_<Name> = an asset id) in place of -- or beside -- them.
 -- How an NPC kind swaps its walk for a shamble or brings a melee swing; a
@@ -1280,7 +1302,7 @@ local function remoteSetFor(puppet, weaponName)
 		-- properties only; the server's copy is untouched.
 		local root = rootOf(puppet)
 		for _, d in ipairs(puppet:GetDescendants()) do
-			if d:IsA("BasePart") and not d:FindFirstAncestorOfClass("Accessory") then
+			if d:IsA("BasePart") and (d.Anchored ~= (d == root) or not (d.Massless or d == root)) and not d:FindFirstAncestorOfClass("Accessory") then
 				d.Anchored = (d == root)
 				if d ~= root then d.Massless = true end
 			end
@@ -1288,7 +1310,7 @@ local function remoteSetFor(puppet, weaponName)
 
 		entry = {
 			weapon = "\0",   -- sentinel: never equal to a real name or nil
-			base = loadTrackSet(animator, puppetAnimDefs(puppet), Enum.AnimationPriority.Movement),
+			base = lazyTrackSet(animator, puppetAnimDefs(puppet), Enum.AnimationPriority.Movement),
 			weaponTracks = {},
 			currentBase = nil,
 			currentOverlay = nil,
@@ -1317,10 +1339,11 @@ local function remoteSetFor(puppet, weaponName)
 				entry.weaponTracks = {}
 				return
 			end
-			entry.weaponTracks = loadTrackSet(animator,
+			entry.weaponTracks = lazyTrackSet(animator,
 				armsOnly(AnimDefs.WeaponSet(statsFor(weaponName), Config.cl_sharedWeaponAnims), loadWeaponTracks),
-				Enum.AnimationPriority.Action2)
-			Shells.Hook(entry.weaponTracks, statsFor(weaponName), "remote", puppet)
+				Enum.AnimationPriority.Action2, function(name, track)
+					Shells.Hook({ [name] = track }, statsFor(weaponName), "remote", puppet)
+				end)
 		end
 		loadWeaponTracks()
 	end
@@ -1332,11 +1355,11 @@ end
 -- nothing, so a dropped packet self-corrects on the next one.
 function Visuals.ApplyRemoteState(puppet, stateName, animSpeed, weaponName)
 	if not (puppet and stateName) then return end
+	-- Dead stays dead: a late packet must not stand the body back up.
+	if puppet:GetAttribute("Dead") == true then return end
 
 	local entry = remoteSetFor(puppet, weaponName)
-	if not entry then return end
-	-- Dead stays dead: a late packet must not stand the body back up.
-	if entry.dead or puppet:GetAttribute("Dead") == true then return end
+	if not entry or entry.dead then return end
 	-- On a ladder: no aim and no weapon body offsets on the arms (LookPose).
 	LookPose.SetClimbing(puppet, stateName == "Climb")
 	-- Lying down: the limbs posed (BodyPose), if no animation does it.
@@ -1360,7 +1383,8 @@ function Visuals.ApplyRemoteState(puppet, stateName, animSpeed, weaponName)
 	-- THE TAKE-OFF: once, on the first Jump of a jump, over the fall pose --
 	-- as the owner's own client plays it. The packets after it keep saying
 	-- Jump for the rest of the window and must not start it again.
-	local jumpTrack = entry.base.Jump
+	-- (rawget: one it has never played is not loaded to be stopped.)
+	local jumpTrack = stateName == "Jump" and entry.base.Jump or rawget(entry.base, "Jump")
 	if stateName == "Jump" and entry.base.Fall then
 		if entry.lastState ~= "Jump" and jumpTrack then
 			pcall(jumpTrack.Stop, jumpTrack, 0)

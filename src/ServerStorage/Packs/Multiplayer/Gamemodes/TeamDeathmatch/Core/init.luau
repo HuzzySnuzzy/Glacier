@@ -76,6 +76,7 @@ local WARMUP_RESPAWN = 2
 local FULL_PAY = 300            -- seconds in a match that are worth all of what one pays (CareerSettings)
 local LAST_CALL = 1.5            -- seconds before it starts, those still picking a class go in with their last
 local TO_PICK = 4                -- and a countdown shorter than this asks nobody
+local APART = 0.05               -- seconds between one bot's body and the next, when all of them come at once
 local EMPTY_FOR = 30             -- a side with nobody on it this long has lost
 
 -- What the engine is set to while a match runs, put back after.
@@ -118,6 +119,9 @@ local SETTINGS = {
 	mp_slots = 3,
 	mp_slots_shown = 2,
 	sv_select_empty = false,
+	-- A dozen of them dying over and over: what they drop does not pile up.
+	sv_pickupLifetime = 25,
+	sv_pickupMax = 12,
 }
 local GUNS = "Multiplayer"   -- what Balance's numbers are applied as
 
@@ -714,7 +718,7 @@ function Match:kickoff(seconds)
 			end
 			self:spawn(plr, true)
 		end)
-		task.wait()
+		task.wait(isBot(plr) and APART or nil)
 	end
 	local called = false
 	while self.on and self.till and now() < self.till do
@@ -1059,8 +1063,17 @@ function Match:run()
 		-- WAITING: about in the map meanwhile.
 		self:set("Why", nil)
 		self:phase("waiting")
+		local bots = 0
 		for _, plr in ipairs(self:everyone()) do
-			if not alive(plr) then task.spawn(function() if not self:ask(plr) then self:spawn(plr) end end) end
+			if isBot(plr) and not alive(plr) then
+				-- (A moment apart: a new body is a lot for a screen to build.)
+				bots += 1
+				task.delay(bots * APART, function()
+					if self.on and self.at == "waiting" and self.side[plr] and not alive(plr) then self:spawn(plr) end
+				end)
+			elseif not alive(plr) then
+				task.spawn(function() if not self:ask(plr) then self:spawn(plr) end end)
+			end
 		end
 		local ready, short = self:enough()
 		while self.on and not ready do

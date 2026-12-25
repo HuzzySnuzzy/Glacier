@@ -56,6 +56,7 @@ local function define()
 		behavior = BotBrain,
 		sides = true,
 		health = 100, armor = 0,
+		corpseTime = 5,       -- (every screen lays its own ragdoll: cl_ragdoll_time)
 		walkSpeed = 15, runSpeed = 21, sprintSpeed = 27,
 		sight = 220, fov = 110, hearing = 18, gunHearing = 90, memory = 5, alertRadius = 40,
 		engageRange = 80, crouchRange = 45,
@@ -141,7 +142,7 @@ function Bot:Spawn(at)
 	local run = pace("sv_maxspeed", 22.7)
 	local held = math.clamp((stats and tonumber(stats.maxPlayerSpeed) or 21) / (tonumber(Config.Get("sv_maxspeed")) or 22.7), 0.5, 1.1)
 	local own = {
-		displayName = self.DisplayName, look = self.who.look,
+		displayName = self.DisplayName, look = self.who.look, wardrobe = self.who.wardrobe,
 		carry = class.primary and class.secondary and { class.secondary } or false,
 		engageRange = BotRules.SORTS[class.sort or "other"].range * rand(0.85, 1.15),
 		walkSpeed = run * held * 0.6, runSpeed = run * held, sprintSpeed = math.max(pace("sv_sprintspeed", 29.1), run) * held,

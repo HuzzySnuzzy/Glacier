@@ -354,6 +354,11 @@ five seconds.
   now and then, stop to watch a lane, chase one they have hit or let go,
   break off when badly hurt and come back once they have mended. They only
   know what they have seen or heard.
+- **A dozen at once is no stutter.** They come in a moment apart, already
+  dressed after their first life; bodies that fall together lie down a frame
+  apart, for 10 seconds and 10 at most (`cl_ragdoll_time`, `cl_ragdoll_max`);
+  dropped guns lie for 25 seconds, 12 at most (`SETTINGS` in
+  `TeamDeathmatch/Core`).
 - **Four levels.** A mixed match (`mp_bots_level`) has **one pro on each
   side**, and the rest are easy, normal or hard at random. The pro is the last
   of its side to make room for a player, and if it goes another becomes one,

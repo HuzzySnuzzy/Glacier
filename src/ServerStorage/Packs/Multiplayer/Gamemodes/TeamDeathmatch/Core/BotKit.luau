@@ -192,6 +192,7 @@ local function build(name, pieces, cloth, side)
 		p.Material = Enum.Material[piece[5] or "SmoothPlastic"]
 		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Massless = true, false, false, false, true
+		p.CastShadow = size[1] * size[2] * size[3] > 0.4      -- (pouches and straps lie in the vest's)
 		p.Parent = model
 	end
 	return model
@@ -295,6 +296,7 @@ function BotKit.Someone(taken, random, friend)
 		cloth = BotRules.Pick(BotKit.CLOTH, random),
 		classes = {},
 		worn = {},      -- [side] = { [point] = model }
+		wardrobe = {},  -- its body, dressed, once it has been (NPCServer)
 		tag = random() < 0.4 and BotRules.Pick(BotKit.TAGS, random) or nil,
 	}
 end

@@ -109,7 +109,7 @@ do
 	gib.Name, other.Name = "Gib", "Model"
 	local Ragdoll = { Folder = function() return body(nil, { gib, other }) end }
 	lift(read(G1 .. "Player/Ragdoll.luau"), "function Ragdoll.Clear()", {
-		Ragdoll = Ragdoll, order = order,
+		Ragdoll = Ragdoll, order = order, queue = {},
 		forget = function(rec) for i, r in ipairs(order) do if r == rec then table.remove(order, i) break end end end,
 		unhide = function(rec) shown[rec.name] = true end,
 	})

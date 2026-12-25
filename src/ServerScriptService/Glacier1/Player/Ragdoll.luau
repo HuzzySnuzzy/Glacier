@@ -40,6 +40,9 @@
 --
 -- The real body is hidden while its ragdoll lies there (and taken out of
 -- this client's shots, which the server never sees the ragdoll in either).
+-- SEVERAL AT ONCE (a blast, a round's last seconds): one is built a frame, the
+-- rest stand as they were drawn for the frame or two until their turn (Soon).
+--
 -- A ragdoll fades after cl_ragdoll_time seconds, the oldest first past
 -- cl_ragdoll_max, and goes at once if its body comes back to life where it
 -- fell (a dummy). cl_ragdolls 0: the old Death animation instead.
@@ -60,7 +63,9 @@ local TweenService = game:GetService("TweenService")
 local Ragdoll = {}
 
 local FADE_TIME = 1
-local REHIDE_EVERY = 0.25
+local FADE_STEPS = 10       -- (each has Roblox build all of it again)
+local REHIDE_EVERY = 0.25   -- the hidden body looked at: shown again, or something new on it?
+local REHIDE_ALL = 2        -- and gone over whole, come what may
 local FLOAT_UP = 5          -- studs a second a floating one rises
 local FLOAT_FOR = 9         -- and for how long
 
@@ -68,6 +73,7 @@ local folder = nil
 local records = {}          -- [original model] = rec
 local order = {}            -- recs, oldest first
 local partOwner = setmetatable({}, { __mode = "k" })   -- [ragdoll part] = rec
+local originals = setmetatable({}, { __mode = "k" })   -- [ragdoll model] = original model
 
 local function now() return os.clock() end
 
@@ -283,6 +289,22 @@ local UPRIGHT_PUSHES = 6   -- tries at pushing over a body left standing
 -- MAKING ONE
 --=====================================================================
 
+-- What a thing is, here, by its class (asked of each class once: a body has
+-- hundreds of things on it).
+local kinds = {}
+local function kindOf(inst)
+	local class = inst.ClassName
+	local kind = kinds[class]
+	if kind == nil then
+		kind = inst:IsA("BasePart") and "part" or inst:IsA("Decal") and "decal"
+			or class == "Motor6D" and "motor" or inst:IsA("JointInstance") and "joint" or class == "WeldConstraint" and "weld"
+			or (inst:IsA("LuaSourceContainer") or inst:IsA("Animator") or class == "AnimationController" or class == "Highlight") and "out"
+			or LocalHide.IsEffect(inst) and "effect" or false
+		kinds[class] = kind
+	end
+	return kind
+end
+
 local function pathOf(inst, root)
 	local names = {}
 	local x = inst
@@ -297,20 +319,22 @@ local function isLimb(part)
 	return SHARE[part.Name] ~= nil
 end
 
+-- (Again now and then: something new on it, or something that showed it.)
 local function hide(rec)
 	for _, d in ipairs(rec.original:GetDescendants()) do
-		if d:IsA("BasePart") then
+		local kind = kindOf(d)
+		if kind == "part" or kind == "decal" then
 			-- Out of sight, out of this client's shots, and out of the way:
 			-- a body that still collides (a dummy is solid boxes) would shove
 			-- its own ragdoll, which starts exactly where it stands.
-			if rec.hidden[d] == nil then rec.hidden[d] = { d.LocalTransparencyModifier, d.CanQuery, d.CanCollide } end
-			d.LocalTransparencyModifier = 1
-			d.CanQuery = false
-			d.CanCollide = false
-		elseif d:IsA("Decal") then
-			if rec.hidden[d] == nil then rec.hidden[d] = { d.LocalTransparencyModifier } end
-			d.LocalTransparencyModifier = 1
-		elseif LocalHide.IsEffect(d) then
+			local new, seen = rec.hidden[d] == nil, d.LocalTransparencyModifier
+			if new then rec.hidden[d] = kind == "part" and { seen, d.CanQuery, d.CanCollide } or { seen } end
+			if seen ~= 1 then d.LocalTransparencyModifier = 1 end
+			if kind == "part" then
+				if d.CanQuery then d.CanQuery = false end
+				if d.CanCollide then d.CanCollide = false end
+			end
+		elseif kind == "effect" then
 			-- Its trail, particles, fire, GUIs: off the hidden body too
 			-- (Player/LocalHide); the ragdoll carries its own copies.
 			if rec.hidden[d] == nil then rec.hidden[d] = { effect = true } end
@@ -318,6 +342,15 @@ local function hide(rec)
 		end
 	end
 	rec.hiddenAt = now()
+	rec.things = #rec.original:GetDescendants()
+end
+
+-- Whether something has shown it again, by its limbs, or put more on it.
+local function shown(rec)
+	for _, d in ipairs(rec.original:GetChildren()) do
+		if kindOf(d) == "part" and d.LocalTransparencyModifier ~= 1 then return true end
+	end
+	return #rec.original:GetDescendants() ~= rec.things
 end
 
 local function unhide(rec)
@@ -407,74 +440,112 @@ function Ragdoll.Become(original, info, opts)
 		-- Already down (limp, then killed): it is dead now, and takes the hit.
 		existing.limp = opts.limp == true
 		setGroup(existing, existing.limp and LIMP or DEAD)
-		existing.dieAt = now() + math.max(tonumber(Config.Values.cl_ragdoll_time) or 30, 1)
+		existing.dieAt = now() + math.max(tonumber(Config.Values.cl_ragdoll_time) or 10, 1)
 		Ragdoll.Strike(existing, info)
 		return existing
 	end
 
-	-- The pose being drawn, part by part, before anything moves.
-	local pose = {}
-	for _, d in ipairs(original:GetDescendants()) do
-		if d:IsA("BasePart") then pose[pathOf(d, original)] = d.CFrame end
-	end
-	if next(pose) == nil then return nil end
-
-	-- Each joint where the rig was built, not where a weapon's bodyOffset
-	-- has moved it (LookPose writes those into the shoulders' C0): a dead
-	-- body's arms join it at its shoulders, not in front of its chest.
-	local baseC0 = {}
-	for _, d in ipairs(original:GetDescendants()) do
-		if d:IsA("Motor6D") then
-			local b = LookPose.BaseC0 and LookPose.BaseC0(d)
-			if b and b ~= d.C0 then baseC0[pathOf(d, original)] = b end
+	-- A COPY of it as it is drawn. What is in the hand falls out of it: not
+	-- copied at all, then.
+	local held = not opts.keepHeld and original:FindFirstChild("Holding") or nil
+	local archivable, heldWas = original.Archivable, held and held.Archivable
+	original.Archivable = true
+	if held then held.Archivable = false end
+	local ok, clone = pcall(function() return original:Clone() end)
+	-- Whose copy each is: they come in the same order, less what is not
+	-- copied. (By their paths, should that ever not be so.)
+	local all = ok and clone and clone:GetDescendants() or {}
+	local twin = {}
+	local lined, n, past = true, 0, 0
+	for _, old in ipairs(original:GetDescendants()) do
+		if past > 0 then
+			past -= 1
+		elseif not old.Archivable then
+			past = #old:GetDescendants()
+		else
+			n += 1
+			local new = all[n]
+			if not new or new.ClassName ~= old.ClassName or new.Name ~= old.Name then
+				lined = false
+				break
+			end
+			twin[new] = old
 		end
 	end
-
-	local archivable = original.Archivable
-	original.Archivable = true
-	local ok, clone = pcall(function() return original:Clone() end)
 	original.Archivable = archivable
+	if held then held.Archivable = heldWas end
 	if not ok or not clone then return nil end
 	clone.Name = original.Name .. "_Ragdoll"
-
-	-- No scripts or animators, and no Highlight: a glow on the living body
-	-- (Zombies' last zombie, a teammate's outline) is not the corpse's. Nor
-	-- are eyes that glow (NPCLook.Eyes): they go out.
-	for _, d in ipairs(clone:GetDescendants()) do
-		if d.Name == "GlacierEyes" or d:IsA("Script") or d:IsA("LocalScript") or d:IsA("Animator") or d:IsA("AnimationController")
-			or d:IsA("Highlight") then
-			d:Destroy()
-		end
-	end
-	if not opts.keepHeld then
-		local held = clone:FindFirstChild("Holding")
-		if held then held:Destroy() end
+	if not lined or n ~= #all then
+		local at = {}
+		twin = {}
+		for _, old in ipairs(original:GetDescendants()) do at[pathOf(old, original)] = old end
+		for _, new in ipairs(all) do twin[new] = at[pathOf(new, clone)] end
 	end
 
+	-- WHAT IS ON IT. No scripts or animators, and no Highlight: a glow on the
+	-- living body (Zombies' last zombie, a teammate's outline) is not the
+	-- corpse's. Nor are eyes that glow (NPCLook.Eyes): they go out.
+	--
 	-- EVERY JOINT OUT FIRST, noted: a part placed while still jointed drags
 	-- the rest of its assembly with it, so nothing would end up where it
 	-- was drawn. The limbs' motors become ball joints below; every other
-	-- joint (a held weapon's grip, an accessory's weld) is welded again
+	-- joint (a held weapon's grip, an accessory's weld) holds again
 	-- once each part is where it was.
+	-- (One to something not copied -- the arm's grip on the gun -- just goes.)
 	local root = clone:FindFirstChild("HumanoidRootPart")
-	local motors, rigid = {}, {}
-	for _, d in ipairs(clone:GetDescendants()) do
-		if d:IsA("JointInstance") and d.Part0 and d.Part1 then
-			local entry = { Part0 = d.Part0, Part1 = d.Part1, C0 = d.C0, C1 = d.C1, Name = d.Name }
-			local built = d:IsA("Motor6D") and baseC0[pathOf(d, clone)]
-			if built then entry.C0, entry.drawnC0 = built, d.C0 end
-			if d:IsA("Motor6D") and isLimb(d.Part0) and isLimb(d.Part1) then
-				table.insert(motors, entry)
-			elseif d.Part0 ~= root and d.Part1 ~= root then
-				table.insert(rigid, entry)
-			end
+	local parts, decals, motors, rigid = {}, {}, {}, {}
+	local copied = {}
+	for _, d in ipairs(all) do copied[d] = true end
+	for _, d in ipairs(all) do
+		local kind = kindOf(d)
+		if kind == "out" or d.Name == "GlacierEyes" then
 			d:Destroy()
-		elseif d:IsA("WeldConstraint") and d.Part0 and d.Part1 then
-			if d.Part0 ~= root and d.Part1 ~= root then table.insert(rigid, { Part0 = d.Part0, Part1 = d.Part1 }) end
+		elseif kind == "part" then
+			if d ~= root then table.insert(parts, d) end
+		elseif kind == "decal" then
+			table.insert(decals, d)
+		elseif kind == "motor" or kind == "joint" then
+			local p0, p1 = d.Part0, d.Part1
+			if not (copied[p0] and copied[p1]) then p0 = nil end
+			if p0 and kind == "joint" and d.ClassName == "Weld" and p0 ~= root and p1 ~= root then
+				-- Rigid as it is: let go of while things are placed, no more.
+				d.Enabled = false
+				table.insert(rigid, { Part0 = p0, Part1 = p1, weld = d })
+			else
+				if p0 then
+					local entry = { Part0 = p0, Part1 = p1, C0 = d.C0, C1 = d.C1, Name = d.Name }
+					if kind == "motor" then
+						-- Each joint where the rig was built, not where a weapon's
+						-- bodyOffset has moved it (LookPose writes those into the
+						-- shoulders' C0): a dead body's arms join it at its shoulders,
+						-- not in front of its chest.
+						local built = twin[d] and LookPose.BaseC0 and LookPose.BaseC0(twin[d])
+						if built and built ~= entry.C0 then entry.C0, entry.drawnC0 = built, entry.C0 end
+					end
+					if kind == "motor" and isLimb(p0) and isLimb(p1) then
+						table.insert(motors, entry)
+					elseif p0 ~= root and p1 ~= root then
+						table.insert(rigid, entry)
+					end
+				end
+				d:Destroy()
+			end
+		elseif kind == "weld" then
+			local p0, p1 = d.Part0, d.Part1
+			if copied[p0] and copied[p1] and p0 ~= root and p1 ~= root then table.insert(rigid, { Part0 = p0, Part1 = p1 }) end
 			d:Destroy()
 		end
 	end
 	if root then root:Destroy() end
+	-- (What hung under something taken off has gone with it.)
+	for i = #parts, 1, -1 do
+		if not parts[i].Parent then table.remove(parts, i) end
+	end
+	if #parts == 0 then
+		clone:Destroy()
+		return nil
+	end
 
 	-- A limb with no joint to the torso (a body built of loose boxes) gets
 	-- the standard R6 one, or it would fall away on its own.
@@ -498,12 +569,13 @@ function Ragdoll.Become(original, info, opts)
 	end
 
 	local totalMass = 0
-	for _, d in ipairs(clone:GetDescendants()) do
-		if d:IsA("BasePart") then
-			d.Anchored = true
-			local cf = pose[pathOf(d, clone)]
-			if cf then d.CFrame = cf end
-			if isLimb(d) then totalMass = totalMass + d.Size.X * d.Size.Y * d.Size.Z end
+	for _, d in ipairs(parts) do
+		d.Anchored = true
+		local as = twin[d]
+		if as then d.CFrame = as.CFrame end
+		if isLimb(d) then
+			local size = d.Size
+			totalMass = totalMass + size.X * size.Y * size.Z
 		end
 	end
 	if totalMass <= 0 then totalMass = 14 end
@@ -576,36 +648,35 @@ function Ragdoll.Become(original, info, opts)
 	local torso = clone:FindFirstChild("Torso") or clone:FindFirstChild("UpperTorso")
 	if torso then clone.PrimaryPart = torso end
 
-	for _, d in ipairs(clone:GetDescendants()) do
-		if d:IsA("BasePart") then
-			d.CanTouch = false
-			d.CanQuery = true
-			d.LocalTransparencyModifier = 0
+	for _, d in ipairs(parts) do
+		d.CanTouch = false
+		d.CanQuery = true
+		d.LocalTransparencyModifier = 0
+		-- Not the part itself: a Humanoid switches its limbs' collision
+		-- off. Each limb gets a collider of its own below.
+		d.CanCollide = false
+		if isLimb(d) then
 			d.CastShadow = true
-			if isLimb(d) then
-				-- Not the limb itself: a Humanoid switches its limbs' collision
-				-- off. Each gets a collider of its own below.
-				d.CanCollide = false
-				d.Massless = false
-				-- This limb's share of the body's weight, spread through its box.
-				local volume = math.max(d.Size.X * d.Size.Y * d.Size.Z, 0.05)
-				local density = math.clamp(SHARE[d.Name] * totalMass / volume, 0.05, 50)
-				d.CustomPhysicalProperties = PhysicalProperties.new(density, 0.6, 0, 1, 100)
-			else
-				d.CanCollide = false
-				d.Massless = true
-			end
-		elseif d:IsA("Decal") then
-			d.LocalTransparencyModifier = 0
+			d.Massless = false
+			-- This limb's share of the body's weight, spread through its box.
+			local size = d.Size
+			local volume = math.max(size.X * size.Y * size.Z, 0.05)
+			local density = math.clamp(SHARE[d.Name] * totalMass / volume, 0.05, 50)
+			d.CustomPhysicalProperties = PhysicalProperties.new(density, 0.6, 0, 1, 100)
+		else
+			d.Massless = true
 		end
 	end
+	for _, d in ipairs(decals) do d.LocalTransparencyModifier = 0 end
 
 	-- The joints, at the pose the parts are in: limbs as the table says,
 	-- the rest welded where they are.
 	local friction = 2 * math.max(tonumber(Config.Values.cl_ragdoll_friction) or 1, 0)
 	for _, m in ipairs(motors) do joinLimb(m, friction) end
 	for _, r in ipairs(rigid) do
-		if r.Part0.Parent and r.Part1.Parent then
+		if r.weld then
+			r.weld.Enabled = true
+		elseif r.Part0.Parent and r.Part1.Parent then
 			local w = Instance.new("WeldConstraint")
 			w.Part0, w.Part1 = r.Part0, r.Part1
 			w.Parent = r.Part1
@@ -617,8 +688,8 @@ function Ragdoll.Become(original, info, opts)
 	local group = opts.limp == true and LIMP or DEAD
 	if not groupReady(group) then group = nil end
 	local colliders = {}
-	for _, d in ipairs(clone:GetDescendants()) do
-		if d:IsA("BasePart") and isLimb(d) then
+	for _, d in ipairs(parts) do
+		if isLimb(d) then
 			local c = Instance.new("Part")
 			c.Name = "RagdollCollider"
 			c.Size = d.Size
@@ -693,10 +764,8 @@ function Ragdoll.Become(original, info, opts)
 		end
 	end
 	if group then
-		for _, d in ipairs(clone:GetDescendants()) do
-			if d:IsA("BasePart") and not colliders[d] and d.Name ~= "RagdollCollider" then
-				pcall(function() d.CollisionGroup = group end)
-			end
+		for _, d in ipairs(parts) do
+			if not colliders[d] then pcall(function() d.CollisionGroup = group end) end
 		end
 	end
 
@@ -714,33 +783,29 @@ function Ragdoll.Become(original, info, opts)
 	end
 
 	clone.Parent = Ragdoll.Folder()
-	for _, d in ipairs(clone:GetDescendants()) do
-		if d:IsA("BasePart") then d.Anchored = false end
-	end
+	for _, d in ipairs(parts) do d.Anchored = false end
+	for _, c in pairs(colliders) do c.Anchored = false end
 
 	local rec = {
 		original = original, model = clone, torso = torso, limp = opts.limp == true, group = group,
 		lift = lift, liftFor = nil, colliders = {}, frozen = false, stillFor = 0,
-		born = now(), dieAt = now() + math.max(tonumber(Config.Values.cl_ragdoll_time) or 30, 1),
+		born = now(), dieAt = now() + math.max(tonumber(Config.Values.cl_ragdoll_time) or 10, 1),
 		hidden = {}, conns = {}, fading = nil,
 		fun = opts.limp ~= true and BodyFun.For(original) or nil,
 	}
 	if rec.fun then funny(rec) end
 	for _, c in pairs(colliders) do table.insert(rec.colliders, c) end
-	records[original] = rec
+	records[original], originals[clone] = rec, original
 	table.insert(order, rec)
-	for _, d in ipairs(clone:GetDescendants()) do
-		if d:IsA("BasePart") then partOwner[d] = rec end
-	end
+	for _, d in ipairs(parts) do partOwner[d] = rec end
+	for _, c in pairs(colliders) do partOwner[c] = rec end
 	hide(rec)
 
 	Ragdoll.Lift(rec)
 
 	-- Carrying on at the speed it had.
 	local vel = (typeof(info.vel) == "Vector3" and info.vel or Vector3.zero) * pace()
-	for _, d in ipairs(clone:GetDescendants()) do
-		if d:IsA("BasePart") and not d.Massless then d.AssemblyLinearVelocity = vel end
-	end
+	for d in pairs(colliders) do d.AssemblyLinearVelocity = vel end
 	-- And a little swing on each arm, either way, so none stays balanced.
 	for _, d in ipairs(clone:GetChildren()) do
 		local spec = d:IsA("BasePart") and JOINTS[d.Name]
@@ -762,7 +827,7 @@ function Ragdoll.Become(original, info, opts)
 	end))
 
 	-- Too many: the oldest fades.
-	local max = math.max(math.floor(tonumber(Config.Values.cl_ragdoll_max) or 16), 1)
+	local max = math.max(math.floor(tonumber(Config.Values.cl_ragdoll_max) or 10), 1)
 	local alive = 0
 	for i = #order, 1, -1 do
 		local r = order[i]
@@ -880,8 +945,8 @@ dismember = function(rec, info)
 					if d:IsA("Constraint") and not d:IsA("NoCollisionConstraint") then
 						local a0, a1 = d.Attachment0, d.Attachment1
 						if (a0 and a0.Parent == part) or (a1 and a1.Parent == part) then d:Destroy() end
-					elseif d:IsA("JointInstance") and (d.Part0 == part or d.Part1 == part) then
-						d:Destroy()
+					elseif d:IsA("JointInstance") and (d.Part0 == part or d.Part1 == part) and isLimb(d.Part0) and isLimb(d.Part1) then
+						d:Destroy()       -- (what is worn on it goes with it)
 					end
 				end
 				local out = part.Position - torso.Position
@@ -1074,8 +1139,35 @@ function Ragdoll.Blast(at, radius)
 	end
 end
 
+-- One to lie down in its turn: now, or in one of the next few frames if others
+-- have just died too (`first`: now, whatever). done(rec): as Become returns it;
+-- nil too if it is gone by then.
+local queue, frameNo, builtAt = {}, 0, -1
+local function build(q)
+	builtAt = frameNo
+	local ok, rec = pcall(Ragdoll.Become, q.original, q.info)
+	if not ok then
+		warn("[Ragdoll] " .. tostring(rec))
+		rec = nil
+	end
+	q.done(rec)
+end
+function Ragdoll.Soon(original, info, done, first)
+	local q = { original = original, info = info, done = done }
+	if first or #queue == 0 and frameNo ~= builtAt then
+		build(q)
+	else
+		table.insert(queue, q)
+	end
+end
+
 function Ragdoll.Of(original)
 	return records[original]
+end
+
+-- The body a ragdoll lies there for, by its model.
+function Ragdoll.Original(model)
+	return originals[model]
 end
 
 function Ragdoll.IsRagdollPart(part)
@@ -1137,6 +1229,8 @@ end
 
 function Ragdoll.Update(dt)
 	local t = now()
+	frameNo += 1
+	if queue[1] then build(table.remove(queue, 1)) end
 	for i = #order, 1, -1 do
 		local rec = order[i]
 		if not rec.model.Parent or not (rec.torso and rec.torso.Parent) then
@@ -1149,13 +1243,19 @@ function Ragdoll.Update(dt)
 				rec.fading = t
 				rec.base = {}
 				for _, d in ipairs(rec.model:GetDescendants()) do
-					if d:IsA("BasePart") or d:IsA("Decal") then rec.base[d] = d.Transparency end
+					if d:IsA("BasePart") or d:IsA("Decal") then
+						local base = d.Transparency
+						if base < 1 then rec.base[d] = base end
+					end
 				end
 			end
 			if rec.fun and rec.fun.float then Ragdoll.Lift(rec) end
-			local a = math.clamp((t - rec.fading) / FADE_TIME, 0, 1)
-			for inst, base in pairs(rec.base) do
-				if inst.Parent then inst.Transparency = base + (1 - base) * a end
+			local a = math.floor(math.clamp((t - rec.fading) / FADE_TIME, 0, 1) * FADE_STEPS) / FADE_STEPS
+			if a ~= rec.faded then
+				rec.faded = a
+				for inst, base in pairs(rec.base) do
+					if inst.Parent then inst.Transparency = base + (1 - base) * a end
+				end
 			end
 			if a >= 1 then
 				forget(rec)
@@ -1205,10 +1305,11 @@ function Ragdoll.Update(dt)
 					settle(rec)
 				end
 			end
-			if rec.original.Parent and t - (rec.hiddenAt or 0) > REHIDE_EVERY then
+			if rec.original.Parent and t - (rec.lookedAt or 0) > REHIDE_EVERY then
 				-- Kept hidden: other code may show a body again (a spectator
 				-- camera putting a body back as it was).
-				hide(rec)
+				rec.lookedAt = t
+				if t - (rec.hiddenAt or 0) > REHIDE_ALL or shown(rec) then hide(rec) end
 			end
 		end
 	end
@@ -1218,6 +1319,7 @@ end
 -- somebody alive who has only gone limp. The body a ragdoll stood for stays
 -- hidden for as long as it is dead: it would be standing there.
 function Ragdoll.Clear()
+	while queue[1] do build(table.remove(queue, 1)) end
 	for i = #order, 1, -1 do
 		local rec = order[i]
 		if not rec.limp then

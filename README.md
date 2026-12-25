@@ -971,8 +971,8 @@ rounds are yours, with the Scavenger ability or `sv_pickupAmmo all`
 
 Dead, your camera pulls back to watch your body fall before spectating
 starts. In a Multiplayer match with respawns it is then whoever got you that
-you see through, and in Search and Destroy your own side (docs/HUB.md, Dead). Bodies fade after `cl_ragdoll_time` seconds, the oldest first past
-`cl_ragdoll_max`. Settings -> Effects -> Bodies has these and
+you see through, and in Search and Destroy your own side (docs/HUB.md, Dead). Bodies fade after `cl_ragdoll_time` seconds (10), the oldest first past
+`cl_ragdoll_max` (10). Settings -> Effects -> Bodies has these and
 `cl_ragdoll_force`, `cl_ragdoll_friction` and `cl_deathcam`; `cl_ragdolls 0`
 brings the death animation back.
 

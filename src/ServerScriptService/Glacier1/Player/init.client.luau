@@ -943,23 +943,26 @@ task.spawn(function()
 				if not okS then warn("[PropFX] " .. tostring(errS)) end
 				return
 			end
-			local rec = nil
-			if Config.Values.cl_ragdolls ~= false then
-				local ok, result = pcall(Ragdoll.Become, puppet, info)
-				if ok then
-					rec = result
+			local mine = puppet.Parent.Name == Players.LocalPlayer.UserId .. "RawBody"
+			local function fallen(rec)
+				if not puppet.Parent then return end
+				if not rec then
+					Visuals.PlayRemoteDeath(puppet, type(info.weapon) == "string" and info.weapon or "")
+				elseif mine then
+					-- Your own: the death camera watches it fall.
+					Spectate.SetDeathFocus(function() return Ragdoll.TorsoPosition(puppet) end)
 				else
-					warn("[Ragdoll] " .. tostring(result))
+					Visuals.ForgetRemote(puppet)
 				end
+				-- A pool spreading under it once it lands (Player/Gore).
+				Gore.Pool(puppet, rec and function() return Ragdoll.TorsoPosition(puppet) end or nil)
 			end
-			if not rec then
-				Visuals.PlayRemoteDeath(puppet, type(info.weapon) == "string" and info.weapon or "")
-			elseif puppet.Parent and puppet.Parent.Name == Players.LocalPlayer.UserId .. "RawBody" then
-				-- Your own: the death camera watches it fall.
-				Spectate.SetDeathFocus(function() return Ragdoll.TorsoPosition(puppet) end)
+			if Config.Values.cl_ragdolls == false then
+				fallen(nil)
+			else
+				-- (Several dying at once lie down a frame apart; yours at once.)
+				Ragdoll.Soon(puppet, info, fallen, mine)
 			end
-			-- A pool spreading under it once it lands (Player/Gore).
-			Gore.Pool(puppet, rec and function() return Ragdoll.TorsoPosition(puppet) end or nil)
 		end)
 	end
 	local NPCAnim = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("NPCAnim", 60)

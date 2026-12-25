@@ -80,11 +80,11 @@ function M:GetAttribute(k) return self.attrs[k] end
 function M:SetAttribute(k, v) self.attrs[k] = v end
 function M:IsDescendantOf(a) local n = self.Parent while n do if n == a then return true end n = n.Parent end return false end
 function M:Destroy() self.Parent = nil end
-function M:Clone()
+function M:Clone()       -- (without what is not Archivable, as Roblox does)
 	local c = make(self.p.ClassName, self.p.Name)
 	for k, v in pairs(self.p) do if k ~= "Parent" then c.p[k] = v end end
 	for k, v in pairs(self.attrs) do c.attrs[k] = v end
-	for _, k in ipairs(self.kids) do k:Clone().Parent = c end
+	for _, k in ipairs(self.kids) do if k.p.Archivable ~= false then k:Clone().Parent = c end end
 	return c
 end
 I.__index = function(o, k)
@@ -114,6 +114,9 @@ rawset(world, "p", setmetatable({ CurrentCamera = { CFrame = { Position = vec(0,
 local clock, rain, dry, cold, heat = 0, 0, false, 0, 0
 os.clock = function() return clock end
 local Config, State = { cl_weather_wet = 1 }, {}
+-- [body] = its ragdoll's record, [ragdoll] = its body (Player/Ragdoll).
+local fallen, stoodFor = {}, {}
+buffer = { copy = function(to, _, from) to[1], to[2] = from[1], from[2] end }
 local ids = { beads = "rbxassetid://5", splash = "rbxassetid://6", drip = "rbxassetid://4", frost = "rbxassetid://55" }
 local stubs = {
 	Config = Config, State = State,
@@ -121,7 +124,7 @@ local stubs = {
 	Rain = { Image = function(k) return ids[k] end, Amount = function() return rain end, Over = function() return dry and 0 or rain end,
 		Open = function() return not dry end },
 	BarrelHeat = { Of = function() return heat end },
-	Ragdoll = { Folder = function() return corpses end },
+	Ragdoll = { Folder = function() return corpses end, Of = function(o) return fallen[o] end, Original = function(c) return stoodFor[c] end },
 }
 -- How warm it is where a body is (Regions), by its X.
 local places = nil
@@ -473,6 +476,74 @@ do
 	check(not part:FindFirstChild("GlacierWet"), "the ice round's frost stays out of a hot room")
 	places, cold, dry = nil, 0, false
 	run(60)
+end
+
+-- DEAD: what the body had goes to its ragdoll, the picture it wears too, and the
+-- hidden body it leaves is not looked at again.
+do
+	local q, part = fresh(true)
+	cold = 1
+	run(20)
+	local pic = part:FindFirstChild("GlacierWet").ColorMapContent
+	check(made == 1 and pic.frost == 40, "one picture, all frost")
+	local c = q:Clone()
+	check(count(c:FindFirstChild("Holding"):FindFirstChild("Receiver"), "GlacierWet") == 0, "a copy comes without the beads")
+	c.Name, c.Parent = "Puppet_Ragdoll", corpses
+	fallen[q], stoodFor[c] = {}, q
+	local reads, get = 0, I.__index
+	local mine = {}
+	for _, d in ipairs(q:GetDescendants()) do mine[d] = true end
+	run(0.3)
+	I.__index = function(o, k) if mine[o] then reads = reads + 1 end return get(o, k) end
+	local set = watch(part, 2)
+	I.__index = get
+	-- (watch reads the part itself, two or three things a step.)
+	check(set == 0 and reads < 150, "the hidden body is left alone (" .. reads .. ")")
+	local on = c:FindFirstChild("Holding"):FindFirstChild("Receiver")
+	check(count(on, "GlacierWet") == 6 and on:FindFirstChild("GlacierWet").ColorMapContent == pic and made == 1, "its ragdoll wears the picture it had")
+	check(near(c:FindFirstChild("Torso").Color.B, q:FindFirstChild("Torso").Color.B), "and is as frozen")
+	q.Parent.Parent = nil
+	run(1)
+	check(not pic.gone and count(on, "GlacierWet") == 6, "still, once the hidden one is gone")
+	c.Parent = nil
+	run(1)
+	check(pic.gone, "let go with the ragdoll")
+	fallen, stoodFor = {}, {}
+end
+
+-- A CROWD is seen to a few a frame, each as often as before.
+do
+	fresh(true)
+	for i = 1, 11 do body(vec(3 + i, 5, 0)) end
+	cold = 1
+	local busiest, get, seen = 0, I.__index, {}
+	I.__index = function(o, k)
+		if k == "Reflectance" or k == "Color" then
+			local top = o
+			while top and top.p.Name ~= "Puppet" do top = top.p.Parent end
+			if top then seen[top] = true end
+		end
+		return get(o, k)
+	end
+	local all = {}
+	for _ = 1, 60 * 6 do
+		clock = clock + 1 / 60
+		seen = {}
+		Wet.Update(1 / 60, cold)
+		local n = 0
+		for top in pairs(seen) do n, all[top] = n + 1, true end
+		busiest = math.max(busiest, n)
+	end
+	I.__index = get
+	local n = 0
+	for _ in pairs(all) do n = n + 1 end
+	check(n == 12 and busiest <= 2, ("twelve bodies, %d seen to, %d in one frame at most"):format(n, busiest))
+	local least, most = 1, 0
+	for top in pairs(all) do
+		local b = top:FindFirstChild("Torso").Color.B
+		least, most = math.min(least, b), math.max(most, b)
+	end
+	check(least > 0.25 and most - least < 0.03, ("all as frozen as each other (%.2f to %.2f)"):format(least, most))
 end
 
 -- IN WATER ------------------------------------------------------------------------

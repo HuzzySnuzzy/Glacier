@@ -802,9 +802,9 @@ Define("sv_pickupAuto", false, FCVAR.REPLICATED)    -- walk-over pickup into an 
 Define("sv_pickupAutoRange", 4, FCVAR.REPLICATED)   -- tighter: you must walk onto it
 Define("sv_pickupAmmo", "scavenger", FCVAR.REPLICATED) -- walk over a gun of a kind you carry and take its rounds: "scavenger" (players whose class has that ability), "all", or "off"
 Define("sv_pickupOwnerDelay", 1, FCVAR.REPLICATED)  -- seconds before you can re-grab your own drop
-Define("sv_pickupLifetime", 90, FCVAR.REPLICATED)   -- seconds before a drop despawns; 0 = never
+Define("sv_pickupLifetime", 60, FCVAR.REPLICATED)   -- seconds before a drop despawns; 0 = never
 Define("sv_loose_push", 1, FCVAR.REPLICATED)        -- how hard rounds push guns and items lying loose (0: not at all)
-Define("sv_pickupMax", 40, FCVAR.REPLICATED)        -- oldest is culled past this; 0 = unlimited
+Define("sv_pickupMax", 24, FCVAR.REPLICATED)        -- oldest is culled past this; 0 = unlimited
 
 --=====================================================================
 -- USE PROMPTS
@@ -998,8 +998,8 @@ Define("cl_suppression", 1, FCVAR.CLIENT)            -- how strongly near misses
 Define("cl_flashlight_shadows", true, FCVAR.CLIENT)  -- your flashlight's beam casts shadows (Player/Flashlight)
 Define("cl_flashlight_others", true, FCVAR.CLIENT)   -- other players' flashlights are drawn
 Define("cl_ragdolls", true, FCVAR.CLIENT)           -- bodies fall as ragdolls; 0: the Death animation
-Define("cl_ragdoll_time", 30, FCVAR.CLIENT)         -- seconds a ragdoll lies there before it fades
-Define("cl_ragdoll_max", 16, FCVAR.CLIENT)          -- the most at once; the oldest fades first
+Define("cl_ragdoll_time", 10, FCVAR.CLIENT)         -- seconds a ragdoll lies there before it fades
+Define("cl_ragdoll_max", 10, FCVAR.CLIENT)          -- the most at once; the oldest fades first
 Define("cl_ragdoll_force", 1, FCVAR.CLIENT)         -- how hard a killing shot or blast throws one
 Define("cl_ragdoll_friction", 1, FCVAR.CLIENT)      -- stiffness in the joints: 0 swings freely
 Define("cl_deathcam", true, FCVAR.CLIENT)           -- dead, the camera pulls back to watch your body fall

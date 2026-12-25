@@ -701,7 +701,13 @@ end
 -- another look, is worn if the avatar cannot be had. Run after
 -- it is spawned (it waits on the web); usually nobody is looking then --
 -- spawners wait until nobody is.
+--
+-- ONE THAT COMES BACK (def.wardrobe, a table its spawner keeps for it: a
+-- multiplayer bot, life after life) is copied from how it stood the first time,
+-- dressed: putting a look on has every screen build the body again, and with a
+-- match of them dying and coming back that never stopped.
 local avatars = {}       -- [userId] = HumanoidDescription | false
+API.dressAt = 0          -- when the next may start: a few that come together, frames apart
 local warnedLook = {}
 
 local function lookWarn(npc, text)
@@ -716,7 +722,11 @@ local function dress(npc, look)
 	local hum = puppet and puppet:FindFirstChildOfClass("Humanoid")
 	if not hum then return end
 
-	local desc = nil
+	local at = math.max(os.clock(), API.dressAt)
+	API.dressAt = at + 0.05
+	while os.clock() < at do task.wait() end
+
+	local desc, whole = nil, true
 	local userId = tonumber(NPCLook.Pick(look.avatar))
 	if userId then
 		local cached = avatars[userId]
@@ -728,6 +738,7 @@ local function dress(npc, look)
 			if not cached then task.delay(60, function() if not avatars[userId] then avatars[userId] = nil end end) end
 			if not ok then lookWarn(npc, ("no avatar for user %d: %s"):format(userId, tostring(d))) end
 		end
+		whole = cached ~= false
 		if cached then desc = cached:Clone() elseif type(look.otherwise) == "table" then look = look.otherwise end
 	end
 	if not desc then
@@ -761,6 +772,25 @@ local function dress(npc, look)
 			attachWeapon(puppet, npc.weapon)
 		end
 	end
+	return whole       -- (false: not as it should be; another time, perhaps)
+end
+
+-- How it stands, dressed: the body alone, with nothing in its hands or on its
+-- belt and nothing said of this life (born: what a new body says of itself).
+function API.Pattern(puppet, born)
+	local was = puppet.Archivable
+	puppet.Archivable = true
+	local copy = puppet:Clone()
+	puppet.Archivable = was
+	if not copy then return nil end
+	for _, d in ipairs(copy:GetDescendants()) do
+		if d.Name == "Holding" or d:GetAttribute("BodyGear") ~= nil or (d.Name == "WeaponGrip" and d:IsA("JointInstance")) then d:Destroy() end
+	end
+	for name in pairs(copy:GetAttributes()) do
+		if born[name] == nil then copy:SetAttribute(name, nil) end
+	end
+	for _, tag in ipairs(CollectionService:GetTags(copy)) do CollectionService:RemoveTag(copy, tag) end
+	return copy
 end
 
 --=====================================================================
@@ -3835,11 +3865,13 @@ function API.Spawn(name, where, opts)
 	local stats = class and ItemRegistry.Stats(class) or nil
 
 	nextId += 1
-	local body, puppet = life.BuildBody(("NPC%d"):format(nextId), CFrame.new(cf.Position + Vector3.new(0, 2.5, 0)), rig)
+	local wardrobe = not rig and type(def.wardrobe) == "table" and def.wardrobe or nil
+	local body, puppet = life.BuildBody(("NPC%d"):format(nextId), CFrame.new(cf.Position + Vector3.new(0, 2.5, 0)), rig or wardrobe and wardrobe.dressed)
 	if not (body and puppet and puppet.PrimaryPart) then
 		if body then body:Destroy() end
 		return nil, "could not build a body"
 	end
+	local born = wardrobe and not wardrobe.dressed and puppet:GetAttributes() or nil
 	-- A body of its own a good deal taller, shorter or wider than a player's:
 	-- a hull its size, so it fits under what it fits under (and routes so).
 	if rig then
@@ -3957,11 +3989,16 @@ function API.Spawn(name, where, opts)
 	Behaviors.Attach(npc, opts)
 	if npc.behavior then Behaviors.Call(npc, "Spawned") end
 	-- A body of its own is worn as it is: its look is its model.
-	if not rig and type(def.look) == "table" and next(def.look) ~= nil then
+	if not rig and not (wardrobe and wardrobe.dressed) and type(def.look) == "table" and next(def.look) ~= nil then
 		task.spawn(function()
-			if NPCLook.Worn(def.look) then dress(npc, def.look) end
+			local whole = not NPCLook.Worn(def.look) or dress(npc, def.look)
 			-- Its own face and its eyes over that: an avatar's puts its own on.
-			if npc.alive and puppet.Parent then NPCLook.Face(puppet, def.look) end
+			if not (npc.alive and puppet.Parent) then return end
+			NPCLook.Face(puppet, def.look)
+			if born and whole and not wardrobe.dressed then
+				local ok, made = pcall(API.Pattern, puppet, born)
+				if ok then wardrobe.dressed = made else warn("[NPC] " .. def.name .. ": " .. tostring(made)) end
+			end
 		end)
 	end
 	return puppet, npc
