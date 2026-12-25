@@ -14,6 +14,7 @@ return {
 		objective = { xp = 1,   credits = 0.1 },    -- a point of the match's score for one (a flag is 100 to 200)
 		match     = { xp = 500, credits = 100 },    -- a match seen through to its end
 		win       = { xp = 500, credits = 100 },    -- and won
+		medal     = { xp = 1,   credits = 0 },      -- a medal's own bonus, for each of its `xp` (GlacierModules/Medals)
 		round     = { xp = 50,  credits = 10 },     -- a round of Zombies survived, times its number (to 20)
 	},
 	promotion = 150,           -- credits for each new rank

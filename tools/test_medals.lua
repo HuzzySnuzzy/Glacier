@@ -10,21 +10,25 @@ local function has(list, id) for _, v in ipairs(list) do if (type(v) == "table" 
 local function words(list) local o = {} for i, v in ipairs(list) do o[i] = type(v) == "table" and v.id or v end return table.concat(o, " ") end
 
 -- ---- what they are
-check(#Medals.List == 36, "36 of them, as on the sheet")
+check(#Medals.List == 39, "39 of them, as on the sheets")
 local ids, names = {}, {}
 for i, d in ipairs(Medals.List) do
 	check(d.id:match("^%l[%l%d]*$") and not ids[d.id] and not names[d.name], d.id .. ": its own id and name")
 	ids[d.id], names[d.name] = true, true
-	check(d.tier >= 1 and d.tier <= 5 and #d.mark <= 3 and #d.what > 0 and #d.name <= 16, d.id .. ": all there")
-	local x, y, w = Medals.Cell(d)
-	check(x >= 0 and y >= 0 and x + w <= 1020 and y + w <= 1020 and x / 170 + y / 170 * 6 + 1 == i, d.id .. ": its cell")
+	check(d.tier >= 1 and d.tier <= Medals.TIERS and (d.xp == nil or d.xp > 0) and #d.mark <= 3 and #d.what > 0 and #d.name <= 16, d.id .. ": all there")
+	local x, y, w, page = Medals.Cell(d)
+	check(x >= 0 and y >= 0 and x + w <= 1020 and y + w <= 1020 and x / 170 + y / 170 * 6 + 1 + (page - 1) * 36 == i, d.id .. ": its cell")
 	check(Medals.Get(d.id) == d and Medals.Clean(d.id) == d.id, d.id .. ": found")
 end
 local art = read("tools/art/medals.py")
 for id in pairs(ids) do check(art:find("[%(, ]" .. id .. "="), id .. ": drawn") end
 check(Medals.Clean("nope") == nil and Medals.Clean(3) == nil and Medals.Clean({}) == nil and Medals.Clean({ name = "" }) == nil, "nothing else")
 local own = Medals.Clean({ name = "Goal", tier = 9, image = "rbxassetid://12", junk = true })
-check(own.name == "Goal" and own.tier == 5 and own.mark == "G" and own.image == "rbxassetid://12" and own.junk == nil, "a mode's own")
+check(own.name == "Goal" and own.tier == 6 and own.mark == "G" and own.image == "rbxassetid://12" and own.junk == nil, "a mode's own")
+-- What a streak is, and pays.
+local pays = {}
+for _, d in ipairs(Medals.List) do if d.family == "streak" then table.insert(pays, d.chain .. "=" .. d.xp) else check(d.xp == nil, d.id .. ": pays nothing more") end end
+check(table.concat(pays, " ") == "5=250 10=500 15=750 20=1000 25=1000 30=1000 31=100", "streaks pay " .. table.concat(pays, " "))
 check(Medals.Clean({ name = "x", image = "http://x" }).image == nil, "with a picture of Roblox's or none")
 
 -- ---- players against players
@@ -43,9 +47,9 @@ v = Medals.Versus() kill("z", "q")
 local want = { "", "double", "triple", "quad", "penta streak5", "avalanche", "avalanche", "avalanche", "avalanche", "avalanche streak10" }
 for i, w in ipairs(want) do local g = words(kill("me", "v" .. i, nil, i == 1 and 100 or 4)) check(g == w, ("%d together: %s, not %s"):format(i, g, w)) end
 check(words(kill("me", "late", nil, 4.1)) == "", "too late to be one more")
-for i = 12, 31 do
+for i = 12, 40 do
 	local g = words(kill("me", "w"))
-	check(g == (i == 15 and "streak15" or (i == 20 or i == 25 or i == 30) and "streak20" or ""), i .. " without dying: " .. g)
+	check(g == (i > 30 and "streak31" or i % 5 == 0 and "streak" .. i or ""), i .. " without dying: " .. g)
 end
 check(has(kill("w2", "me"), "meltdown"), "it ended")
 check(not has(kill("w2", "me"), "meltdown"), "with it")
@@ -105,6 +109,8 @@ s:Add(def("headshot")) run(1)
 s:Add(def("headshot")) s:Add(def("headshot")) s:Add(def("double"))  s:Add(def("triple"))
 check(#s.waiting == 2, "the same again counts up; a triple takes the double's place")
 check(run(3) == "headshotx2 triple", "so") run(3)
+s:Add(def("headshot")) s:Step(0) s:Add(def("streak30")) s:Add(def("streak31")) s:Add(def("streak31"))
+check(#s.waiting == 2 and s.waiting[1].def.id == "streak30" and s.waiting[2].times == 2, "each after thirty is besides it, not in its place") s:Clear()
 s:Add(def("headshot")) s:Step(0) s:Add(def("rounds"), "Round 5") s:Add(def("rounds"), "Round 10") check(#s.waiting == 2, "not with other words under it")
 s:Clear() check(s:Empty(), "cleared")
 for _, id in ipairs({ "headshot", "avalanche", "payback", "melee", "blast", "streak20", "power", "last", "final" }) do s:Add(def(id)) end

@@ -394,6 +394,8 @@ end
 -- What killing `plr` has won `killer` (nil: nobody's kill, or a mate's), as
 -- it was done. Asked of every death in a live match: streaks end with them.
 function Match:medalsFor(killer, plr, cause, head)
+	-- (The bomb's own blast is nobody's skill with a gun.)
+	if cause == "bomb" then killer = nil end
 	local how = { t = os.clock(), head = head, melee = cause == "melee", blast = cause == "explosion" }
 	if killer and not isBot(killer) then
 		local from, to = where(killer), where(plr)
@@ -402,7 +404,16 @@ function Match:medalsFor(killer, plr, cause, head)
 		local hp, most = mine and tonumber(mine:GetAttribute("Health")), mine and tonumber(mine:GetAttribute("MaxHealth"))
 		how.health = hp and most and most > 0 and hp / most or nil
 	end
-	for _, id in ipairs(self.medals:Kill(killer, plr, how)) do self:medal(killer, id) end
+	for _, id in ipairs(self.medals:Kill(killer, plr, how)) do
+		-- A STREAK PAYS as well: the medal says how much. Half when it was a
+		-- bot that made it, as a bot is worth half of a player.
+		local bonus, note = Medals.Get(id).xp, nil
+		if bonus and not isBot(killer) then
+			local ok, got = pcall(G.CareerEarn, killer, "medal", bonus * (isBot(plr) and 0.5 or 1))
+			if ok and got and got > 0 then note = ("+%d XP"):format(got) end
+		end
+		self:medal(killer, id, note)
+	end
 	if not killer then return end
 	-- AN OBJECTIVE FOUGHT OVER: they stood in one of yours, or you do; or it
 	-- was theirs, and they stood in it.

@@ -733,7 +733,7 @@ paint on steel.
 Settings > HUD > Instrument (`cl_hud_dial`) puts the plain ammo back. Tested by
 `tools/test_hudsteel.lua`.
 
-Six pictures to upload:
+Seven pictures to upload:
 
 | Picture | Drawn by | Its id goes in |
 | --- | --- | --- |
@@ -743,6 +743,7 @@ Six pictures to upload:
 | `assets/hud/holo.png` | `tools/art/holo.py` | `GlacierModules/HoloImages`, `SHEET` |
 | `assets/hud/steel.png` | `tools/art/steel.py` | `GlacierModules/SteelImages`, `SHEET` |
 | `assets/hud/medals.png` | `tools/art/medals.py` | `GlacierModules/MedalImages`, `SHEET` (docs/MEDALS.md) |
+| `assets/hud/medals2.png` | the same | the same, `SHEET2` |
 
 Without the first two the ammo above stays in Zombies (which draws a plain cross
 beside it); without `holo.png` it stays in Multiplayer, without `steel.png`

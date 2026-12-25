@@ -12,7 +12,8 @@ numpy, scipy, shapely and Pillow.
 Upload it (Studio: View > Asset Manager > Bulk Import) and put its id in
 ReplicatedStorage/GlacierModules/MedalImages.SHEET.
 
-The sheet, 1020 x 1020: six across, six down, 170 px each, in Medals.List's order."""
+Sheets of 36, six across, 170 px each, in Medals.List's order: medals.png, medals2.png.
+--sheet 2 draws that one only."""
 import math
 import os
 import re
@@ -33,7 +34,7 @@ from shapely.ops import unary_union  # noqa: E402
 import kit as K  # noqa: E402
 from dial import blur, flat, srgb  # noqa: E402
 
-CELL, ACROSS = 170, 6
+CELL, ACROSS, SHEET = 170, 6, 36
 HALF = 1.16                    # a cell, from its middle to its edge
 LUA = open(os.path.join(ROOT, "src/ReplicatedStorage/GlacierModules/Medals.luau")).read()
 
@@ -212,6 +213,38 @@ def iceage():
     return al(ears.difference(skull.buffer(0.035)), body.difference(tusks.buffer(0.03)), tusks)
 
 
+def zero():
+    """A thermometer with nothing left in it."""
+    x = -0.24
+    glass = al(ln([(x, 0.54), (x, -0.30)], 0.26), ci(x, -0.42, 0.21))
+    bore = al(ln([(x, 0.54), (x, -0.30)], 0.13), ci(x, -0.42, 0.145))
+    left = al(ci(x, -0.42, 0.095))
+    marks = al(*[ln([(x + 0.20, 0.50 - 0.16 * i), (x + (0.36 if i % 2 == 0 else 0.29), 0.50 - 0.16 * i)], 0.07) for i in range(4)])
+    return al(glass.difference(bore), left, marks, mv(flake(0.27, 0.078, ((0.58, 0.36),)), 0.31, -0.25))
+
+
+def nuclear():
+    """The trefoil, and winter between its blades."""
+    blades = al(*[turn(pg([(0, 0)] + curve(0, 0, 0.64, 62, 118, 16)), 120 * i) for i in range(3)]).difference(ci(0, 0, 0.21))
+    arm = al(ln([(0, 0.24), (0, 0.62)], 0.075), *[ln([(0, a), (s * 0.13, a + 0.11)], 0.066) for a in (0.32, 0.46) for s in (-1, 1)])
+    return al(blades, ci(0, 0, 0.125), *[turn(arm, 60 + 120 * i) for i in range(3)])
+
+
+def endless():
+    """Round and round, with snow in it."""
+    p = []
+    for k in range(97):
+        t = 2 * math.pi * k / 96
+        d = 1 + math.sin(t) ** 2
+        p.append((0.66 * math.cos(t) / d, 0.92 * math.sin(t) * math.cos(t) / d))
+    loop = ln(p, 0.125)
+    gap = ln([(-0.12, 0.13), (0.12, -0.13)], 0.20, cap="flat")
+    under = loop.difference(gap)
+    over = ln([(-0.17, -0.20), (0.17, 0.20)], 0.001)
+    return al(under, loop.intersection(over.buffer(0.066)), mv(flake(0.155, 0.064, ()), -0.385, 0), mv(flake(0.155, 0.064, ()), 0.385, 0),
+              mv(flake(0.21, 0.072, ((0.62, 0.36),)), 0, 0.47), mv(flake(0.21, 0.072, ((0.62, 0.36),)), 0, -0.47))
+
+
 def first():
     one = pg([(-0.05, 0.50), (0.12, 0.50), (0.12, -0.30), (0.24, -0.30), (0.24, -0.44), (-0.22, -0.44), (-0.22, -0.30), (-0.07, -0.30), (-0.07, 0.26), (-0.22, 0.18), (-0.22, 0.34)])
     leaves = []
@@ -360,7 +393,7 @@ def sharpshooter():
 
 SIGNS = dict(headshot=headshot, longshot=longshot, melee=melee, thinice=thinice, blast=blast,
              double=lambda: rounds(2), triple=lambda: rounds(3), quad=lambda: rounds(4), penta=lambda: rounds(5), avalanche=avalanche,
-             streak5=streak5, streak10=blizzard, streak15=whiteout, streak20=iceage,
+             streak5=streak5, streak10=blizzard, streak15=whiteout, streak20=iceage, streak25=zero, streak30=nuclear, streak31=endless,
              first=first, payback=payback, comeback=comeback, meltdown=meltdown,
              defender=defender, assault=assault, planted=planted, defused=defused, captured=captured, clutch=clutch, final=final, carrier=carrier,
              pileup=pileup, landslide=landslide, wipeout=wipeout, lifeline=lifeline, untouched=untouched, rounds=held, power=power,
@@ -391,8 +424,10 @@ METALS = {      # rim, sign: colour, rough; the ground behind the sign
     3: (("#c3d3e3", 0.20), ("#fafdff", 0.16), "#0a1c3c"),
     4: (("#f2a01e", 0.24), ("#ffe69a", 0.20), "#241204"),
     5: (("#58c8ff", 0.14), ("#eefbff", 0.12), "#03183a"),
+    6: (("#33205e", 0.16), ("#f1e2ff", 0.12), "#0b0418"),
 }
-SHARDS = {1: (0, 0), 2: (0, 0), 3: (7, 0.26), 4: (11, 0.33), 5: (17, 0.42)}
+GLOW = {5: ("#2fa8ff", "#0a66c8", "#bfeaff"), 6: ("#8a3dff", "#5a16c8", "#dcb8ff")}      # rim, ground, sign
+SHARDS = {1: (0, 0), 2: (0, 0), 3: (7, 0.26), 4: (11, 0.33), 5: (17, 0.42), 6: (21, 0.46)}
 
 
 def plate(g, deep, m, parent, y, bevel):
@@ -426,13 +461,14 @@ def sky():
     n["Background"].inputs[1].default_value = 0.85
 
 
-def medal(i, name, family, tier):
-    x, z = (i % ACROSS - (ACROSS - 1) / 2) * 2 * HALF, ((ACROSS - 1) / 2 - i // ACROSS) * 2 * HALF
+def medal(i, name, family, tier, rows):
+    at = i % SHEET
+    x, z = (at % ACROSS - (ACROSS - 1) / 2) * 2 * HALF, ((rows - 1) / 2 - at // ACROSS) * 2 * HALF
     e = K.empty(None, (x, 0, z), (-7, 0, 6))
     (rim, rr), (sign, sr), ground = METALS[tier]
-    hard = K.mat("rim%d" % tier, rim, rr, 1.0, wear=0.10 if tier < 5 else 0, bump=0.05, bump_scale=22, emit="#2fa8ff" if tier == 5 else None, strength=0.35)
-    field = K.mat("field%d" % tier, ground, 0.50, 0.15, bump=0.14, bump_scale=9, emit="#0a66c8" if tier == 5 else None, strength=0.10)
-    bright = K.mat("sign%d" % tier, sign, sr, 0.85, emit="#bfeaff" if tier == 5 else sign, strength=0.45 if tier == 5 else 0.20)
+    hard = K.mat("rim%d" % tier, rim, rr, 1.0, wear=0.10 if tier < 5 else 0, bump=0.05, bump_scale=22, emit=GLOW[tier][0] if tier >= 5 else None, strength=0.35 if tier == 5 else 0.09)
+    field = K.mat("field%d" % tier, ground, 0.50, 0.15, bump=0.14, bump_scale=9, emit=GLOW[tier][1] if tier >= 5 else None, strength=0.10 if tier == 5 else 0.03)
+    bright = K.mat("sign%d" % tier, sign, sr, 0.85, emit=GLOW[tier][2] if tier >= 5 else sign, strength=0.45 if tier >= 5 else 0.20)
     b = base(family)
     plate(b, 0.10, hard, e, 0.05, 0.045)
     inner = b.buffer(-0.135)
@@ -444,11 +480,11 @@ def medal(i, name, family, tier):
     # The ice it has grown: out from behind it.
     count, long = SHARDS[tier]
     q = np.random.RandomState(40 + i)
-    m = K.ice(glow=0.30)
+    m = K.ice("black", "#2a0a6e", "#c79bff", 0.34) if tier == 6 else K.ice(glow=0.30)
     for k in range(count):
         a = 360 / count * (k + q.uniform(-0.28, 0.28)) + 90
         r = (0.60 + 0.06 * q.rand())
-        h = long * q.uniform(0.62, 1.0) + 0.24
+        h = min(long * q.uniform(0.62, 1.0) + 0.24, 1.13 - r)      # (not into the next one's cell)
         o = K.shard((0, 0, 0), h, h * q.uniform(0.15, 0.22), (0, 0), int(q.randint(1 << 30)), m)
         o.parent = e
         t = math.radians(a)
@@ -465,34 +501,47 @@ def listed():
 def main():
     args = [a for a in sys.argv[1:] if a != "--draft"]
     draft = "--draft" in sys.argv
+    only = None
+    if "--sheet" in args:
+        k = args.index("--sheet")
+        only = int(args[k + 1])
+        del args[k:k + 2]
     tmp = args[0] if args else os.path.join(ROOT, "out")
     os.makedirs(tmp, exist_ok=True)
     all_ = listed()
-    assert len(all_) == ACROSS * ACROSS and set(a for a, _, _ in all_) == set(SIGNS), "the signs and Medals.List differ"
+    assert set(a for a, _, _ in all_) == set(SIGNS), "the signs and Medals.List differ"
+    for page in range((len(all_) - 1) // SHEET + 1):
+        if only in (None, page + 1):
+            sheet(page, all_, tmp, draft)
+
+
+def sheet(page, all_, tmp, draft):
+    some = list(enumerate(all_))[page * SHEET:(page + 1) * SHEET]
+    rows = (len(some) - 1) // ACROSS + 1
     K.clear()
     sky()
-    for i, (name, family, tier) in enumerate(all_):
-        medal(i, name, family, tier)
+    for i, (name, family, tier) in some:
+        medal(i, name, family, tier, rows)
     K.sun((52, 0, -28), 2.6, "#fff2e0", 6)
     K.sun((70, 0, 60), 1.1, "#7fc4ff", 10)
     cam = K.camera((0, -30, 0), (0, 0, 0))
     cam.data.type, cam.data.ortho_scale = "ORTHO", ACROSS * 2 * HALF
-    side = CELL * ACROSS
-    size = side if draft else side * 2
-    col, _ = K.render(size, size, 20 if draft else 72, tmp + "/_")
+    side, high = CELL * ACROSS, CELL * rows
+    k = 1 if draft else 2
+    col, _ = K.render(side * k, high * k, 20 if draft else 72, tmp + "/_")
     a = np.clip(col[..., 3], 0, 1)
     rgb = srgb(col[..., :3] / np.maximum(a, 1e-4)[..., None])
     rgb = np.clip((rgb - 0.5) * 1.08 + 0.52, 0, 1)
-    k = size / side
     shade = np.clip(blur(a, 3.0 * k) * 0.75, 0, 1)      # (so it stands off a bright sky)
     whole = a + shade * (1 - a)
     rgb = np.where(whole[..., None] > 1e-4, rgb * (a / np.maximum(whole, 1e-4))[..., None], 0)
-    im = Image.fromarray((np.clip(np.dstack([rgb, whole]), 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").resize((side, side), Image.LANCZOS)
+    im = Image.fromarray((np.clip(np.dstack([rgb, whole]), 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").resize((side, high), Image.LANCZOS)
     # Nothing of one in the next one's cell.
     px = np.array(im)
-    px[np.arange(side) % CELL == 0] = 0
+    px[np.arange(high) % CELL == 0] = 0
     px[:, np.arange(side) % CELL == 0] = 0
-    out = os.path.join(tmp, "medals.png") if draft else os.path.join(ROOT, "assets/hud/medals.png")
+    name = "medals%s.png" % (page + 1 if page else "")
+    out = os.path.join(tmp, name) if draft else os.path.join(ROOT, "assets/hud", name)
     Image.fromarray(px).save(out, optimize=True)
     print("wrote", out)
 

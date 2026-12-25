@@ -30,7 +30,7 @@ local REACH = 430          -- how far off the middle it comes in and goes out
 local TOP = 10
 local TIERS = {
 	Color3.fromRGB(196, 210, 224), Color3.fromRGB(242, 170, 118), Color3.fromRGB(226, 238, 250),
-	Color3.fromRGB(255, 206, 92), Color3.fromRGB(140, 220, 255),
+	Color3.fromRGB(255, 206, 92), Color3.fromRGB(140, 220, 255), Color3.fromRGB(208, 166, 255),
 }
 
 local strip = Medals.Strip()
@@ -89,11 +89,12 @@ end
 
 local function put(c, item)
 	local def, colour = item.def, TIERS[item.def.tier] or TIERS[1]
-	local sheet = def.image or (def.cell and MedalImages.Id())
+	local x, y, w, page
+	if def.cell and not def.image then x, y, w, page = Medals.Cell(def) end
+	local sheet = def.image or (page and MedalImages.Id(page))
 	c.picture.Visible, c.disc.Visible = sheet ~= nil, sheet == nil
 	c.picture.Image = sheet or ""
-	if def.cell and not def.image then
-		local x, y, w = Medals.Cell(def)
+	if page then
 		c.picture.ImageRectOffset, c.picture.ImageRectSize = Vector2.new(x, y), Vector2.new(w, w)
 	else
 		c.picture.ImageRectOffset, c.picture.ImageRectSize = Vector2.zero, Vector2.zero

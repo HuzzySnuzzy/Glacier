@@ -23,6 +23,8 @@ asks.
 | ...to the head, more | 5 | half |
 | An assist | 30 | 3 |
 | A point scored for the objective (a flag is 100 to 200) | 1 | a tenth |
+| A streak in Multiplayer: 5, 10, 15 kills without dying (docs/MEDALS.md) | 250, 500, 750 | |
+| ...20, 25 and 30; every kill after 30 | 1,000 each; 100 | |
 | A match played to its end (five minutes in it; less for less, up to half more for longer) | 500 | 100 |
 | ...and won, more | 500 | 100 |
 | A round of Zombies survived, times how many this game (up to 20) | 50 | 10 |

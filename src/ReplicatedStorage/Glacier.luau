@@ -2003,7 +2003,7 @@ end
 -- MEDALS (docs/MEDALS.md). Server. One across the top of that player's screen:
 -- one of GlacierModules/Medals' by its id ("double", "defused"), or the
 -- mode's own, { name = "Goal", mark = "G", tier = 3, image = "rbxassetid://1" }
--- (tier 1 iron, 2 copper, 3 silver, 4 gold, 5 ice). `note`: a few words under
+-- (tier 1 iron, 2 copper, 3 silver, 4 gold, 5 ice, 6 black ice). `note`: a few words under
 -- it. Anyone else -- a bot -- gets none. True if it was given.
 function Glacier.Medal(plr, what, note)
 	requireServer("Medal")

@@ -18,9 +18,12 @@
 local Medals = {}
 
 -- `family`: what it is struck on, and for `chain` ones, that a bigger one
--- takes the place of a smaller still waiting its turn. `tier`: 1 iron, 2
--- copper, 3 silver, 4 gold, 5 ice. `mark`: what stands in for its picture.
--- (In the order they are on the sheet: tools/art/medals.py reads this.)
+-- takes the place of a smaller still waiting its turn (not an `after` one:
+-- that is for each more, on top). `tier`: 1 iron, 2 copper, 3 silver, 4 gold,
+-- 5 ice, 6 black ice. `mark`: what stands in for its picture. `xp`: what it
+-- pays besides, where a mode does (Multiplayer: docs/CAREER.md).
+-- (In the order they are on the sheets, 36 on each: tools/art/medals.py reads
+-- this, so a new one goes at the end.)
 Medals.List = {
 	-- how it was done
 	{ id = "headshot", name = "Headshot", family = "kill", tier = 1, mark = "HS", what = "A kill with a shot to the head" },
@@ -35,10 +38,10 @@ Medals.List = {
 	{ id = "penta", name = "Penta Kill", family = "multi", tier = 4, chain = 5, mark = "5", what = "Five" },
 	{ id = "avalanche", name = "Avalanche", family = "multi", tier = 5, chain = 6, mark = "6+", what = "Six, and every one after that" },
 	-- without dying
-	{ id = "streak5", name = "Cold Streak", family = "streak", tier = 2, chain = 5, mark = "5", what = "Five kills without dying" },
-	{ id = "streak10", name = "Blizzard", family = "streak", tier = 3, chain = 10, mark = "10", what = "Ten" },
-	{ id = "streak15", name = "Whiteout", family = "streak", tier = 4, chain = 15, mark = "15", what = "Fifteen" },
-	{ id = "streak20", name = "Ice Age", family = "streak", tier = 5, chain = 20, mark = "20", what = "Twenty, and every five after that" },
+	{ id = "streak5", name = "Cold Streak", family = "streak", tier = 2, chain = 5, xp = 250, mark = "5", what = "Five kills without dying" },
+	{ id = "streak10", name = "Blizzard", family = "streak", tier = 3, chain = 10, xp = 500, mark = "10", what = "Ten" },
+	{ id = "streak15", name = "Whiteout", family = "streak", tier = 4, chain = 15, xp = 750, mark = "15", what = "Fifteen" },
+	{ id = "streak20", name = "Ice Age", family = "streak", tier = 5, chain = 20, xp = 1000, mark = "20", what = "Twenty" },
 	-- turns of events
 	{ id = "first", name = "First Strike", family = "turn", tier = 3, mark = "1st", what = "The first kill of the match" },
 	{ id = "payback", name = "Payback", family = "turn", tier = 1, mark = "PB", what = "You got the one who got you" },
@@ -64,9 +67,16 @@ Medals.List = {
 	{ id = "last", name = "Last One Down", family = "dead", tier = 1, mark = "1", what = "The last of a round" },
 	{ id = "exterminator", name = "Exterminator", family = "dead", tier = 4, mark = "EX", what = "100, 250, 500, 1000 kills in one game" },
 	{ id = "sharpshooter", name = "Sharpshooter", family = "dead", tier = 3, mark = "SS", what = "Ten kills in a row, all to the head" },
+	-- without dying, the far end of it (the second sheet)
+	{ id = "streak25", name = "Absolute Zero", family = "streak", tier = 5, chain = 25, xp = 1000, mark = "25", what = "Twenty-five" },
+	{ id = "streak30", name = "Nuclear Winter", family = "streak", tier = 6, chain = 30, xp = 1000, mark = "30", what = "Thirty" },
+	{ id = "streak31", name = "Endless Winter", family = "streak", tier = 6, chain = 31, after = true, xp = 100, mark = "30+", what = "Every kill after thirty" },
 }
 
-local ACROSS, CELL = 6, 170        -- the sheet: pictures in a row, and how big
+Medals.TIERS = 6
+
+-- A sheet: pictures in a row, how big, and how many in all.
+local ACROSS, CELL, SHEET = 6, 170, 36
 
 local byId = {}
 for i, def in ipairs(Medals.List) do
@@ -76,10 +86,11 @@ end
 
 function Medals.Get(id) return byId[id] end
 
--- Where its picture is on the sheet: x, y, and how big.
+-- Where its picture is: x, y, how big, and on which sheet (1, 2...).
 function Medals.Cell(def)
 	local i = def.cell - 1
-	return i % ACROSS * CELL, math.floor(i / ACROSS) * CELL, CELL
+	local at = i % SHEET
+	return at % ACROSS * CELL, math.floor(at / ACROSS) * CELL, CELL, math.floor(i / SHEET) + 1
 end
 
 -- What a mode asks for, made safe to send: one of the above by its id, or its
@@ -91,7 +102,7 @@ function Medals.Clean(what)
 	local tier = math.floor(tonumber(what.tier) or 1)
 	return {
 		name = what.name:sub(1, 40),
-		tier = math.max(1, math.min(tier, 5)),
+		tier = math.max(1, math.min(tier, Medals.TIERS)),
 		mark = type(what.mark) == "string" and what.mark:sub(1, 3) or what.name:sub(1, 1):upper(),
 		image = type(what.image) == "string" and what.image:match("^rbxassetid://%d+$") or nil,
 	}
@@ -169,7 +180,7 @@ function Versus:Kill(killer, victim, how)
 	me.at = how.t
 	win(chained("multi", me.chain, 1))
 	me.streak = me.streak + 1
-	win(chained("streak", me.streak, 5))
+	win(chained("streak", me.streak, 1))
 	return won
 end
 
@@ -264,7 +275,7 @@ function Strip:Add(def, note)
 			return w
 		end
 	end
-	if def.chain then
+	if def.chain and not def.after then
 		-- A triple is a double too: the bigger takes its place.
 		for i, w in ipairs(self.waiting) do
 			if w.def.chain and w.def.family == def.family and w.def.chain < def.chain then

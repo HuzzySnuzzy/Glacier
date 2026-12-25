@@ -10,7 +10,7 @@ a menu is up. The sound is the `medal` key, and how loud is Settings > Audio >
 Medals and rank ups. To look at one: `medal_show triple` in the console, or
 `medal_show` for a few.
 
-A medal's edge says how good it is: iron, copper, silver, gold, ice.
+A medal's edge says how good it is: iron, copper, silver, gold, ice, black ice.
 
 ## Multiplayer
 
@@ -26,10 +26,13 @@ A medal's edge says how good it is: iron, copper, silver, gold, ice.
 | Quad Kill (`quad`) | silver | Four |
 | Penta Kill (`penta`) | gold | Five |
 | Avalanche (`avalanche`) | ice | Six, and every one after that |
-| Cold Streak (`streak5`) | copper | Five kills without dying |
-| Blizzard (`streak10`) | silver | Ten |
-| Whiteout (`streak15`) | gold | Fifteen |
-| Ice Age (`streak20`) | ice | Twenty, and every five after that |
+| Cold Streak (`streak5`) | copper | Five kills without dying (+250 XP) |
+| Blizzard (`streak10`) | silver | Ten (+500 XP) |
+| Whiteout (`streak15`) | gold | Fifteen (+750 XP) |
+| Ice Age (`streak20`) | ice | Twenty (+1,000 XP) |
+| Absolute Zero (`streak25`) | ice | Twenty-five (+1,000 XP) |
+| Nuclear Winter (`streak30`) | black ice | Thirty (+1,000 XP) |
+| Endless Winter (`streak31`) | black ice | Every kill after thirty (+100 XP each) |
 | First Strike (`first`) | silver | The first kill of the match |
 | Payback (`payback`) | iron | You got the one who got you |
 | Comeback (`comeback`) | copper | A kill after three deaths without one |
@@ -45,10 +48,14 @@ A medal's edge says how good it is: iron, copper, silver, gold, ice.
 
 - "One right after the other" is within 4 seconds (`Medals.SOON`); a long way is
   120 studs (`Medals.LONG`); next to no health is 20% (`Medals.LOW`).
-- After 20 without dying, Ice Age again every five.
+- A streak pays XP on top of the kill's own, and says how much under the medal.
+  Half when the kill that made it was a bot's, as a bot is worth half; half in a
+  custom game, as everything is. The bomb's blast in Search and Destroy counts
+  towards none of these. The amounts are each medal's `xp` in `Medals.List`; what
+  one of it pays is `medal` in `CareerSettings.pay`.
 - Clutch says how many there were: "1 v 3". Only in modes with rounds.
 - Bots win none, but count: killing one that has five without dying is a
-  Meltdown. A kill of your own side is no medal, and ends nothing.
+  Meltdown. A kill of your own side wins nothing.
 
 ## Zombies
 
@@ -78,7 +85,7 @@ Glacier.Medal(plr, { name = "Goal", mark = "G",   -- your own
 Glacier.On("Medal", function(plr, medal, note) end)
 ```
 
-`tier` is 1 (iron) to 5 (ice); without `image` it is a disc with `mark` on it. A
+`tier` is 1 (iron) to 6 (black ice); without `image` it is a disc with `mark` on it. A
 bot, or somebody who has left, gets none, and it says false.
 
 When they are won is in `GlacierModules/Medals` too, to use as it is:
@@ -101,10 +108,10 @@ when it was nobody's: that is what ends a streak.
 
 ## Their pictures
 
-`assets/hud/medals.png` (1020 x 1020, six across), drawn by `tools/art/medals.py`
-in the order of `Medals.List`. Upload it and put its id in
-`GlacierModules/MedalImages`, `SHEET`; at 0 each is a disc with its mark on it.
-To add one: a line at the end of the list, its sign in `tools/art/medals.py`, and
-draw the sheet again.
+`assets/hud/medals.png` and `medals2.png` (36 on each, six across), drawn by
+`tools/art/medals.py` in the order of `Medals.List`. Upload them and put their ids
+in `GlacierModules/MedalImages`, `SHEET` and `SHEET2`; at 0 each on that sheet is a
+disc with its mark on it. To add one: a line at the end of the list, its sign in
+`tools/art/medals.py`, and draw the second sheet again (`--sheet 2`).
 
 `tools/test_medals.lua` tests the rules and the order they go by in.
