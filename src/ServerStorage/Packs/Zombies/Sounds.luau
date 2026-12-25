@@ -21,7 +21,7 @@ return {
 	zombies_round_start = { ids = { "rbxassetid://1838029764" }, volume = 0.8, range = 1 },
 	zombies_purchase = { ids = { "rbxassetid://87123900728301" }, volume = 0.8, range = 50 },
 	zombies_egg = { ids = { "rbxassetid://91344957998781" }, volume = 0.9, range = 70 },
-	zombies_box_gone = { ids = { "rbxassetid://88953322380025" }, volume = 4.5, range = 120 },
+	zombies_box_gone = { ids = { "rbxassetid://88953322380025" }, volume = 2, range = 120 },
 	zombies_door = { ids = { "rbxassetid://73307031750307" }, volume = 0.9, range = 90, speed = 0.35,
 		eq = { low = -8.9, mid = 0, high = 0 } },
 	zombies_shield_block = { ids = { "rbxassetid://98609496290942", "rbxassetid://93157546246483", "rbxassetid://110295421669790" },

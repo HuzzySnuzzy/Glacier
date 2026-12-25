@@ -71,6 +71,11 @@ local mine = 0 for _, s in ipairs(sounds) do if s.Name == "hitmarker" then mine 
 check(mine == 3, "three voices, used again: " .. mine) said()
 check(not Ui.Play("nothing") and not Ui.Play(nil or "x"), "no such key")
 
+-- ---- medals: every one of them is heard, however quickly they come
+for _ = 1, 6 do check(Ui.Play("medal"), "each has its sound") frame(0.12) end
+check(said() == "medal medal medal medal medal medal", "all six")
+local ringing = 0 for _, s in ipairs(sounds) do if s.Name == "medal" and s.playing then ringing = ringing + 1 end end check(ringing == 2, "two of them ringing at most: " .. ringing)
+
 -- ---- one of several
 local last
 for _ = 1, 12 do

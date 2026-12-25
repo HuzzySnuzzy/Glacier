@@ -184,8 +184,7 @@ function Markers:bomb(entry, dt)
 		self.beeper = make("Part", workspace, { Name = "MpBeep", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(0.2, 0.2, 0.2), Position = at })
 		make("Sound", self.beeper, {
 			SoundId = def.ids and def.ids[1] or "", PlaybackSpeed = def.speed or 1,
-			-- (As loud as it gets over the whole of a site, not only beside it.)
-			RollOffMaxDistance = def.range or 110, RollOffMinDistance = 20, RollOffMode = Enum.RollOffMode.InverseTapered,
+			RollOffMaxDistance = def.range or 110, RollOffMinDistance = 8, RollOffMode = Enum.RollOffMode.InverseTapered,
 		})
 		self.beepAt = 0
 	end
