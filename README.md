@@ -377,8 +377,12 @@ Official Multiplayer matches have them off.
   it always was. The jump counts within `mv_hopWindow` of the landing, or
   `mv_jumpBuffer` before it.
 - **Bounces**, as in the older Call of Duty games. Fall fast onto something
-  too steep to stand on (41 to 70 degrees), running at it, and you are
-  thrown up off it with all the speed you had. Falling onto it at under
+  too steep to stand on (41 to 70 degrees) **at a strafe angle** -- W+A, W+D,
+  S+A or S+D held, or the stick between them, and going the way they push --
+  and you are thrown up off it with all the speed you had. Run at it with W
+  alone, or tap the side key as you land, and you only slide off: strafe the
+  run up, or turn to that angle in the air. Nothing marks a bounce, no sound
+  and no landing: it is a trick to find and to hit. Falling onto it at under
   `mv_bounceMinFall` you slide off, and riding along it is still a surf. A
   bounce breaks the fall: only the next landing can hurt.
 
@@ -397,9 +401,10 @@ pace you had over the ground, in every mode.
 
 **To try them:** Dev_Baseplate has a course west of the spawns
 (`TrickCourse`). Lane 1 is a tower, a steel plate and a ledge higher than the
-tower that only a bounce reaches; lane 2 a long slope with distances marked
-past its end. In the Depot, sprint off the lake's far shore over the rail
-and come down on the steel sheet: it throws you into the pond.
+tower that only a bounce reaches (look 45 degrees off the lane and run up it
+with W and a side key); lane 2 a long slope with distances marked past its
+end. In the Depot, strafe off the lake's far shore over the rail and come
+down on the steel sheet: it throws you into the pond.
 
 **On your own map:** a box Part tilted 41 to 70 degrees, or a wedge tagged
 `slope` that steep, with a drop of 6 studs or more in front of it and its
@@ -677,10 +682,23 @@ uses too. A gun's module can say which round it shows: `hudRound = "shell"`
 parts seen straight down by an orthographic camera, turning with your view
 (`cl_minimap_rotate 0` keeps north up). What starts over your head is left
 out -- roofs, ceilings, the floor upstairs -- and comes in as you go up. The
-higher a thing stands the lighter it is. You are the yellow arrow; your side
-is blue, held at the edge when it is off the map, orange when down; an enemy
-is a red spot for two seconds where they fired; objectives have their
-letters. Dead, it follows a team mate you watch, never whoever got you.
+higher a thing stands the lighter it is. You are the yellow arrowhead; your
+side are blue chevrons, held at the edge when they are off the map, an orange
+cross when down; an enemy is a red blip for two seconds where they fired;
+objectives have their letters. In Zombies the perk machines are on it by their
+own pictures and the guns on the walls by a rifle in chalk, faint while they
+are on another floor. Under it is the name of the place you are in: the
+`DisplayName` of its region (Dev Tools, Regions; one with a name and nothing
+else changes nothing else; `cl_minimap_zone 0` hides it). Dead, it follows a
+team mate you watch, never whoever got you.
+
+Every icon takes any colour: in Settings > HUD, or `cl_minimap_color_me`,
+`_team`, `_down`, `_enemy` and `_guns` with `r g b` in the console. A Color3
+attribute `MapColor` on a perk machine or a wall buy gives that one its own
+(Dev Tools, Tag tab). The pictures are one sheet,
+`assets/hud/map_icons.png` (`tools/make_map_icons.py`), its id in
+`GlacierModules/MapIcons`; without one, shapes and letters stand in.
+
 `cl_minimap_size` (px) and `cl_minimap_range` (studs across) are in Settings >
 HUD. A mode sets `sv_minimap` to `all`, `friends` (no enemies) or `off`
 (Entropy Station has none) and marks things with `Glacier.MinimapMark`. Tag a

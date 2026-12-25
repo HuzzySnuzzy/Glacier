@@ -293,6 +293,7 @@ for k, v in pairs(State) do atFirst[k] = v end
 --=====================================================================
 
 local body, way
+local axes   -- the keys held ({ forward, side }), nil: forward alone
 local waters = {}
 local function fresh(x, y, z)
 	for k in pairs(State) do State[k] = nil end
@@ -303,7 +304,7 @@ local function fresh(x, y, z)
 	State.playerBody, State.gameTime, State.cameraX = body, 0, 0
 	State.currentCamHeight = values.cl_standingCamHeight
 	State.playerPuppet = { FindFirstChild = quiet }
-	way = V3.zero
+	way, axes = V3.zero, nil
 end
 local function empty()
 	parts = {}
@@ -329,7 +330,8 @@ local function go(t, each, fps)
 	for _ = 1, math.floor(t / dt + 0.5) do
 		clock, State.gameTime = clock + dt, State.gameTime + dt
 		State.wishDir = (LocalPlayer.attrs.Frozen or State.isDiving) and V3.zero or way
-		State.forwardMoveAxis = State.wishDir.Magnitude > 0 and 1 or 0
+		local held = State.wishDir.Magnitude > 0 and (axes or { 1, 0 }) or { 0, 0 }
+		State.forwardMoveAxis, State.sideMoveAxis = held[1], held[2]
 		Physics.Update(dt)
 		-- (Visuals: the eye eases to its stance's height over the drawn place.)
 		local want = (State.isProne or State.isDiving) and values.cl_proneCamHeight
@@ -662,8 +664,18 @@ for _, deg in ipairs({ 10, 20, 30, 35 }) do
 end
 
 -- BOUNCES: off a tower `high` up, onto a face `deg` steep whose foot is
--- `out` studs from it. How far up you go after, and where you come down.
-local function fall(high, deg, out, over)
+-- `out` studs from it, strafed at (W and D, or the `keys` given; `turn`: how
+-- far off the way you go they push). How far up you go after, and where you
+-- come down. NOTHING SAYS A BOUNCE HAPPENED, so it is known by the fall
+-- turning into a climb.
+local STRAFE = { 1, 1 }
+local fell
+local function thrown()
+	local was, now = fell, State.velocity.Y
+	fell = now
+	return (was or 0) < -20 and now > 1
+end
+local function fall(high, deg, out, over, keys, turn)
 	return with(over or {}, function()
 		empty()
 		box(-30, high / 2, 0, 60, high, 60)
@@ -671,18 +683,33 @@ local function fall(high, deg, out, over)
 		slope(out, 0, out + 14 * math.cos(r), 14 * math.sin(r))
 		fresh(-20, high + 2.6, 0)
 		State.wantsSprint = true
-		way = RIGHT
-		heard.bounce = nil
+		way, axes, fell = RIGHT, keys or STRAFE, nil
+		for k in pairs(heard) do heard[k] = nil end
 		local top
+		local times = 0
 		go(4, function()
-			if heard.bounce then top = math.max(top or 0, feet()) end
+			if thrown() then times = times + 1 end
+			if times > 0 then top = math.max(top or 0, feet()) end
+			-- (Off the tower: the keys as asked, and the way they push.)
+			if turn and body.Position.X > 0 then way = vec(math.cos(math.rad(turn)), 0, math.sin(math.rad(turn))) end
 			return State.isGrounded and body.Position.X > 2 or nil
 		end)
-		return top, body.Position.X, heard.bounce or 0
+		return top, body.Position.X, times
 	end)
 end
 local top, x, times = fall(16, 55, 12)
-check(top and times == 1, "a fall onto a steep face at a run is a bounce, once")
+check(top and times == 1, "a fall onto a steep face at a strafe angle is a bounce, once")
+local told
+for k in pairs(heard) do if k ~= "land" then told = k end end
+check(not told, "and nothing says so: " .. tostring(told))
+for _, c in ipairs({ { "W+A", { 1, -1 } }, { "S+A", { -1, -1 } }, { "S+D", { -1, 1 } }, { "a stick well over to the side", { 0.5, 0.87 } } }) do
+	check(fall(16, 55, 12, nil, c[2]), c[1] .. " bounces too")
+end
+for _, c in ipairs({ { "W", { 1, 0 } }, { "S", { -1, 0 } }, { "A", { 0, -1 } }, { "D", { 0, 1 } }, { "a stick nearly straight", { 0.97, 0.25 } }, { "no key", { 0, 0 } } }) do
+	check(not fall(16, 55, 12, nil, c[2]), c[1] .. " alone slides you off")
+end
+check(not fall(16, 55, 12, nil, STRAFE, 45), "nor does the side key tapped in the air, the view as it was")
+check(fall(16, 55, 12, nil, STRAFE, 20), "a little off the angle is near enough")
 check(top and top > 13 and x > 30, ("up off it and over: %.1f high, down %.1f out"):format(top or 0, x))
 local shallow, far = fall(16, 45, 12)
 check(shallow and top and shallow < top and far > x, ("a flatter face throws you further, not so high: %.1f high, %.1f out"):format(shallow or 0, far))
@@ -705,12 +732,11 @@ do
 	slope(12, 0, 12 + 14 * math.cos(r), 14 * math.sin(r))
 	fresh(-20, 18.6, 0)
 	State.wantsSprint = true
-	way = RIGHT
-	heard.bounce = nil
+	way, axes, fell = RIGHT, STRAFE, nil
 	local before, after
 	go(3, function()
 		local v = State.velocity.Magnitude
-		if heard.bounce then after = v return true end
+		if thrown() then after = v return true end
 		before = v
 	end, 120)
 	check(after and math.abs(after - before) < 3, ("all your speed comes with you: %.1f to %.1f"):format(before or 0, after or 0))
@@ -724,10 +750,10 @@ do
 	slope(3, -8, 3 + 26 * math.cos(r), -8 + 26 * math.sin(r))
 	fresh(-6, 18.6, 25)
 	State.wantsSprint = true
-	way = vec(0.35, 0, -1).Unit
-	heard.bounce = nil
-	go(1.5)
-	check(not heard.bounce, "ridden along, a steep face is a surf")
+	way, axes, fell = vec(0.35, 0, -1).Unit, STRAFE, nil
+	local up
+	go(1.5, function() up = thrown() or up end)
+	check(not up, "ridden along, a steep face is a surf")
 end
 
 -- Jumping about on the flat, at walls and up steps, never bounces.
@@ -737,10 +763,10 @@ do
 	box(8, 0.75, 0, 6, 1.5, 60)
 	fresh(-20, 2.6, 0)
 	State.wantsSprint = true
-	way = RIGHT
-	heard.bounce = nil
-	go(4, function() if State.isGrounded then jump() end end)
-	check(not heard.bounce, "a jump is a jump")
+	way, axes, fell = RIGHT, STRAFE, nil
+	local up
+	go(4, function() up = up or thrown() and not State.isGrounded and heard.jump == nil if State.isGrounded then heard.jump = nil jump() end end)
+	check(not up, "a jump is a jump")
 end
 
 print(("movement: %d checks, %d failed"):format(checks, fails))

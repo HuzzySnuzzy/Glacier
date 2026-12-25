@@ -176,6 +176,20 @@ class Map:
         attrs.update(look)
         self.parts.append({"name": name, "className": "Configuration", "properties": {"Tags": {"Tags": ["GlacierRegion"]}}, "attributes": attrs})
 
+    def areas(self, list_):
+        """Where you are, by name (under the minimap): regions with a name and
+        nothing else. (name, x0, x1, y0, y1, z0, z1, priority); a name starting
+        West is across the map too, as East, turned as everything is."""
+        for i, (label, x0, x1, y0, y1, z0, z1, priority) in enumerate(list_, 1):
+            sides = [(label, x0, x1, z0, z1)]
+            if label.startswith("West "):
+                sides.append(("East " + label[5:], -x1, -x0, -z1, -z0))
+            for k, (called, a0, a1, b0, b1) in enumerate(sides):
+                self.parts.append({
+                    "name": "Area%d%s" % (i, "_2" if k else ""), "className": "Configuration", "properties": {"Tags": {"Tags": ["GlacierRegion"]}},
+                    "attributes": {"DisplayName": called, "Priority": priority, "Min": {"Vector3": [a0, y0, b0]}, "Max": {"Vector3": [a1, y1, b1]}},
+                })
+
     def write(self, attrs):
         names = [p["name"] for p in self.parts]
         twice = sorted({n for n in names if names.count(n) > 1})
@@ -291,6 +305,11 @@ def icebreaker():
         "Lighting_Ambient": {"Color3": rgb(96, 108, 124)}, "Lighting_OutdoorAmbient": {"Color3": rgb(128, 142, 160)},
         "Lighting_ExposureCompensation": 0, "Lighting_FogColor": {"Color3": rgb(176, 192, 208)}, "Lighting_FogStart": 60, "Lighting_FogEnd": 520,
     })
+    m.areas([
+        ("West Quay", -X, -76, -2, 60, -Z, Z, 1), ("West Yard", -76, -14, -2, 60, -34, 34, 1), ("West Shed", -62, -18, -2, 12.5, -66, -34, 2),
+        ("West Containers", -76, -16, -2, 60, 34, Z, 1), ("The Bow", -16, 16, -2, 60, -Z, -32, 2), ("The Stern", -16, 16, -2, 60, 32, Z, 2),
+        ("The Hold", -14, 14, -2, 13.5, -32, 32, 3), ("The Deck", -14.8, 14.8, 13.5, 60, -33, 33, 3),
+    ])
     m.write({"DisplayName": "Icebreaker", "MapImage": "75851726846142", "MapTopDown": "116985984042395", "Weather": "rain", "TeamCT": "Northwatch", "TeamT": "Redline"})
 
 
@@ -395,7 +414,12 @@ def foundry():
         "Lighting_ExposureCompensation": 0, "Lighting_FogColor": {"Color3": rgb(196, 150, 112)}, "Lighting_FogStart": 90, "Lighting_FogEnd": 700,
     })
     m.part("HallRegion", (0, 10, 0), (66, 24, 54), rgb(255, 140, 60), "ForceField", tags=["GlacierRegion"],
-           attrs={"DisplayName": "Furnace hall", "Priority": 5, "World_Temperature": 44}, CanQuery=False, **INVISIBLE)
+           attrs={"DisplayName": "Furnace Hall", "Priority": 5, "World_Temperature": 44}, CanQuery=False, **INVISIBLE)
+    m.areas([
+        ("West Gate", -X, -70, -2, 60, -Z, Z, 1), ("West Yard", -70, -34, -2, 60, -40, 40, 1), ("West Offices", -60, -34, -2, 20.5, -74, -40, 3),
+        ("West Rail Yard", -70, -20, -2, 60, 40, Z, 2), ("North Works", -34, 34, -2, 60, -Z, -28, 1), ("South Works", -34, 34, -2, 60, 28, Z, 1),
+        ("The Catwalk", -33, 33, 10.5, 20, -28, 28, 6),
+    ])
     m.write({"DisplayName": "Foundry", "MapImage": "105949998476984", "MapTopDown": "105385620342046", "TeamCT": "Northwatch", "TeamT": "Redline"})
 
 

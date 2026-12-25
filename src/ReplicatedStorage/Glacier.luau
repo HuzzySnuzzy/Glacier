@@ -725,8 +725,16 @@ end
 -- is off it -- an objective, a dropped bomb. `name` is yours to pick: the same
 -- one again moves it, MinimapMark(name) takes it off. Drawn by Player/Minimap;
 -- a mode turns the whole map off with sv_minimap.
+--
+-- `look` (optional) draws it otherwise, and `letter` is then what stands in for
+-- a picture there is none of:
+--   image = "rbxassetid://..."   a picture of your own, tinted `colour`
+--   icon = "wallbuy"             or a piece of the engine's (MapIcons)
+--   size = 26                    px across
+--   place = true                 it is a place, not an objective: not held at
+--                                the edge, faint while it is on another floor
 Glacier.MinimapMarks = {}
-function Glacier.MinimapMark(name, at, colour, letter)
+function Glacier.MinimapMark(name, at, colour, letter, look)
 	if not IS_CLIENT then error("[Glacier] MinimapMark is client-only.", 2) end
 	if typeof(at) ~= "Vector3" then
 		Glacier.MinimapMarks[name] = nil
@@ -737,7 +745,7 @@ function Glacier.MinimapMark(name, at, colour, letter)
 		m = {}
 		Glacier.MinimapMarks[name] = m
 	end
-	m.at, m.colour, m.letter = at, colour or Color3.new(1, 1, 1), letter and tostring(letter) or ""
+	m.at, m.colour, m.letter, m.look = at, colour or Color3.new(1, 1, 1), letter and tostring(letter) or "", look
 end
 
 -- DOWNED (server): a player on their back, legs out, crawling at

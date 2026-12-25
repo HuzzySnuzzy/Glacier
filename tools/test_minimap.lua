@@ -22,6 +22,7 @@ Vector3 = { new = function(x, y, z) local v = setmetatable({ X = x, Y = y, Z = z
 V.__add = function(a, b) return Vector3.new(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
 V.__sub = function(a, b) return Vector3.new(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
 Vector2 = { new = function(x, y) return { X = x, Y = y } end, zero = { X = 0, Y = 0 } }
+local function colour(c) types[c] = "Color3" return c end
 local C = {}
 C.__index = C
 C.__eq = function(a, b) for i = 1, 12 do if a[i] ~= b[i] then return false end end return true end
@@ -46,8 +47,8 @@ UDim2 = {
 }
 local K = { __eq = function(a, b) return a.h == b.h and a.s == b.s and a.v == b.v end }
 Color3 = {
-	fromHSV = function(h, s, v) return setmetatable({ h = h, s = s, v = v }, K) end, toHSV = function(c) return c.h, c.s, c.v end,
-	fromRGB = function(r, g, b) return setmetatable({ h = r, s = g, v = b, rgb = true }, K) end, new = function(r, g, b) return setmetatable({ h = r, s = g, v = b }, K) end,
+	fromHSV = function(h, s, v) return colour(setmetatable({ h = h, s = s, v = v }, K)) end, toHSV = function(c) return c.h, c.s, c.v end,
+	fromRGB = function(r, g, b) return colour(setmetatable({ h = r, s = g, v = b, rgb = true }, K)) end, new = function(r, g, b) return colour(setmetatable({ h = r, s = g, v = b }, K)) end,
 }
 Enum = setmetatable({}, { __index = function() return setmetatable({}, { __index = function(_, k) return k end }) end })
 
@@ -56,7 +57,8 @@ local GUI = "AnchorPoint Position Size BackgroundTransparency BackgroundColor3 B
 local PART = "Size CFrame Position Color Material Anchored CastShadow Transparency Archivable"
 local MEMBERS = {
 	ScreenGui = "ResetOnSpawn IgnoreGuiInset DisplayOrder Enabled ZIndexBehavior ScreenInsets", Frame = GUI,
-	TextLabel = GUI .. " Font TextSize TextColor3 Text", UICorner = "CornerRadius", UIStroke = "Color Thickness Transparency",
+	TextLabel = GUI .. " Font TextSize TextColor3 Text TextTransparency TextStrokeColor3 TextStrokeTransparency TextTruncate",
+	ImageLabel = GUI .. " Image ImageColor3 ImageTransparency ImageRectOffset ImageRectSize", UICorner = "CornerRadius", UIStroke = "Color Thickness Transparency",
 	ViewportFrame = GUI .. " ImageTransparency Ambient LightColor LightDirection CurrentCamera",
 	Camera = "CFrame ProjectionType OrthographicMode OrthographicSize FieldOfView", Folder = "", Model = "PrimaryPart", Terrain = PART,
 	Part = PART .. " Shape", WedgePart = PART, SpawnLocation = PART .. " Shape", MeshPart = PART .. " TextureID", UnionOperation = PART .. " UsePartColor",
@@ -153,7 +155,13 @@ local Players = {
 	LocalPlayer = me, GetPlayers = function() return everyone end,
 	GetPlayerByUserId = function(_, id) for _, p in ipairs(everyone) do if p.UserId == id then return p end end end,
 }
-local cvars = { sv_minimap = "all", cl_minimap = true, cl_hud = true, cl_minimap_rotate = true, cl_minimap_size = 200, cl_minimap_range = 100, mp_coop = false }
+local cvars = { sv_minimap = "all", cl_minimap = true, cl_hud = true, cl_minimap_rotate = true, cl_minimap_size = 200, cl_minimap_range = 100, mp_coop = false,
+	cl_minimap_zone = true, cl_minimap_color_me = Color3.fromRGB(1, 0, 0), cl_minimap_color_team = Color3.fromRGB(2, 0, 0), cl_minimap_color_down = Color3.fromRGB(3, 0, 0),
+	cl_minimap_color_enemy = Color3.fromRGB(4, 0, 0) }
+local Icons = assert(loadstring(read("src/ReplicatedStorage/GlacierModules/MapIcons.luau"), "@MapIcons"))()
+local uploaded = Icons.SHEET
+Icons.SHEET = 0
+local places, asked = { { "The Yard", -50, 50 } }, 0
 local mine = { Position = Vector3.new(0, 3, 0), Size = Vector3.new(2, 5, 2) }
 local State = { playerBody = mine, isGrounded = true }
 local Spectate, up = {}, { classes = false, scene = false }
@@ -161,7 +169,8 @@ local function sideOf(x) return x:IsA("Player") and x.side or x:GetAttribute("NP
 local marks = {}
 local mods = {
 	Config = { Values = cvars }, State = State, Spectate = Spectate, Cutscene = { Active = function() return up.scene end },
-	HudImages = { Look = { font = "Oswald", dim = Color3.fromRGB(1, 1, 1) } },
+	HudImages = { Look = { font = "Oswald", dim = Color3.fromRGB(1, 1, 1), text = Color3.fromRGB(2, 2, 2) } }, MapIcons = Icons,
+	Regions = { NameAt = function(p) asked = asked + 1 for _, a in ipairs(places) do if p.X >= a[2] and p.X <= a[3] then return a[1] end end return "" end },
 	Glacier = {
 		SameSide = function(a, b) return sideOf(a) ~= nil and sideOf(a) == sideOf(b) end, ClassesOpen = function() return up.classes end,
 		MinimapMarks = marks,
@@ -196,7 +205,7 @@ local function piece(src)
 	end
 end
 local function pieces() local k = 0 for _, c in ipairs(view():GetChildren()) do if c:IsA("BasePart") then k = k + 1 end end return k end
--- The marks on show but you: { x, y, colour, facing, letter }.
+-- The marks on show but you: { x, y, colour, facing, letter, picture }.
 local function spots()
 	local l = {}
 	for i, h in ipairs(gui():FindFirstChild("Map"):FindFirstChild("Marks"):GetChildren()) do
@@ -204,8 +213,15 @@ local function spots()
 			l[#l + 1] = {
 				x = h.Position.X.Offset, y = h.Position.Y.Offset, colour = h:FindFirstChild("spot").BackgroundColor3,
 				solid = 1 - h:FindFirstChild("spot").BackgroundTransparency, facing = h:FindFirstChild("tip").Visible and h.Rotation or nil,
-				letter = h:FindFirstChild("letter").Text,
+				letter = h:FindFirstChild("letter").Text, order = h.ZIndex,
 			}
+			local pic = h:FindFirstChild("picture")
+			if pic.Visible then
+				local s = l[#l]
+				s.picture, s.piece, s.colour, s.size, s.solid = pic.Image, pic.ImageRectOffset, pic.ImageColor3, pic.Size.X.Offset, 1 - pic.ImageTransparency
+				s.facing = h.Rotation ~= 0 and h.Rotation or nil
+				check(not h:FindFirstChild("spot").Visible and not h:FindFirstChild("tip").Visible and s.letter == "", "a picture is not on top of a shape")
+			end
 		end
 	end
 	return l
@@ -353,13 +369,13 @@ look(0)
 pal.move(500, 0)
 run(0.1)
 l = spots()
-check(#l == 1 and near(l[1].x, 91) and near(l[1].y, 0) and l[1].facing == nil, "off it: held at its edge")
+check(#l == 1 and near(l[1].x, 91) and near(l[1].y, 0) and near(l[1].facing, 90), "off it: held at its edge, pointing out at them")
 pal.move(20, -10)
 pal.p:SetAttribute("Downed", true) run(0.1)
 local ours, down = nil, spots()[1].colour
 pal.p:SetAttribute("Downed", nil) run(0.1)
 ours = spots()[1].colour
-check(down ~= ours, "one who is down is in another colour")
+check(down ~= ours and ours == cvars.cl_minimap_color_team and down == cvars.cl_minimap_color_down, "one who is down is in another colour, each as set")
 pal.p:SetAttribute("Invisible", true) run(0.1)
 check(#spots() == 0, "nobody invisible")
 pal.p:SetAttribute("Invisible", nil)
@@ -413,19 +429,111 @@ check(#l == 2 and l[1].letter == "A" and near(l[1].y, -91), "an objective: its l
 marks.A = nil run(0.1)
 check(#spots() == 1 and spots()[1].letter == "", "and off again")
 
+-- A place: a picture of its own, or a letter while there is none.
+marks.P = { at = Vector3.new(10, 3, 0), colour = GREY, letter = "I", look = { image = "rbxassetid://5", size = 25, place = true } }
+run(0.1)
+l = spots()
+check(#l == 2 and l[1].picture == "rbxassetid://5" and l[1].size == 25 and l[1].colour == GREY and l[1].solid == 1, "a place's own picture, in its colour")
+check(l[1].order < l[2].order, "under your side's marks")
+marks.P.at = Vector3.new(10, 24, 0) run(0.1)
+check(near(spots()[1].solid, 0.4), "faint on the floor upstairs")
+marks.P.at = Vector3.new(10, -12, 0) run(0.1)
+check(near(spots()[1].solid, 0.4), "and downstairs")
+marks.P.at = Vector3.new(300, 3, 0) run(0.1)
+check(#spots() == 1, "off the map it is not held at the edge")
+marks.P.at, marks.P.look = Vector3.new(10, 3, 0), { icon = "wallbuy", size = 26, place = true } run(0.1)
+check(spots()[1].letter == "I" and not spots()[1].picture, "no sheet uploaded: its letter")
+
+-- With the sheet in: everything a picture.
+Icons.SHEET = 77
+pal.move(20, -10, 90) Map.Shot(foe.puppet) run(0.1)
+l = spots()
+check(#l == 3 and l[1].picture == "rbxassetid://77" and l[1].piece.Y == Icons.PIECES.wallbuy[2] and l[1].size == 26, "a gun on a wall")
+check(l[2].piece.X == Icons.PIECES.friend[1] and l[2].colour == cvars.cl_minimap_color_team and near(l[2].facing, -90) and l[2].size == Icons.PIECES.friend[5], "your side: a picture, pointing where they look")
+check(l[3].piece.X == Icons.PIECES.enemy[1] and l[3].colour == cvars.cl_minimap_color_enemy and l[3].size > Icons.PIECES.enemy[5], "an enemy's shot: bigger as it comes")
+run(0.3)
+check(spots()[3].size == Icons.PIECES.enemy[5], "then its own size")
+check(myArrow():FindFirstChild("picture").Visible and myArrow():FindFirstChild("picture").ImageColor3 == cvars.cl_minimap_color_me and myArrow().ZIndex > l[3].order, "your own arrow, over all of it")
+cvars.cl_minimap_color_enemy = Color3.fromRGB(9, 9, 9) run(0.1)
+check(spots()[3].colour == cvars.cl_minimap_color_enemy, "a colour changed shows at once")
+pal.p:SetAttribute("Downed", true) run(0.1)
+check(spots()[2].piece.X == Icons.PIECES.down[1] and spots()[2].facing == nil, "one of yours down: a cross, upright")
+pal.p:SetAttribute("Downed", nil)
+cvars.cl_minimap_size = 400 run(0.1)
+check(near(spots()[1].size, 39), "a bigger map, bigger icons")
+cvars.cl_minimap_size = 200
+Icons.SHEET, marks.P = 0, nil
+run(3)
+check(not myArrow():FindFirstChild("picture").Visible and myArrow():FindFirstChild("spot").Visible, "without it the shapes are back")
+check(type(uploaded) == "number", "MapIcons.SHEET is a number")
+
+-- ---- Zombies' own: the perk machines and the guns on the walls -----------
+do
+	local loop
+	task = { spawn = function(fn) loop = coroutine.create(fn) assert(coroutine.resume(loop)) end, wait = function() coroutine.yield() end }
+	local again = function() assert(coroutine.resume(loop)) end
+	local info = inst("Folder", nil, { Name = "RS" })
+	local was = game
+	game = { GetService = function(_, k) return k == "ReplicatedStorage" and setmetatable({ WaitForChild = function(_, m) return RS:WaitForChild(m) end }, { __index = info }) or was:GetService(k) end }
+	local real = METHODS.GetAttribute
+	METHODS.GetAttribute = function(o, k) return real(props[o] and o or info, k) end
+	local M = assert(loadstring(read("src/ServerStorage/Packs/Zombies/Systems/Zombies/MapMarks.luau"), "@MapMarks"))()
+	local pics = M.Pictures("perk:ironhide=123;item:Fuse=456;perk:FleetFoot=9")
+	check(pics.ironhide == "rbxassetid://123" and pics.fleetfoot == "rbxassetid://9" and pics.fuse == nil, "the perks' pictures out of ZombiesIcons")
+	info:SetAttribute("ZombiesActive", true)
+	info:SetAttribute("ZombiesIcons", "perk:ironhide=123")
+	cvars.cl_minimap_color_guns = Color3.fromRGB(7, 7, 7)
+	local function sold(name, t, attrs) local p = part(house, name, 5, 4, 5, 2, 2, 2, "Part", { Position = Vector3.new(5, 4, 5) }) for k, v in pairs(attrs) do p:SetAttribute(k, v) end return tag(p, t) end
+	local a, b = sold("PerkA", "ZombiePerk", { Perk = "ironhide" }), sold("PerkB", "ZombiePerk", { Perk = "fleetfoot" })
+	local gun, own = sold("Gun", "ZombieWallBuy", {}), sold("Own", "ZombieWallBuy", { MapColor = Color3.fromRGB(8, 8, 8) })
+	sold("Hidden", "ZombieWallBuy", { NoMinimapIcon = true })
+	local G = { MinimapMark = function(name, at, colour, letter, look) marks[name] = at and { at = at, colour = colour, letter = letter, look = look } or nil end }
+	M.Start(G, { fleetfoot = Color3.fromRGB(6, 6, 6) })
+	local function all() local l, k = {}, 0 for _, m in pairs(marks) do l[(m.look.image or m.look.icon or m.letter) .. m.colour.h] = m k = k + 1 end return l, k end
+	local got, count = all()
+	check(count == 4, "two perks and two guns, not the hidden one: " .. count)
+	check(got["rbxassetid://1231"] and got["F6"] and got["wallbuy7"] and got["wallbuy8"], "a perk's picture, a letter without one, guns in your colour or their own")
+	cvars.cl_minimap_color_guns = Color3.fromRGB(5, 5, 5) gun.Parent, a.Parent = nil, nil again()
+	got, count = all()
+	check(count == 2 and got["wallbuy8"], "one that goes is off the map")
+	gun.Parent = house again()
+	check((all())["wallbuy5"], "and back in the colour as it is now")
+	info:SetAttribute("ZombiesActive", false) again()
+	check(next(marks) == nil, "none of it outside Zombies")
+	for _, p in ipairs({ a, b, gun, own }) do p:Destroy() end
+	house:FindFirstChild("Hidden"):Destroy()
+	METHODS.GetAttribute, game = real, was
+	run(0.6)
+end
+
+-- ---- where you are, by name ----------------------------------------------
+local function zone() return gui():FindFirstChild("Zone") end
+check(zone().Visible and zone().Text == "THE YARD", "the place you are in, under it")
+check(zone().Position.Y.Offset == 64 + 200 + 3 and zone().Position.X.Offset == 20, "right under it")
+places[1][1] = "The Lake" run(0.4)
+check(zone().Text == "THE LAKE", "and the next one as you walk in")
+asked = 0 run(1)
+check(asked <= 5, "looked up a few times a second, not every frame: " .. asked)
+places[1][2] = 40 run(0.4)
+check(not zone().Visible, "nowhere with a name: nothing")
+places[1][2] = -50 run(0.4)
+cvars.cl_minimap_zone = false run(0.4)
+check(not zone().Visible and me:GetAttribute("GlacierMinimap") == 264, "cl_minimap_zone 0: none, and its place given back")
+cvars.cl_minimap_zone = true run(0.4)
+
 -- ---- when it is not there ----------------------------------------------
-check(me:GetAttribute("GlacierMinimap") == 264, "it says how far down it goes")
+check(me:GetAttribute("GlacierMinimap") == 286, "it says how far down it goes")
 for _, c in ipairs({ { "cl_minimap 0", cvars, "cl_minimap", false }, { "the HUD hidden", cvars, "cl_hud", false }, { "sv_minimap off", cvars, "sv_minimap", "off" } }) do
 	local was = c[2][c[3]]
 	c[2][c[3]] = c[4] run(0.1)
 	check(not shown() and me:GetAttribute("GlacierMinimap") == nil, c[1] .. ": gone, and its place given back")
 	c[2][c[3]] = was run(0.1)
-	check(shown() and me:GetAttribute("GlacierMinimap") == 264, c[1] .. " over: back")
+	check(shown() and me:GetAttribute("GlacierMinimap") == 286, c[1] .. " over: back")
 end
 for _, c in ipairs({ { "a menu", State, "menuOpen", true }, { "the class menu", up, "classes", true }, { "a cutscene", up, "scene", true }, { "dead", State, "dead", true } }) do
 	local was = c[2][c[3]]
 	c[2][c[3]] = c[4] run(0.1)
-	check(not shown() and me:GetAttribute("GlacierMinimap") == 264, c[1] .. ": not drawn, its place kept")
+	check(not shown() and me:GetAttribute("GlacierMinimap") == 286, c[1] .. ": not drawn, its place kept")
 	c[2][c[3]] = was run(0.1)
 	check(shown(), c[1] .. " over: back")
 end

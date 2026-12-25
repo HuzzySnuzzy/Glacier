@@ -867,7 +867,13 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
 - **`Glacier.MinimapMark(name, at, colour, letter)`** (client): a letter on
   the minimap at a point in the world, held at its edge when it is further
   off; the same name again moves it, `MinimapMark(name)` alone takes it off.
-  Multiplayer's flags, sites and bomb are on it so. `sv_minimap` is your
+  Multiplayer's flags, sites and bomb are on it so. A fifth argument draws it
+  otherwise: `{ image = "rbxassetid://...", size = 26, place = true }` is a
+  picture of your own (greys take `colour`; white leaves it as drawn), `icon =
+  "wallbuy"` one of the engine's (`GlacierModules/MapIcons`), and `place` makes
+  it a place rather than an objective: not held at the edge, and faint while it
+  is on another floor. Zombies' perks and wall buys are on it so
+  (`Systems/Zombies/MapMarks`). `sv_minimap` is your
   mode's say in the minimap itself: `all`, `friends` or `off`. A HUD of your
   own at the top left keeps clear of it by the player's `GlacierMinimap`
   attribute: how many px down it ends (none: there is none).

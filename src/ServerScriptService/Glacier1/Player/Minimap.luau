@@ -15,8 +15,13 @@
 --                 is between, the ground is dark and what lies below you
 --                 darker, in the colours of the parts themselves.
 --   ON IT         you; your own side, pointing where they look, held at the
---                 edge when they are off it; an enemy, red for a moment, where
---                 a shot was fired; and what a mode marks (Glacier.MinimapMark).
+--                 edge when they are off it and pointing out at them; an enemy,
+--                 red for a moment, where a shot was fired; and what a mode or
+--                 a pack marks (Glacier.MinimapMark): objectives, perk machines,
+--                 guns for sale. Pictures from GlacierModules/MapIcons, shapes
+--                 without them, each in a colour that is a setting.
+--   UNDER IT      the name of the place you are in: its region's DisplayName
+--                 (GlacierModules/Regions; cl_minimap_zone).
 --
 -- sv_minimap is the mode's say: "all", "friends" (no enemies) or "off".
 -- A thing tagged NoMinimap, and all in it, is not drawn. Terrain can't be: a
@@ -35,6 +40,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Modules = ReplicatedStorage:WaitForChild("GlacierModules")
 local Config = require(Modules:WaitForChild("Config"))
 local HudImages = require(Modules:WaitForChild("HudImages"))
+local MapIcons = require(Modules:WaitForChild("MapIcons"))
+local Regions = require(Modules:WaitForChild("Regions"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local State = require(script.Parent.State)
 local Spectate = require(script.Parent.Spectate)
@@ -44,10 +51,10 @@ local Minimap = {}
 
 local plr = Players.LocalPlayer
 
-local ME = Color3.fromRGB(255, 226, 120)
-local OURS = Color3.fromRGB(150, 208, 255)
-local THEIRS = Color3.fromRGB(232, 78, 58)
-local DOWN = Color3.fromRGB(255, 170, 70)
+local function colourOf(what)
+	local c = Config.Values["cl_minimap_color_" .. what]
+	return typeof(c) == "Color3" and c or Color3.new(1, 1, 1)
+end
 
 local EVERY = 1 / 30            -- seconds from one drawing to the next
 local LOOKED_OVER = 0.25        -- seconds to go over every part of the map once
@@ -56,14 +63,18 @@ local MADE = 40                 -- parts made for it a drawing, at most
 local SMALL = 1.2               -- studs: narrower and shorter than this, not drawn
 local OVERHEAD = 6.5            -- studs over the floor: what starts higher is above you
 local SHOT_FOR, SHOT_FADE = 2.4, 0.8     -- seconds an enemy's shot shows, the last of them fading
+local SHOT_POP = 0.18           -- seconds a fresh one is bigger for
 local EDGE = 9                  -- px a mark keeps from the edge
+local FLOOR_UP, FLOOR_DOWN = 9.5, 3      -- studs over and under your floor that are still your floor
+local FAINT = 0.4               -- how solid a place on another floor is
+local NAME_EVERY, NAME_TALL = 0.25, 22   -- seconds between looks at where you are; px its name takes
 local ROOT_UP = 3               -- studs a body's root is over its feet
 
 -- Never the map: bodies, what is fired, dropped or thrown.
 local NOT_MAP = { NPCs = true, BulletFX = true, Ragdolls = true, WeaponDrops = true, Grenades = true, Shells = true,
 	Drones = true, Turrets = true, Vehicles = true, Camera = true, Terrain = true }
 
-local gui, box, view, camera, over
+local gui, box, view, camera, over, zone
 local root, rootAt = nil, 0     -- the map drawn, and when to look which it is
 local rootConn
 local todo = {}                 -- things of the map still to look through
@@ -75,6 +86,7 @@ local shots = {}                -- [a body] = { at, when }
 local blips, used = {}, 0
 local me
 local drawnAt, sizeNow, cameraKey = 0, nil, nil
+local namedAt, scale = 0, 1
 
 --=====================================================================
 -- WHAT IS WORKED OUT
@@ -310,9 +322,9 @@ local function make(class, parent, props)
 	return inst
 end
 
--- A mark: a round spot, drawn out to a point when it faces somewhere, or a
--- letter on a plate; dark round its edge. (Shapes, so there is no picture to
--- upload.) The point is a square a corner of which is the spot's middle.
+-- A mark: a picture; or, with none, a round spot, drawn out to a point when it
+-- faces somewhere, or a letter on a plate, dark round its edge. The point is a
+-- square a corner of which is the spot's middle.
 local RIM = 3
 local function mark(size)
 	local holder = make("Frame", over, {
@@ -338,15 +350,42 @@ local function mark(size)
 		Name = "letter", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
 		Font = HudImages.Look.font, TextSize = 16, TextColor3 = Color3.new(0, 0, 0), Text = "", ZIndex = 2,
 	})
+	b.picture = make("ImageLabel", holder, {
+		Name = "picture", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, Visible = false, ZIndex = 3,
+	})
 	return b
 end
 
-local function put(b, x, y, colour, facing, letter, solid)
+-- m: x, y (px from the middle), colour, facing (degrees from up; nil: nowhere),
+-- letter, solid (1), icon (a piece of MapIcons), image and size (one's own),
+-- grow (1), order (what lies over what).
+local function put(b, m)
+	local colour, facing, letter, solid = m.colour, m.facing, m.letter, m.solid or 1
+	if letter == "" then letter = nil end
 	b.holder.Visible = true
-	b.holder.Position = UDim2.new(0.5, x, 0.5, y)
+	b.holder.Position = UDim2.new(0.5, m.x, 0.5, m.y)
 	b.holder.Rotation = facing or 0
-	b.tip.Visible, b.tipRim.Visible = facing ~= nil, facing ~= nil
+	b.holder.ZIndex = m.order or 1
+	local size = nil
+	if m.image then
+		b.picture.Image, b.picture.ImageColor3 = m.image, colour
+		b.picture.ImageRectOffset, b.picture.ImageRectSize = Vector2.zero, Vector2.zero
+		size = m.size or 24
+	elseif m.icon then
+		size = MapIcons.Put(b.picture, m.icon, colour)
+		size = size and (m.size or size)
+	end
+	b.picture.Visible = size ~= nil
+	if size then
+		size = size * scale * (m.grow or 1)
+		b.picture.Size = UDim2.fromOffset(size, size)
+		b.picture.ImageTransparency = 1 - solid
+		letter = nil
+	end
+	b.spot.Visible, b.spotRim.Visible = size == nil, size == nil
+	b.tip.Visible, b.tipRim.Visible = facing ~= nil and size == nil, facing ~= nil and size == nil
 	b.tip.BackgroundColor3, b.spot.BackgroundColor3 = colour, colour
+	b.letter.TextTransparency = 1 - solid
 	for _, name in ipairs({ "tipRim", "spotRim", "tip", "spot" }) do b[name].BackgroundTransparency = 1 - solid end
 	b.letter.Text = letter or ""
 	local wide, round = letter and 16 or b.size, letter and UDim.new(0, 3) or UDim.new(1, 0)
@@ -354,10 +393,10 @@ local function put(b, x, y, colour, facing, letter, solid)
 	b.spotRound.CornerRadius, b.spotRimRound.CornerRadius = round, round
 end
 
-local function blip(...)
+local function blip(m)
 	used = used + 1
 	blips[used] = blips[used] or mark(10)
-	put(blips[used], ...)
+	put(blips[used], m)
 end
 
 local function build()
@@ -380,7 +419,10 @@ local function build()
 	view.CurrentCamera = camera
 	over = make("Frame", box, { Name = "Marks", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2 })
 	me = mark(13)
-	me.holder.ZIndex = 5
+	zone = make("TextLabel", gui, {
+		Name = "Zone", BackgroundTransparency = 1, Font = HudImages.Look.font, TextSize = 17, TextColor3 = HudImages.Look.text,
+		TextStrokeColor3 = Color3.new(0, 0, 0), TextStrokeTransparency = 0.45, TextTruncate = Enum.TextTruncate.AtEnd, Text = "", Visible = false,
+	})
 end
 
 -- Where on the screen, and how big: top left, under Roblox's own buttons; on
@@ -397,7 +439,7 @@ end
 -- moment, so that nothing moves as you die or open a menu.
 local function claim(on)
 	local size, touch = sized()
-	local ends = on and not touch and TOP + size or nil
+	local ends = on and not touch and TOP + size + (Config.Values.cl_minimap_zone ~= false and NAME_TALL or 0) or nil
 	if plr:GetAttribute("GlacierMinimap") ~= ends then plr:SetAttribute("GlacierMinimap", ends) end
 end
 
@@ -409,8 +451,20 @@ local function layout()
 		pcall(function() gui.ScreenInsets = touch and Enum.ScreenInsets.CoreUISafeInsets or Enum.ScreenInsets.DeviceSafeInsets end)
 		box.Position = touch and UDim2.fromOffset(250, 6) or UDim2.fromOffset(20, TOP)
 		box.Size = UDim2.fromOffset(size, size)
+		zone.Position = UDim2.fromOffset(box.Position.X.Offset, box.Position.Y.Offset + size + 3)
+		zone.Size = UDim2.fromOffset(size, NAME_TALL - 3)
+		scale = math.clamp(size / 200, 0.75, 1.5)
 	end
 	return size
+end
+
+-- Where you are, by name.
+local function name(at, now)
+	if now < namedAt then return end
+	namedAt = now + NAME_EVERY
+	local called = Config.Values.cl_minimap_zone ~= false and Regions.NameAt(at) or ""
+	zone.Text = string.upper(called)
+	zone.Visible = called ~= ""
 end
 
 local function hide()
@@ -509,12 +563,25 @@ function Minimap.Update()
 		return math.deg(math.atan2(x * -fz + z * fx, x * fx + z * fz))
 	end
 	used = 0
-	local function spot(p, colour, facing, letter, solid, hold)
+	-- (m.hold: kept at the edge when it is off it; m.points: pointing out from there.)
+	local function spot(p, m)
 		local x, y, held = Minimap.Place(p.X - at.X, p.Z - at.Z, fx, fz, size, range)
-		if not held or hold then blip(x, y, colour, not held and facing or nil, letter, solid or 1) end
+		if held then
+			if not m.hold then return end
+			m.facing = m.points and math.deg(math.atan2(x, -y)) or nil
+		end
+		m.x, m.y = x, y
+		blip(m)
 	end
-	-- What the mode marks.
-	for _, m in pairs(Glacier.MinimapMarks) do spot(m.at, m.colour, nil, m.letter, 1, true) end
+	-- What the mode marks: places under everything, objectives over them.
+	for _, m in pairs(Glacier.MinimapMarks) do
+		local look = m.look or {}
+		local here = not look.place or (m.at.Y < floor + FLOOR_UP and m.at.Y > floor - FLOOR_DOWN)
+		spot(m.at, {
+			colour = m.colour, letter = m.letter, icon = look.icon, image = look.image, size = look.size,
+			solid = here and 1 or FAINT, hold = not look.place, order = look.place and 1 or 2,
+		})
+	end
 	-- Your own side.
 	local coop = Config.Values.mp_coop == true
 	local function mate(puppet, who)
@@ -522,7 +589,10 @@ function Minimap.Update()
 		if not base or puppet:GetAttribute("Dead") == true or (tonumber(puppet:GetAttribute("Health")) or 1) <= 0 then return end
 		local down = puppet:GetAttribute("Downed") == true or who:GetAttribute("Downed") == true
 		local face = base.CFrame.LookVector
-		spot(base.Position, down and DOWN or OURS, turned(face.X, face.Z), nil, 1, true)
+		spot(base.Position, {
+			colour = colourOf(down and "down" or "team"), icon = down and "down" or "friend", facing = not down and turned(face.X, face.Z) or nil,
+			hold = true, points = not down, order = 3,
+		})
 	end
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p ~= plr and p:GetAttribute("Invisible") ~= true and (coop or Glacier.SameSide(plr, p)) then mate(puppetOf(p), p) end
@@ -541,11 +611,17 @@ function Minimap.Update()
 			local raw = body.Parent
 			local by = raw and Players:GetPlayerByUserId(tonumber(string.match(raw.Name, "^(%d+)RawBody$")) or 0)
 			local side = by and (coop or Glacier.SameSide(plr, by)) or not by and Glacier.SameSide(plr, body)
-			if not side and by ~= plr then spot(s.at, THEIRS, nil, nil, math.min(left / SHOT_FADE, 1)) end
+			if not side and by ~= plr then
+				spot(s.at, {
+					colour = colourOf("enemy"), icon = "enemy", solid = math.min(left / SHOT_FADE, 1), order = 4,
+					grow = 1 + 0.6 * math.max(1 - (now - s.when) / SHOT_POP, 0),
+				})
+			end
 		end
 	end
 	for i = used + 1, #blips do blips[i].holder.Visible = false end
-	put(me, 0, 0, ME, turned(vx, vz), nil, 1)
+	put(me, { x = 0, y = 0, colour = colourOf("me"), icon = "me", facing = turned(vx, vz), order = 5 })
+	name(at, now)
 	if not gui.Enabled then gui.Enabled = true end
 end
 

@@ -52843,6 +52843,499 @@
     "Ambience_Loop": "",
     "Ambience_OneShots": ""
    }
+  },
+  {
+   "name": "Area_Gatehouse",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Gatehouse",
+    "Priority": 1,
+    "Min": {
+     "Vector3": [
+      -30,
+      -1.5,
+      -20
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      30,
+      12.5,
+      20
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area_Platform",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Platform",
+    "Priority": 1,
+    "Min": {
+     "Vector3": [
+      -90,
+      -1.5,
+      -70
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      -30,
+      12.5,
+      10
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area_Yard",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Yard",
+    "Priority": 1,
+    "Min": {
+     "Vector3": [
+      30,
+      -1.5,
+      -70
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      95,
+      60,
+      10
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area_Roundhouse",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Roundhouse",
+    "Priority": 2,
+    "Min": {
+     "Vector3": [
+      -30,
+      -1.5,
+      -90
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      30,
+      16.5,
+      -20
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area_Lake",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Lake",
+    "Priority": 1,
+    "Min": {
+     "Vector3": [
+      -70,
+      -8,
+      -172
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      70,
+      24,
+      -90
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area_FarShore",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Far Shore",
+    "Priority": 1,
+    "Min": {
+     "Vector3": [
+      -70,
+      -1.5,
+      -205
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      70,
+      24,
+      -172
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area_Coalyard",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Coalyard",
+    "Priority": 1,
+    "Min": {
+     "Vector3": [
+      -190,
+      -14,
+      -87
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      -90,
+      60,
+      37
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area_CoalPit",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Coal Pit",
+    "Priority": 2,
+    "Min": {
+     "Vector3": [
+      -190,
+      -14,
+      -80
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      -112,
+      -5,
+      30
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area_Undercroft",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Undercroft",
+    "Priority": 3,
+    "Min": {
+     "Vector3": [
+      -112,
+      -14,
+      -78
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      128,
+      -1.5,
+      -28
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area_Hill",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Hill",
+    "Priority": 1,
+    "Min": {
+     "Vector3": [
+      95,
+      -1.5,
+      -91
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      205,
+      60,
+      40
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area_HillTop",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Hilltop",
+    "Priority": 2,
+    "Min": {
+     "Vector3": [
+      165,
+      16,
+      -60
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      205,
+      60,
+      10
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area_RoofPlatform",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Rooftops",
+    "Priority": 3,
+    "Min": {
+     "Vector3": [
+      -90,
+      12.5,
+      -70
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      -30,
+      50,
+      10
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area_RoofGatehouse",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Rooftops",
+    "Priority": 3,
+    "Min": {
+     "Vector3": [
+      -30,
+      12.5,
+      -20
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      30,
+      50,
+      20
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area_RoofRoundhouse",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Rooftops",
+    "Priority": 3,
+    "Min": {
+     "Vector3": [
+      -30,
+      16.5,
+      -90
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      30,
+      50,
+      -20
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area_Viaduct",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Viaduct",
+    "Priority": 4,
+    "Min": {
+     "Vector3": [
+      -110,
+      24,
+      -168
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      110,
+      60,
+      -150
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area_Tipple",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Tipple",
+    "Priority": 4,
+    "Min": {
+     "Vector3": [
+      -179,
+      13,
+      -46
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      -121,
+      60,
+      -4
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area_TeleporterRoom",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Teleporter Room",
+    "Priority": 1,
+    "Min": {
+     "Vector3": [
+      439,
+      -2,
+      -61
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      481,
+      16,
+      -19
+     ]
+    }
+   }
   }
  ],
  "attributes": {

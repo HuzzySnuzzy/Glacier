@@ -14683,9 +14683,328 @@
     }
    },
    "attributes": {
-    "DisplayName": "Furnace hall",
+    "DisplayName": "Furnace Hall",
     "Priority": 5,
     "World_Temperature": 44
+   }
+  },
+  {
+   "name": "Area1",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "West Gate",
+    "Priority": 1,
+    "Min": {
+     "Vector3": [
+      -100,
+      -2,
+      -78
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      -70,
+      60,
+      78
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area1_2",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "East Gate",
+    "Priority": 1,
+    "Min": {
+     "Vector3": [
+      70,
+      -2,
+      -78
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      100,
+      60,
+      78
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area2",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "West Yard",
+    "Priority": 1,
+    "Min": {
+     "Vector3": [
+      -70,
+      -2,
+      -40
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      -34,
+      60,
+      40
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area2_2",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "East Yard",
+    "Priority": 1,
+    "Min": {
+     "Vector3": [
+      34,
+      -2,
+      -40
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      70,
+      60,
+      40
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area3",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "West Offices",
+    "Priority": 3,
+    "Min": {
+     "Vector3": [
+      -60,
+      -2,
+      -74
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      -34,
+      20.5,
+      -40
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area3_2",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "East Offices",
+    "Priority": 3,
+    "Min": {
+     "Vector3": [
+      34,
+      -2,
+      40
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      60,
+      20.5,
+      74
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area4",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "West Rail Yard",
+    "Priority": 2,
+    "Min": {
+     "Vector3": [
+      -70,
+      -2,
+      40
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      -20,
+      60,
+      78
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area4_2",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "East Rail Yard",
+    "Priority": 2,
+    "Min": {
+     "Vector3": [
+      20,
+      -2,
+      -78
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      70,
+      60,
+      -40
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area5",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "North Works",
+    "Priority": 1,
+    "Min": {
+     "Vector3": [
+      -34,
+      -2,
+      -78
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      34,
+      60,
+      -28
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area6",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "South Works",
+    "Priority": 1,
+    "Min": {
+     "Vector3": [
+      -34,
+      -2,
+      28
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      34,
+      60,
+      78
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area7",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Catwalk",
+    "Priority": 6,
+    "Min": {
+     "Vector3": [
+      -33,
+      10.5,
+      -28
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      33,
+      20,
+      28
+     ]
+    }
    }
   }
  ]

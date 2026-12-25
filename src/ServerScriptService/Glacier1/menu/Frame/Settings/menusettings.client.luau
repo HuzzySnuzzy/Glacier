@@ -1629,6 +1629,18 @@ toggle("cl_minimap", "Minimap", "The map from above, top left, without the roofs
 toggle("cl_minimap_rotate", "Minimap turns with you", "Up on it is the way you look. Off keeps north up.", { keywords = "radar map rotate north" })
 slider("cl_minimap_size", "Minimap size", "How big it is on screen.", 100, 400, 10, int, { keywords = "radar map" })
 slider("cl_minimap_range", "Minimap zoom", "How many studs across it shows: fewer is closer.", 60, 400, 10, int, { keywords = "radar map range" })
+toggle("cl_minimap_zone", "Where you are", "The name of the place you are in, under the minimap.", { keywords = "radar map zone area region name" })
+for _, c in ipairs({
+	{ "me", "You on the minimap", "Your own arrow's colour." }, { "team", "Teammates on the minimap", "Your own side's colour." },
+	{ "down", "Downed teammates on it", "One who is down and wants reviving." }, { "enemy", "Enemies on the minimap", "Where an enemy fired." },
+	{ "guns", "Wall guns on the minimap", "Guns for sale on a wall (Zombies)." },
+}) do
+	local cvar = "cl_minimap_color_" .. c[1]
+	swatches(cvar, c[2], c[3] .. " Exact values: " .. cvar .. " r g b in the console.", {
+		{ colour = Config.GetDefault(cvar) }, { colour = Color3.fromRGB(255, 255, 255) }, { colour = Color3.fromRGB(80, 255, 120) },
+		{ colour = Color3.fromRGB(0, 230, 255) }, { colour = Color3.fromRGB(255, 90, 220) }, { colour = Color3.fromRGB(255, 140, 30) },
+	}, { needs = "cl_minimap", keywords = "radar map color colour icon" })
+end
 toggle("cl_hurtinfo", "What hurt you", "How much damage you took and from what, briefly under your health.", { keywords = "damage" })
 slider("cl_lowhealth", "Hurt on screen", "The edges flash red when you are hit; low on health they pulse with your heartbeat, the colour drains and sounds go muffled. 0 is off.", 0, 2, 0.1, times, { keywords = "damage blood vignette heartbeat health" })
 slider("cl_lowhealth_at", "Low health below", "The share of your health the heartbeat starts below.", 0.1, 0.8, 0.05, pct, { keywords = "damage vignette heartbeat" })

@@ -257,7 +257,7 @@ local function attributeEditor(parent, attr, insts)
 		if mixed then placeholder = "mixed" elseif missing == #insts then placeholder = "(not set)" end
 		local box = UI.TextBox(row, placeholder, UDim.new(1, -110))
 		local initial = ""
-		if (not mixed) and value ~= nil then initial = tostring(value) end
+		if (not mixed) and value ~= nil then initial = Attributes.Show(attr, value) end
 		box.Text = initial
 		box.FocusLost:Connect(function()
 			if not box.Parent or box.Text == initial then return end
@@ -267,7 +267,7 @@ local function attributeEditor(parent, attr, insts)
 				box.Text = initial
 				return
 			end
-			report(Attributes.Set(insts, attr.name, parsed), nil, ("%s = %s"):format(attr.name, tostring(parsed)))
+			report(Attributes.Set(insts, attr.name, parsed), nil, ("%s = %s"):format(attr.name, Attributes.Show(attr, parsed)))
 			initial = box.Text
 		end)
 	end

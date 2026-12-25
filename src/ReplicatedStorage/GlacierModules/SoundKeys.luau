@@ -36,8 +36,6 @@ SoundKeys.Defs = {
 	-- A JUMP PAD throwing someone (JumpPadServer); a pad's LaunchSound
 	-- attribute plays its own instead.
 	jump_pad     = { ids = {"rbxasset://sounds/action_jump.mp3"}, volume = 1, range = 120 },
-	-- A BOUNCE off a steep face (Player/Physics, mv_bounce).
-	bounce       = { ids = {"rbxasset://sounds/action_jump.mp3"}, volume = 0.9, range = 90 },
 	-- GEAR ON A BODY rattling on each step of a run (Player/GearJiggle): a
 	-- slung or holstered gun without its own holsterSound, a worn shield.
 	gear_rattle  = { ids = {"rbxassetid://9113815240"}, volume = 0.16, range = 30 },

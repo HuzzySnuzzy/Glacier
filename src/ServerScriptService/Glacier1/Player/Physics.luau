@@ -59,6 +59,8 @@ local DIVE_LONGEST = 2.5     -- seconds a dive may hold the controls
 local BOUNCE_LOW, BOUNCE_HIGH = 0.34, 0.75   -- a bounce's face: 41 to 70 degrees steep (its normal's Y)
 local BOUNCE_ON = 0.6        -- met within about 53 degrees of straight on: along it is a surf
 local BOUNCE_RUN = 6         -- studs/s across the ground, at least: dropped onto it, you slide off
+local BOUNCE_KEYS = 0.41     -- the strafe angle: the lesser key's share of the greater (a stick 22 to 68 degrees off)
+local BOUNCE_LINE = 0.82     -- and going within 35 degrees of the way the two push
 local GROUND_NORMAL_Y = 0.75 -- steeper than this is not walkable (~41 degrees)
 local CARRY_MAX = 25        -- studs a floor may move under you in one tick and still carry you
 -- The floor's speed is measured over the time since it LAST moved, not one
@@ -675,18 +677,30 @@ local function downhillGain(flat, fall, normal)
 	return math.max((lean * -into):Dot(flat.Unit), 0)
 end
 
+-- THE STRAFE ANGLE: a forward or back key held with a side one (or a stick
+-- pushed between the two), going the way they push. So a tap of the side key
+-- as you land is not it: you ran up that way, or turned to it in the air.
+local function strafing(way)
+	local ahead, side = math.abs(State.forwardMoveAxis or 0), math.abs(State.sideMoveAxis or 0)
+	if math.max(ahead, side) <= 0 or math.min(ahead, side) < BOUNCE_KEYS * math.max(ahead, side) then return false end
+	local wish = State.wishDir or Vector3.zero
+	return wish.Magnitude > 0.1 and wish.Unit:Dot(way) >= BOUNCE_LINE
+end
+
 -- BOUNCES, as in the older Call of Duty games: a fast fall onto a face too
--- steep to stand on, run at head on, is turned up along it with nothing
--- lost. The way you were going is kept, all of the speed is, and only which
--- way it points changes: the steeper the face the higher, the flatter the
--- further. Returns the new velocity, or nil: not one.
+-- steep to stand on, strafed into, is turned up along it with nothing lost.
+-- The way you were going is kept, all of the speed is, and only which way it
+-- points changes: the steeper the face the higher, the flatter the further.
+-- IT IS A TRICK, NOT A FEATURE: nothing says it is there (no sound, no dip of
+-- the view, no jump played), and run straight at the same face slides you off.
+-- Returns the new velocity, or nil: not one.
 local function bounceOff(vel, normal)
 	if Config.mv_tricks == false or Config.mv_bounce == false or not normal then return nil end
 	if normal.Y < BOUNCE_LOW or normal.Y >= BOUNCE_HIGH then return nil end
 	if -vel.Y < (tonumber(Config.mv_bounceMinFall) or 28) then return nil end
 	local flat = Vector3.new(vel.X, 0, vel.Z)
 	local speed = flat.Magnitude
-	if speed < BOUNCE_RUN then return nil end
+	if speed < BOUNCE_RUN or not strafing(flat.Unit) then return nil end
 	local lean = Vector3.new(normal.X, 0, normal.Z)
 	if -flat.Unit:Dot(lean.Unit) < BOUNCE_ON then return nil end
 	local up = -flat:Dot(normal) / normal.Y
@@ -2295,14 +2309,10 @@ function Physics.Step(deltaTime)
 				if up then
 					vel = up
 					pendingGravity = 0
-					ViewBob.Land(State.fallSpeed)
 					State.fallSpeed = 0   -- nothing of that fall is left to land with
 					State.fallHeld = false
 					State.isJumping = true
 					State.jumpStartTime = State.gameTime
-					Visuals.PlayAnim("Jump", 0.0, nil, false, true)
-					Sounds.Push("bounce")
-					ViewSway.Jump()
 				end
 			end
 		end

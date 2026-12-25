@@ -304,8 +304,9 @@ Define("mv_hopDownhill", 0.5, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("mv_hopWindow", 0.08, FCVAR.REPLICATED + FCVAR.CHEAT)
 -- BOUNCES, as in the older Call of Duty games: fall at mv_bounceMinFall
 -- studs/s or more (28: from about 5.5 studs up) onto a face too steep to stand
--- on, running at it, and you are thrown up along it with all of your speed,
--- times mv_bounceScale.
+-- on at a STRAFE ANGLE (a forward or back key with a side one, going the way
+-- the two push), and you are thrown up along it with all of your speed, times
+-- mv_bounceScale. Run straight at it, you slide off.
 Define("mv_bounce", true, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("mv_bounceMinFall", 28, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("mv_bounceScale", 1, FCVAR.REPLICATED + FCVAR.CHEAT)
@@ -956,6 +957,14 @@ Define("cl_minimap", true, FCVAR.CLIENT)
 Define("cl_minimap_rotate", true, FCVAR.CLIENT)  -- turns with your view; 0: north stays up
 Define("cl_minimap_size", 200, FCVAR.CLIENT)     -- px across, 100..400 (a phone: 0.6 of it)
 Define("cl_minimap_range", 140, FCVAR.CLIENT)    -- studs across it, 40..600
+Define("cl_minimap_zone", true, FCVAR.CLIENT)    -- the name of where you are, under it (a region's DisplayName)
+-- Its icons' colours: you, your side, one of them down, an enemy's shot, a gun
+-- for sale on a wall. (A thing with a Color3 attribute MapColor has its own.)
+Define("cl_minimap_color_me", Color3.fromRGB(255, 226, 120), FCVAR.CLIENT)
+Define("cl_minimap_color_team", Color3.fromRGB(150, 208, 255), FCVAR.CLIENT)
+Define("cl_minimap_color_down", Color3.fromRGB(255, 170, 70), FCVAR.CLIENT)
+Define("cl_minimap_color_enemy", Color3.fromRGB(255, 62, 44), FCVAR.CLIENT)
+Define("cl_minimap_color_guns", Color3.fromRGB(236, 231, 216), FCVAR.CLIENT)
 Define("sv_minimap", "all", FCVAR.REPLICATED)    -- "all", "friends" (no enemies' shots) or "off"
 
 --=====================================================================

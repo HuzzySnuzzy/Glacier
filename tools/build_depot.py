@@ -1118,11 +1118,38 @@ region = {
     },
 }
 
+# WHERE YOU ARE, by name (under the minimap): regions with a name and nothing
+# else, so the light and the air stay the whole map's. A higher Priority wins
+# where two overlap. (x0, y0, z0) .. (x1, y1, z1).
+AREAS = [
+    ("Gatehouse", "The Gatehouse", (-30, -1.5, -20), (30, 12.5, 20), 1),
+    ("Platform", "The Platform", (-90, -1.5, -70), (-30, 12.5, 10), 1),
+    ("Yard", "The Yard", (30, -1.5, -70), (95, 60, 10), 1),
+    ("Roundhouse", "The Roundhouse", (-30, -1.5, -90), (30, 16.5, -20), 2),
+    ("Lake", "The Lake", (-70, -8, -172), (70, 24, -90), 1),
+    ("FarShore", "The Far Shore", (-70, -1.5, -205), (70, 24, -172), 1),
+    ("Coalyard", "The Coalyard", (-190, -14, -87), (-90, 60, 37), 1),
+    ("CoalPit", "The Coal Pit", (-190, -14, -80), (-112, -5, 30), 2),
+    ("Undercroft", "The Undercroft", (-112, -14, -78), (128, -1.5, -28), 3),
+    ("Hill", "The Hill", (95, -1.5, -91), (205, 60, 40), 1),
+    ("HillTop", "The Hilltop", (165, 16, -60), (205, 60, 10), 2),
+    ("RoofPlatform", "The Rooftops", (-90, 12.5, -70), (-30, 50, 10), 3),
+    ("RoofGatehouse", "The Rooftops", (-30, 12.5, -20), (30, 50, 20), 3),
+    ("RoofRoundhouse", "The Rooftops", (-30, 16.5, -90), (30, 50, -20), 3),
+    ("Viaduct", "The Viaduct", (-110, 24, -168), (110, 60, -150), 4),
+    ("Tipple", "The Tipple", (-179, 13, -46), (-121, 60, -4), 4),
+    ("TeleporterRoom", "The Teleporter Room", (439, -2, -61), (481, 16, -19), 1),
+]
+areas = [{
+    "name": "Area_" + name, "className": "Configuration", "properties": {"Tags": {"Tags": ["GlacierRegion"]}},
+    "attributes": {"DisplayName": label, "Priority": priority, "Min": {"Vector3": list(lo)}, "Max": {"Vector3": list(hi)}},
+} for name, label, lo, hi, priority in AREAS]
+
 names = [p["name"] for p in parts]
 dupes = sorted({n for n in names if names.count(n) > 1})
 assert not dupes, "duplicate part names: %s" % dupes
 
-model = {"className": "Folder", "children": parts + [region], "attributes": {"MapImage": "118119011711709", "MapTopDown": "133858391771275", "OnlyFor": "examples", "Weather": "downpour"}}
+model = {"className": "Folder", "children": parts + [region] + areas, "attributes": {"MapImage": "118119011711709", "MapTopDown": "133858391771275", "OnlyFor": "examples", "Weather": "downpour"}}
 with open(OUT, "w") as f:
     f.write(json.dumps(model, indent=1))
     f.write("\n")

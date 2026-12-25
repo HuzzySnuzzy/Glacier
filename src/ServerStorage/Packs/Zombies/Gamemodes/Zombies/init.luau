@@ -194,7 +194,7 @@ local RULES = {
 	{ group = "The Game", key = "sv_zombies_power_start", label = "Power", choices = { false, true }, names = { "Find the switch", "On from the start" },
 		desc = "Whether the power, and with it the perks, has to be switched on first." },
 	{ group = "The Game", key = "mv_tricks", label = "Movement Tricks", choices = { true, false },
-		desc = "Bounces and downhill hops: fall fast onto something too steep to stand on and be thrown up off it, jump as you land running down a slope and go faster." },
+		desc = "Bounces and downhill hops: fall fast onto something too steep to stand on, at a strafe angle, and be thrown up off it, jump as you land running down a slope and go faster." },
 	{ group = "The Game", key = "sv_zombies_break", label = "Time Between Rounds", choices = { 5, 8, 12, 20, 30 }, fmt = "s",
 		desc = "Seconds between one round's last zombie and the next round." },
 	-- Zombies

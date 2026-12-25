@@ -17,7 +17,7 @@
 --   classes     what it works on ({ "BasePart" }, { "Model" }, ...); the
 --               Check tab flags anything else carrying it
 --   attributes  what it reads off the tagged thing, each
---                 { name, type = "string" | "number" | "boolean" | "vector",
+--                 { name, type = "string" | "number" | "boolean" | "vector" | "color",
 --                   options = { ... } (a fixed set of values),
 --                   default = (set when the tag is added),
 --                   required = true (Check flags it missing), help,

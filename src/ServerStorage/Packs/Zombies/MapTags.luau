@@ -58,6 +58,7 @@ return {
 			{ name = "Cost", type = "number", default = 500, help = "Points for the gun." },
 			{ name = "AmmoCost", type = "number", help = "Points to fill it up again (half the Cost when left out)." },
 			{ name = "UpgradedAmmoCost", type = "number", help = "Points to fill it up when yours is upgraded (sv_zombies_upgraded_ammo_cost, 4500, when left out)." },
+			{ name = "MapColor", type = "color", help = "Its icon's colour on the minimap (the player's own choice when left out)." },
 		},
 	},
 	{
@@ -82,6 +83,7 @@ return {
 				options = { "ironhide", "quickhands", "rapidround", "fleetfoot", "thirdhand", "secondwind" },
 				help = "Iron Hide (250 health), Quickhands (reload twice as fast), Rapid Round (fire a third faster), Fleet Foot (run faster), Third Hand (a third gun), Second Wind (back up once where you fell)." },
 			{ name = "Cost", type = "number", help = "Points (the perk's own price when left out)." },
+			{ name = "MapColor", type = "color", help = "A tint for its icon on the minimap (its picture as drawn when left out)." },
 		},
 	},
 	{

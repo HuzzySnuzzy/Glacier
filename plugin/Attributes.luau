@@ -50,6 +50,16 @@ function Attributes.Parse(attr, text)
 		end
 		return true, Vector3.new(tonumber(x), tonumber(y), tonumber(z))
 	end
+	if attr.type == "color" then
+		local hex = string.match(text, "^#?(%x%x%x%x%x%x)$")
+		if hex then return true, Color3.fromHex(hex) end
+		local r, g, b = string.match(text, "^(%d+)[%s,]+(%d+)[%s,]+(%d+)$")
+		r, g, b = tonumber(r), tonumber(g), tonumber(b)
+		if not (r and g and b) or math.max(r, g, b) > 255 then
+			return false, attr.name .. " is a colour: red, green, blue (0 to 255 each) or #ff8800"
+		end
+		return true, Color3.fromRGB(r, g, b)
+	end
 	if attr.type == "boolean" then
 		local lower = string.lower(text)
 		if lower == "true" or lower == "1" or lower == "yes" then return true, true end
@@ -65,6 +75,14 @@ function Attributes.Parse(attr, text)
 	return true, text
 end
 
+-- A value as the box shows it, and Parse reads it.
+function Attributes.Show(attr, value)
+	if attr.type == "color" and typeof(value) == "Color3" then
+		return ("%d, %d, %d"):format(math.floor(value.R * 255 + 0.5), math.floor(value.G * 255 + 0.5), math.floor(value.B * 255 + 0.5))
+	end
+	return tostring(value)
+end
+
 function Attributes.Set(insts, name, value)
 	if #insts == 0 then return false, "nothing to set it on" end
 	return History.Record(("Set %s"):format(name), function()
@@ -75,6 +93,7 @@ end
 local function typeName(attr)
 	if attr.type == "number" or attr.type == "boolean" then return attr.type end
 	if attr.type == "vector" then return "Vector3" end
+	if attr.type == "color" then return "Color3" end
 	return "string"
 end
 

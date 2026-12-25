@@ -1187,9 +1187,9 @@ these tags with its attributes (the pack's `MapTags`):
 | `spawn_any` | where players come in (the engine's) | |
 | `ZombieSpawn` | where zombies come from: outside, out of sight | `Zone` (Start), `Window` (the window(s) its zombies go to; else the nearest), `Dig` (they rise out of the ground here; with a `Window`, then to that window; without, straight for you) |
 | `ZombieWindow` | a part filling a gap in a wall, as thick as the wall. The side nearer a zombie spawn counts as outside, unless `Outside` says otherwise. A player clip | `Boards` (6), `Style` (empty: boards; `Wall`: chunks of the wall), `Outside` (empty: worked out; `Front`: the part's front, -Z; `Back`: the other side), `Zone` |
-| `ZombieWallBuy` | a gun on the wall | `Weapon` (a weapon's class), `Cost`, `AmmoCost`, `UpgradedAmmoCost` (ammo for it upgraded; else `sv_zombies_upgraded_ammo_cost`) |
+| `ZombieWallBuy` | a gun on the wall | `Weapon` (a weapon's class), `Cost`, `AmmoCost`, `UpgradedAmmoCost` (ammo for it upgraded; else `sv_zombies_upgraded_ammo_cost`), `MapColor` (its icon's colour on the minimap), `NoMinimapIcon` (true: not on it) |
 | `ZombieDoor` | a part or model that goes when bought | `Cost`, `Opens` (the zone behind it; a door between two zones names both, by a comma) |
-| `ZombiePerk` | a perk machine | `Perk` (ironhide, quickhands, rapidround, fleetfoot, thirdhand, secondwind), `Cost` |
+| `ZombiePerk` | a perk machine | `Perk` (ironhide, quickhands, rapidround, fleetfoot, thirdhand, secondwind), `Cost`, `MapColor`, `NoMinimapIcon` |
 | `ZombiePower` | the power switch | `Grid` (an engine power grid to turn on with it) |
 | `ZombieLight` | lights that come on with the power | |
 | `ZombieCrate` | a place the Mystery Crate can be | `Start` (where it starts; else any), `Cost` |
@@ -1262,6 +1262,10 @@ that **only a jump pad reaches**. From above:
 | The rooftops | `Rooftops` | **jump pads**: the yard's, the Tipple's, the Viaduct's | 3 | the platform's, the gatehouse's and the roundhouse's roofs, joined (13 up, and 17 with ramps); the M14 |
 | The viaduct | `Viaduct` | **jump pads**: the hill's, the lake's | 2, one at each end | a broken railway bridge 26 up over the lake: a boxcar to circle, Third Hand, the RPG-7 |
 | The tipple | `Tipple` | **jump pads**: the coal pit's, the Rooftops' | 3 | a coal loading house on legs over the pit, 14 up: the hopper to circle, a balcony, the Trench Gun |
+
+Each is a named region too (`Area_...`), which is what the minimap says under
+it; a few have more than one name in them (the Coal Pit, the Far Shore, the
+Hilltop).
 
 Each place overhead has two pads out: the Rooftops to the Tipple and the
 yard, the Tipple to the Rooftops and the coalyard, the Viaduct to the

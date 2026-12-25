@@ -128,6 +128,13 @@ function Client.Start(ctx)
 		end)
 		if not ok then warn("[Zombies] the crate and upgrader won't be drawn: " .. tostring(why)) end
 	end)
+	-- THE MINIMAP: the perk machines and the guns on the walls.
+	task.spawn(function()
+		local ok, why = pcall(function()
+			require(script.Parent:WaitForChild("MapMarks")).Start(G, PERK_COLOURS)
+		end)
+		if not ok then warn("[Zombies] nothing of its own on the minimap: " .. tostring(why)) end
+	end)
 	-- THE LOBBY: before a game starts, in place of the main menu.
 	task.spawn(function()
 		local ok, why = pcall(function()

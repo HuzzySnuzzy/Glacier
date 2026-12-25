@@ -12953,6 +12953,354 @@
     "Lighting_FogStart": 60,
     "Lighting_FogEnd": 520
    }
+  },
+  {
+   "name": "Area1",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "West Quay",
+    "Priority": 1,
+    "Min": {
+     "Vector3": [
+      -110,
+      -2,
+      -74
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      -76,
+      60,
+      74
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area1_2",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "East Quay",
+    "Priority": 1,
+    "Min": {
+     "Vector3": [
+      76,
+      -2,
+      -74
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      110,
+      60,
+      74
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area2",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "West Yard",
+    "Priority": 1,
+    "Min": {
+     "Vector3": [
+      -76,
+      -2,
+      -34
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      -14,
+      60,
+      34
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area2_2",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "East Yard",
+    "Priority": 1,
+    "Min": {
+     "Vector3": [
+      14,
+      -2,
+      -34
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      76,
+      60,
+      34
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area3",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "West Shed",
+    "Priority": 2,
+    "Min": {
+     "Vector3": [
+      -62,
+      -2,
+      -66
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      -18,
+      12.5,
+      -34
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area3_2",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "East Shed",
+    "Priority": 2,
+    "Min": {
+     "Vector3": [
+      18,
+      -2,
+      34
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      62,
+      12.5,
+      66
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area4",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "West Containers",
+    "Priority": 1,
+    "Min": {
+     "Vector3": [
+      -76,
+      -2,
+      34
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      -16,
+      60,
+      74
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area4_2",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "East Containers",
+    "Priority": 1,
+    "Min": {
+     "Vector3": [
+      16,
+      -2,
+      -74
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      76,
+      60,
+      -34
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area5",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Bow",
+    "Priority": 2,
+    "Min": {
+     "Vector3": [
+      -16,
+      -2,
+      -74
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      16,
+      60,
+      -32
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area6",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Stern",
+    "Priority": 2,
+    "Min": {
+     "Vector3": [
+      -16,
+      -2,
+      32
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      16,
+      60,
+      74
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area7",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Hold",
+    "Priority": 3,
+    "Min": {
+     "Vector3": [
+      -14,
+      -2,
+      -32
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      14,
+      13.5,
+      32
+     ]
+    }
+   }
+  },
+  {
+   "name": "Area8",
+   "className": "Configuration",
+   "properties": {
+    "Tags": {
+     "Tags": [
+      "GlacierRegion"
+     ]
+    }
+   },
+   "attributes": {
+    "DisplayName": "The Deck",
+    "Priority": 3,
+    "Min": {
+     "Vector3": [
+      -14.8,
+      13.5,
+      -33
+     ]
+    },
+    "Max": {
+     "Vector3": [
+      14.8,
+      60,
+      33
+     ]
+    }
+   }
   }
  ]
 }
