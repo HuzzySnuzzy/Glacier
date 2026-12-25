@@ -39,6 +39,18 @@ check(W.Blend(pour, ice, 1).rain == 0, "and stops")
 -- Cold comes and goes with it.
 check(W.KINDS.freeze and W.Look(W.KINDS.freeze).frost == 1 and pour.frost == 0, "a freeze is cold, a downpour is not")
 check(near(W.Blend(pour, W.Look(W.KINDS.freeze), 0.5).frost, 0.5) and W.Look({ frost = { amount = 9 } }).frost == 1, "frost rolls in")
+-- The sky closes over with it, and the wind gets up.
+for _, name in ipairs(W.Names()) do
+	local k = W.Look(W.Get(name))
+	check(k.cloudShare == 1 and k.clouds.cover > 0.5 and k.clouds.cover <= 1 and k.clouds.density > 0.3 and k.clouds.density <= 1
+		and k.clouds.color, name .. " brings no clouds")
+	check(k.gust and k.gust >= 0 and k.gust <= 1, name .. "'s wind has no gusts")
+end
+check(none.cloudShare == 0 and none.wind == 0 and none.windTimes == 1, "no weather leaves the sky and the wind alone")
+check(pour.clouds.cover > W.Look(W.KINDS.rain).clouds.cover and pour.clouds.density > W.Look(W.KINDS.snow).clouds.density, "a downpour's are the heaviest")
+check(near(W.Blend(none, pour, 0.5).cloudShare, 0.5) and W.Blend(none, pour, 0.5).clouds.cover == pour.clouds.cover, "clouds come over")
+check(near(W.Blend(pour, W.Look(W.KINDS.fog), 0.5).wind, 7) and near(W.Blend(pour, W.Look(W.KINDS.fog), 0.5).windTimes, 0.65), "and the wind drops into a fog")
+
 -- Turned back half way: from where it is.
 check(near(W.Blend(mid, pour, 0).rain, 0.8) and near(W.Blend(mid, pour, 1).rain, 1.6), "turned back from where it is")
 

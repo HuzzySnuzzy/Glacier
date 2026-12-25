@@ -301,7 +301,7 @@ def icebreaker():
     m.site("B", -55, 54)
 
     m.region("Icebreaker", "Icebreaker", {
-        "World_Temperature": -18, "Lighting_ClockTime": 16.6, "Lighting_Brightness": 1.6,
+        "World_Temperature": -18, "World_Wind": 9, "World_WindDirection": 70, "Lighting_ClockTime": 16.6, "Lighting_Brightness": 1.6,
         "Lighting_Ambient": {"Color3": rgb(96, 108, 124)}, "Lighting_OutdoorAmbient": {"Color3": rgb(128, 142, 160)},
         "Lighting_ExposureCompensation": 0, "Lighting_FogColor": {"Color3": rgb(176, 192, 208)}, "Lighting_FogStart": 60, "Lighting_FogEnd": 520,
     })
@@ -409,7 +409,7 @@ def foundry():
     m.site("B", -53, 72, 4)
 
     m.region("Foundry", "Foundry", {
-        "World_Temperature": 24, "Lighting_ClockTime": 17.4, "Lighting_Brightness": 2.1,
+        "World_Temperature": 24, "World_Wind": 3, "Lighting_ClockTime": 17.4, "Lighting_Brightness": 2.1,
         "Lighting_Ambient": {"Color3": rgb(104, 88, 76)}, "Lighting_OutdoorAmbient": {"Color3": rgb(146, 124, 106)},
         "Lighting_ExposureCompensation": 0, "Lighting_FogColor": {"Color3": rgb(196, 150, 112)}, "Lighting_FogStart": 90, "Lighting_FogEnd": 700,
     })

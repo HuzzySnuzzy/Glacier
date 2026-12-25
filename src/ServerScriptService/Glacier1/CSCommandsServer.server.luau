@@ -290,6 +290,22 @@ Config.Command("temperature", {
 	end,
 })
 
+Config.Command("wind", {
+	args = { "string?", "number?" },
+	flag = SERVER_CHEAT,
+	help = "how hard the wind blows, in studs a second (0 calm, 4 a light breeze, 20 windy, 30 a gale), and toward where, in degrees (0 north, 90 east), or clear for the map's own and the weather's",
+	run = function(ctx, speed, direction)
+		if speed == nil or speed == "" then
+			local now = Glacier.WeatherNow()
+			if ctx and ctx.reply then ctx.reply(("%.0f studs a second, toward %.0f degrees"):format(now.wind, now.windDirection)) end
+			return true
+		end
+		if string.lower(speed) == "clear" then return Glacier.SetWind(nil) end
+		if not tonumber(speed) then return false, "wind <studs a second> [degrees], or clear" end
+		return Glacier.SetWind(tonumber(speed), direction)
+	end,
+})
+
 Config.Command("hurtme", {
 	args = { "number", "string?" },
 	flag = SERVER_CHEAT,

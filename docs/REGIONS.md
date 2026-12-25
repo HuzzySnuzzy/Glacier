@@ -131,6 +131,8 @@ G.SetWeather({
 	ground = { color = Color3.fromRGB(214, 228, 240), amount = 1.3 },  -- mist along the floor
 	rain = { amount = 1.6, color = Color3.fromRGB(188, 202, 220) },    -- falling rain (0-3)
 	frost = { amount = 1 },     -- everyone and their guns freeze over (0-1)
+	clouds = { cover = 0.9, density = 0.8, color = Color3.fromRGB(150, 160, 172) },  -- the sky closes over
+	wind = { add = 14, gust = 0.7 },   -- studs a second harder than the map's own, and how much it gusts
 	fadeIn = 12, fadeOut = 9,   -- seconds
 })
 G.SetWeather("downpour")   -- or one by name: rain, downpour, snow, fog, freeze
@@ -147,6 +149,14 @@ G.SetWeather("downpour")   -- or one by name: rain, downpour, snow, fog, freeze
   `cl_weather_ground 0` (Options, Advanced, World: Ground fog) keeps the
   distance fog only.
 
+- **clouds**: the sky closed over with the weather's own (`cover`, `density`
+  0-1, `color`), over the Clouds in Workspace's Terrain and back to them after.
+  A place with none has some made for the weather, and taken away with it. Sun
+  glare goes behind them. The Clouds group of a region's fields is what a map
+  (its default region) or a part of it has in clear weather.
+- **wind**: how much harder it blows (`add`, studs a second), or `times` the
+  map's own (0.3 for a fog, which lies still), and how much it gusts (`gust`,
+  0-1). See Wind, below.
 - **rain** (`Player/Rain`): falls onto whatever is under the open sky -- a
   roof, the ground -- so it stays out of rooms and is seen from inside
   them. It splashes round you, and drops land on your lens while no roof is
@@ -194,14 +204,51 @@ with a weather of its own; the map's comes back after.
 `weather_info` (console) shows the weather set and how far it has rolled
 in. Zombies' Ice Round brings a dense freezing fog, and frost, this way.
 `Glacier.WeatherNow()` (either side) says what it is out of doors: `name`,
-`rain` (how much falls), `snow` (how much of that is snow, 0-1) and
-`temperature`. A map that is unloaded takes its weather with it.
+`rain` (how much falls), `snow` (how much of that is snow, 0-1),
+`temperature`, `wind` and `windDirection`. A map that is unloaded takes its weather with it.
 
 **To try it:** Dev_Baseplate has a board of buttons ahead of the spawns
 (`WeatherPanel`). Shoot one, or press use on it: clear, rain, downpour or fog
-above; colder, freezing, normal, hot or warmer below. Rain and FREEZING is snow.
-Each button is a part with a `Weather`, `Temperature` or `Step` attribute, so a
-copy with another value is a new one.
+on top; colder, freezing, normal, hot or warmer under it; the map's own wind,
+calm, a breeze or a gale at the bottom. Rain and FREEZING is snow. Each button is
+a part with a `Weather`, `Temperature`, `Step` or `Wind` attribute, so a copy with
+another value is a new one.
+
+### Wind
+
+There is always some: a light breeze where nothing says otherwise. A map's own is
+its default region's `World_Wind` (studs a second) and `World_WindDirection`
+(toward where, in degrees: 0 north, -Z, up on the minimap; 90 east, +X), in Dev
+Tools' Regions tab under World; a region inside it can have another (a canyon, a
+still hall). A wind set in Studio (Workspace, AirProperties, GlobalWind) counts as
+the place's own where no region has one.
+
+| Speed | |
+|---|---|
+| 0 | still air |
+| 4 | a light breeze: what there is when nothing sets it |
+| 12 | a breeze: it starts to be heard |
+| 18 | windy: a downpour over a light breeze |
+| 30 and over | a gale |
+
+Weather adds to it (`rain` 5, `downpour` 14, `snow` 3, `freeze` 2; `fog` takes
+most of it away). It gusts and veers by the game's clock, the same on every screen
+and slowed with it (`GlacierModules/Wind`). `Player/Wind` puts it on the screen:
+
+- `Workspace.GlobalWind` follows it, which moves terrain grass, the clouds, and
+  any emitter of yours with `WindAffectsDrag` on and some `Drag`.
+- Rain and snow slant with it, and stay out of what stands downwind.
+- Smoke off a barrel and a muzzle, dust, leaves, embers, a rocket's trail and a
+  blast's smoke are carried by it, by where they are: all of it in the open, less
+  close behind a wall, some on a porch, next to none in a room. For an effect of
+  your own: `Wind.Blow(emitter, point, share)` as it is let go (0.5: by the end of
+  its life it goes at half the wind).
+- It is heard (SoundKeys' `wind_loop`) from a breeze up, low and dull indoors.
+
+`Glacier.SetWind(speed, direction)` (server), or `wind 20 90` in the console
+(cheats), sets the whole map's until the map goes, and no weather adds to it;
+`SetWind(nil)` or `wind clear` gives it back. A region with a wind of its own keeps
+it. For each player: `cl_weather_wind` (0-2, Options, World: Wind; 0 still air).
 
 ## Gravity, warmth and air
 
@@ -212,6 +259,7 @@ where each player and NPC is:
 |-------|---|
 | `World_Gravity` | gravity times this: 1 normal, 0.16 the Moon, 0 none. Players, NPCs and cars all follow it. At 0 a jump keeps rising until it meets something. |
 | `World_Temperature` | how warm it is, in degrees Celsius. 21 is comfortable, and what everywhere is until a region says otherwise. |
+| `World_Wind`, `World_WindDirection` | how hard the wind blows, in studs a second, and toward where, in degrees (Wind, above). |
 | `World_Oxygen` | false: no air. Entropy Station spends your breath as it does under water, then you suffocate. |
 
 From code: `Regions.GravityAt(point)`, `Regions.TemperatureAt(point)`,

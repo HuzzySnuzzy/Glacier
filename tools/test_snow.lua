@@ -37,6 +37,8 @@ end
 V.__add = function(a, b) return vec(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
 V.__sub = function(a, b) return vec(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
 V.__mul = function(a, k) return vec(a.X * k, a.Y * k, a.Z * k) end
+V.__unm = function(a) return vec(-a.X, -a.Y, -a.Z) end
+function V.Dot(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
 function V.Min(a, b) return vec(math.min(a.X, b.X), math.min(a.Y, b.Y), math.min(a.Z, b.Z)) end
 function V.Max(a, b) return vec(math.max(a.X, b.X), math.max(a.Y, b.Y), math.max(a.Z, b.Z)) end
 Vector3 = { new = vec, zero = vec(0, 0, 0), one = vec(1, 1, 1) }
@@ -44,10 +46,11 @@ Vector2 = { new = function(x, y) return tag("Vector2", { X = num(x), Y = num(y) 
 Vector2.zero = Vector2.new(0, 0)
 local CF = {}
 CF.__index = CF
-CF.__mul = function(a) return a end
-local function frame(p) return tag("CFrame", setmetatable({ Position = p, LookVector = vec(0, 0, -1) }, CF)) end
+CF.__mul = function(a, b) a.turn = a.turn or b.turn return a end
+local function frame(p) return tag("CFrame", setmetatable({ Position = p, LookVector = vec(0, 0, -1), RightVector = vec(1, 0, 0) }, CF)) end
 CFrame = { new = function(x, y, z) return frame(typeof(x) == "Vector3" and x or vec(x, y, z)) end,
-	Angles = function() return frame(vec(0, 0, 0)) end }
+	Angles = function() return frame(vec(0, 0, 0)) end,
+	fromAxisAngle = function(axis, a) local f = frame(vec(0, 0, 0)) f.turn = { axis = axis, angle = num(a) } return f end }
 local C = {}
 C.__index = C
 local function colour(r, g, b) return tag("Color3", setmetatable({ R = num(r), G = num(g), B = num(b) }, C)) end
@@ -124,21 +127,38 @@ function M:Play() self.p.IsPlaying = true rawset(self, "played", (rawget(self, "
 Instance = { new = function(class) return make(class) end }
 RaycastParams = { new = function() return {} end }
 
--- THE YARD: bare ground, and off to the east a shed with a flat roof. Down is
--- the only way anything is looked at here.
-local ground = { top = 0, bottom = -4 }
+-- THE YARD: bare ground, off to the east a shed with a flat roof, and south
+-- of it a tower.
+local ground = { top = 0, bottom = -4, x0 = -1e4, x1 = 1e4, z0 = -1e4, z1 = 1e4 }
 local shed = { top = 12, bottom = 11, x0 = 6, x1 = 30, z0 = -14, z1 = 14 }
+local tower = { top = 70, bottom = 0, x0 = -8, x1 = 8, z0 = 16, z1 = 28 }
 local world = make("Workspace")
 local solid = { Transparency = 0 }
-rawset(world, "Raycast", function(_, from, dir)
-	assert(dir.X == 0 and dir.Z == 0 and dir.Y < 0)
-	local best
-	for _, b in ipairs({ ground, shed }) do
-		if (not b.x0 or (from.X >= b.x0 and from.X <= b.x1 and from.Z >= b.z0 and from.Z <= b.z1))
-			and from.Y > b.top and from.Y + dir.Y <= b.top and (not best or b.top > best) then best = b.top end
+local function rayAt(from, dir)
+	local first, best
+	for _, b in ipairs({ ground, shed, tower }) do
+		local near, far, axis = 0, 1, nil
+		for k, side in pairs({ X = { b.x0, b.x1 }, Y = { b.bottom, b.top }, Z = { b.z0, b.z1 } }) do
+			if dir[k] == 0 then
+				if from[k] < side[1] or from[k] > side[2] then near = 2 end
+			else
+				local a, c = (side[1] - from[k]) / dir[k], (side[2] - from[k]) / dir[k]
+				if a > c then a, c = c, a end
+				if a > near then near, axis = a, k end
+				far = math.min(far, c)
+			end
+		end
+		-- (Begun inside it, a ray goes by it, as Roblox's do.)
+		if axis and near <= far and (not first or near < first) then
+			local n = { X = 0, Y = 0, Z = 0 }
+			n[axis] = dir[axis] > 0 and -1 or 1
+			first, best = near, { Position = from + dir * near, Normal = vec(n.X, n.Y, n.Z), Instance = solid }
+		end
 	end
-	return best and { Position = vec(from.X, best, from.Z), Normal = vec(0, 1, 0), Instance = solid } or nil
-end)
+	return best
+end
+rawset(world, "Raycast", function(_, from, dir) return rayAt(from, dir) end)
+rawset(world, "GlobalWind", vec(0, 0, 0))
 rawset(world, "BulkMoveTo", function() end)
 workspace = world
 
@@ -164,7 +184,7 @@ local loaded = {
 	Config = config, RainImages = images, Water = { Contains = function() return false end },
 	SoundKeys = { Defs = { rain_loop = { ids = { "rain" }, volume = 0.6 } } },
 }
-for _, n in ipairs({ "Config", "RainImages", "Water", "SoundKeys", "LensDrops", "Regions", "RegionFields", "Temperature", "WeatherKinds", "DeathBarriers" }) do
+for _, n in ipairs({ "Config", "RainImages", "Water", "SoundKeys", "LensDrops", "Regions", "RegionFields", "Temperature", "Wind", "WeatherKinds", "DeathBarriers" }) do
 	make("ModuleScript", { Name = n, Parent = folder })
 end
 require = function(m)
@@ -193,8 +213,9 @@ region({ Min = vec(5, -1, -15), Max = vec(31, 11, 15), World_Temperature = -20 }
 loaded.SoundClock = { Set = function(s, own) s.PlaybackSpeed = own end }      -- (tools/test_soundclock.lua is about it)
 script = { Parent = { WaitForChild = function(_, n) return n end } }
 local Rain = assert(loadstring(converted(read("ServerScriptService/Glacier1/Player/Rain.luau")), "Rain"))()
+local blow = vec(4, 0, 2)
 local function run(seconds, amount, cold)
-	for _ = 1, math.floor(seconds * 30 + 0.5) do clock = clock + 1 / 30 Rain.Update(1 / 30, amount, Color3.new(0.7, 0.75, 0.8), cold or 0) end
+	for _ = 1, math.floor(seconds * 30 + 0.5) do clock = clock + 1 / 30 Rain.Update(1 / 30, amount, Color3.new(0.7, 0.75, 0.8), cold or 0, blow) end
 end
 local function falling()
 	local f, out = cam:FindFirstChild("GlacierRain"), { rain = {}, snow = {}, alive = 0 }
@@ -225,6 +246,35 @@ check(wrong == 0, "and no rain in it")
 check(Rain.Snow() == 0 and splashes() > 50 and sounds.GlacierRain.Volume > 0.1, "splashes and its sound, where you are")
 check(Rain.Over(vec(0, 3, 0)) == 1.6 and Rain.Over(vec(15, 3, 0)) == 0 and Rain.Over(vec(-60, 3, 0)) == 0, "wet in the open, not under the roof, nor in the snow")
 
+-- IN A GALE it slants, and still comes down on its own cell and nowhere else.
+do
+	blow = vec(30, 0, 0)
+	run(3, 1.6)
+	local slanted, straight, through = 0, 0, 0
+	for _, d in ipairs(falling().rain) do
+		local turn, at = d.part.CFrame.turn, d.part.CFrame.Position
+		if turn and turn.angle > 0.2 then
+			slanted = slanted + 1
+			check(turn.axis.X == 0 and turn.axis.Z == 1, "tipped the way it blows")
+			check(d.e.Rotation.Min < -9, "and its picture with it")
+		else
+			straight = straight + 1
+			check(d.e.Rotation.Min == 0, "straight down, its picture upright")
+		end
+		-- Down its whole fall: through nothing on the way.
+		local down = turn and vec(math.sin(turn.angle) * turn.axis.Z, -math.cos(turn.angle), -math.sin(turn.angle) * turn.axis.X) or vec(0, -1, 0)
+		local hit = rayAt(at, down * (d.e.Lifetime.Max * d.e.Speed.Max * 0.97))
+		if hit and hit.Instance == solid and hit.Position.Y > 1 and hit.Position.Y ~= shed.top and hit.Position.Y ~= tower.top then through = through + 1 end
+	end
+	check(slanted > 60, ("slanted, out in the open (%d, %d straight)"):format(slanted, straight))
+	check(through == 0, ("none of it through the tower's walls (%d)"):format(through))
+	blow = vec(0, 0, 0)
+	run(3, 1.6)
+	for _, d in ipairs(falling().rain) do check(math.abs(d.part.CFrame.turn.angle) < 0.02 and d.e.Rotation.Min == 0, "still air: straight down") end
+	blow = vec(4, 0, 2)
+	run(1, 1.6)
+end
+
 -- Set to freezing, it turns.
 storage:SetAttribute("GlacierTemperature", -15)
 check(Regions.TemperatureAt(vec(0, 0, 0)) == -15 and Regions.MapTemperature() == -15, "the map is as cold as it is set")
@@ -254,6 +304,20 @@ for _, d in ipairs(now.snow) do
 end
 check(over > 5 and low == 0, ("down to the ground, never through the shed's roof (%d of %d wrong)"):format(low, over))
 
+-- Carried by the wind, but not into the tower beside it.
+do
+	local carried, held, wrong = 0, 0, 0
+	for _, d in ipairs(now.snow) do
+		local at, push, life = d.part.CFrame.Position, d.e.Acceleration or vec(0, 0, 0), d.e.Lifetime.Max
+		local off = push * (0.5 * life * life)
+		if off.Magnitude > 1 then carried = carried + 1 else held = held + 1 end
+		check(off.Magnitude < 6.1, "no further than a few studs")
+		local half = d.part.Size.X / 2
+		if at.X + half <= tower.x0 and at.X + half + off.X > tower.x0 and at.Z > tower.z0 and at.Z + off.Z < tower.z1 then wrong = wrong + 1 end
+	end
+	check(carried > 50 and held > 0 and wrong == 0, ("snow goes with the wind, and not into a wall (%d, %d held, %d wrong)"):format(carried, held, wrong))
+end
+
 -- And back.
 storage:SetAttribute("GlacierTemperature", nil)
 run(4, 1.6)
@@ -276,7 +340,7 @@ local Glacier = {}
 do
 	local text = read("ReplicatedStorage/Glacier.luau")
 	local cut = "local Glacier, ReplicatedStorage, requireServer = ...\n"
-	for _, n in ipairs({ "SetWeather", "SetTemperature", "WeatherNow" }) do
+	for _, n in ipairs({ "SetWeather", "SetTemperature", "SetWind", "WeatherNow" }) do
 		cut = cut .. assert(text:match("\n(function Glacier%." .. n .. "%(.-\nend\n)"), n)
 	end
 	assert(loadstring(converted(cut), "Glacier"))(Glacier, storage, function() end)
@@ -308,7 +372,7 @@ for name, size, pos, rest in map:gmatch('"name": "(%w+)",%s*"className": "Part",
 		table.insert(shapes, { name = name, x = tonumber(x), y = tonumber(y), w = tonumber(w), h = tonumber(h) })
 	end
 end
-check(#shapes == 9, "nine buttons (" .. #shapes .. ")")
+check(#shapes == 13, "thirteen buttons (" .. #shapes .. ")")
 for i, a in ipairs(shapes) do
 	for j = i + 1, #shapes do
 		local b = shapes[j]
@@ -317,6 +381,7 @@ for i, a in ipairs(shapes) do
 end
 local display = make("Part", { Name = "Display", Parent = panel })
 local screen = make("TextLabel", { Name = "Now", Parent = display })
+local air = make("TextLabel", { Name = "Air", Parent = display })
 for _, b in pairs(buttons) do Panel.Init({ instance = b, Glacier = Glacier }) end
 local function press(name, extra)
 	clock = clock + 1
@@ -344,7 +409,20 @@ press("Warmer", { kind = "explosion" })
 check(Glacier.WeatherNow().temperature == 1, "a blast presses nothing")
 for _ = 1, 40 do press("Warmer") end
 check(Glacier.WeatherNow().temperature == 70, "no hotter than it should go")
-press("Clear") press("Normal")
+-- The wind: the map's own and the weather's, or as it is set.
+press("Clear")
+check(lit("WindOwn") and air.Text == "Wind: a light breeze, 4 studs a second, to the SE", "a light breeze to begin with: " .. tostring(air.Text))
+press("Downpour")
+check(Glacier.WeatherNow().wind == 18 and air.Text:find("windy, 18", 1, true), "a downpour blows harder: " .. air.Text)
+press("WindGale")
+check(Glacier.WeatherNow().wind == 32 and lit("WindGale") and not lit("WindOwn") and air.Text:find("a gale", 1, true), "set, it is what it is set to: " .. air.Text)
+press("WindCalm")
+check(Glacier.WeatherNow().wind == 0 and lit("WindCalm") and air.Text == "Wind: calm, 0 studs a second", "calm in a downpour: " .. air.Text)
+Glacier.SetWind(20, 270)
+check(Glacier.WeatherNow().windDirection == 270 and air.Text:find("to the W$"), "from the console, with a direction: " .. air.Text)
+press("Clear") press("WindOwn")
+check(Glacier.WeatherNow().wind == 4 and storage:GetAttribute("GlacierWind") == nil, "and back to the map's own")
+press("Normal")
 check(screen.Text == "CLEAR   21 °C" and storage:GetAttribute("GlacierWeather") == nil and storage:GetAttribute("GlacierTemperature") == nil, "and all put back")
 -- Set from the console, it shows; and the map gone, it lets go.
 Glacier.SetWeather("Fog")

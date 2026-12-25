@@ -16,6 +16,8 @@ WeatherKinds.KINDS = {
 	rain = {
 		fog = { density = 0.32, offset = 0.1, haze = 1.4, glare = 0,
 			color = rgb(96, 106, 120), decay = rgb(52, 58, 68) },
+		clouds = { cover = 0.86, density = 0.72, color = rgb(158, 166, 178) },
+		wind = { add = 5, gust = 0.45 },
 		rain = { amount = 0.6, color = rgb(196, 208, 224) },
 		fadeIn = 8, fadeOut = 8,
 	},
@@ -23,6 +25,8 @@ WeatherKinds.KINDS = {
 	downpour = {
 		fog = { density = 0.42, offset = 0.05, haze = 2, glare = 0,
 			color = rgb(74, 84, 98), decay = rgb(38, 44, 54) },
+		clouds = { cover = 0.97, density = 0.95, color = rgb(92, 100, 114) },
+		wind = { add = 14, gust = 0.75 },
 		rain = { amount = 1.6, color = rgb(188, 202, 220) },
 		fadeIn = 6, fadeOut = 8,
 	},
@@ -31,6 +35,8 @@ WeatherKinds.KINDS = {
 	snow = {
 		fog = { density = 0.4, offset = 0.08, haze = 1.8, glare = 0,
 			color = rgb(172, 182, 194), decay = rgb(112, 122, 136) },
+		clouds = { cover = 0.92, density = 0.6, color = rgb(212, 218, 226) },
+		wind = { add = 3, gust = 0.5 },
 		rain = { amount = 1, color = rgb(214, 222, 232) },
 		frost = { amount = 0.7 },
 		fadeIn = 8, fadeOut = 8,
@@ -38,6 +44,8 @@ WeatherKinds.KINDS = {
 	fog = {
 		fog = { density = 0.6, offset = 0.08, haze = 2.4, glare = 0,
 			color = rgb(150, 158, 166), decay = rgb(92, 98, 106) },
+		clouds = { cover = 0.8, density = 0.45, color = rgb(190, 196, 204) },
+		wind = { times = 0.3, gust = 0.15 },          -- (it would blow a fog away)
 		ground = { color = rgb(170, 178, 186), amount = 1 },
 		fadeIn = 10, fadeOut = 9,
 	},
@@ -45,6 +53,8 @@ WeatherKinds.KINDS = {
 	freeze = {
 		fog = { density = 0.5, offset = 0.12, haze = 2.2, glare = 0,
 			color = rgb(196, 214, 228), decay = rgb(120, 142, 162) },
+		clouds = { cover = 0.72, density = 0.4, color = rgb(206, 220, 234) },
+		wind = { add = 2, gust = 0.5 },
 		ground = { color = rgb(214, 228, 240), amount = 0.8 },
 		frost = { amount = 1 },
 		fadeIn = 10, fadeOut = 8,
@@ -70,7 +80,9 @@ end
 --=====================================================================
 -- A LOOK is what is on screen now:
 --   { fog = { density = ... } or nil, fogShare = 0..1, ground = amount,
---     groundColor, rain = amount, rainColor, frost = amount }
+--     groundColor, rain = amount, rainColor, frost = amount,
+--     clouds = { cover, density, color } or nil, cloudShare = 0..1,
+--     wind = studs a second more, windTimes, gust = 0..1 or nil (Wind.Under) }
 
 local function clampAmount(v, most)
 	return math.max(0, math.min(tonumber(v) or 1, most))
@@ -78,7 +90,7 @@ end
 
 -- What a weather looks like fully in; nil: none.
 function WeatherKinds.Look(spec)
-	local look = { fogShare = 0, ground = 0, rain = 0, frost = 0 }
+	local look = { fogShare = 0, ground = 0, rain = 0, frost = 0, cloudShare = 0, wind = 0, windTimes = 1 }
 	if type(spec) ~= "table" then return look end
 	if type(spec.fog) == "table" then
 		look.fog, look.fogShare = spec.fog, 1
@@ -92,6 +104,12 @@ function WeatherKinds.Look(spec)
 		look.rainColor = spec.rain.color
 	end
 	if type(spec.frost) == "table" then look.frost = clampAmount(spec.frost.amount, 1) end
+	if type(spec.clouds) == "table" then look.clouds, look.cloudShare = spec.clouds, 1 end
+	if type(spec.wind) == "table" then
+		look.wind = tonumber(spec.wind.add) or 0
+		look.windTimes = math.max(tonumber(spec.wind.times) or 1, 0)
+		look.gust = spec.wind.gust and clampAmount(spec.wind.gust, 1) or nil
+	end
 	return look
 end
 
@@ -103,28 +121,35 @@ local function mix(a, b, e)
 	return a:Lerp(b, e)
 end
 
+-- A table of settings (a fog, clouds) mixed field by field.
+local function mixAll(a, b, e)
+	if not (a and b) then return a or b end
+	local out = {}
+	for k, v in pairs(a) do out[k] = mix(v, b[k], e) end
+	for k, v in pairs(b) do
+		if out[k] == nil then out[k] = v end
+	end
+	return out
+end
+
 -- `e` (0..1) of the way from look `a` to look `b`.
 function WeatherKinds.Blend(a, b, e)
 	if e <= 0 then return a end
 	if e >= 1 then return b end
-	local out = {
+	return {
+		fog = mixAll(a.fog, b.fog, e),
 		fogShare = mix(a.fogShare, b.fogShare, e),
 		ground = mix(a.ground, b.ground, e),
 		groundColor = mix(a.groundColor, b.groundColor, e),
 		rain = mix(a.rain, b.rain, e),
 		rainColor = mix(a.rainColor, b.rainColor, e),
 		frost = mix(a.frost, b.frost, e),
+		clouds = mixAll(a.clouds, b.clouds, e),
+		cloudShare = mix(a.cloudShare, b.cloudShare, e),
+		wind = mix(a.wind, b.wind, e),
+		windTimes = mix(a.windTimes, b.windTimes, e),
+		gust = mix(a.gust, b.gust, e),
 	}
-	if a.fog and b.fog then
-		out.fog = {}
-		for k, v in pairs(a.fog) do out.fog[k] = mix(v, b.fog[k], e) end
-		for k, v in pairs(b.fog) do
-			if out.fog[k] == nil then out.fog[k] = v end
-		end
-	else
-		out.fog = a.fog or b.fog
-	end
-	return out
 end
 
 return WeatherKinds

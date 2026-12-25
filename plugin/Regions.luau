@@ -231,6 +231,7 @@ end
 
 local function targetOf(name)
 	if name == "Lighting" then return Lighting end
+	if name == "Clouds" then return workspace.Terrain:FindFirstChildOfClass(name) end
 	return Lighting:FindFirstChildOfClass(name)
 end
 
@@ -238,7 +239,9 @@ end
 -- Studio, then capture it into the region.
 function Regions.Capture(region, group)
 	local obj = targetOf(group.target)
-	if not obj then return false, "Lighting has no " .. group.target .. " to capture" end
+	if not obj then
+		return false, (group.target == "Clouds" and "Workspace's Terrain has no " or "Lighting has no ") .. group.target .. " to capture"
+	end
 	return History.Record("Capture " .. group.name, function()
 		for _, field in ipairs(group.fields) do
 			local ok, value = pcall(function() return obj[field.prop] end)

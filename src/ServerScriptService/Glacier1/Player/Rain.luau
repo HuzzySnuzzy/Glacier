@@ -41,7 +41,7 @@ local Rain = {}
 
 local SPEED = 88            -- studs a second it falls
 local SPREAD = 0.08         -- faster or slower by this share, drop to drop
-local SLANT = 0.06          -- radians off straight down
+local SLANT_MOST = 0.24     -- radians off straight down, in the hardest wind
 local SKY = 220             -- studs over the camera the sky is looked for from
 local CELLS_A_FRAME = 8     -- cells looked at each frame, at most
 local RECHECK = 6           -- seconds before one is looked at again
@@ -59,7 +59,8 @@ local LAYERS = {
 -- Snow: studs a second, give or take that share, degrees off straight down,
 -- seconds a flake is there (over a roof with a room under it: less, so it is
 -- gone before it is through), how far under the camera it is drawn.
-local FLAKE = { speed = 7, spread = 0.3, sway = 16, life = 2.6, short = 0.7, down = 40 }
+-- `carry`: how far a flake is off to the side by the end, at most.
+local FLAKE = { speed = 7, spread = 0.3, sway = 16, life = 2.6, short = 0.7, down = 40, carry = 6 }
 local FLAKE_DOT = "rbxassetid://123412038886388"   -- FlareImages.glow: soft and round
 local TURN = 0.4            -- of rain into snow a second, and back
 local SPLASH_RATE = 110     -- a second at amount 1
@@ -86,6 +87,7 @@ local folder = nil
 local colour = Color3.new(1, 1, 1)
 local frost = 0             -- the weather's own cold
 local snowing = 0           -- how much of it is snow where you are, eased
+local wind = Vector3.new(4, 0, 2)       -- as last drawn with (Player/Wind's)
 local warmthOf = 0          -- counts the map's warmth being set
 ReplicatedStorage:GetAttributeChangedSignal(Regions.MAP_TEMPERATURE):Connect(function() warmthOf += 1 end)
 
@@ -177,7 +179,6 @@ local function newFlakes(def)
 		NumberSequenceKeypoint.new(0.82, 0.1), NumberSequenceKeypoint.new(1, 1) })
 	e.Speed = NumberRange.new(FLAKE.speed * (1 - FLAKE.spread), FLAKE.speed * (1 + FLAKE.spread))
 	e.SpreadAngle = Vector2.new(FLAKE.sway, FLAKE.sway)
-	e.Acceleration = Vector3.new(0.8, 0, 0.4)      -- a breath of wind
 	e.EmissionDirection = Enum.NormalId.Bottom
 	e.Rotation = NumberRange.new(0, 360)
 	e.RotSpeed = NumberRange.new(-14, 14)
@@ -191,6 +192,9 @@ end
 
 local function keyOf(i, j) return (i + 4096) * 8192 + (j + 4096) end
 
+-- How far off straight down it falls, in radians.
+local function slantOf() return math.min(math.atan(wind.Magnitude / SPEED), SLANT_MOST) end
+
 -- A cell's emitter over what it lands on, `top` studs up.
 local function placeCell(layer, cell, camY, rate)
 	local def = layer.def
@@ -200,8 +204,12 @@ local function placeCell(layer, cell, camY, rate)
 		cell.drop.emitter.Rate = 0   -- a roof higher than it starts
 		return
 	end
-	-- Started upwind, so it lands on its own cell.
-	cell.drop.part.CFrame = CFrame.new(cell.x - math.tan(SLANT) * fall, top, cell.z) * CFrame.Angles(0, 0, SLANT)
+	-- Started upwind, so it lands on its own cell; straight down behind a wall,
+	-- or it would come through it.
+	local slant = cell.lee and 0 or slantOf()
+	local way = wind.Magnitude > 0.1 and wind.Unit or Vector3.new(1, 0, 0)
+	cell.drop.part.CFrame = CFrame.new(cell.x - way.X * math.tan(slant) * fall, top, cell.z - way.Z * math.tan(slant) * fall)
+		* CFrame.fromAxisAngle(Vector3.new(-way.Z, 0, way.X), slant)
 	-- A roof with room under it: gone before the foot of even the fastest
 	-- picture reaches it, or it hangs through the ceiling. Solid ground hides
 	-- the foot, so there it may sink in a little.
@@ -235,6 +243,10 @@ local function placeFlakes(layer, cell, camY, amount)
 	set.part.CFrame = CFrame.new(cell.x, foot + high / 2, cell.z)
 	set.emitter.Color = ColorSequence.new(colour:Lerp(Color3.new(1, 1, 1), 0.75))
 	set.emitter.Lifetime = NumberRange.new(life * 0.8, life)
+	-- (Carried sideways: not into the wall beside it.)
+	local drift = cell.held and Vector3.zero or wind * (1 / life)
+	local most = 2 * FLAKE.carry / (life * life)
+	set.emitter.Acceleration = drift.Magnitude > most and drift.Unit * most or drift
 	set.emitter.Rate = set.many * amount * high / 30 / life
 end
 
@@ -262,6 +274,13 @@ local function lookAt(layer, cell, camY)
 			end
 		end
 	end
+	-- Out of the wind: rain with something in the way of it slanting in, and
+	-- snow beside a wall it would be carried through.
+	local way = wind.Magnitude > 0.1 and wind.Unit or Vector3.new(1, 0, 0)
+	local foot = Vector3.new(cell.x, math.max(high or camY, camY - 6) + 2, cell.z)
+	local up = math.max(camY + layer.def.up - foot.Y, 4)
+	cell.lee = Workspace:Raycast(foot, Vector3.new(-way.X * math.tan(SLANT_MOST) * up, up, -way.Z * math.tan(SLANT_MOST) * up), params) ~= nil
+	cell.held = cell.lee or Workspace:Raycast(foot, way * (layer.def.cell / 2 + FLAKE.carry), params) ~= nil
 	cell.y, cell.hollow, cell.at = high, hollow, os.clock()
 	feel(cell, camY)
 end
@@ -299,8 +318,26 @@ local function toward(v, goal, by)
 	return v < goal and math.min(v + by, goal) or math.max(v - by, goal)
 end
 
-local function stepFalling(dt, at, amount)
+-- `blow`: the wind now. Its gusts are followed in steps: every cell is drawn
+-- again for one.
+local drawnWind = -math.huge
+
+-- The pictures stand upright, so in a wind they are turned to lie along their
+-- fall: how far, in degrees clockwise, seen from here.
+local function leanNow()
+	local cam = Workspace.CurrentCamera
+	if not cam or wind.Magnitude < 0.1 then return 0 end
+	local across = wind.Unit:Dot(cam.CFrame.RightVector)
+	return -math.floor(math.deg(math.atan(math.tan(slantOf()) * across)) / 3 + 0.5) * 3
+end
+
+local function stepFalling(dt, at, amount, blow)
+	local turned = false
+	if blow and (blow - wind).Magnitude > math.max(1.5, wind.Magnitude * 0.2) and os.clock() - drawnWind > 0.35 then
+		wind, drawnWind, turned = blow, os.clock(), true
+	end
 	local budget, feels = CELLS_A_FRAME, CELLS_A_FRAME * 3
+	local lean = leanNow()
 	for _, layer in ipairs(layers) do
 		local def = layer.def
 		local ci, cj = math.floor(at.X / def.cell), math.floor(at.Z / def.cell)
@@ -336,7 +373,7 @@ local function stepFalling(dt, at, amount)
 		local rate = def.rate * amount
 		local moved = layer.y == nil or math.abs(at.Y - layer.y) > 3
 		if moved then layer.y = at.Y end
-		local again = moved or math.abs(rate - (layer.rate or -1)) > 0.05
+		local again = moved or turned or math.abs(rate - (layer.rate or -1)) > 0.05
 		if again then layer.rate, layer.amount = rate, amount end
 		local now = os.clock()
 		for _, cell in ipairs(layer.order) do
@@ -353,9 +390,14 @@ local function stepFalling(dt, at, amount)
 				end
 				local goal = Temperature.Snow(cell.warm, frost)
 				cell.mix = cell.mix and toward(cell.mix, goal, TURN * dt) or goal
-				local turned = cell.mix ~= cell.drawn
+				local mixed = cell.mix ~= cell.drawn
 					and (cell.mix == goal or cell.drawn == nil or math.abs(cell.mix - cell.drawn) > 0.08)
-				if fresh or again or turned then drawCell(layer, cell) end
+				if fresh or again or mixed then drawCell(layer, cell) end
+				local drop, tilt = cell.drop, cell.lee and 0 or lean
+				if drop and drop.lean ~= tilt then
+					drop.lean = tilt
+					drop.emitter.Rotation = NumberRange.new(tilt)
+				end
 			end
 		end
 	end
@@ -625,8 +667,8 @@ local function stop()
 end
 
 -- Every frame: `amount` of it now (0 none), in `color`; `cold`: the weather's
--- own frost (0..1), which makes it snow as a cold place does.
-function Rain.Update(dt, amount, color, cold)
+-- own frost (0..1), which makes it snow as a cold place does; `blow`: the wind.
+function Rain.Update(dt, amount, color, cold, blow)
 	amount = tonumber(amount) or 0
 	falling, frost = amount, tonumber(cold) or 0
 	local cam = Workspace.CurrentCamera
@@ -643,7 +685,7 @@ function Rain.Update(dt, amount, color, cold)
 	local at = cam.CFrame.Position
 	stepOpen(dt, at)
 	local thick = amount * math.clamp(tonumber(Config.cl_weather_rain) or 1, 0, 2)
-	stepFalling(dt, at, thick)
+	stepFalling(dt, at, thick, blow)
 	local wet = 1 - snowing
 	if thick * wet > 0.01 then stepSplashes(dt, cam, thick * wet) end
 	stepLens(dt, cam, amount * wet, overNow)

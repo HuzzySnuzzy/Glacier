@@ -1615,6 +1615,9 @@ end
 --     rain = { amount = 1, color = Color3 },        -- falling rain (Player/Rain): 1.6 is a downpour;
 --                                                   -- snow wherever it is freezing (SetTemperature)
 --     frost = { amount = 1 },                       -- everyone and their guns freeze over (0-1)
+--     clouds = { cover = 0.9, density = 0.8, color = Color3 },   -- the sky closes over (0-1 each)
+--     wind = { add = 14, gust = 0.7 },              -- studs a second harder than the map's own, and how
+--                                                   -- much it gusts (0-1); times = 0.3: a third of it
 --     fadeIn = 10, fadeOut = 8,
 --   })
 --   SetWeather("downpour")                          -- one of GlacierModules.WeatherKinds
@@ -1670,9 +1673,29 @@ function Glacier.SetTemperature(degrees)
 	return true
 end
 
+-- HOW HARD THE WIND BLOWS on the map, until it is set again or the map goes:
+-- studs a second (0 calm, 4 a light breeze, 12 a breeze, 20 windy, 30 a gale)
+-- and the way it blows toward, in degrees (0 north, -Z; 90 east, +X; nil: as it
+-- was). It is the whole of the wind: weather adds none to it. nil: back to the
+-- map's own (its default region's World_Wind, else a light breeze). A region
+-- with a wind of its own keeps it. Server.
+function Glacier.SetWind(speed, direction)
+	requireServer("SetWind")
+	local rules = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Wind"))
+	speed = rules.CleanSpeed(speed)
+	if speed == nil then
+		ReplicatedStorage:SetAttribute(rules.ATTRIBUTE, nil)
+		return true
+	end
+	direction = rules.CleanDirection(direction) or Glacier.WeatherNow().windDirection
+	ReplicatedStorage:SetAttribute(rules.ATTRIBUTE, Vector2.new(speed, direction))
+	return true
+end
+
 -- The weather now, out of doors: { name = "downpour" (nil for one with none,
 -- or for no weather), rain = how much falls, snow = how much of that is snow
--- (0..1), temperature = the map's, in degrees }. Either side.
+-- (0..1), temperature = the map's, in degrees, wind = how hard it blows without
+-- its gusts, in studs a second, windDirection = toward where }. Either side.
 function Glacier.WeatherNow()
 	local modules = ReplicatedStorage:WaitForChild("GlacierModules")
 	local spec = nil
@@ -1682,12 +1705,17 @@ function Glacier.WeatherNow()
 		if ok and type(t) == "table" then spec = t end
 	end
 	local look = require(modules:WaitForChild("WeatherKinds")).Look(spec)
-	local degrees = require(modules:WaitForChild("Regions")).MapTemperature()
+	local Regions = require(modules:WaitForChild("Regions"))
+	local degrees = Regions.MapTemperature()
+	local wind, way, set = Regions.WindOf(Regions.Stack(nil))
+	if not set then wind = require(modules:WaitForChild("Wind")).Under(wind, look) end
 	return {
 		name = spec and spec.name or nil,
 		rain = look.rain,
 		snow = look.rain > 0 and require(modules:WaitForChild("Temperature")).Snow(degrees, look.frost) or 0,
 		temperature = degrees,
+		wind = wind,
+		windDirection = way,
 	}
 end
 

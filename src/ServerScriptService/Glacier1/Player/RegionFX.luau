@@ -100,11 +100,10 @@ end
 local managed = {}   -- [obj] = { [prop] = { base, from, to, t0, fade, done, release, kind, clock, lastWrite } }
 local created = {}   -- [className] = the Atmosphere / Sky made for a region
 
--- WEATHER ON TOP (RegionFX.Overlay): its values, its share, and what each
--- property it covers is underneath (and what it last wrote there).
-local overlay = { props = nil, w = 0 }
+-- WEATHER ON TOP (RegionFX.Overlay): what each property it covers is
+-- underneath (and what it last wrote there).
 local below = {}          -- [obj] = { [prop] = { value, wrote } }
-local overlayMade = nil   -- an Atmosphere made for the weather alone
+local overlayMade = {}    -- [className] = the Atmosphere or Clouds made for the weather alone
 
 -- A property as it is under the weather: what the region or the place has.
 local function rawOf(obj, prop)
@@ -122,18 +121,33 @@ local function blend(a, b, w)
 	return a
 end
 
-local function targetOf(name, create)
+-- The place's Atmosphere, Sky or Clouds (the ones that show), or nil.
+local function placesOwn(name)
 	if name == "Lighting" then return Lighting end
-	local obj = Lighting:FindFirstChildOfClass(name)
-	if obj then return obj end
-	if not create then return nil end
-	obj = Instance.new(name)
-	obj.Name = "GlacierRegion" .. name
-	if obj:IsA("Atmosphere") then
-		-- Made from nothing: starts as no atmosphere at all, and fades in.
-		obj.Density, obj.Offset, obj.Haze, obj.Glare = 0, 0, 0, 0
+	if name ~= "Clouds" then return Lighting:FindFirstChildOfClass(name) end
+	for _, child in ipairs(workspace.Terrain:GetChildren()) do
+		if child:IsA("Clouds") and child.Enabled then return child end
 	end
-	obj.Parent = Lighting
+	return nil
+end
+
+local function makeTarget(name, from)
+	local obj = Instance.new(name)
+	obj.Name = from .. name
+	-- From nothing: starts as no atmosphere, or a clear sky, and fades in.
+	if name == "Atmosphere" then
+		obj.Density, obj.Offset, obj.Haze, obj.Glare = 0, 0, 0, 0
+	elseif name == "Clouds" then
+		obj.Cover, obj.Density = 0, 0
+	end
+	obj.Parent = name == "Clouds" and workspace.Terrain or Lighting
+	return obj
+end
+
+local function targetOf(name, create)
+	local obj = placesOwn(name)
+	if obj or not create then return obj end
+	obj = makeTarget(name, "GlacierRegion")
 	created[name] = obj
 	return obj
 end
@@ -190,11 +204,11 @@ local function stepFades()
 			if next(per) == nil then managed[obj] = nil end
 		end
 	end
-	-- An Atmosphere or Sky made for a region, nobody's any more.
+	-- An Atmosphere, Sky or Clouds made for a region, nobody's any more.
 	for name, obj in pairs(created) do
 		if not managed[obj] then
 			-- The weather still over it: the weather's to remove.
-			if below[obj] then overlayMade = obj else obj:Destroy() end
+			if below[obj] then overlayMade[name] = obj else obj:Destroy() end
 			created[name] = nil
 		end
 	end
@@ -400,6 +414,7 @@ local function update()
 	State.regionDepth = #stack
 	State.regionOxygen = Regions.Value(stack, "World_Oxygen") ~= false
 	State.regionTemperature = Regions.TemperatureOf(stack)   -- (Player/Heat)
+	State.regionWind = { Regions.WindOf(stack) }             -- (Player/Wind)
 	if name ~= lastName then
 		lastName = name
 		Regions.FireChanged(name, region)
@@ -411,32 +426,24 @@ end
 --=====================================================================
 
 local function overlayTarget(name)
-	if name == "Lighting" then return Lighting end
-	local obj = Lighting:FindFirstChildOfClass(name)
+	local obj = placesOwn(name)
 	if obj then return obj end
-	obj = Instance.new(name)
-	obj.Name = "GlacierWeather" .. name
-	if obj:IsA("Atmosphere") then
-		-- From nothing: no atmosphere at all, and the weather comes in over it.
-		obj.Density, obj.Offset, obj.Haze, obj.Glare = 0, 0, 0, 0
-	end
-	obj.Parent = Lighting
-	overlayMade = obj
+	obj = makeTarget(name, "GlacierWeather")
+	overlayMade[name] = obj
 	return obj
 end
 
--- `props` ({ Atmosphere = { Density = 0.8, Color = ... }, Lighting = {...} })
--- laid over what is there by `share` (0..1); nil or 0 puts it all back.
+-- `props` ({ Atmosphere = { Density = 0.8, Color = ... }, Clouds = {...} })
+-- laid over what is there, each by its share of `shares` (0..1, by the same
+-- names); nil, or nothing with a share, puts it all back.
 -- Call it every frame while it changes: a region fading meanwhile is
 -- covered again each time.
-function RegionFX.Overlay(props, share)
-	share = math.clamp(tonumber(share) or 0, 0, 1)
-	if type(props) ~= "table" then props, share = nil, 0 end
-	overlay.props, overlay.w = props, share
+function RegionFX.Overlay(props, shares)
 	local live = {}
-	if props and share > 0 then
+	if type(props) == "table" and type(shares) == "table" then
 		for targetName, set in pairs(props) do
-			local obj = type(set) == "table" and overlayTarget(targetName) or nil
+			local share = math.clamp(tonumber(shares[targetName]) or 0, 0, 1)
+			local obj = type(set) == "table" and share > 0 and overlayTarget(targetName) or nil
 			if obj then
 				local per = below[obj] or {}
 				below[obj] = per
@@ -472,10 +479,12 @@ function RegionFX.Overlay(props, share)
 		end
 		if next(per) == nil then below[obj] = nil end
 	end
-	-- The weather's own Atmosphere, done with (and no region's).
-	if overlayMade and not below[overlayMade] and not managed[overlayMade] then
-		overlayMade:Destroy()
-		overlayMade = nil
+	-- The weather's own Atmosphere or Clouds, done with (and no region's).
+	for name, obj in pairs(overlayMade) do
+		if not below[obj] and not managed[obj] then
+			obj:Destroy()
+			overlayMade[name] = nil
+		end
 	end
 end
 

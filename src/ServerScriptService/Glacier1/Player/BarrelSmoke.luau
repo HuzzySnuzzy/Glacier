@@ -35,6 +35,7 @@ local LIFE = 1.3              -- seconds a point lasts, at its thickest (POINTS 
 local LIFT = 3.2              -- studs/s^2 up
 local DRAG = 1.8              -- share of speed lost per second
 local SWAY = 0.42             -- studs/s sideways, once it has climbed a little
+local CARRY, CARRY_MOST = 0.3, 2.6   -- how much of the wind it goes with, and studs/s at most
 local WIDTH, SPREAD = 0.075, 3.6   -- studs across at the muzzle, and times wider it gets
 local COLOUR = Color3.fromRGB(214, 214, 214)
 
@@ -84,7 +85,9 @@ local function strandOf(rec)
 	return s
 end
 
-local function rise(p, dt, now)
+-- `wind`: the wind where it is, or nil. It bends over as it climbs clear of
+-- the barrel.
+local function rise(p, dt, now, wind)
 	p.age = p.age + dt
 	-- By when it was let go, not by chance: its neighbours go with it.
 	local b = p.born
@@ -93,6 +96,10 @@ local function rise(p, dt, now)
 		math.sin(now * 1.3 + b * 2.6) + 0.85 * math.sin(now * 2.7 - b * 5.4), 0,
 		math.cos(now * 1.1 + b * 2.2) + 0.85 * math.cos(now * 2.3 - b * 4.9)) * push
 	p.vel = (p.vel + Vector3.new(0, LIFT * dt, 0)) * math.max(1 - DRAG * dt, 0)
+	if wind then
+		local speed = wind.Magnitude * CARRY
+		if speed > 0.05 then sway = sway + wind.Unit * (math.min(speed, CARRY_MOST) * math.min(p.age * 2, 1)) end
+	end
 	p.pos = p.pos + (p.vel + sway) * dt
 end
 
@@ -158,9 +165,11 @@ end
 
 -- One step of `rec`'s strand (rec.strand): `emit`, whether it is smoking now;
 -- `k`, how much (0..1); `muzzle`, where in the world (nil: the gun has none to
--- come out of). Returns whether there is any left to draw.
-function Smoke.Step(rec, dt, emit, k, muzzle)
+-- come out of); `wind`, the wind there, or nil for still air. Returns whether
+-- there is any left to draw.
+function Smoke.Step(rec, dt, emit, k, muzzle, wind)
 	local s = strandOf(rec)
+	s.wind = wind or s.wind
 	local pts = s.pts
 	local now = GameClock.Now()
 	local life = LIFE * (0.45 + 0.55 * k)
@@ -180,7 +189,7 @@ function Smoke.Step(rec, dt, emit, k, muzzle)
 			local born = now - s.due
 			table.insert(pts, 2, { pos = muzzle, age = 0, life = life, k = k, gen = s.gen, born = born,
 				vel = Vector3.new(math.sin(born * 1.7) * 0.12, 0.5 + 0.1 * math.sin(born * 2.3), math.cos(born * 2.1) * 0.12) })
-			rise(pts[2], s.due, now)
+			rise(pts[2], s.due, now, s.wind)
 		end
 	elseif head and head.pinned then
 		-- Let go: the last of it floats off with the rest.
@@ -190,7 +199,7 @@ function Smoke.Step(rec, dt, emit, k, muzzle)
 	for i = #pts, 1, -1 do
 		local p = pts[i]
 		if not p.pinned then
-			rise(p, dt, now)
+			rise(p, dt, now, s.wind)
 			if p.age >= p.life then table.remove(pts, i) end
 		end
 	end

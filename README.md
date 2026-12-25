@@ -558,8 +558,11 @@ rolls it back out. `SetWeather("downpour")` brings heavy rain, with splashes
 and drops on the lens; where it is freezing it falls as snow
 (`Glacier.SetTemperature(-15)`, or a cold region). A Zombies map keeps one
 weather, its `Weather` attribute (docs/REGIONS.md, Weather over it).
-Dev_Baseplate has a board of buttons to shoot, ahead of the spawns, that set
-both.
+It brings its own clouds, and blows harder than the map's own **wind** (a light
+breeze, or its default region's `World_Wind`), which moves the clouds and the
+grass, slants the rain, and carries smoke and dust out of doors
+(`Glacier.SetWind(20, 90)`, docs/REGIONS.md, Wind). Dev_Baseplate has a board of
+buttons to shoot, ahead of the spawns, that set all three.
 
 ## Lighting
 

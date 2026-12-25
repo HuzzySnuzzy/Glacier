@@ -25087,7 +25087,7 @@
           "name": "Panel",
           "className": "ModuleScript",
           "properties": {
-            "Source": "-- Panel: THE WEATHER BUTTONS (Dev_Baseplate). Shoot one, or +use it. What a\n-- button does is in its attributes, so a copy with another number is a new one:\n--\n--   Weather      a weather by name (GlacierModules.WeatherKinds), or \"clear\"\n--   Temperature  the map's, in degrees Celsius; \"own\" for the map's own\n--   Step         that many degrees warmer (colder, under 0)\n--\n-- Rain is snow at 0 degrees and under (GlacierModules.Temperature.Snow). The\n-- lit buttons are what is on now, and the Display says it, whoever set it: a\n-- button, or `weather` and `temperature` in the console. The Freezer and the\n-- Boiler Room have temperatures of their own, and keep them.\nlocal ReplicatedStorage = game:GetService(\"ReplicatedStorage\")\n\nlocal PRESS_EVERY = 0.3        -- seconds: a shotgun's pellets are one press\nlocal COLDEST, HOTTEST = -40, 70\nlocal INK, PALE = Color3.fromRGB(16, 18, 22), Color3.fromRGB(235, 238, 242)\n\nlocal Panel = {}\n\nlocal pressedAt = -math.huge\nlocal colours = {}             -- [button] = its colour, lit\n\nlocal function light(button, on)\n\tlocal full = colours[button] or button.Color\n\tcolours[button] = full\n\tbutton.Color = on and full or full:Lerp(INK, 0.62)\n\tbutton.Material = on and Enum.Material.Neon or Enum.Material.SmoothPlastic\n\tlocal label = button:FindFirstChild(\"Label\", true)\n\tif label then label.TextColor3 = on and INK or PALE end\nend\n\nlocal function falling(now)\n\tif now.rain <= 0 then return now.name and string.upper(now.name) or \"CLEAR\" end\n\tif now.snow >= 1 then return now.rain > 1.2 and \"HEAVY SNOW\" or \"SNOW\" end\n\tif now.snow > 0 then return \"SLEET\" end\n\treturn now.name and string.upper(now.name) or \"RAIN\"\nend\n\nlocal function show(panel, Glacier)\n\tlocal now = Glacier.WeatherNow()\n\tlocal own = ReplicatedStorage:GetAttribute(\"GlacierTemperature\") == nil\n\tfor _, button in ipairs(panel:GetChildren()) do\n\t\tlocal weather, degrees = button:GetAttribute(\"Weather\"), button:GetAttribute(\"Temperature\")\n\t\tif weather ~= nil then\n\t\t\tlight(button, weather == (now.name or \"clear\"))\n\t\telseif degrees ~= nil then\n\t\t\tlight(button, (degrees == \"own\" and own) or (degrees ~= \"own\" and not own and tonumber(degrees) == now.temperature))\n\t\tend\n\tend\n\tlocal display = panel:FindFirstChild(\"Display\")\n\tlocal label = display and display:FindFirstChild(\"Now\", true)\n\tif label then label.Text = (\"%s   %.0f °C\"):format(falling(now), now.temperature) end\nend\n\n-- Runs once for each button, as the map loads.\nfunction Panel.Init(ctx)\n\tlocal panel, Glacier = ctx.instance.Parent, ctx.Glacier\n\tif panel:GetAttribute(\"Ready\") then return end\n\tpanel:SetAttribute(\"Ready\", true)\n\tfor _, name in ipairs({ \"GlacierWeather\", \"GlacierTemperature\" }) do\n\t\tlocal c = ReplicatedStorage:GetAttributeChangedSignal(name):Connect(function() show(panel, Glacier) end)\n\t\tpanel.Destroying:Connect(function() c:Disconnect() end)\n\tend\n\tfor _, button in ipairs(panel:GetChildren()) do\n\t\tif button:GetAttribute(\"Step\") ~= nil then light(button, false) end\n\tend\n\tshow(panel, Glacier)\nend\n\n-- Returns 0: a shot never hurts it.\nfunction Panel.Press(ctx)\n\tif ctx.kind == \"explosion\" then return 0 end      -- it would press them all\n\tlocal now = os.clock()\n\tif now - pressedAt < PRESS_EVERY then return 0 end\n\tpressedAt = now\n\tlocal button, Glacier = ctx.instance, ctx.Glacier\n\tlocal weather, degrees = button:GetAttribute(\"Weather\"), button:GetAttribute(\"Temperature\")\n\tlocal by = tonumber(button:GetAttribute(\"Step\"))\n\tif weather ~= nil then\n\t\tGlacier.SetWeather(weather)\n\telseif degrees ~= nil then\n\t\tGlacier.SetTemperature(tonumber(degrees))\n\telseif by then\n\t\tGlacier.SetTemperature(math.clamp(Glacier.WeatherNow().temperature + by, COLDEST, HOTTEST))\n\t\tlight(button, true)\n\t\ttask.delay(0.2, light, button, false)\n\tend\n\tlocal click = button:FindFirstChild(\"Click\")\n\tif click then click:Play() end\n\treturn 0\nend\n\nreturn Panel\n"
+            "Source": "-- Panel: THE WEATHER BUTTONS (Dev_Baseplate). Shoot one, or +use it. What a\n-- button does is in its attributes, so a copy with another number is a new one:\n--\n--   Weather      a weather by name (GlacierModules.WeatherKinds), or \"clear\"\n--   Temperature  the map's, in degrees Celsius; \"own\" for the map's own\n--   Step         that many degrees warmer (colder, under 0)\n--   Wind         the map's, in studs a second; \"own\" for the map's own, and\n--                the weather's\n--\n-- Rain is snow at 0 degrees and under (GlacierModules.Temperature.Snow). The\n-- lit buttons are what is on now, and the Display says it, whoever set it: a\n-- button, or `weather`, `temperature` and `wind` in the\n-- console. The Freezer and the\n-- Boiler Room have temperatures of their own, and keep them.\nlocal ReplicatedStorage = game:GetService(\"ReplicatedStorage\")\nlocal Wind = require(ReplicatedStorage:WaitForChild(\"GlacierModules\"):WaitForChild(\"Wind\"))\n\nlocal PRESS_EVERY = 0.3        -- seconds: a shotgun's pellets are one press\nlocal COLDEST, HOTTEST = -40, 70\nlocal INK, PALE = Color3.fromRGB(16, 18, 22), Color3.fromRGB(235, 238, 242)\n\nlocal Panel = {}\n\nlocal pressedAt = -math.huge\nlocal colours = {}             -- [button] = its colour, lit\n\nlocal function light(button, on)\n\tlocal full = colours[button] or button.Color\n\tcolours[button] = full\n\tbutton.Color = on and full or full:Lerp(INK, 0.62)\n\tbutton.Material = on and Enum.Material.Neon or Enum.Material.SmoothPlastic\n\tlocal label = button:FindFirstChild(\"Label\", true)\n\tif label then label.TextColor3 = on and INK or PALE end\nend\n\nlocal function falling(now)\n\tif now.rain <= 0 then return now.name and string.upper(now.name) or \"CLEAR\" end\n\tif now.snow >= 1 then return now.rain > 1.2 and \"HEAVY SNOW\" or \"SNOW\" end\n\tif now.snow > 0 then return \"SLEET\" end\n\treturn now.name and string.upper(now.name) or \"RAIN\"\nend\n\nlocal function show(panel, Glacier)\n\tlocal now = Glacier.WeatherNow()\n\tlocal own = ReplicatedStorage:GetAttribute(\"GlacierTemperature\") == nil\n\tlocal ownWind = ReplicatedStorage:GetAttribute(\"GlacierWind\") == nil\n\tfor _, button in ipairs(panel:GetChildren()) do\n\t\tlocal weather, degrees = button:GetAttribute(\"Weather\"), button:GetAttribute(\"Temperature\")\n\t\tlocal wind = button:GetAttribute(\"Wind\")\n\t\tif wind ~= nil then\n\t\t\tlight(button, (wind == \"own\" and ownWind) or (wind ~= \"own\" and not ownWind and math.abs(tonumber(wind) - now.wind) < 0.01))\n\t\telseif weather ~= nil then\n\t\t\tlight(button, weather == (now.name or \"clear\"))\n\t\telseif degrees ~= nil then\n\t\t\tlight(button, (degrees == \"own\" and own) or (degrees ~= \"own\" and not own and tonumber(degrees) == now.temperature))\n\t\tend\n\tend\n\tlocal display = panel:FindFirstChild(\"Display\")\n\tlocal label = display and display:FindFirstChild(\"Now\", true)\n\tif label then label.Text = (\"%s   %.0f °C\"):format(falling(now), now.temperature) end\n\tlocal air = display and display:FindFirstChild(\"Air\", true)\n\tif air then\n\t\tair.Text = (\"Wind: %s, %.0f studs a second%s\"):format(Wind.Name(now.wind), now.wind,\n\t\t\tnow.wind >= 1 and \", to the \" .. Wind.Point(now.windDirection) or \"\")\n\tend\nend\n\n-- Runs once for each button, as the map loads.\nfunction Panel.Init(ctx)\n\tlocal panel, Glacier = ctx.instance.Parent, ctx.Glacier\n\tif panel:GetAttribute(\"Ready\") then return end\n\tpanel:SetAttribute(\"Ready\", true)\n\tfor _, name in ipairs({ \"GlacierWeather\", \"GlacierTemperature\", \"GlacierWind\" }) do\n\t\tlocal c = ReplicatedStorage:GetAttributeChangedSignal(name):Connect(function() show(panel, Glacier) end)\n\t\tpanel.Destroying:Connect(function() c:Disconnect() end)\n\tend\n\tfor _, button in ipairs(panel:GetChildren()) do\n\t\tif button:GetAttribute(\"Step\") ~= nil then light(button, false) end\n\tend\n\tshow(panel, Glacier)\nend\n\n-- Returns 0: a shot never hurts it.\nfunction Panel.Press(ctx)\n\tif ctx.kind == \"explosion\" then return 0 end      -- it would press them all\n\tlocal now = os.clock()\n\tif now - pressedAt < PRESS_EVERY then return 0 end\n\tpressedAt = now\n\tlocal button, Glacier = ctx.instance, ctx.Glacier\n\tlocal weather, degrees = button:GetAttribute(\"Weather\"), button:GetAttribute(\"Temperature\")\n\tlocal by, wind = tonumber(button:GetAttribute(\"Step\")), button:GetAttribute(\"Wind\")\n\tif wind ~= nil then\n\t\tGlacier.SetWind(tonumber(wind))\n\telseif weather ~= nil then\n\t\tGlacier.SetWeather(weather)\n\telseif degrees ~= nil then\n\t\tGlacier.SetTemperature(tonumber(degrees))\n\telseif by then\n\t\tGlacier.SetTemperature(math.clamp(Glacier.WeatherNow().temperature + by, COLDEST, HOTTEST))\n\t\tlight(button, true)\n\t\ttask.delay(0.2, light, button, false)\n\tend\n\tlocal click = button:FindFirstChild(\"Click\")\n\tif click then click:Play() end\n\treturn 0\nend\n\nreturn Panel\n"
           }
         },
         {
@@ -25097,14 +25097,14 @@
             "Anchored": true,
             "Size": [
               21,
-              8.6,
+              10.9,
               0.3
             ],
             "CFrame": {
               "CFrame": {
                 "position": [
                   25,
-                  4.9,
+                  6.05,
                   -36
                 ],
                 "orientation": [
@@ -25143,14 +25143,14 @@
             "Anchored": true,
             "Size": [
               0.6,
-              9.6,
+              11.9,
               0.6
             ],
             "CFrame": {
               "CFrame": {
                 "position": [
                   14.2,
-                  4.8,
+                  5.95,
                   -36
                 ],
                 "orientation": [
@@ -25189,14 +25189,14 @@
             "Anchored": true,
             "Size": [
               0.6,
-              9.6,
+              11.9,
               0.6
             ],
             "CFrame": {
               "CFrame": {
                 "position": [
                   35.8,
-                  4.8,
+                  5.95,
                   -36
                 ],
                 "orientation": [
@@ -25242,7 +25242,7 @@
               "CFrame": {
                 "position": [
                   25,
-                  7.45,
+                  9.75,
                   -35.75
                 ],
                 "orientation": [
@@ -25295,7 +25295,7 @@
                           0
                         ],
                         [
-                          0.56,
+                          0.46,
                           0
                         ]
                       ]
@@ -25307,7 +25307,7 @@
                           0
                         ],
                         [
-                          0.06,
+                          0.05,
                           0
                         ]
                       ]
@@ -25324,7 +25324,7 @@
                   }
                 },
                 {
-                  "name": "Hint",
+                  "name": "Air",
                   "className": "TextLabel",
                   "properties": {
                     "Size": {
@@ -25334,7 +25334,7 @@
                           0
                         ],
                         [
-                          0.24,
+                          0.2,
                           0
                         ]
                       ]
@@ -25346,7 +25346,46 @@
                           0
                         ],
                         [
-                          0.68,
+                          0.53,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "Wind: a light breeze",
+                    "TextScaled": true,
+                    "Font": "Gotham",
+                    "TextColor3": [
+                      0.7,
+                      0.88,
+                      1
+                    ]
+                  }
+                },
+                {
+                  "name": "Hint",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          0.94,
+                          0
+                        ],
+                        [
+                          0.19,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0.03,
+                          0
+                        ],
+                        [
+                          0.77,
                           0
                         ]
                       ]
@@ -25380,7 +25419,7 @@
               "CFrame": {
                 "position": [
                   17.35,
-                  4.65,
+                  6.95,
                   -35.55
                 ],
                 "orientation": [
@@ -25506,7 +25545,7 @@
               "CFrame": {
                 "position": [
                   22.45,
-                  4.65,
+                  6.95,
                   -35.55
                 ],
                 "orientation": [
@@ -25632,7 +25671,7 @@
               "CFrame": {
                 "position": [
                   27.55,
-                  4.65,
+                  6.95,
                   -35.55
                 ],
                 "orientation": [
@@ -25758,7 +25797,7 @@
               "CFrame": {
                 "position": [
                   32.65,
-                  4.65,
+                  6.95,
                   -35.55
                 ],
                 "orientation": [
@@ -25884,7 +25923,7 @@
               "CFrame": {
                 "position": [
                   16.85,
-                  2.35,
+                  4.65,
                   -35.55
                 ],
                 "orientation": [
@@ -26010,7 +26049,7 @@
               "CFrame": {
                 "position": [
                   20.925,
-                  2.35,
+                  4.65,
                   -35.55
                 ],
                 "orientation": [
@@ -26136,7 +26175,7 @@
               "CFrame": {
                 "position": [
                   25.0,
-                  2.35,
+                  4.65,
                   -35.55
                 ],
                 "orientation": [
@@ -26262,7 +26301,7 @@
               "CFrame": {
                 "position": [
                   29.075,
-                  2.35,
+                  4.65,
                   -35.55
                 ],
                 "orientation": [
@@ -26388,7 +26427,7 @@
               "CFrame": {
                 "position": [
                   33.15,
-                  2.35,
+                  4.65,
                   -35.55
                 ],
                 "orientation": [
@@ -26487,6 +26526,510 @@
                     },
                     "BackgroundTransparency": 1,
                     "Text": "+5°",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      0.92,
+                      0.93,
+                      0.95
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "WindOwn",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              4.7,
+              1.9,
+              0.6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  17.35,
+                  2.35,
+                  -35.55
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.62,
+              0.66,
+              0.7
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "Destructible",
+                "GlacierUse"
+              ]
+            }
+          },
+          "attributes": {
+            "UseVerb": "Set",
+            "UseLabel": "The map's own wind",
+            "Wind": "own"
+          },
+          "children": [
+            {
+              "name": "Behavior",
+              "className": "ModuleScript",
+              "properties": {
+                "Source": "-- Behavior: a button on the weather panel. What it does is in its attributes;\n-- the Panel module beside it does it.\nlocal Panel = require(script.Parent.Parent:WaitForChild(\"Panel\"))\n\nreturn {\n\tserver = {\n\t\tInit = Panel.Init,\n\t\tOnUse = Panel.Press,\n\t\tOnDamaged = Panel.Press,\n\t},\n}\n"
+              }
+            },
+            {
+              "name": "Click",
+              "className": "Sound",
+              "properties": {
+                "SoundId": "rbxasset://sounds/clickfast.wav",
+                "Volume": 0.8,
+                "RollOffMaxDistance": 120
+              }
+            },
+            {
+              "name": "Gui",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Back",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          0.94,
+                          0
+                        ],
+                        [
+                          0.6000000000000001,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0.03,
+                          0
+                        ],
+                        [
+                          0.2,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "WIND: MAP",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      0.92,
+                      0.93,
+                      0.95
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "WindCalm",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              4.7,
+              1.9,
+              0.6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  22.45,
+                  2.35,
+                  -35.55
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.55,
+              0.8,
+              0.85
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "Destructible",
+                "GlacierUse"
+              ]
+            }
+          },
+          "attributes": {
+            "UseVerb": "Set",
+            "UseLabel": "No wind",
+            "Wind": 0
+          },
+          "children": [
+            {
+              "name": "Behavior",
+              "className": "ModuleScript",
+              "properties": {
+                "Source": "-- Behavior: a button on the weather panel. What it does is in its attributes;\n-- the Panel module beside it does it.\nlocal Panel = require(script.Parent.Parent:WaitForChild(\"Panel\"))\n\nreturn {\n\tserver = {\n\t\tInit = Panel.Init,\n\t\tOnUse = Panel.Press,\n\t\tOnDamaged = Panel.Press,\n\t},\n}\n"
+              }
+            },
+            {
+              "name": "Click",
+              "className": "Sound",
+              "properties": {
+                "SoundId": "rbxasset://sounds/clickfast.wav",
+                "Volume": 0.8,
+                "RollOffMaxDistance": 120
+              }
+            },
+            {
+              "name": "Gui",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Back",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          0.94,
+                          0
+                        ],
+                        [
+                          0.6000000000000001,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0.03,
+                          0
+                        ],
+                        [
+                          0.2,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "CALM",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      0.92,
+                      0.93,
+                      0.95
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "WindBreeze",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              4.7,
+              1.9,
+              0.6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  27.55,
+                  2.35,
+                  -35.55
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.45,
+              0.72,
+              0.9
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "Destructible",
+                "GlacierUse"
+              ]
+            }
+          },
+          "attributes": {
+            "UseVerb": "Set",
+            "UseLabel": "A breeze",
+            "Wind": 12
+          },
+          "children": [
+            {
+              "name": "Behavior",
+              "className": "ModuleScript",
+              "properties": {
+                "Source": "-- Behavior: a button on the weather panel. What it does is in its attributes;\n-- the Panel module beside it does it.\nlocal Panel = require(script.Parent.Parent:WaitForChild(\"Panel\"))\n\nreturn {\n\tserver = {\n\t\tInit = Panel.Init,\n\t\tOnUse = Panel.Press,\n\t\tOnDamaged = Panel.Press,\n\t},\n}\n"
+              }
+            },
+            {
+              "name": "Click",
+              "className": "Sound",
+              "properties": {
+                "SoundId": "rbxasset://sounds/clickfast.wav",
+                "Volume": 0.8,
+                "RollOffMaxDistance": 120
+              }
+            },
+            {
+              "name": "Gui",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Back",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          0.94,
+                          0
+                        ],
+                        [
+                          0.6000000000000001,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0.03,
+                          0
+                        ],
+                        [
+                          0.2,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "BREEZE",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      0.92,
+                      0.93,
+                      0.95
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "WindGale",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              4.7,
+              1.9,
+              0.6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  32.65,
+                  2.35,
+                  -35.55
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.35,
+              0.55,
+              0.95
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "Destructible",
+                "GlacierUse"
+              ]
+            }
+          },
+          "attributes": {
+            "UseVerb": "Set",
+            "UseLabel": "A gale",
+            "Wind": 32
+          },
+          "children": [
+            {
+              "name": "Behavior",
+              "className": "ModuleScript",
+              "properties": {
+                "Source": "-- Behavior: a button on the weather panel. What it does is in its attributes;\n-- the Panel module beside it does it.\nlocal Panel = require(script.Parent.Parent:WaitForChild(\"Panel\"))\n\nreturn {\n\tserver = {\n\t\tInit = Panel.Init,\n\t\tOnUse = Panel.Press,\n\t\tOnDamaged = Panel.Press,\n\t},\n}\n"
+              }
+            },
+            {
+              "name": "Click",
+              "className": "Sound",
+              "properties": {
+                "SoundId": "rbxasset://sounds/clickfast.wav",
+                "Volume": 0.8,
+                "RollOffMaxDistance": 120
+              }
+            },
+            {
+              "name": "Gui",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Back",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 40,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Label",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          0.94,
+                          0
+                        ],
+                        [
+                          0.6000000000000001,
+                          0
+                        ]
+                      ]
+                    },
+                    "Position": {
+                      "UDim2": [
+                        [
+                          0.03,
+                          0
+                        ],
+                        [
+                          0.2,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "GALE",
                     "TextScaled": true,
                     "Font": "GothamBold",
                     "TextColor3": [

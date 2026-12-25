@@ -31,6 +31,7 @@ local ImpactEffects = require(Modules:WaitForChild("ImpactEffects"))
 local Water         = require(Modules:WaitForChild("Water"))
 local WeaponFX      = require(Modules:WaitForChild("WeaponFX"))
 local Rain          = require(script.Parent:WaitForChild("Rain"))
+local Wind          = require(script.Parent:WaitForChild("Wind"))
 
 local MuzzleDust = {}
 
@@ -262,6 +263,8 @@ local function kick(kind, cf, size, middle, haze, skirt, grit)
 	rig.part.Size = size
 	rig.part.CFrame = cf
 	rig.middle.WorldPosition = middle
+	Wind.Blow(rig.haze, middle, 0.6)
+	Wind.Blow(rig.skirt, middle, 0.3)
 	spent = spent + throw(rig.haze, haze) + throw(rig.skirt, skirt)
 	throw(rig.grit, grit)
 end

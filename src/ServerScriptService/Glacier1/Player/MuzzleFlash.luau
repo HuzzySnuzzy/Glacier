@@ -51,6 +51,7 @@ local State     = require(script.Parent:WaitForChild("State"))
 
 local BarrelHeat = require(script.Parent.BarrelHeat)
 local MuzzleDust = require(script.Parent:WaitForChild("MuzzleDust"))
+local Wind = require(script.Parent:WaitForChild("Wind"))
 
 local MuzzleFlash = {}
 
@@ -224,7 +225,7 @@ local function configureExtras(rig, cfg)
 		e.Parent.CFrame = rig.att.CFrame * CFrame.new(0, 0, -long * 0.42)
 		local own = WeaponFX.Dress(e, "jet")
 		burning(e, cfg)
-		e.Orientation = Enum.ParticleOrientation.VelocityParallel
+		WeaponFX.AlongFlight(e)
 		if not own then pcall(function() e.Squash = NumberSequence.new(1.1) end) end
 		e.Speed = NumberRange.new(0.05)
 		e.Lifetime = NumberRange.new(cfg.time * 0.8, cfg.time * 1.2)
@@ -240,7 +241,7 @@ local function configureExtras(rig, cfg)
 		local own = WeaponFX.Dress(e, "jet")
 		burning(e, cfg)
 		e.EmissionDirection = Enum.NormalId.Right
-		e.Orientation = Enum.ParticleOrientation.VelocityParallel
+		WeaponFX.AlongFlight(e)
 		if not own then pcall(function() e.Squash = NumberSequence.new(1.4) end) end
 		e.Speed = NumberRange.new(0.05)
 		e.Lifetime = NumberRange.new(cfg.time * 0.7, cfg.time)
@@ -256,7 +257,7 @@ local function configureExtras(rig, cfg)
 		e.LightEmission = 1
 		e.LightInfluence = 0
 		e.Brightness = 2
-		e.Orientation = Enum.ParticleOrientation.VelocityParallel
+		WeaponFX.AlongFlight(e)
 		if not own then pcall(function() e.Squash = NumberSequence.new(1.6) end) end
 		e.Speed = NumberRange.new(10, 34)
 		local wide = cfg.style == "shotgun" and 17 or cfg.style == "heavy" and 14 or 9
@@ -424,7 +425,10 @@ function MuzzleFlash.Flash(gun, cfg)
 	configure(rig, cfg)
 	rig.core:Emit(cfg.painted and 1 or 2)
 	if cfg.star and rig.star.Enabled then rig.star:Emit(1) end
-	if cfg.smoke then throw(rig.smoke, WeaponFX.Painted("puff") and cfg.gas or 2) end
+	if cfg.smoke then
+		Wind.Blow(rig.smoke, rig.att.WorldPosition, 0.4)
+		throw(rig.smoke, WeaponFX.Painted("puff") and cfg.gas or 2)
+	end
 	if cfg.light > 0 then lightUp(rig, { rig.light }, cfg.time) end
 	if Config.cl_weaponfx == false then return end
 	if cfg.jet > 0 then throw(rig.Jet, 1) end
@@ -553,7 +557,7 @@ function MuzzleFlash.Update()
 		local streak = WeaponFX.Dress(motes, "spark")
 		motes.Color = ColorSequence.new(WHITE, color)
 		motes.LightEmission, motes.LightInfluence, motes.Brightness = 1, 0, 2
-		motes.Orientation = Enum.ParticleOrientation.VelocityParallel
+		WeaponFX.AlongFlight(motes)
 		motes.Speed = NumberRange.new(1, 3.5)
 		motes.SpreadAngle = Vector2.new(180, 180)
 		motes.Lifetime = NumberRange.new(0.15, 0.35)

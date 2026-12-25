@@ -1016,6 +1016,7 @@ Define("cl_weather_lens", 1, FCVAR.CLIENT)          -- rain running down your le
 Define("cl_weather_wet", 1, FCVAR.CLIENT)           -- how wet bodies and guns look out in the rain and out of water, 0..2 (Player/Wetness)
 Define("cl_weather_frost", 1, FCVAR.CLIENT)         -- how far bodies, guns and the edges of your view freeze over in the cold, 0..2 (Player/Wetness, Player/FrostEdge)
 Define("cl_weather_heat", 1, FCVAR.CLIENT)          -- how warm the light and the air of a hot region look, 0..2 (Player/Heat; 0 none)
+Define("cl_weather_wind", 1, FCVAR.CLIENT)          -- how much of the wind there is on your screen: grass, clouds, smoke, dust, slanting rain, 0..2 (Player/Wind; 0 still air)
 Define("r_rainlens_clear", 0.9, FCVAR.CLIENT)       -- how clear its glass drops are, 0..0.99
 Define("r_rainlens_bulge", 0.6, FCVAR.CLIENT)       -- how far they bulge: more bends the view more, 0.05..2
 -- GORE on a killing blow (Health.RagdollInfo decides, once, so every screen

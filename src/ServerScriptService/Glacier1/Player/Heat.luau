@@ -15,6 +15,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local Temperature = require(ReplicatedStorage.GlacierModules:WaitForChild("Temperature"))
 local State = require(script.Parent.State)
 local Weather = require(script.Parent:WaitForChild("Weather"))
+local Wind = require(script.Parent:WaitForChild("Wind"))
 
 local Heat = {}
 
@@ -43,7 +44,7 @@ local function makeAir()
 	e.Speed = NumberRange.new(1, 2.2)
 	e.EmissionDirection = Enum.NormalId.Top
 	e.SpreadAngle = Vector2.new(12, 12)
-	e.Acceleration = Vector3.new(0.2, 0.8, 0.1)
+	e.Acceleration = Vector3.new(0, 0.8, 0)
 	e.Rotation = NumberRange.new(0, 360)
 	e.RotSpeed = NumberRange.new(-20, 20)
 	e.Size = NumberSequence.new(2, 6)
@@ -86,6 +87,7 @@ function Heat.Update(dt)
 	local at = cam.CFrame.Position
 	air.part.CFrame = CFrame.new(at.X, Weather.FloorUnder(at) + 0.6, at.Z)
 	air.emitter.Rate = RATE * level
+	Wind.Blow(air.emitter, at, 0.3)
 end
 
 return Heat

@@ -14599,6 +14599,7 @@
     "Ambience_Loop": "",
     "Ambience_OneShots": "",
     "World_Temperature": 24,
+    "World_Wind": 3,
     "Lighting_ClockTime": 17.4,
     "Lighting_Brightness": 2.1,
     "Lighting_Ambient": {

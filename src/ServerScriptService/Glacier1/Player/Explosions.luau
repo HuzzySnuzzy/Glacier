@@ -38,6 +38,7 @@ local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local WeaponFX = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponFX"))
 local SurfaceMark = require(script.Parent:WaitForChild("SurfaceMark"))
 local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
+local Wind = require(script.Parent:WaitForChild("Wind"))
 
 local Explosions = {}
 
@@ -136,7 +137,7 @@ local function debris(host, look, scale)
 		LightInfluence = 0,
 	})
 	if WeaponFX.Dress(sparks, "spark") then
-		sparks.Orientation = Enum.ParticleOrientation.VelocityParallel
+		WeaponFX.AlongFlight(sparks)
 		sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.2, 0.8), NumberSequenceKeypoint.new(1, 0.3) })
 		sparks.Brightness = 2
 	end
@@ -176,6 +177,7 @@ local function debris(host, look, scale)
 			NumberSequenceKeypoint.new(1, 0.7),
 		})
 	end
+	Wind.Blow(smoke, host.CFrame.Position + Vector3.new(0, 1, 0), 0.8)
 	task.delay(0.12, function() if smoke.Parent then smoke:Emit(look.smoke) end end)
 end
 
@@ -220,6 +222,7 @@ local function shock(at, normal, look, scale)
 		local own = WeaponFX.Dress(dust, "burst")
 		dust.Size = own and NumberSequence.new(reach * 0.45, reach * 0.7) or NumberSequence.new(reach * 0.2, reach * 0.5)
 		dust.Transparency = own and NumberSequence.new(0.15, 0.6) or NumberSequence.new(0.6, 1)
+		Wind.Blow(dust, at + up, 0.3)
 		dust:Emit(math.floor(look.smoke * 0.8 + 0.5))
 	end
 	local embers = emitter(host, {
@@ -240,6 +243,7 @@ local function shock(at, normal, look, scale)
 		Brightness = 2,
 		Texture = "rbxasset://textures/particles/sparkles_main.dds",
 	})
+	Wind.Blow(embers, at + up, 0.5)
 	embers:Emit(look.sparks)
 	GameClock.Debris(host, 4)
 end

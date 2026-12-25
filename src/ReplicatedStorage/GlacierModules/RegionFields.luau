@@ -83,11 +83,22 @@ return {
 			},
 		},
 		{
+			name = "Clouds", target = "Clouds",
+			help = "The Clouds in Workspace's Terrain (made for the region if the place has none). Bad weather brings its own over them.",
+			fields = {
+				{ attr = "Clouds_Cover", prop = "Cover", type = "number", help = "0 to 1: how much of the sky they hide." },
+				{ attr = "Clouds_Density", prop = "Density", type = "number", help = "0 to 1: how thick, and how dark underneath." },
+				{ attr = "Clouds_Color", prop = "Color", type = "Color3" },
+			},
+		},
+		{
 			name = "World", target = "World", world = true,
 			help = "How the place behaves for whoever is in it, rather than how it looks. Read where each player or NPC is.",
 			fields = {
 				{ attr = "World_Gravity", prop = "Gravity", type = "number", help = "Gravity times this: 1 normal, 0.16 the Moon, 0 none -- you float, and a jump keeps rising until it meets something." },
 				{ attr = "World_Temperature", prop = "Temperature", type = "number", help = "Degrees Celsius. 21 is comfortable, and what a place is when nothing sets it. Below 5 people and guns in it frost over, all the way at -10; above 30 it is hot, most at 50: a warm light, air rising off the floor, barrels slow to cool, frost and wet soon gone. It hurts nobody: a Trigger with HurtPerSecond does." },
+				{ attr = "World_Wind", prop = "Wind", type = "number", help = "How hard the wind blows, in studs a second: 0 still air, 4 a light breeze (what a place has when nothing sets it), 12 a breeze, 20 windy, 30 a gale. It moves the grass and the clouds, slants rain and snow, and carries smoke and dust -- hardly at all under a roof. Bad weather blows harder on top of it." },
+				{ attr = "World_WindDirection", prop = "WindDirection", type = "number", help = "Which way it blows, in degrees: 0 north (up on the minimap, -Z), 90 east (+X). 115 when nothing sets it." },
 				{ attr = "World_Oxygen", prop = "Oxygen", type = "boolean", help = "false: no air. Breathing is as under water (Entropy Station: breath runs down, then you suffocate)." },
 			},
 		},

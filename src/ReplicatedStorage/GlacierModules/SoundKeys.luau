@@ -125,6 +125,10 @@ SoundKeys.Defs = {
 	-- quieter and duller under a roof.
 	rain_loop    = { ids = {"rbxassetid://1516791621"}, volume = 0.7, range = 0, loop = true },
 
+	-- WIND (Player/Wind), heard only by you: a loop, from a breeze up, louder as
+	-- it gusts, low and dull indoors.
+	wind_loop    = { ids = {"rbxassetid://93035214379043"}, volume = 0.5, range = 0, loop = true },
+
 	-- DOORS (MoverServer), on every toggle mover unless it says otherwise:
 	-- MoverSoundOpen / Close / Shut / Locked / Unlock / Lock on the door name
 	-- another key here ("none" for silence), MoverSounds = false silences

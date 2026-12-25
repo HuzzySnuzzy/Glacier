@@ -293,8 +293,14 @@ local function run(list, label)
 		local part = table.remove(front, 1) or wall
 		return { Instance = part, Position = from + way * 0.3, Normal = vec(0, 0, 1), Material = "Concrete" }
 	end
+	local blown = {}    -- what the wind was asked to carry
 	local modules = {
 		Config = Config, WeaponFX = FX, State = State, BarrelHeat = { Shot = function() end, Update = function() end }, BulletSounds = { Impact = function() end },
+		Wind = { At = function() return Vector3.zero end, Blow = function(e, at, share)
+			assert(e.class == "ParticleEmitter" and typeof(at) == "Vector3" and share > 0 and share <= 1, "a wind with nothing to blow")
+			e.Acceleration = (e.Acceleration or Vector3.zero) + vec(0, 0, 0)
+			table.insert(blown, e.Texture)
+		end },
 		GameClock = { Debris = function() end, Delay = function(_, fn) table.insert(clock.delayed, fn) end,
 			Delta = function(dt) return dt end,
 			Now = function() clock.now = (clock.now or 0) + 0.05 return clock.now end },
@@ -731,6 +737,17 @@ local function run(list, label)
 		check(parts <= 3 * 7, label .. ": out of a pool: " .. parts)
 		cast = nil
 	end
+	-- A streak lies along its flight: Roblox lays a picture's width along it, and
+	-- these are drawn upright.
+	local laid = 0
+	for _, e in ipairs(emitters()) do
+		if e.Orientation and e.Orientation == Enum.ParticleOrientation.VelocityParallel then
+			laid = laid + 1
+			check(e.Rotation and e.Rotation.Min == 90 and e.Rotation.Max == 90, label .. ": " .. tostring(e.Name) .. " flies sideways")
+		end
+	end
+	check(laid >= 5, label .. ": streaks: " .. laid)
+	check(#blown > 50, label .. ": smoke and dust go with the wind")
 	for _, what in ipairs(wrong) do check(false, label .. ": " .. what) end
 	wrong = {}
 	for _, fn in ipairs(clock.delayed) do try("the light going out", fn) end

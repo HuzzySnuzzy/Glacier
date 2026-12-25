@@ -166,6 +166,15 @@ function WeaponFX.All()
 	return out
 end
 
+-- A streak (a spark, a tongue of flame) laid along the way it flies. The
+-- pictures are drawn upright, and Roblox lays a picture's WIDTH along the
+-- flight (VelocityParallel): so it is turned a quarter.
+function WeaponFX.AlongFlight(emitter)
+	emitter.Orientation = Enum.ParticleOrientation.VelocityParallel
+	emitter.Rotation = NumberRange.new(90)
+	emitter.RotSpeed = NumberRange.new(0)
+end
+
 -- A ParticleEmitter given one of them: the picture, and how it is played.
 -- Returns whether it is its own (a stand-in is a single picture).
 function WeaponFX.Dress(emitter, name)

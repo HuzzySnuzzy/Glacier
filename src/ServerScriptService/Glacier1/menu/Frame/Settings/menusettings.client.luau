@@ -1723,6 +1723,7 @@ slider("cl_weather_lens", "Rain on the lens", "Drops that land on your view and 
 slider("cl_weather_wet", "Wet bodies and guns", "How wet people, your arms and your gun look in the rain and after being in water. 0 keeps them dry.", 0, 2, 0.1, times, { keywords = "weather rain wet shiny drip performance" })
 slider("cl_weather_frost", "Frost", "How far people, your arms, your gun and the edges of your view freeze over in the cold (an ice round, a cold room). 0 for none.", 0, 2, 0.1, times, { keywords = "weather ice freeze frozen cold snow screen performance" })
 slider("cl_weather_heat", "Heat", "How warm the light looks, and how much air rises off the floor, somewhere hot. 0 for none.", 0, 2, 0.1, times, { keywords = "weather hot warm temperature desert furnace screen" })
+slider("cl_weather_wind", "Wind", "How hard the wind blows on your screen: it moves the clouds and the grass, slants rain and snow, and carries smoke and dust. 0 for still air.", 0, 2, 0.1, times, { keywords = "weather wind breeze gust storm smoke clouds" })
 choice("cl_prop_debris", "Debris", "How many pieces a breaking thing throws.", {
 	{ label = "None", value = 0 },
 	{ label = "Normal", value = 1 },

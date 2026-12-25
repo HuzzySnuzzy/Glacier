@@ -13,6 +13,10 @@
 --   weather's colour (cl_weather_ground 0: the distance fog only).
 --   RAIN: Player/Rain, as much of it as the weather has: snow where it is
 --   freezing, and the fog paler with it.
+--   CLOUDS: the sky closed over with the weather's own, over the place's (or
+--   the region's, or none), and cleared again.
+--   WIND: Player/Wind, harder by what the weather adds: always on, weather or
+--   not.
 --   FROST: how cold it is (Weather.Cold): bodies, guns and the edges of your
 --   view freeze over (Player/Wetness, Player/FrostEdge).
 --
@@ -30,6 +34,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local WeatherKinds = require(ReplicatedStorage.GlacierModules:WaitForChild("WeatherKinds"))
 local RegionFX = require(script.Parent:WaitForChild("RegionFX"))
 local Rain = require(script.Parent:WaitForChild("Rain"))
+local Wind = require(script.Parent:WaitForChild("Wind"))
 
 local Weather = {}
 
@@ -84,7 +89,19 @@ local function fogProps(fog, snow)
 	if typeof(fog.color) == "Color3" then a.Color = fog.color:Lerp(SNOWY, 0.6 * snow) end
 	if typeof(fog.decay) == "Color3" then a.Decay = fog.decay:Lerp(SNOWY_FAR, 0.6 * snow) end
 	if next(a) == nil then return nil end
-	return { Atmosphere = a }
+	return a
+end
+
+-- The clouds' fields as the Clouds' properties: brighter over snow, as the
+-- light comes back up off the ground.
+local function cloudProps(clouds, snow)
+	if type(clouds) ~= "table" then return nil end
+	local c = {}
+	if type(clouds.cover) == "number" then c.Cover = math.clamp(clouds.cover, 0, 1) end
+	if type(clouds.density) == "number" then c.Density = math.clamp(clouds.density, 0, 1) end
+	if typeof(clouds.color) == "Color3" then c.Color = clouds.color:Lerp(SNOWY, 0.6 * snow) end
+	if next(c) == nil then return nil end
+	return c
 end
 
 --=====================================================================
@@ -119,7 +136,6 @@ local function makeGround()
 	e.Speed = NumberRange.new(0.4, 1.2)
 	e.SpreadAngle = Vector2.new(180, 10)
 	e.EmissionDirection = Enum.NormalId.Top
-	e.Acceleration = Vector3.new(0.9, 0, 0.45)   -- a slow drift: banks rolling across
 	e.Drag = 0.4
 	e.Rotation = NumberRange.new(0, 360)
 	e.RotSpeed = NumberRange.new(-6, 6)
@@ -179,6 +195,14 @@ local function stepGround(now)
 		ground.emitter.Color = ColorSequence.new(colour)
 	end
 	ground.emitter.Rate = GROUND_RATE * now.ground
+	-- Banks rolling across, faster in a wind: never quite still.
+	local wind = Wind.Now()
+	local way = wind.Magnitude > 0.1 and wind.Unit or Vector3.new(0.9, 0, 0.44)
+	local push = way * math.min(0.45 + wind.Magnitude * 0.11, 1.7)
+	if not ground.push or (push - ground.push).Magnitude > 0.05 then
+		ground.push = push
+		ground.emitter.Acceleration = push
+	end
 end
 
 --=====================================================================
@@ -198,14 +222,20 @@ local function onChanged()
 end
 
 function Weather.Update(dt)
-	if idle then return end
+	if idle then
+		Wind.Update(dt, look)
+		return
+	end
 	along = math.min(along + dt / time, 1)
 	look = WeatherKinds.Blend(fromLook, toLook, smooth(along))
-	RegionFX.Overlay(fogProps(look.fog, Rain.Snow()), look.fogShare)
+	Wind.Update(dt, look)
+	local snow = Rain.Snow()
+	RegionFX.Overlay({ Atmosphere = fogProps(look.fog, snow), Clouds = cloudProps(look.clouds, snow) },
+		{ Atmosphere = look.fogShare, Clouds = look.cloudShare })
 	stepGround(look)
-	Rain.Update(dt, look.rain, look.rainColor, look.frost)
+	Rain.Update(dt, look.rain, look.rainColor, look.frost, Wind.Now())
 	if along >= 1 and not spec then
-		RegionFX.Overlay(nil, 0)
+		RegionFX.Overlay(nil)
 		idle = not Rain.Drying()
 	end
 end
@@ -225,9 +255,9 @@ Config.Command("weather_info", {
 	run = function(ctx)
 		local text = ReplicatedStorage:GetAttribute(ATTR)
 		local reply = ctx and ctx.reply or print
-		reply(("weather: %s\n  in: %d%%  ground fog: %s  frost: %.2f\n  rain: %s"):format(
+		reply(("weather: %s\n  in: %d%%  ground fog: %s  frost: %.2f\n  rain: %s\n  wind: %s"):format(
 			(type(text) == "string" and text ~= "") and text or "none",
-			math.floor(smooth(along) * 100 + 0.5), ground and "on" or "off", look.frost, Rain.Info()))
+			math.floor(smooth(along) * 100 + 0.5), ground and "on" or "off", look.frost, Rain.Info(), Wind.Info()))
 		return true
 	end,
 })

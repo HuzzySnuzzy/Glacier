@@ -25,6 +25,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Fields = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("RegionFields"))
 local Temperature = require(ReplicatedStorage.GlacierModules:WaitForChild("Temperature"))
+local Wind = require(ReplicatedStorage.GlacierModules:WaitForChild("Wind"))
 
 local Regions = {}
 
@@ -188,6 +189,28 @@ end
 -- The map's own, out of any region.
 function Regions.MapTemperature()
 	return Regions.TemperatureAt(nil)
+end
+
+-- THE WIND where `stack` is (GlacierModules/Wind): its speed, the direction it
+-- blows toward, and whether Glacier.SetWind set it (then it is the whole of
+-- it: no weather on top). A region with a wind of its own keeps it, as with
+-- warmth.
+local placeWind = nil
+function Regions.WindOf(stack)
+	if not placeWind then
+		-- As the place was saved: a client moves this one about afterwards.
+		local ok, v = pcall(function() return workspace.GlobalWind end)
+		local speed, way = 0, nil
+		if ok and v then speed, way = Wind.Of(v.X, v.Z) end
+		placeWind = { speed = speed > 0 and speed or Wind.BREEZE, way = way or Wind.DIRECTION }
+	end
+	local v, region = Regions.Value(stack, "World_Wind")
+	local way = Wind.CleanDirection((Regions.Value(stack, "World_WindDirection")))
+	local now = ReplicatedStorage:GetAttribute(Wind.ATTRIBUTE)
+	if now and (region == nil or isDefault(region) or region == Regions.EngineDefault()) then
+		return Wind.CleanSpeed(now.X) or 0, Wind.CleanDirection(now.Y) or way or placeWind.way, true
+	end
+	return Wind.CleanSpeed(v) or placeWind.speed, way or placeWind.way, false
 end
 
 -- Whether anywhere in the world is cold enough to freeze in (looked at once a

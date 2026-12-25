@@ -77,9 +77,11 @@ workspace = { Terrain = terrain, CurrentCamera = { CFrame = { Position = vec(0, 
 
 local clock, gameTime = 50, 900
 os.clock = function() return clock end
+local blow = Vector3.zero
 local loaded = {
 	Config = { Values = {} }, WeaponFX = {}, BarrelGlow = { Drop = function() end, Sweep = function() end, Set = function() end },
 	GameClock = { Now = function() return gameTime end, Delta = function(dt) return dt end },
+	Wind = { At = function() return blow end, Blow = function() end },
 	Regions = { TemperatureAt = function() return 21 end }, Temperature = { Cooling = function() return 1 end },
 }
 local folder = setmetatable({ WaitForChild = function(_, n) return n end }, { __index = function(_, k) return k end })
@@ -195,6 +197,22 @@ for i = 1, 3 do swung = math.max(swung, solid(spans[i], 1)) end
 for _, s in ipairs(spans) do wide = math.max(wide, s.b.WorldCFrame.Position.X - 0) end
 check(swung < still * 0.5, ("fainter where it is drawn out (%.2f, not %.2f)"):format(swung, still))
 check(jump < 1e-6 and wide > 1, "left hanging where the gun was")
+
+-- In a wind it bends over, and is still one line with no corners.
+do
+	muzzle.WorldPosition = vec(0, 0, 0)
+	for _ = 1, 200 do step(1 / 60) end
+	blow = vec(20, 0, 0)
+	burst(30)
+	for _ = 1, 80 do step(1 / 60) end
+	local bent = strand()
+	local c, j, line = look(bent)
+	local far = 0
+	for _, p in ipairs(line) do far = math.max(far, p.X) end
+	check(#bent > 8 and far > 1 and far < 3.5, ("carried off, not whipped away (%d, %.1f studs)"):format(#bent, far))
+	check(c < 25 and j < 1e-6, ("bent over smoothly (%.0f degrees)"):format(c))
+	blow = vec(0, 0, 0)
+end
 
 -- Far off, fewer; very far, none, and it goes on all the same.
 workspace.CurrentCamera.CFrame.Position = vec(0, 0, 30)

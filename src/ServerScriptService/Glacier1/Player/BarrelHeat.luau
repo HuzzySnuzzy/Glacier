@@ -37,6 +37,7 @@ local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitF
 local WeaponFX = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponFX"))
 local BarrelGlow = require(script.Parent:WaitForChild("BarrelGlow"))
 local BarrelSmoke = require(script.Parent:WaitForChild("BarrelSmoke"))
+local Wind = require(script.Parent:WaitForChild("Wind"))
 local Regions = require(ReplicatedStorage.GlacierModules:WaitForChild("Regions"))
 local Temperature = require(ReplicatedStorage.GlacierModules:WaitForChild("Temperature"))
 
@@ -187,12 +188,15 @@ function BarrelHeat.Update(dt)
 				if want or rec.strand then
 					local att = rec.att
 					local muzzle = att and att.Parent and att:IsDescendantOf(workspace) and att.WorldPosition or nil
-					if not BarrelSmoke.Step(rec, dt, want, k, muzzle) and not want then BarrelSmoke.Drop(rec) end
+					if not BarrelSmoke.Step(rec, dt, want, k, muzzle, muzzle and Wind.At(muzzle)) and not want then BarrelSmoke.Drop(rec) end
 				end
 			else
 				BarrelSmoke.Drop(rec)
 				local e = (want or rec.emitter) and emitterOf(rec)
-				if e then e.Rate = want and (3 + 20 * k) or 0 end
+				if e then
+					e.Rate = want and (3 + 20 * k) or 0
+					Wind.Blow(e, rec.att.WorldPosition, 0.3)
+				end
 			end
 
 			local t = glowOn and math.clamp((rec.hot - 0.3) / 0.7, 0, 1) or 0

@@ -49,6 +49,8 @@ Specials.ROUNDS = {
 				color = Color3.fromRGB(196, 214, 228), decay = Color3.fromRGB(120, 142, 162) },
 			ground = { color = Color3.fromRGB(214, 228, 240), amount = 1.3 },
 			frost = { amount = 1 },
+			clouds = { cover = 0.85, density = 0.5, color = Color3.fromRGB(206, 220, 234) },
+			wind = { add = 3, gust = 0.6 },
 			fadeIn = 12, fadeOut = 9,
 		},
 	},

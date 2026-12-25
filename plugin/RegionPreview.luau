@@ -160,10 +160,12 @@ local function isMade(obj)
 	return obj ~= Lighting and obj:GetAttribute(RegionPreview.MADE) == true
 end
 
--- Lighting, or its Atmosphere / Sky (made, marked, when it has none).
+-- Lighting, or its Atmosphere / Sky, or Terrain's Clouds (made, marked, when
+-- there is none).
 local function targetOf(name, create)
 	if name == "Lighting" then return Lighting end
-	local obj = Lighting:FindFirstChildOfClass(name)
+	local home = name == "Clouds" and workspace.Terrain or Lighting
+	local obj = home:FindFirstChildOfClass(name)
 	if obj or not create then return obj end
 	local ok, inst = pcall(function() return Instance.new(name) end)
 	if not ok then return nil end
@@ -171,9 +173,11 @@ local function targetOf(name, create)
 	if inst:IsA("Atmosphere") then
 		-- From nothing: no atmosphere at all, faded in.
 		inst.Density, inst.Offset, inst.Haze, inst.Glare = 0, 0, 0, 0
+	elseif inst:IsA("Clouds") then
+		inst.Cover, inst.Density = 0, 0
 	end
 	inst:SetAttribute(RegionPreview.MADE, true)
-	inst.Parent = Lighting
+	inst.Parent = home
 	made[name] = inst
 	stash(true)
 	return inst
@@ -198,8 +202,10 @@ local function restoreNote()
 		end
 		s:Destroy()
 	end
-	for _, child in ipairs(Lighting:GetChildren()) do
-		if child:GetAttribute(RegionPreview.MADE) == true then child:Destroy() end
+	for _, home in ipairs({ Lighting, workspace.Terrain }) do
+		for _, child in ipairs(home:GetChildren()) do
+			if child:GetAttribute(RegionPreview.MADE) == true then child:Destroy() end
+		end
 	end
 	made = {}
 end

@@ -32,6 +32,7 @@ local GameClock     = require(ReplicatedStorage:WaitForChild("GlacierModules"):W
 local ImpactEffects = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ImpactEffects"))
 local WeaponFX      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponFX"))
 local BulletSounds  = require(script.Parent:WaitForChild("BulletSounds"))
+local Wind          = require(script.Parent:WaitForChild("Wind"))
 local ContentProvider = game:GetService("ContentProvider")
 
 local ImpactFX = {}
@@ -94,10 +95,9 @@ local function build(emitter, spec, own, tint)
 	emitter.ZOffset = tonumber(spec.lift) or 0
 	if (tonumber(spec.glow) or 0) >= 1 then emitter.Brightness = 2 end
 	if spec.streak then
-		emitter.Orientation = Enum.ParticleOrientation.VelocityParallel
+		WeaponFX.AlongFlight(emitter)
 		-- The painted spark is a streak already; a round one is drawn out to one.
 		if not own then pcall(function() emitter.Squash = NumberSequence.new(1.6) end) end
-		emitter.Rotation = NumberRange.new(0)
 	elseif spec.flat then
 		emitter.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
 	elseif spec.upright then
@@ -143,6 +143,9 @@ local function setFor(key, list, folder, tint)
 	return set
 end
 
+-- What is light enough for the wind to take, and how much of it (Player/Wind).
+local LIGHT = { puff = 0.45, haze = 0.5, burst = 0.25, leaf = 0.8 }
+
 -- `set` thrown at `pos` along `dir`: `count` times as many, `scale` times
 -- the size, without its extras when `plain`.
 local function emit(set, pos, dir, count, scale, plain)
@@ -156,7 +159,11 @@ local function emit(set, pos, dir, count, scale, plain)
 			local n = (tonumber(entry.spec.count) or 4) * count
 			-- A fraction left over is thrown as often as it is a fraction of one.
 			n = math.floor(n) + ((math.random() < n % 1) and 1 or 0)
-			if n > 0 then entry.emitter:Emit(n) end
+			if n > 0 then
+				local light = LIGHT[entry.spec.sheet]
+				if light then Wind.Blow(entry.emitter, pos + dir * 0.5, light) end
+				entry.emitter:Emit(n)
+			end
 		end
 	end
 end

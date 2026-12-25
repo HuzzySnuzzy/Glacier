@@ -37,6 +37,7 @@ local BulletPath = require(ReplicatedStorage:WaitForChild("GlacierModules"):Wait
 local WeaponFX = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponFX"))
 local ImpactFX = require(script.Parent:WaitForChild("ImpactFX"))
 local MuzzleDust = require(script.Parent:WaitForChild("MuzzleDust"))
+local Wind = require(script.Parent:WaitForChild("Wind"))
 
 local plr = Players.LocalPlayer
 
@@ -172,7 +173,7 @@ local function lightMotor(entry)
 	flame.LockedToPart = true
 	if WeaponFX.Dress(flame, "jet") then
 		-- Tongues of flame laid along the way it came.
-		flame.Orientation = Enum.ParticleOrientation.VelocityParallel
+		WeaponFX.AlongFlight(flame)
 		flame.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.6, 0.5), NumberSequenceKeypoint.new(1, 1.5, 0.3) })
 		flame.Transparency = NumberSequence.new(0, 0.7)
 		flame.Brightness = 2.4
@@ -202,6 +203,7 @@ local function lightMotor(entry)
 		smoke.Rate = 55
 	end
 	smoke.Parent = att
+	entry.smoke = smoke
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 160, 80)
 	light.Range = 10
@@ -218,6 +220,7 @@ local function placeExhaust(entry, look)
 	local at = entry.pos - look * back
 	-- The flame faces back down the way it came.
 	p.CFrame = CFrame.lookAt(at, at - look) * CFrame.Angles(math.rad(-90), 0, 0)
+	if entry.smoke then Wind.Blow(entry.smoke, at, 0.5) end
 end
 
 local function place(entry)
