@@ -3,7 +3,8 @@
 --
 -- THE MAP FROM ABOVE, top left (cl_minimap): the map's own parts in a
 -- ViewportFrame, seen straight down by an orthographic camera that stays
--- over you and turns with your view (cl_minimap_rotate 0: north stays up).
+-- over you and turns with your view (cl_minimap_rotate 0: north stays up),
+-- gliding after it (cl_minimap_smooth: about how many seconds behind it is).
 --
 --   ABOVE YOU     is left out: what starts higher than your head -- roofs,
 --                 ceilings, the floor upstairs, lamps -- so indoors you see the
@@ -28,8 +29,9 @@
 -- ViewportFrame shows none.
 --
 -- COST: only what is near is in the frame, in plain plastic; it is looked over
--- a few parts at a time (doors, movers and broken things keep up), and drawn 30
--- times a second at most, and not at all while nothing on it moves.
+-- a few parts at a time, 30 times a second at most (doors, movers and broken
+-- things keep up); drawn every frame while it moves or turns, so that it is as
+-- smooth as the game, and not at all while nothing on it does.
 --
 -- Plain Lua 5.1 (tools/test_minimap.lua runs it).
 
@@ -57,7 +59,9 @@ local function colourOf(what)
 	return typeof(c) == "Color3" and c or Color3.new(1, 1, 1)
 end
 
-local EVERY = 1 / 30            -- seconds from one drawing to the next
+local EVERY = 1 / 30            -- seconds from one looking over to the next
+local SMOOTH = 0.1              -- seconds it turns behind your view, if cl_minimap_smooth says nothing
+local AWAY, CUT = 0.25, math.rad(100)    -- not drawn so long, or the view round so far in a frame: no gliding
 local LOOKED_OVER = 0.25        -- seconds to go over every part of the map once
 local WALK = 250                -- things a drawing looks through as a map comes in
 local MADE = 40                 -- parts made for it a drawing, at most
@@ -87,7 +91,11 @@ local shots = {}                -- [a body] = { at, when }
 local blips, used = {}, 0
 local me
 local drawnAt, sizeNow, cameraKey = 0, nil, nil
-local namedAt, scale = 0, 1
+local overAt = 0                -- when it was last looked over
+local namedAt, scale, across = 0, 1, 200
+-- The way up on it (radians), how fast that goes round; the view's own way, counted on
+-- round and round (a spin is followed the way it went); and whose view it is.
+local head, turning, ahead, whose = 0, 0, 0, nil
 
 --=====================================================================
 -- WHAT IS WORKED OUT
@@ -103,6 +111,19 @@ function Minimap.Place(dx, dz, fx, fz, size, range)
 	local out = math.max(math.abs(x), math.abs(y)) / most
 	if out > 1 then return x / out, y / out, true end
 	return x, y, false
+end
+
+-- One frame of its turning: the way up on it, how fast that goes round, the way it
+-- should be (radians); as a thing on a damped spring, `smooth` seconds behind one
+-- that goes round steadily, never past where that stops, the same at any frame rate.
+function Minimap.Glide(now, speed, to, dt, smooth)
+	if smooth <= 0 then return to, 0 end
+	local w = 2 / smooth
+	local off = now - to
+	local part, fade = (speed + w * off) * dt, math.exp(-w * dt)
+	speed, off = (speed - w * part) * fade, (off + part) * fade
+	if math.abs(off) < 0.0005 and math.abs(speed) < 0.005 then return to, 0 end
+	return to + off, speed
 end
 
 -- What a part is to somebody standing at `floorY`: nil (above them, not
@@ -331,7 +352,7 @@ local function mark(size)
 	local holder = make("Frame", over, {
 		AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size * 2, size * 2), BackgroundTransparency = 1, Visible = false,
 	})
-	local b = { holder = holder, size = size }
+	local b = { holder = holder, size = size, was = {} }
 	local function piece(name, props)
 		props.Name, props.AnchorPoint, props.BorderSizePixel = name, Vector2.new(0.5, 0.5), 0
 		b[name] = make("Frame", holder, props)
@@ -363,9 +384,16 @@ end
 local function put(b, m)
 	local colour, facing, letter, solid = m.colour, m.facing, m.letter, m.solid or 1
 	if letter == "" then letter = nil end
+	-- (In shares of the map: a share can be part of a px, and it glides.)
 	b.holder.Visible = true
-	b.holder.Position = UDim2.new(0.5, m.x, 0.5, m.y)
+	b.holder.Position = UDim2.fromScale(0.5 + m.x / across, 0.5 + m.y / across)
 	b.holder.Rotation = facing or 0
+	-- The rest only when it is not as it was.
+	local was, faces, grow = b.was, facing ~= nil, m.grow or 1
+	if was.colour == colour and was.faces == faces and was.letter == letter and was.solid == solid and was.image == m.image and was.icon == m.icon
+		and was.rect == m.rect and was.size == m.size and was.grow == grow and was.order == m.order and was.scale == scale and was.sheet == MapIcons.SHEET then return end
+	was.colour, was.faces, was.letter, was.solid, was.image, was.icon = colour, faces, letter, solid, m.image, m.icon
+	was.rect, was.size, was.grow, was.order, was.scale, was.sheet = m.rect, m.size, grow, m.order, scale, MapIcons.SHEET
 	b.holder.ZIndex = m.order or 1
 	local size, wide = nil, 1
 	if m.image then
@@ -380,7 +408,7 @@ local function put(b, m)
 	end
 	b.picture.Visible = size ~= nil
 	if size then
-		size = size * scale * (m.grow or 1)
+		size = size * scale * grow
 		b.picture.Size = UDim2.fromOffset(size * wide, size)
 		b.picture.ImageTransparency = 1 - solid
 		letter = nil
@@ -457,7 +485,7 @@ local function layout()
 		box.Size = UDim2.fromOffset(size, size)
 		zone.Position = UDim2.fromOffset(box.Position.X.Offset, box.Position.Y.Offset + size + 3)
 		zone.Size = UDim2.fromOffset(size, NAME_TALL - 3)
-		scale = math.clamp(size / 200, 0.75, 1.5)
+		scale, across = math.clamp(size / 200, 0.75, 1.5), size
 	end
 	return size
 end
@@ -506,7 +534,7 @@ function Minimap.Shot(body)
 end
 
 local function setCamera(at, fx, fz, range)
-	local key = ("%.2f %.2f %.3f %.3f %d %d"):format(at.X, at.Z, fx, fz, range, highest)
+	local key = ("%.2f %.2f %.4f %.4f %d %d"):format(at.X, at.Z, fx, fz, range, highest)
 	if key == cameraKey then return end
 	cameraKey = key
 	local up = highest + 20
@@ -536,8 +564,7 @@ function Minimap.Update()
 		return
 	end
 	local now = os.clock()
-	local elapsed = now - drawnAt
-	if elapsed < EVERY - 0.004 then return end
+	local dt = now - drawnAt
 	drawnAt = now
 	if not gui then build() end
 
@@ -549,9 +576,12 @@ function Minimap.Update()
 	local size = layout()
 	local range = math.clamp(tonumber(Config.Values.cl_minimap_range) or 140, 40, 600)
 	floor = Minimap.Floor(floor, feet, grounded)
-	lookThrough()
-	-- (The corners as it turns, and what you reach before it is looked over.)
-	lookOver(at, range * 0.71 + 12, math.min(elapsed, 0.1))
+	if now - overAt >= EVERY - 0.004 then
+		lookThrough()
+		-- (The corners as it turns, and what you reach before it is looked over.)
+		lookOver(at, range * 0.71 + 12, math.min(now - overAt, 0.1))
+		overAt = now
+	end
 
 	local look = workspace.CurrentCamera.CFrame
 	local fx, fz = 0, -1
@@ -560,6 +590,16 @@ function Minimap.Update()
 	local long = math.max(math.sqrt(vx * vx + vz * vz), 1e-4)
 	vx, vz = vx / long, vz / long
 	if Config.Values.cl_minimap_rotate ~= false then fx, fz = vx, vz end
+	-- (Somebody else's view, a cut, or just come up: there at once.)
+	local went = (math.atan2(fx, fz) - ahead + math.pi) % (2 * math.pi) - math.pi
+	ahead = ahead + went
+	if dt > AWAY or whose ~= own or math.abs(went) > CUT then
+		head, turning = ahead, 0
+	else
+		head, turning = Minimap.Glide(head, turning, ahead, dt, math.clamp(tonumber(Config.Values.cl_minimap_smooth) or SMOOTH, 0, 0.5))
+	end
+	whose = own
+	if head ~= ahead then fx, fz = math.sin(head), math.cos(head) end
 	setCamera(at, fx, fz, range)
 
 	-- Which way (x, z) points on it, in degrees from up.

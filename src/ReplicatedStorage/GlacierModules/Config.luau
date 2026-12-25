@@ -961,6 +961,7 @@ Define("cl_minimap_rotate", true, FCVAR.CLIENT)  -- turns with your view; 0: nor
 Define("cl_hud_device_size", 1, FCVAR.CLIENT)        -- how big the device in the corner is (HudDevice: Zombies' ammo and d-pad), 0.6..1.6
 Define("cl_minimap_size", 200, FCVAR.CLIENT)     -- px across, 100..400 (a phone: 0.6 of it)
 Define("cl_minimap_range", 140, FCVAR.CLIENT)    -- studs across it, 40..600
+Define("cl_minimap_smooth", 0.1, FCVAR.CLIENT)   -- seconds it turns behind your view, 0..0.5 (0: with it)
 Define("cl_minimap_zone", true, FCVAR.CLIENT)    -- the name of where you are, under it (a region's DisplayName)
 -- Its icons' colours: you, your side, one of them down, an enemy's shot, a gun
 -- for sale on a wall. (A thing with a Color3 attribute MapColor has its own.)

@@ -155,7 +155,7 @@ local Players = {
 	LocalPlayer = me, GetPlayers = function() return everyone end,
 	GetPlayerByUserId = function(_, id) for _, p in ipairs(everyone) do if p.UserId == id then return p end end end,
 }
-local cvars = { sv_minimap = "all", cl_minimap = true, cl_hud = true, cl_minimap_rotate = true, cl_minimap_size = 200, cl_minimap_range = 100, mp_coop = false,
+local cvars = { sv_minimap = "all", cl_minimap = true, cl_hud = true, cl_minimap_rotate = true, cl_minimap_size = 200, cl_minimap_range = 100, cl_minimap_smooth = 0, mp_coop = false,
 	cl_minimap_zone = true, cl_minimap_color_me = Color3.fromRGB(1, 0, 0), cl_minimap_color_team = Color3.fromRGB(2, 0, 0), cl_minimap_color_down = Color3.fromRGB(3, 0, 0),
 	cl_minimap_color_enemy = Color3.fromRGB(4, 0, 0) }
 local Icons = assert(loadstring(read("src/ReplicatedStorage/GlacierModules/MapIcons.luau"), "@MapIcons"))()
@@ -213,7 +213,7 @@ local function spots()
 	for i, h in ipairs(gui():FindFirstChild("Map"):FindFirstChild("Marks"):GetChildren()) do
 		if h.Visible and i > 1 then
 			l[#l + 1] = {
-				x = h.Position.X.Offset, y = h.Position.Y.Offset, colour = h:FindFirstChild("spot").BackgroundColor3,
+				x = (h.Position.X.Scale - 0.5) * cvars.cl_minimap_size, y = (h.Position.Y.Scale - 0.5) * cvars.cl_minimap_size, colour = h:FindFirstChild("spot").BackgroundColor3,
 				solid = 1 - h:FindFirstChild("spot").BackgroundTransparency, facing = h:FindFirstChild("tip").Visible and h.Rotation or nil,
 				letter = h:FindFirstChild("letter").Text, order = h.ZIndex,
 			}
@@ -335,6 +335,45 @@ check(near(cam.CFrame.up.Z, -1) and near(cam.CFrame.up.X, 0), "cl_minimap_rotate
 check(near(myArrow().Rotation, -90), "and your arrow turns: west is left")
 cvars.cl_minimap_rotate = true
 look(0) run(0.1)
+
+-- ---- it glides round after you -----------------------------------------
+local function glide(rate, seconds, fps, smooth)      -- turning at `rate` for so long, then still for as long
+	local h, v, to, past, back, was = 0, 0, 0, false, false, 0
+	for i = 1, seconds * 2 * fps do
+		if i <= seconds * fps then to = to + rate / fps end
+		h, v = Map.Glide(h, v, to, 1 / fps, smooth)
+		past, back, was = past or h > to + 1e-6, back or h < was - 1e-6, h
+	end
+	return h, to, past, back
+end
+local h, to, past, back = glide(5, 1, 60, 0.1)
+check(h == to and not past and not back, "it comes to rest exactly where you look, never past it")
+local function behind(fps) local a, v, t = 0, 0, 0 for _ = 1, fps do t = t + 5 / fps a, v = Map.Glide(a, v, t, 1 / fps, 0.1) end return t - a end
+check(near(behind(60), 0.5, 0.05) and near(behind(30), behind(240), 0.09), ("a tenth of a second behind a steady turn, at any frame rate (%.3f, %.3f, %.3f)"):format(behind(30), behind(60), behind(240)))
+check(Map.Glide(1, 5, 2, 1 / 60, 0) == 2, "smooth 0: with you")
+cvars.cl_minimap_smooth = 0.1
+local function upAt() return math.deg(math.atan2(-cam.CFrame.up.X, -cam.CFrame.up.Z)) end
+local steps, most, last, frames = 0, 0, 0, 0
+for i = 1, 12 do
+	look(i * 5) run(1 / 60)
+	local at = upAt()
+	if at ~= last then frames = frames + 1 end
+	most, last = math.max(most, at - last), at
+end
+check(frames >= 11, "drawn anew every frame while it turns: " .. frames .. " of 12")
+check(last > 15 and last < 59 and most < 5.01, ("behind you as you turn, never in a jump (%.1f, %.1f)"):format(last, most))
+check(near(myArrow().Rotation, last - 60, 0.1), "your arrow points where you look all the while")
+run(0.6)
+check(near(upAt(), 60, 1e-6) and near(myArrow().Rotation, 0, 1e-6), "and is there")
+for i = 1, 40 do look(60 + i * 20) run(1 / 60) end          -- more than twice round, fast
+local spun, less = upAt(), 0
+for _ = 1, 60 do run(1 / 60) local d = (upAt() - spun + 180) % 360 - 180 less = math.min(less, d) spun = upAt() end
+check(less > -0.01 and near((spun - 860 + 180) % 360 - 180, 0, 0.01), "a spin is followed the way it went")
+look(0) run(1 / 60)
+check(near(upAt(), 0, 0.001), "a cut (half round in one frame): there at once")
+up.classes = true run(0.5) look(90) up.classes = false run(1 / 60)
+check(near(upAt(), 90, 0.001), "come up again: there at once")
+look(0) cvars.cl_minimap_smooth = 0 run(0.1)
 
 -- ---- who is on it ------------------------------------------------------
 local ids = 1

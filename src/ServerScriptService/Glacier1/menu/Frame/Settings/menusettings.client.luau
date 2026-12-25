@@ -1630,6 +1630,7 @@ toggle("cl_hotbar_fade", "Hotbar only when you switch", "It comes up as you chan
 toggle("cl_scoreboard", "Leaderboard in the corner", "Hold Tab for the full scoreboard. On also keeps a small one top right.", { keywords = "scores" })
 toggle("cl_minimap", "Minimap", "The map from above, top left, without the roofs and floors over your head. Your side is on it; an enemy shows for a moment where they fire. A game mode may have none.", { keywords = "radar map" })
 toggle("cl_minimap_rotate", "Minimap turns with you", "Up on it is the way you look. Off keeps north up.", { keywords = "radar map rotate north" })
+slider("cl_minimap_smooth", "Minimap turns smoothly", "How softly it follows as you look round, in seconds. 0: exactly with you.", 0, 0.5, 0.05, function(v) return v <= 0 and "off" or string.format("%.2f s", v) end, { needs = "cl_minimap_rotate", keywords = "radar map rotate smooth glide" })
 slider("cl_minimap_size", "Minimap size", "How big it is on screen.", 100, 400, 10, int, { keywords = "radar map" })
 slider("cl_minimap_range", "Minimap zoom", "How many studs across it shows: fewer is closer.", 60, 400, 10, int, { keywords = "radar map range" })
 toggle("cl_minimap_zone", "Where you are", "The name of the place you are in, under the minimap.", { keywords = "radar map zone area region name" })

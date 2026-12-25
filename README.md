@@ -723,7 +723,8 @@ without the third the lettering is the HUD's plain face.
 
 **The minimap**, top left (`cl_minimap`; `Player/Minimap`): the map's own
 parts seen straight down by an orthographic camera, turning with your view
-(`cl_minimap_rotate 0` keeps north up). What starts over your head is left
+(`cl_minimap_rotate 0` keeps north up), gliding a tenth of a second behind it
+(`cl_minimap_smooth`, 0 to 0.5 s; Settings > HUD). What starts over your head is left
 out -- roofs, ceilings, the floor upstairs -- and comes in as you go up. The
 higher a thing stands the lighter it is. You are the yellow arrowhead; your
 side are blue chevrons, held at the edge when they are off the map, an orange
