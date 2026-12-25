@@ -61,7 +61,8 @@ end
 -- `startFolded` is false (the tab's main list or picker). Remembered by
 -- title across rebuilds, so one you opened stays open. `forceOpen` shows it
 -- open this time whatever was remembered (a search that matched in it).
--- Returns the body to fill.
+-- `onToggle(open)`: called when it is opened or folded by hand. Returns the
+-- body to fill. UI.IsOpen(title): whether it stands open.
 --
 -- EACH SECTION HAS ITS OWN COLOUR, always the same for the same title (from
 -- its name): its bar, the stripe down its contents and its sub-headings
@@ -87,7 +88,11 @@ function UI.SectionColor(title)
 	return PALETTE[h % #PALETTE + 1]
 end
 
-function UI.Section(parent, title, startFolded, forceOpen)
+function UI.IsOpen(title)
+	return folded[title] == false
+end
+
+function UI.Section(parent, title, startFolded, forceOpen, onToggle)
 	if folded[title] == nil then folded[title] = startFolded ~= false end
 	local colour = UI.SectionColor(title)
 	local frame = vertical(parent)
@@ -153,6 +158,7 @@ function UI.Section(parent, title, startFolded, forceOpen)
 		override = false
 		folded[title] = not shut
 		paint()
+		if onToggle then onToggle(not folded[title]) end
 	end)
 	paint()
 	return body

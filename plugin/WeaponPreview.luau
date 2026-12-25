@@ -4,8 +4,8 @@
 -- pressing Play.
 --
 --   Eyes   what you see: the viewmodel's arms and the weapon, from the
---          camera, at the player's default viewmodel settings plus the
---          weapon's own viewmodelOffset. Your head and torso, faint, for
+--          camera, at the player's default viewmodel settings (read off
+--          the engine's Config) plus the weapon's own viewmodelOffset. Your head and torso, faint, for
 --          where they are.
 --   Side   the same, seen from beside you -- drag to turn round it, the
 --          wheel to come closer: how the arms and the gun sit against your
@@ -37,8 +37,24 @@ local Preview = {}
 Preview.__index = Preview
 Preview.GearPoints = GearPoints
 
-local FOV = 80                          -- the game's default (cvar fov)
-local VM_DEFAULT = CFrame.new(0, -1.62, 0)   -- viewmodel_offset_* at their defaults
+-- WHERE THE GAME PUTS THE VIEWMODEL, and how wide it looks: the cvars'
+-- defaults (viewmodel_offset_*, vm_pitch / yaw / roll, fov), read from the
+-- engine's Config as it is written -- Player/Visuals places it so.
+local function configDefaults()
+	local out = { viewmodel_offset_x = -0.8, viewmodel_offset_y = -1.5, viewmodel_offset_z = 0.25,
+		vm_pitch = 0, vm_yaw = 0, vm_roll = 0, fov = 80 }
+	local modules = ReplicatedStorage:FindFirstChild("GlacierModules")
+	local config = modules and modules:FindFirstChild("Config")
+	local ok, text = pcall(function() return config and config.Source end)
+	if ok and type(text) == "string" then
+		for name in pairs(out) do
+			out[name] = tonumber(string.match(text, 'Define%("' .. name .. '",%s*(%-?[%d%.]+)')) or out[name]
+		end
+	end
+	return out
+end
+Preview.Defaults = configDefaults
+
 local EYE = CFrame.new(0, 0.15, -0.35)  -- the camera, from the head's centre: about where the eyes are
 
 --=====================================================================
@@ -305,7 +321,6 @@ function Preview.new(parent, height)
 	local world = Instance.new("WorldModel")
 	world.Parent = frame
 	local cam = Instance.new("Camera")
-	cam.FieldOfView = FOV
 	cam.Parent = frame
 	frame.CurrentCamera = cam
 
@@ -331,6 +346,10 @@ function Preview.new(parent, height)
 	note.Parent = frame
 
 	self.frame, self.world, self.cam, self.note = frame, world, cam, note
+	local d = configDefaults()
+	self.fov = d.fov
+	self.vmAt = CFrame.new(d.viewmodel_offset_x, d.viewmodel_offset_y, d.viewmodel_offset_z)
+		* CFrame.Angles(math.rad(d.vm_pitch), math.rad(d.vm_yaw), math.rad(d.vm_roll))
 	self.view = "eyes"
 	self.yaw, self.pitch, self.dist = math.rad(70), math.rad(12), 5.5
 	self.time = 0
@@ -536,7 +555,7 @@ end
 function Preview:placeCamera()
 	local cam = self.cam
 	if self.view == "eyes" then
-		cam.FieldOfView = FOV
+		cam.FieldOfView = self.fov
 		cam.CFrame = self:eyeCF()
 		return
 	end
@@ -665,7 +684,7 @@ function Preview:Render()
 
 	-- THE VIEWMODEL, from the eyes: offset defaults, then the weapon's own.
 	local vmVisible = not showWhole
-	local pivot = self:eyeCF() * VM_DEFAULT * o.vm
+	local pivot = self:eyeCF() * self.vmAt * o.vm
 	solve(self.vm, rootFor(self.vm, pivot), vmPoses, nil)
 	for _, d in ipairs(self.vm.model:GetDescendants()) do
 		if d:IsA("BasePart") then fade(d, vmVisible and 0 or 1) end

@@ -594,7 +594,7 @@ def run_plugin_code_test():
     if not lua:
         return [], ["no lua5.1 on PATH -- the plugin's code helpers were not tested"]
     errors = []
-    for name in ("test_plugin_code.lua", "test_anim_rig.lua", "test_bulletpath.lua", "test_weapontuning.lua",
+    for name in ("test_plugin_code.lua", "test_anim_rig.lua", "test_heldview.lua", "test_bulletpath.lua", "test_weapontuning.lua",
                  "test_chattext.lua", "test_balance.lua", "test_zombies_loot.lua",
                  "test_zombies_ready.lua", "test_beat_tracker.lua", "test_weapon_xp.lua",
                  "test_soldier_sense.lua", "test_weapon_balance.lua",

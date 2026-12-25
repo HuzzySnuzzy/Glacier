@@ -14,6 +14,9 @@
 -- it over, Hide(owner) gives it up only if that tab still has it, so a tab
 -- closing cannot hide what the next one just put up.
 --
+-- A tab with a picture of its own (the Weapons tab's: the gun held, HeldView)
+-- puts it here instead: Stage, until the next Show.
+--
 -- Over the scene rather than in the panel: the panel scrolls, and a preview
 -- that scrolls out of sight while you change what it shows is no preview.
 
@@ -34,9 +37,11 @@ local FOLDED_SIZE = UDim2.fromOffset(300, 30)
 
 local function applyFold()
 	if not view then return end
-	view.holder.Size = folded and FOLDED_SIZE or OPEN_SIZE
-	view.frame.Visible = not folded
-	view.hint.Visible = (not folded) and view.hintWanted == true
+	local open = view.stage and view.stageSize or OPEN_SIZE
+	view.holder.Size = folded and UDim2.fromOffset(open.X.Offset, FOLDED_SIZE.Y.Offset) or open
+	view.frame.Visible = not folded and not view.stage
+	if view.stage then view.stage.Visible = not folded end
+	view.hint.Visible = (not folded) and not view.stage and view.hintWanted == true
 	view.fold.Text = folded and "+" or "-"
 end
 
@@ -203,6 +208,34 @@ local function ensure()
 	end)
 end
 
+-- The corner given over to a tab's own picture: a Frame to fill, the same one
+-- (as it was left) while `owner` keeps asking. Under the title bar, which
+-- still folds it; `size` is the whole corner's. The next Show, or Hide, takes
+-- it away.
+function ScenePreview.Stage(owner, title, size)
+	ensure()
+	if view.stage and view.owner ~= owner then
+		view.stage:Destroy()
+		view.stage = nil
+	end
+	view.owner = owner
+	view.shown, view.centre = nil, nil
+	view.world:ClearAllChildren()
+	view.title.Text = title or ""
+	if not view.stage then
+		local stage = Instance.new("Frame")
+		stage.Name = "Stage"
+		stage.BackgroundTransparency = 1
+		stage.Position = UDim2.fromOffset(6, 28)
+		stage.Size = UDim2.new(1, -12, 1, -34)
+		stage.Parent = view.holder
+		view.stage = stage
+	end
+	view.stageSize = size or OPEN_SIZE
+	applyFold()
+	return view.stage
+end
+
 -- Put `inst` up (a copy of it), for `owner`. `note` follows its name in the
 -- title. Showing the same thing again only changes the title.
 -- opts.pivot: the pose to show it in (a CFrame for its pivot); opts.sway:
@@ -212,6 +245,10 @@ function ScenePreview.Show(owner, inst, note, opts)
 	opts = opts or {}
 	ensure()
 	view.owner = owner
+	if view.stage then
+		view.stage:Destroy()
+		view.stage = nil
+	end
 	if not inst then
 		view.shown = nil
 		view.centre = nil

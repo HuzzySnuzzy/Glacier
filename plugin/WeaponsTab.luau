@@ -45,6 +45,7 @@ local BulletScopeTools = require(script.Parent.BulletScopeTools)
 local MuzzleTools = require(script.Parent.MuzzleTools)
 local GunsmithPoints = require(script.Parent.GunsmithPoints)
 local ScenePreview = require(script.Parent.ScenePreview)
+local HeldView = require(script.Parent.HeldView)
 local ShotTest = require(script.Parent.ShotTest)
 local Balance = require(script.Parent.Balance)
 local History = require(script.Parent.History)
@@ -57,6 +58,7 @@ local state = {
 	view = "eyes",
 	anim = "Idle",
 	playing = false,
+	corner = nil,           -- "held" or "gun" in the 3D view's corner, picked by hand; nil: held while Position is open
 	offsets = nil,          -- { vm, both, right, left } = { x, y, z, rx, ry, rz }
 	saved = nil,            -- the same, as the module has them
 	form = { name = "", pack = nil, kind = "rifle", fireId = "", ammo = nil },
@@ -739,13 +741,81 @@ local function animNames(stats)
 	return names
 end
 
+-- The offsets being edited, as the previews take them.
+local function offsetFrames()
+	local out = {}
+	for _, f in ipairs(OFFSET_FIELDS) do
+		if state.offsets and state.offsets[f.id] then out[f.id] = toCFrame(state.offsets[f.id]) end
+	end
+	return out
+end
+
+-- THE 3D VIEW'S CORNER: the weapon by itself, swinging round -- or HELD
+-- (HeldView), every nudge seen as it is made, while the Position section is
+-- open or once a view of it is picked.
+local cornerFor = nil   -- what it is drawn for: { name, stats, model, mode }
+
+local function drawCorner()
+	local c = cornerFor
+	if not c then
+		ScenePreview.Hide("weapons")
+		return
+	end
+	if not c.model then
+		ScenePreview.Show("weapons", nil, c.name .. ": no model beside it to show")
+		return
+	end
+	local held = state.corner == "held" or (state.corner == nil and UI.IsOpen("Position"))
+	if held and c.stats and state.offsets then
+		HeldView.Show("weapons", c.stats, c.model, {
+			title = c.name .. "  --  held, live", view = state.view, anim = state.anim, playing = state.playing,
+			offsets = offsetFrames(),
+			onView = function(view)
+				if view == "gun" then
+					state.corner = "gun"
+					drawCorner()
+				else
+					state.view, state.corner = view, "held"
+					HeldView.Look(view)
+					if state.preview then state.preview:SetView(view) end
+				end
+			end,
+		})
+		return
+	end
+	-- Held as the game holds it: upright, barrel forward (the same pose the
+	-- shot test uses), swung around its side.
+	local ok, pose = pcall(ShotTest.Held, c.model)
+	ScenePreview.Show("weapons", c.model, c.mode == "items" and "item" or "weapon", {
+		pivot = ok and pose or nil,
+		sway = math.rad(50),
+	})
+end
+
+-- An offset moved: both previews, turned to a view it shows in.
+local function pushOffsets(field)
+	local view = HeldView.For(field, state.view)
+	if view ~= state.view then
+		state.view = view
+		if state.preview then state.preview:SetView(view) end
+	end
+	if not HeldView.On() then
+		state.corner = "held"
+		drawCorner()
+	end
+	HeldView.Look(view)
+	local frames = offsetFrames()
+	if state.preview then state.preview:SetOffsets(frames) end
+	HeldView.Push(frames)
+end
+
 local function previewSection(body, ctx, stats)
 	local sec = UI.Section(body, "Preview")
+	UI.Label(sec, "Also in the corner of the 3D view, where it stays in sight as you scroll: pick a view here or there.", { dim = true, small = true })
 	local views = UI.Row(sec)
-	for _, v in ipairs({ { "eyes", "Eyes" }, { "side", "Side" }, { "body", "Body" }, { "holster", "Holster" } }) do
+	for _, v in ipairs(HeldView.VIEWS) do
 		UI.Button(views, v[2], function()
-			state.view = v[1]
-			if state.preview then state.preview:SetView(v[1]) end
+			state.view, state.corner = v[1], "held"
 			ctx.rebuild()
 		end, { width = 60, active = state.view == v[1] })
 	end
@@ -755,11 +825,7 @@ local function previewSection(body, ctx, stats)
 	state.preview = preview
 	preview:SetWeapon(stats, modelFor(state.module))
 	preview:SetView(state.view)
-	if state.offsets then
-		preview:SetOffsets({ vm = toCFrame(state.offsets.vm), both = toCFrame(state.offsets.both),
-			right = toCFrame(state.offsets.right), left = toCFrame(state.offsets.left),
-			holster = toCFrame(state.offsets.holster) })
-	end
+	preview:SetOffsets(offsetFrames())
 
 	local names = animNames(stats)
 	if #names == 0 then
@@ -780,9 +846,13 @@ local function previewSection(body, ctx, stats)
 			state.playing = not state.playing
 			ctx.rebuild()
 		end, { width = 60, active = state.playing })
-		UI.Button(play, "<", function() preview:SetTime(preview.time - 0.05) end, { width = 30 })
-		UI.Button(play, ">", function() preview:SetTime(preview.time + 0.05) end, { width = 30 })
-		UI.Button(play, "Start", function() preview:SetTime(0) end, { width = 50 })
+		local function to(t)
+			preview:SetTime(t)
+			HeldView.SetTime(t)
+		end
+		UI.Button(play, "<", function() to(preview.time - 0.05) end, { width = 30 })
+		UI.Button(play, ">", function() to(preview.time + 0.05) end, { width = 30 })
+		UI.Button(play, "Start", function() to(0) end, { width = 50 })
 		preview:SetPlaying(state.playing)
 	end
 end
@@ -801,8 +871,12 @@ local function spinner(row, get, set, step)
 end
 
 local function positionSection(body, ctx, stats)
-	local sec = UI.Section(body, "Position")
-	UI.Label(sec, "Nudge, watch the preview, then Save. Move is studs, Turn is degrees.", { dim = true, small = true })
+	-- (Opened or folded: the corner goes over to the weapon held, or back.)
+	local sec = UI.Section(body, "Position", nil, nil, function()
+		state.corner = nil
+		drawCorner()
+	end)
+	UI.Label(sec, "Nudge and watch it move in the corner of the 3D view, which turns to the view that shows what you nudge. Then Save. Move is studs, Turn is degrees.", { dim = true, small = true })
 	local steps = UI.Row(sec)
 	UI.Label(steps, "Step", { width = UDim.new(0, 34), small = true })
 	for _, s in ipairs({ 0.01, 0.05, 0.1, 0.5 }) do
@@ -816,14 +890,6 @@ local function positionSection(body, ctx, stats)
 			state.turnStep = s
 			ctx.rebuild()
 		end, { width = 36, active = state.turnStep == s })
-	end
-
-	local function push()
-		if state.preview then
-			state.preview:SetOffsets({ vm = toCFrame(state.offsets.vm), both = toCFrame(state.offsets.both),
-				right = toCFrame(state.offsets.right), left = toCFrame(state.offsets.left),
-				holster = toCFrame(state.offsets.holster) })
-		end
 	end
 
 	for _, f in ipairs(OFFSET_FIELDS) do
@@ -841,7 +907,7 @@ local function positionSection(body, ctx, stats)
 				box = spinner(r, function() return o[i] end, function(v)
 					o[i] = math.floor(v * 10000 + 0.5) / 10000
 					if boxes[i] then boxes[i].Text = WeaponSource.Number(o[i]) end
-					push()
+					pushOffsets(f.id)
 				end, step)
 				boxes[i] = box
 			end
@@ -876,7 +942,7 @@ local function positionSection(body, ctx, stats)
 					return
 				end
 				if new ~= text then writeModule(state.module, nil, nil, new, state.module.Name .. ".holster") end
-				state.view = "holster"
+				state.view, state.corner = "holster", "held"
 				ctx.setStatus("holster: " .. sp.label)
 				ctx.rebuild()
 			end, { width = 74, active = own == sp.value })
@@ -906,7 +972,6 @@ local function positionSection(body, ctx, stats)
 	end, { width = 70 })
 	UI.Button(actions, "Zero all", function()
 		for _, f in ipairs(OFFSET_FIELDS) do state.offsets[f.id] = { 0, 0, 0, 0, 0, 0 } end
-		push()
 		ctx.rebuild()
 	end, { width = 70 })
 	UI.Label(sec, "In a running game the body offsets also take weapon_bodyoffset in the console (sv_cheats 1).", { dim = true, small = true })
@@ -2491,34 +2556,23 @@ function WeaponsTab.Render(body, ctx, mode)
 
 	pickSection(body, ctx)
 
-	-- The weapon over the 3D view, orbiting, as the Props tab shows props.
-	if state.module then
-		local model = modelFor(state.module)
-		if model then
-			-- Held as the game holds it: upright, barrel forward (the same
-			-- pose the shot test uses), swung around its side.
-			local ok, held = pcall(ShotTest.Held, model)
-			ScenePreview.Show("weapons", model, mode == "items" and "item" or "weapon", {
-				pivot = ok and held or nil,
-				sway = math.rad(50),
-			})
-		else
-			ScenePreview.Show("weapons", nil, state.module.Name .. ": no model beside it to show")
-		end
-	else
-		ScenePreview.Hide("weapons")
-	end
+	-- The weapon over the 3D view, as the Props tab shows props (drawCorner,
+	-- once its offsets are read).
+	cornerFor = state.module and { name = state.module.Name, model = modelFor(state.module), mode = mode } or nil
 
 	if state.module then
 		local stats, err = loadStats(state.module)
 		if not stats then
 			UI.Label(body, ("%s does not load: %s"):format(state.module.Name, tostring(err)), { color = "ErrorText" })
+			drawCorner()
 		else
 			state.saved = {}
 			for _, f in ipairs(OFFSET_FIELDS) do state.saved[f.id] = toOffset(stats[f.field]) end
 			if not state.offsets then state.offsets = copyOffsets(state.saved) end
+			cornerFor.stats = stats
 			previewSection(body, ctx, stats)
 			positionSection(body, ctx, stats)
+			drawCorner()
 			movingSection(body, ctx)
 			animateSection(body, ctx, stats)
 			-- 3. Where its rounds and cases leave it: guns only.
@@ -2560,6 +2614,7 @@ function WeaponsTab.Render(body, ctx, mode)
 			end
 		end
 	else
+		drawCorner()
 		movingSection(body, ctx)
 		animateSection(body, ctx, nil)
 	end
