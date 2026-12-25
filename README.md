@@ -1163,6 +1163,8 @@ Give it, or anything it is in, the attribute `MenuSound` = "back" for the way
 out, or "none" for silence. From a script: `UiSound.Play("medal")`,
 `UiSound.Loop("clock_low", on, "mine")`. A key says how many may be heard at once
 (`voices`), how soon again (`gap`) and which setting is its volume (`by`).
+How loud each is to begin with is its `volume` in `GlacierModules/SoundKeys`; a
+player's own sliders for them (Settings > Audio > Feedback) go to 200%.
 
 ## Attachments and camos
 

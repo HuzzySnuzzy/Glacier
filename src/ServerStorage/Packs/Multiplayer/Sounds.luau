@@ -16,5 +16,5 @@ return {
 	mp_won     = { ids = { "rbxasset://sounds/electronicpingshort.wav" }, volume = 0.7, range = 1, speed = 0.75 },
 	mp_lost    = { ids = { "rbxasset://sounds/electronicpingshort.wav" }, volume = 0.7, range = 1, speed = 0.35 },
 	mp_planted = { ids = { "rbxasset://sounds/electronicpingshort.wav" }, volume = 0.7, range = 1, speed = 0.5 },
-	mp_beep    = { ids = { "rbxassetid://120703690335120" }, volume = 0.8, range = 110 },
+	mp_beep    = { ids = { "rbxassetid://120703690335120" }, volume = 1.8, range = 110 },
 }
