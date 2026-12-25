@@ -871,10 +871,21 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
 - **`Glacier.AmmoFace(face)`** (client): your own ammo HUD in place of the
   engine's magazine, count and grenades. `face.draw(now, held, grenades, low)`
   is called each frame the HUD is up, `held` being what is in the hands
-  (`class`, `stats`, `mag`, `reserve`, `stack`, `reloading`) or nil. The engine
-  still writes the gun's name, its XP and rounds picked up, in a box that goes
-  where `face.anchor` and `face.at` say. `AmmoFace(nil)` gives it back. Zombies'
-  device is one (`Systems/Zombies/Dial`).
+  (`class`, `stats`, `mag`, `reserve`, `stack`, `reloading`) or nil (a fifth
+  argument: how many tactical grenades). The engine still writes the gun's name
+  (not with `face.names = true`), its XP and rounds picked up, in a box that goes
+  where `face.anchor` and `face.at` say. `AmmoFace(nil)` gives it back.
+- **`Glacier.HudMount(gui, x, y)`** (client): your HUD hung in front of the
+  player as the engine's is, swinging after them as they look and leaning as
+  they move. A frame over all of `gui` (a ScreenGui); put the panel in that
+  instead, placed as it would be in the gui. `x`, `y`: where on the screen the
+  panel is, -1 left or top to 1 right or bottom. `HudMotion.Layer(frame, 0.3)`
+  makes a part of a panel stand off it.
+- **`Glacier.HudDevice(options)`** (client): the device Zombies has in the
+  corner, with your mode's things on it. Below.
+- **`Glacier.HudFont.New(parent, options)`** (client): a word in the HUD's own
+  crystal lettering (`GlacierModules/HudFont` has the options; `Set`, `Write`,
+  `Colour`, `Fade`).
 - **`Glacier.MinimapMark(name, at, colour, letter)`** (client): a letter on
   the minimap at a point in the world, held at its edge when it is further
   off; the same name again moves it, `MinimapMark(name)` alone takes it off.
@@ -908,6 +919,38 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
   on one model): what's in it is loose -- rounds go through it and push it
   about, and movement never stands on it ([BULLETS.md](BULLETS.md), What it
   hits). Entropy Station's drops folder has it.
+
+### The device in the corner, in your own mode
+
+Ammo, d-pad, a ball of energy and a card pouch in one (docs/ZOMBIES.md, The
+d-pad, shows what Zombies has on it). It draws the ammo, the gun's name and the
+grenades by itself; the four plates, the ball and the pouch are yours. In your
+pack's client module:
+
+```lua
+local d = G.HudDevice({ gui = myScreenGui, pouch = false })   -- nil until its pictures have ids
+if d then
+	d.On(true)                                    -- up, in place of the engine's ammo; false gives that back
+	d.Plate("up", { icon = "rbxassetid://123", colour = d.ICE, count = "3", key = "Z" })
+	d.Plate("down", { icon = "helmet" })          -- no colour: there, but dark
+	d.Burn(Color3.fromRGB(255, 170, 40), 30, "Double XP")   -- the ball in that colour, its lights going out over 30 s
+	d.Moved = function() myPanel.Position = UDim2.new(1, -d.Room.side, 1, -d.Room.up) end
+end
+```
+
+- **`Plate(way, what)`**: `up`, `right`, `down`, `left`; `what` nil takes
+  everything off it. `icon` is `card`, `mine`, `shield` or `case`, one of
+  `HudImages`' pieces (`grenade`, `helmet`), or a white picture of your own.
+  `flash = true` is for something just used or hit.
+- **`Card({ id, image, offset, size, name, colour })`** stands a card in the
+  pouch (`pouch = true`); nil takes it out.
+- **`Flare(0.5)`** makes the ball flare up; it does so by itself with each shot.
+- **`Room`** is what is clear of it for your own things in that corner, and
+  `Moved` is called when that changes. `Layout()` sets it out again; `Destroy()`
+  takes it down.
+- What the d-pad does in your mode is `Glacier.Input.Overlay` (Zombies' `Pad`).
+- Multiplayer does not have one up. To try it there, the same lines go in
+  `Systems/Multiplayer/Client`.
 
 ## Only for some players
 

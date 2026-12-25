@@ -33,7 +33,7 @@ local t = assert(loadstring(code, "=overlay"))()
 local pad = read("ServerStorage/Packs/Zombies/Systems/Zombies/Pad.luau")
 local OVERLAY = assert(loadstring("return " .. pad:match("Pad%.OVERLAY = (%b{})")))()
 local b, Input, go = t.binds, t.Input, t.commandFor
-local function ship() table.clear(b) for k, v in pairs({ dpadup = "+showscores", dpaddown = "drop", dpadleft = "+lookatweapon", dpadright = "thirdperson", z = "+zombies_card", tab = "+showscores" }) do b[k] = v end t.sync() end
+local function ship() table.clear(b) for k, v in pairs({ dpadup = "+showscores", dpaddown = "drop", dpadright = "thirdperson", z = "+zombies_card", tab = "+showscores" }) do b[k] = v end t.sync() end
 
 ship()
 check(go("dpadup") == "+showscores", "the engine's own first")
@@ -50,7 +50,7 @@ b.dpadup = "buy ammo" t.sync()
 check(go("dpadup") == "buy ammo", "a button you chose for something stays yours")
 ship() b.buttonl1 = "+zombies_card" t.sync()
 check(go("dpadup") == "+showscores" and go("buttonl1") == "+zombies_card" and go("dpaddown") == "zombies_shield", "and one on another button leaves its own")
-ship() b.dpadleft = nil t.sync()
+ship()
 check(go("dpadleft") == "zombies_item", "one with nothing on it")
 t.vehicle.dpadup = "+vthrottle" t.context("vehicle")
 check(go("dpadup") == "+vthrottle", "driving comes first") t.context("player")
@@ -58,5 +58,24 @@ Input.Overlay(nil)
 check(go("dpadup") == "+showscores" and go("dpaddown") == "drop" and #Input.GetKeysFor("zombies_gear") == 0, "the mode over: as they were")
 Input.Overlay({ q = "x", dpadup = 5 })
 check(go("q") == nil and go("dpadup") == "+showscores", "a controller's buttons only")
+-- A PROFILE FROM BEFORE inspect went onto the reload key: F and d-pad left are free.
+do
+	local k = {}
+	local I = {
+		UnbindAll = function() table.clear(k) end, ApplyPadDefaults = function() end, Bind = function(key, c) k[key] = c end, Unbind = function(key) k[key] = nil end, GetBind = function(key) return k[key] end,
+		GetKeysFor = function(c) local l = {} for key, v in pairs(k) do if v == c then l[#l + 1] = key end end return l end,
+	}
+	local body = cut(src, "function Input.LoadBindings(data)", "\nend\n")
+	setfenv(assert(loadstring(body)), setmetatable({ Input = I, binds = k, extraDefaults = {}, applyExtraDefault = function() end, DEFAULT_BINDS = {}, GAMEPAD_DEFAULTS = {},
+		setOf = function() return "player" end, isPadKey = function(key) return key:find("button") ~= nil or key:find("dpad") ~= nil end, activeSet = "player" }, { __index = _G }))()
+	local function load_(v, player) I.LoadBindings({ v = v, player = player, vehicle = {} }) return k end
+	load_(3, { f = "+lookatweapon", dpadleft = "+lookatweapon", r = "+reload", v = "+melee", buttonr3 = "+melee" })
+	check(k.f == nil and k.dpadleft == nil and k.r == "+reload", "an old profile: both freed, reload where it was")
+	load_(3, { f = "flashlight", i = "+lookatweapon", v = "+melee", buttonr3 = "+melee" })
+	check(k.f == "flashlight" and k.i == "+lookatweapon", "a key you chose for it, or gave another command, is left alone")
+	load_(4, { f = "+lookatweapon", v = "+melee", buttonr3 = "+melee" })
+	check(k.f == "+lookatweapon", "put back on F since: stays")
+end
+
 print(("pad overlay: %d checks, %d failed"):format(n, bad))
 os.exit(bad == 0 and 0 or 1)

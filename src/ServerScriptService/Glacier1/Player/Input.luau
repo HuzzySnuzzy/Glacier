@@ -230,6 +230,8 @@ local COMMANDS = {
 	["thirdperson"] = { order = 16, label = "Third Person", button = false },
 	-- Must survive modal or the console can be opened and never closed.
 	["toggleconsole"] = { order = 17, label = "Console", button = false, modalPassthrough = true },
+	-- (On no key of its own: the reload key does it when there is nothing to
+	-- reload -- Player/Weapons. Still a command, for whoever wants it on one.)
 	["+lookatweapon"] = { order = 18, label = "Inspect", button = true },
 	["flashlight"]    = { order = 18.5, label = "Flashlight", button = false },
 
@@ -318,7 +320,7 @@ local DEFAULT_BINDS = {
 	{ "`", "toggleconsole" }, { "f3", "toggleconsole" },
 	-- V MELEES, as in Call of Duty; third person has no key of its own
 	-- (the d-pad's right on a controller, or bind one in Options).
-	{ "v", "+melee" }, { "f", "+lookatweapon" }, { "mouse3", "flashlight" },
+	{ "v", "+melee" }, { "mouse3", "flashlight" },
 	{ "e", "+use" }, { "g", "+grenade" }, { "h", "drop" },
 	{ "mwheeldown", "invnext" }, { "mwheelup", "invprev" }, { "q", "lastinv" },
 	{ "tab", "+showscores" },
@@ -363,7 +365,7 @@ local GAMEPAD_DEFAULTS = {
 	-- R3 MELEES; prone is B held (Physics: hold crouch to go prone).
 	{ "buttonl3", "+sprint" }, { "buttonr3", "+melee" },
 	{ "dpadup", "+showscores" }, { "dpaddown", "drop" },
-	{ "dpadleft", "+lookatweapon" }, { "dpadright", "thirdperson" },
+	{ "dpadright", "thirdperson" },   -- (its left is free)
 	{ "buttonselect", "togglemenu" },
 
 	-- Driving: the triggers are throttle and brake (their travel too -- see
@@ -1327,7 +1329,7 @@ end
 -- `v` counts the times a default key was given another command: a profile
 -- from before is moved over once (LoadBindings), and one that has been may
 -- have the old command on that key again, if its owner puts it there.
-local BINDS_VERSION = 3   -- 2: Q and Triangle switch guns (they were "last slot"); 3: d-pad up is the scoreboard's outside Zombies
+local BINDS_VERSION = 4   -- 4: inspect is on the reload key, F and d-pad left are free; 2: Q and Triangle switch guns (they were "last slot"); 3: d-pad up is the scoreboard's outside Zombies
 
 function Input.SaveBindings()
 	return { v = BINDS_VERSION, player = table.clone(binds), vehicle = table.clone(vehicleBinds) }
@@ -1358,6 +1360,7 @@ function Input.LoadBindings(data)
 			if type(cmd) == "string" then Input.Bind(keyName, cmd) end
 		end
 		if binds["q"] == "lastinv" then Input.Bind("q", "nextgun") end
+		if binds["f"] == "+lookatweapon" then Input.Unbind("f") end
 		-- The vehicle keys have never been set on this profile, so they get
 		-- what they ship with rather than nothing at all.
 		for _, pair in ipairs(DEFAULT_BINDS) do
@@ -1407,6 +1410,13 @@ function Input.LoadBindings(data)
 	-- D-PAD UP was taken for Zombies' shield, in every game. Zombies lays its
 	-- own d-pad over these now (Input.Overlay): the scoreboard has it back.
 	if (tonumber(data.v) or 1) < 3 and binds["dpadup"] == "zombies_shield" then Input.Bind("dpadup", "+showscores") end
+	-- INSPECT is what the reload key does with nothing to reload: the two it had
+	-- are free, unless you put it there yourself since.
+	if (tonumber(data.v) or 1) < 4 then
+		for _, key in ipairs({ "f", "dpadleft" }) do
+			if binds[key] == "+lookatweapon" then Input.Unbind(key) end
+		end
+	end
 
 	-- MELEE is V and R3 now. A profile from before: V off third person
 	-- (still on the d-pad's right) and onto melee, R3 off prone (B held

@@ -886,8 +886,8 @@ function Client.SetOpen(open, whichTab)
 end
 
 -- The panel's own keys: they mean something only while it is open, so they
--- are read here rather than bound -- R and F keep reloading and inspecting
--- in play. Change them with the cvars.
+-- are read here rather than bound -- R keeps reloading in play, and F is
+-- whatever you put on it. Change them with the cvars.
 local function keyFor(cvar, fallback)
 	local name = tostring(Config[cvar] or fallback)
 	local ok, code = pcall(function() return Enum.KeyCode[name:upper()] end)

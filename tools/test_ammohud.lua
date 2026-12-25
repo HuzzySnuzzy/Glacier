@@ -149,6 +149,16 @@ do
 	check(not find("Count").Visible and not find("Rounds").Visible and not find("Grenades").Visible and not find("Back").Visible, "and the engine's own is away")
 	check(box.AnchorPoint == "there" and box.Position == "over there", "the box where it wants it")
 	check(find("LowAmmo").Visible and find("Weapon").TextTransparency < 1, "the warning and the gun's name still the engine's")
+	check(told[5] == 0, "no tactical ones")
+	A.Update(2.1, gun, 2, face, 3)
+	check(told[3] == 2 and told[5] == 3, "tactical grenades, apart")
+	-- One that has the gun's name on it: what goes with that, alone.
+	face.names = true
+	A.Update(2.2, { class = "usp", slot = 2, stats = { name = "USP", magSize = 12, ammoType = "pistol" }, mag = 12, reserve = 24, note = "  \194\183  Pistol  \194\183  LV 4" }, 0, face)
+	check(find("Weapon").Text == "Pistol  \194\183  LV 4", "not its name twice: " .. tostring(find("Weapon").Text))
+	A.Update(2.3, gun, 0, face)
+	check(find("Weapon").Text == "", "and nothing if there is nothing to say")
+	face.names = nil
 	A.Home("home", "sweet home")
 	A.Update(3, gun, 2, face)
 	check(box.Position == "over there", "a new layout under it changes nothing yet")
@@ -160,27 +170,44 @@ end
 do
 	local D = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/DialImages.luau"))()
 	local names = {}
-	for name, p in pairs(D.PIECES) do
-		check(p[1] >= 0 and p[2] >= 0 and p[1] + p[3] <= 1024 and p[2] + p[4] <= 1024, "dial: " .. name .. " is on the sheet")
-		for other, q in pairs(D.PIECES) do
-			check(name == other or p[1] + p[3] <= q[1] or q[1] + q[3] <= p[1] or p[2] + p[4] <= q[2] or q[2] + q[4] <= p[2], "dial: " .. name .. " and " .. other .. " are apart")
+	-- (The ball's two lots of frames, as pieces of the second sheet.)
+	local core, b = {}, D.BALL
+	for name, p in pairs(D.CORE_PIECES) do core[name] = p end
+	core.ball = { 0, 0, b.across * b.size, math.ceil(b.frames / b.across) * b.size }
+	core.fire = { 0, b.fire, core.ball[3], core.ball[4] }
+	for _, set in ipairs({ D.PIECES, core }) do
+		for name, p in pairs(set) do
+			check(p[1] >= 0 and p[2] >= 0 and p[1] + p[3] <= 1024 and p[2] + p[4] <= 1024, "dial: " .. name .. " is on the sheet")
+			for other, q in pairs(set) do
+				check(name == other or p[1] + p[3] <= q[1] or q[1] + q[3] <= p[1] or p[2] + p[4] <= q[2] or q[2] + q[4] <= p[2], "dial: " .. name .. " and " .. other .. " are apart")
+			end
 		end
 	end
-	for _, name in ipairs({ "up", "down", "left", "right", "icon_up", "icon_down", "icon_left", "icon_right", "channel", "lens", "slab", "window_up", "window_right", "window_down" }) do
+	for what, piece in pairs(D.ICONS) do check(D.PIECES[piece], "dial: an icon of a " .. what) end
+	for _, name in ipairs({ "up", "down", "left", "right", "icon_up", "icon_down", "icon_left", "icon_right", "channel", "lens", "slab", "window_up", "window_right", "window_down", "window_name" }) do
 		local a = D.AT[name]
 		check(a and a[1] >= 0 and a[2] >= 0 and a[1] + a[3] <= D.PIECES.body[3] and a[2] + a[4] <= D.PIECES.body[4], "dial: " .. name .. " is on the body")
 	end
 	for _, way in ipairs({ "up", "down", "left", "right" }) do
 		check(D.AT[way][3] == D.PIECES[way][3] and D.AT[way][4] == D.PIECES[way][4], "dial: the plate " .. way .. " goes on as large as it is")
 	end
-	local sheet = assert(io.open(root .. "/assets/hud/dial.png", "rb")):read(24)
-	check(sheet:byte(19) * 256 + sheet:byte(20) == 1024 and sheet:byte(23) * 256 + sheet:byte(24) == 1024, "dial: the picture is 1024 x 1024")
+	for _, file in ipairs({ "dial", "core" }) do
+		local sheet = assert(io.open(root .. "/assets/hud/" .. file .. ".png", "rb")):read(24)
+		check(sheet:byte(19) * 256 + sheet:byte(20) == 1024 and sheet:byte(23) * 256 + sheet:byte(24) == 1024, "dial: " .. file .. ".png is 1024 x 1024")
+	end
 	local image = {}
 	Vector2 = { new = function(x, y) return { X = x, Y = y } end }
 	D.SHEET = 0
 	check(not D.Has() and D.Put(image, "body") == false and image.Image == nil, "dial: nothing without the sheet")
-	D.SHEET = 12345678901234
-	check(D.Put(image, "body") and image.Image == "rbxassetid://12345678901234" and D.Put(image, "nothing") == false, "dial: and with it")
+	D.SHEET, D.CORE = 12345678901234, 0
+	check(not D.Has() and D.Put(image, "body") == false, "dial: nor without the second")
+	D.CORE = 22345678901234
+	check(D.Put(image, "body") and image.Image == "rbxassetid://12345678901234" and D.Put(image, "nothing") == false, "dial: and with them")
+	check(D.Put(image, "pouch") and image.Image == "rbxassetid://22345678901234", "dial: the pouch, off its own")
+	D.Frame(image, D.BALL.frames + 10)
+	check(image.ImageRectOffset.X == 112 and image.ImageRectOffset.Y == 112, "dial: the ball's frames, and round again")
+	D.Frame(image, 10, true)
+	check(image.ImageRectOffset.Y == 112 + D.BALL.fire, "dial: and its fire's")
 end
 
 print(fails == 0 and "ammo hud: ok" or ("ammo hud: %d failed"):format(fails))

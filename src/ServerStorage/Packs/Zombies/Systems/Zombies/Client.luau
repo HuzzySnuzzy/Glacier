@@ -170,7 +170,9 @@ function Client.Start(ctx)
 	end
 
 	-- ---- the round ----
-	local round = label(gui, {
+	-- (What is in the corners hangs in front of you, as the engine's HUD does.)
+	local corner, pile, middle = G.HudMount(gui, -0.85, 0.6), G.HudMount(gui, 0.6, 0.45), G.HudMount(gui, 0, 0.8)
+	local round = label(corner, {
 		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 24, 1, -HUD_CLEAR), Size = UDim2.fromOffset(260, 110),
 		Font = ROUND_FONT, TextSize = 104, TextColor3 = RED, TextXAlignment = Enum.TextXAlignment.Left,
 		TextStrokeColor3 = DARK_RED, TextStrokeTransparency = 0.2,
@@ -178,7 +180,7 @@ function Client.Start(ctx)
 	-- THE TALLY: marks scratched in a row, the fifth struck through the other
 	-- four, and five more beside them; the number from eleven on (painted
 	-- figures, or without the HUD's pictures, letters).
-	local tally = make("Frame", gui, {
+	local tally = make("Frame", corner, {
 		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 24, 1, -HUD_CLEAR), Size = UDim2.fromOffset(260, 110),
 		BackgroundTransparency = 1, Visible = false,
 	})
@@ -217,13 +219,13 @@ function Client.Start(ctx)
 	end
 	-- What is coloured of it: the property that holds its colour.
 	local INK = painted and "ImageColor3" or "BackgroundColor3"
-	local left = label(gui, {
+	local left = label(corner, {
 		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 30, 1, -HUD_CLEAR - 110), Size = UDim2.fromOffset(260, 22),
 		TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = HudImages.Look.dim,
 	})
 
 	-- ---- points ----
-	local pointsBox = make("Frame", gui, {
+	local pointsBox = make("Frame", pile, {
 		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -HUD_CLEAR), Size = UDim2.fromOffset(150, 44),
 		BackgroundTransparency = 1,
 	})
@@ -248,7 +250,7 @@ function Client.Start(ctx)
 	end
 	plr:GetAttributeChangedSignal("ZombiesCharacter"):Connect(paintWho)
 	paintWho()
-	local others = make("Frame", gui, {
+	local others = make("Frame", pile, {
 		AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -HUD_CLEAR - 52), Size = UDim2.fromOffset(300, 200),
 		BackgroundTransparency = 1,
 	})
@@ -260,7 +262,7 @@ function Client.Start(ctx)
 	-- ---- perks ----
 	-- (and after them, what the easter egg has you carrying: one row, under
 	-- the chat)
-	local perks = make("Frame", gui, {
+	local perks = make("Frame", corner, {
 		AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 30, 1, -HUD_CLEAR - 138), Size = UDim2.fromOffset(440, 40),
 		BackgroundTransparency = 1,
 	})
@@ -327,7 +329,7 @@ function Client.Start(ctx)
 		doublepay = Color3.fromRGB(255, 205, 60), blast = Color3.fromRGB(255, 130, 40),
 		boardsup = Color3.fromRGB(170, 120, 70), bargain = Color3.fromRGB(80, 175, 255),
 	}
-	local timers = make("Frame", gui, {
+	local timers = make("Frame", middle, {
 		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -HUD_CLEAR - 10), Size = UDim2.fromOffset(600, 30),
 		BackgroundTransparency = 1,
 	})
@@ -347,8 +349,9 @@ function Client.Start(ctx)
 		shrink[inst] = make("UIScale", inst, { Scale = 1 })
 	end
 	local listLayout = others:FindFirstChildOfClass("UIListLayout")
-	-- (The device in the corner, when its picture is there: the points go over it.)
-	local dial = require(ReplicatedStorage.GlacierModules:WaitForChild("DialImages")).Has() and require(script.Parent:WaitForChild("Dial")) or nil
+	-- (The device in the corner, when its pictures are there: the points go beside its
+	-- pouch, over the gun's name.)
+	local device = require(ReplicatedStorage.GlacierModules:WaitForChild("DialImages")).Has() and require(script.Parent:WaitForChild("Dial")).device or nil
 	local function relayout()
 		local touch = plr:GetAttribute("GlacierTouch") == true
 		local s = touch and 0.6 or 1
@@ -363,9 +366,9 @@ function Client.Start(ctx)
 			others.AnchorPoint, others.Position = Vector2.new(1, 0), UDim2.new(1, -14, 0, 192)
 			if listLayout then listLayout.VerticalAlignment = Enum.VerticalAlignment.Top end
 			timers.Position = UDim2.new(0.5, 0, 1, -72)
-			if dial and dial.LIFT then
+			if device then
 				-- (Under the device your ammo is in.)
-				pointsBox.Position, others.Position = UDim2.new(1, -14, 0, 60 + dial.LIFT), UDim2.new(1, -14, 0, 108 + dial.LIFT)
+				pointsBox.Position, others.Position = UDim2.new(1, -14, 0, device.Room.up), UDim2.new(1, -14, 0, device.Room.up + 48)
 			end
 		else
 			round.AnchorPoint, round.Position = Vector2.new(0, 1), UDim2.new(0, 24, 1, -HUD_CLEAR)
@@ -376,12 +379,13 @@ function Client.Start(ctx)
 			others.AnchorPoint, others.Position = Vector2.new(1, 1), UDim2.new(1, -20, 1, -HUD_CLEAR - 52)
 			if listLayout then listLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom end
 			timers.Position = UDim2.new(0.5, 0, 1, -HUD_CLEAR - 10)
-			if dial and dial.LIFT then
-				pointsBox.Position, others.Position = UDim2.new(1, -20, 1, -dial.LIFT - 2), UDim2.new(1, -20, 1, -dial.LIFT - 54)
+			if device then
+				local r = device.Room
+				pointsBox.Position, others.Position = UDim2.new(1, -r.side, 1, -r.up), UDim2.new(1, -r.side, 1, -r.up - 52)
 			end
 		end
 	end
-	if dial then dial.Moved = relayout end
+	if device then device.Moved = relayout end
 	relayout()
 	plr:GetAttributeChangedSignal("GlacierTouch"):Connect(relayout)
 

@@ -94,6 +94,7 @@ local Inventory = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitF
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 local WeaponCharge = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponCharge"))
 local Classes = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Classes"))
+local HudMotion = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudMotion"))
 
 local ReloadWeapon = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("ReloadWeapon", 10)
 -- Resolved on USE, not at load. WaitForChild here would cache a nil for the
@@ -441,6 +442,7 @@ local function fire(s, charge)
 	local kick = math.clamp((tonumber(s.damage) or 30) / 100, 0.15, 0.7)
 	Gamepad.Rumble(kick, 0.06, false)
 	if kick > 0.5 then Gamepad.Rumble(kick * 0.6, 0.05, true) end
+	HudMotion.Kick(kick)
 
 	-- dir is for the local tracer only. Bullets puts the BASE angles on the
 	-- wire and the server rebuilds direction from its own recoil state, so a
@@ -459,13 +461,17 @@ local function hasAnim(s, name)
 	return type(s.viewmodelAnims) == "table" and s.viewmodelAnims[name] ~= nil
 end
 
-local function beginReload(s)
-	if State.isReloading then return end
-	if type(s.magSize) ~= "number" then return end
-	local ammo = State.currentAmmo or 0
+-- Room in it, and something to put there.
+local function reloadable(s)
+	if type(s.magSize) ~= "number" then return false end
 	-- (Reload.Wanted: a chambered gun with rounds left takes one more.)
-	if not Reload.Wanted(s, ammo) then return end
-	if (State.reserveAmmo or 0) <= 0 and not PlayerMods.On(Players.LocalPlayer, "InfiniteReserve") then return end
+	if not Reload.Wanted(s, State.currentAmmo or 0) then return false end
+	return (State.reserveAmmo or 0) > 0 or PlayerMods.On(Players.LocalPlayer, "InfiniteReserve")
+end
+
+local function beginReload(s)
+	if State.isReloading or not reloadable(s) then return end
+	local ammo = State.currentAmmo or 0
 
 	Scope.Out()
 	State.isReloading = true
@@ -935,7 +941,11 @@ function Weapons.Update()
 	-- ---- reload request ----
 	if State.reloadRequested then
 		State.reloadRequested = false
-		if not isBusy then
+		-- NOTHING TO RELOAD -- full, no rounds left to put in it, or a thing that
+		-- takes none: you look it over instead (inspect, below).
+		if (not isBusy or busyWhy == "equipping") and not reloadable(s) then
+			State.inspectRequested = true
+		elseif not isBusy then
 			beginReload(s)
 			isBusy, busyWhy = busy()
 		end

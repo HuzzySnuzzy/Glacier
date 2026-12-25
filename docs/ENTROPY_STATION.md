@@ -67,7 +67,7 @@ slot -- bag, hotbar, container -- works the same way:
 With a container open: **Take all** (R) moves everything that fits into
 your bag, and **Store matching** (F) puts every stack from your bag that the
 container already holds into it. Both keys only work while the panel is
-open -- in play R still reloads and F still inspects -- and are set by
+open -- in play R still reloads, and F is whatever you put on it -- and are set by
 `cl_entropy_key_takeall` and `cl_entropy_key_store`. **Sort** (bag or
 container) merges stacks and orders them by category, then name. **Put
 away held** puts the held slot's stack back in the bag. Escape closes the

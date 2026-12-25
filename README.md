@@ -692,11 +692,30 @@ uses too. A gun's module can say which round it shows: `hudRound = "shell"`
 (pistol, rifle, shell, big, rocket, rod, knife).
 `tools/art/hud_examples.py` draws the HUD as its code lays it out.
 
-Zombies has its own ammo, in one device with the d-pad
-([docs/ZOMBIES.md](docs/ZOMBIES.md), The d-pad): `assets/hud/dial.png`, modelled
-and rendered by `tools/art/dial.py`, its id in `GlacierModules/DialImages`. At 0
-the ammo above and a plain cross stand in. Your pack can do the same with
-`Glacier.AmmoFace`.
+**It hangs in front of you** (`GlacierModules/HudMotion`): it lags as you look
+round and swings after you, leans as you strafe, drops as you jump and bounces
+as you land, jumps at you with each shot, and is thrown about by what throws
+your view about. Half as much down the sights; still when you are. Settings >
+HUD > HUD movement (`cl_hud_motion`, 0 to 2; 0 off), and off with Roblox's
+Reduce Motion. A pack's HUD can hang there too: `Glacier.HudMount`.
+
+**The device** (`GlacierModules/HudDevice`): ammo and d-pad in one, a ball of
+energy in the middle and a pouch for a card on top. Zombies uses it
+([docs/ZOMBIES.md](docs/ZOMBIES.md), The d-pad), and any mode can put one up
+with its own things on it: `Glacier.HudDevice`
+([docs/PACKS.md](docs/PACKS.md)). Three pictures to upload:
+
+| Picture | Drawn by | Its id goes in |
+| --- | --- | --- |
+| `assets/hud/dial.png` | `tools/art/dial.py` | `GlacierModules/DialImages`, `SHEET` |
+| `assets/hud/core.png` | `tools/art/core.py` | `GlacierModules/DialImages`, `CORE` |
+| `assets/hud/hudfont.png` | `tools/art/hudfont.py` | `GlacierModules/HudFont`, `SHEET` |
+
+Without the first two the ammo above stays (and Zombies draws a plain cross);
+without the third the lettering is the HUD's plain face.
+
+**Lethal and tactical.** A grenade is lethal unless its module says
+`throwable = { tactical = true, ... }`; the device has a pocket for each.
 
 **The minimap**, top left (`cl_minimap`; `Player/Minimap`): the map's own
 parts seen straight down by an orthographic camera, turning with your view
@@ -1240,6 +1259,7 @@ throwable = {
 	releaseAt = 0.15,          -- seconds into the throw without that event
 	speed = 80,                -- studs/s out of the hand
 	keep = false,              -- true: never used up
+	tactical = false,          -- true: counted as a tactical one on the HUD, not a lethal one
 	-- and any GrenadeDefs number: lift, damage, radius, restitution...
 },
 stack = 16,                    -- how many one slot holds

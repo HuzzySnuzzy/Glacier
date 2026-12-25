@@ -40,6 +40,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Modules = ReplicatedStorage:WaitForChild("GlacierModules")
 local Config = require(Modules:WaitForChild("Config"))
 local HudImages = require(Modules:WaitForChild("HudImages"))
+local HudMotion = require(Modules:WaitForChild("HudMotion"))
 local MapIcons = require(Modules:WaitForChild("MapIcons"))
 local Regions = require(Modules:WaitForChild("Regions"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
@@ -406,7 +407,8 @@ local function build()
 		Name = "GlacierMinimap", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 1, Enabled = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	})
-	box = make("Frame", gui, { Name = "Map", BackgroundColor3 = Color3.fromRGB(8, 10, 13), BackgroundTransparency = 0.35, BorderSizePixel = 0 })
+	local hold = HudMotion.Mount(gui, -0.8, -0.65)
+	box = make("Frame", hold, { Name = "Map", BackgroundColor3 = Color3.fromRGB(8, 10, 13), BackgroundTransparency = 0.35, BorderSizePixel = 0 })
 	make("UICorner", box, { CornerRadius = UDim.new(0, 5) })
 	make("UIStroke", box, { Color = HudImages.Look.dim, Thickness = 1.5, Transparency = 0.5 })
 	view = make("ViewportFrame", box, {
@@ -421,7 +423,7 @@ local function build()
 	view.CurrentCamera = camera
 	over = make("Frame", box, { Name = "Marks", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 2 })
 	me = mark(13)
-	zone = make("TextLabel", gui, {
+	zone = make("TextLabel", hold, {
 		Name = "Zone", BackgroundTransparency = 1, Font = HudImages.Look.font, TextSize = 17, TextColor3 = HudImages.Look.text,
 		TextStrokeColor3 = Color3.new(0, 0, 0), TextStrokeTransparency = 0.45, TextTruncate = Enum.TextTruncate.AtEnd, Text = "", Visible = false,
 	})

@@ -613,7 +613,7 @@ for _, cvar in ipairs({
 	"fov", "cl_showViewmodelMode", "cl_firstPersonBody", "cl_bobEnabled",
 	"cl_crosshair", "cl_dynamiccrosshair", "cl_crosshairsize", "cl_crosshairgap", "cl_crosshairthickness",
 	"cl_crosshairdot", "cl_crosshaircolor", "cl_crosshairHitMarker",
-	"cl_hud", "cl_hotbar", "cl_scoreboard", "cl_minimap", "cl_names", "cl_lowhealth", "cl_chat", "cl_chat_size",
+	"cl_hud", "cl_hud_motion", "cl_hotbar", "cl_scoreboard", "cl_minimap", "cl_names", "cl_lowhealth", "cl_chat", "cl_chat_size",
 	-- Effects
 	"cl_tracers", "cl_camo_motion", "cl_shells", "cl_impactFX", "cl_impactBlood", "cl_muzzleflash", "cl_weaponfx", "cl_muzzledust",
 	"cl_bulletHoles", "cl_explosion_shake", "cl_gore", "cl_ragdolls", "r_glare", "r_flare",
@@ -1368,7 +1368,7 @@ choice("joy_glyphs", "Button names", "What prompts call the buttons. They follow
 	{ label = "Xbox", value = 1 },
 	{ label = "PlayStation", value = 2 },
 }, { keywords = "glyphs icons prompts" })
-note("Default layout: RT fire, LT aim, A jump, B crouch, X reload, Y use, RB / LB next and previous weapon, L3 sprint, R3 prone, d-pad scores / drop / inspect / third person, View opens this menu.")
+note("Default layout: RT fire, LT aim, A jump, B crouch, X reload (held: use; nothing to reload: inspect), Y switch weapon, RB grenade, LB hotbar wheel, L3 sprint, R3 melee, d-pad up / down / right scores / drop / third person, its left free, View opens this menu.")
 
 newPage("touch", "Touch", "The on-screen controls on a phone or tablet: a stick for your left thumb, drag to look, buttons for the rest.")
 section("Controls")
@@ -1623,6 +1623,7 @@ field("Crosshair code", "Your crosshair as console commands. Copy it from the bo
 newPage("hud", "HUD", "What is drawn over the game.")
 section("On screen")
 toggle("cl_hud", "Health and ammo", "Health and armour bottom left; what you hold and its ammo bottom right.")
+slider("cl_hud_motion", "HUD movement", "It hangs in front of you: swings after you as you look round, leans as you run, jumps with each shot. 0 keeps it still.", 0, 2, 0.1, times, { keywords = "sway 3d overlay motion shake" })
 toggle("cl_hotbar", "Hotbar", "Every slot along the bottom: its key, what is in it, its ammo.")
 toggle("cl_hotbar_fade", "Hotbar only when you switch", "It comes up as you change weapon and goes again. Off keeps it on screen.", { keywords = "slots hide" })
 toggle("cl_scoreboard", "Leaderboard in the corner", "Hold Tab for the full scoreboard. On also keeps a small one top right.", { keywords = "scores" })
@@ -1886,7 +1887,7 @@ section("Checks")
 toggle("mv_debugStops", "Warn on lost speed", "Prints to the console when a collision eats most of your speed.", { needs = DEV })
 toggle("snd_checkAssets", "Check sound IDs", "Tests each sound once; one that will not load plays its fallback, with one warning. Off plays every ID as written.", { keywords = "audio assets fallback" })
 section("Mod menu")
-choice("cl_modmenu_combo", "Opens with", "Hold the first and press the second: aim and the knife (quick melee), as those menus opened. The mod menu needs sv_cheats 1 and sv_modmenu 1 on the server.", {
+choice("cl_modmenu_combo", "Opens with", "Hold the first and press the second: aim and the knife (quick melee), as those menus opened. Inspect needs a key of its own for its two (Controls). The mod menu needs sv_cheats 1 and sv_modmenu 1 on the server.", {
 	{ label = "Aim + Melee", value = "aim+melee" },
 	{ label = "Aim + Inspect", value = "aim+inspect" },
 	{ label = "Crouch + Inspect", value = "crouch+inspect" },

@@ -879,6 +879,7 @@ Define("cl_bulletHoleLife", 12, FCVAR.CLIENT)
 Define("cl_bulletHoleTexture", "rbxassetid://6032220890", FCVAR.CLIENT)
 
 Define("cl_hud", true, FCVAR.CLIENT)                 -- health, armour and ammo (Player/Hud)
+Define("cl_hud_motion", 1, FCVAR.CLIENT)             -- how much the HUD hangs back as you look, leans as you move and jumps as you fire, 0..2 (0: it is still) (GlacierModules/HudMotion)
 
 -- THE HOTBAR'S SHAPE. Up to ten slots exist (Inventory.SLOTS); mp_slots is
 -- how many are in play, on keys 1-9 and 0. mp_slotrules "strict" keeps each

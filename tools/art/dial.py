@@ -1,5 +1,5 @@
-"""tools/art/dial.py: the device in the corner of the Zombies HUD (Systems/Zombies/
-Dial), a frozen instrument: four plates round a glass core, one for each way of
+"""tools/art/dial.py: the device in the corner of the HUD (GlacierModules/HudDevice;
+Zombies has it up), a frozen instrument: four plates round a glass core, one for each way of
 the d-pad, a block of ice clamped to its side for the ammo to glow in. Modelled
 with what the game's thumbnails are built of (key/kit.py).
 
@@ -13,8 +13,8 @@ Upload it (Studio: View > Asset Manager > Bulk Import) and put its id in
 DialImages.SHEET.
 
 The sheet, 1024 x 1024: the device as it is with nothing lit, and under it, in
-white and greys for the game to colour, each plate alight; the ring round the
-core; the glass over what is in it."""
+white and greys for the game to colour, each plate alight, its icon, and the glass
+over the core. (What is in the core, and the pouch on top, are core.py's.)"""
 import math
 import os
 import random
@@ -315,11 +315,21 @@ def build():
         for x in (x1 - 1.3, x1 - 2.9):
             K.box((0.20, 0.72, 0.13), steel, P, (x, 0.24, z - s * 0.02), bevel=0.03)
         K.box((0.24, 0.30, 0.50), steel, P, (far + 0.02, -0.02, z - s * 0.52), bevel=0.05)
+    # The plate the gun's name is on, bolted to the ice's top rail.
+    long2, mid2, name_z = 3.92, -5.00, tall / 2 + 0.52
+    K.box((long2, 0.34, 0.66), steel, P, (mid2, 0.12, name_z), bevel=0.07)
+    of["windows"]["name"] = K.box((long2 - 0.30, 0.05, 0.46), dim, P, (mid2, -0.07, name_z), bevel=0.03)
+    for s in (-1, 1):
+        K.box((0.13, 0.40, 0.50), brass, P, (mid2 + s * (long2 / 2 - 0.02), 0.10, name_z), bevel=0.03)
+        K.box((0.26, 0.30, 0.34), steel, P, (mid2 + s * 1.25, 0.16, name_z - 0.42), bevel=0.04)
+        K.cyl(0.05, 0.05, brass, P, (mid2 + s * 1.25, -0.01, name_z - 0.42), FLAT, n=6, bevel=0.006)
     # a light behind it, out of the drum
     K.box((0.10, 0.36, 2.1), core, P, (x1 - 0.30, 0.42, 0), bevel=0.02)
 
     # ---- pipes round the back ----
-    tube([(1.2, 1.3, 2.0), (2.3, 1.2, 2.55), (3.15, 1.0, 1.9), (3.30, 0.9, 1.0), (2.7, 0.9, 0.62)], 0.15, copper, P)
+    tube([(1.2, 1.3, 2.0), (2.3, 1.2, 2.55), (3.15, 0.95, 1.95), (3.34, 0.55, 1.25), (2.80, 0.22, 1.05), (2.76, 0.20, 0.30)], 0.15, copper, P)
+    K.ring(0.165, 0.055, brass, P, (2.76, 0.20, 0.52), (0, 0, 0))                 # into the top of the right window
+    K.cyl(0.21, 0.09, steel, P, (2.76, 0.20, 0.475), (0, 0, 0), n=6, bevel=0.015)
     bow = [(math.cos(math.radians(a)) * 2.98, 0.92, math.sin(math.radians(a)) * 2.98) for a in range(-16, -78, -4)]
     tube([(2.2, 1.0, -0.55)] + bow + [(0.55, 1.0, -2.2)], 0.17, rubber, P)
     for i in range(15):
@@ -327,7 +337,8 @@ def build():
         K.ring(0.175, 0.038, steel if i % 7 else brass, P, (math.cos(math.radians(a)) * 2.98, 0.92, math.sin(math.radians(a)) * 2.98), (0, -a, 0))
     for x, z in ((3.15, 1.62), (1.62, 2.30)):
         K.ball((0.23, 0.23, 0.23), brass, P, (x, 1.05, z))
-    tube([(-1.9, 1.0, 1.7), (-2.6, 1.0, 2.25), (-3.3, 0.8, 1.95), (-3.45, 0.55, 1.35)], 0.09, copper, P)
+    tube([(-1.5, 1.0, 1.9), (-1.95, 0.9, 2.55), (-2.55, 0.5, 2.35), (-2.70, 0.16, name_z), (-3.2, 0.14, name_z)], 0.085, copper, P)
+    K.ring(0.095, 0.035, brass, P, (-2.98, 0.14, name_z), (0, 90, 0))
     tube([(-1.8, 1.0, -1.8), (-2.5, 1.0, -2.2), (-3.4, 0.8, -1.95), (-3.6, 0.55, -1.35)], 0.11, rubber, P)
 
     # ---- the cold on it ----
@@ -340,13 +351,12 @@ def build():
             K.cyl(0.17 * s + 0.05, s, ice, P, (x - math.sin(math.radians(tilt)) * s * 0.3, 0.2 + q.uniform(-0.1, 0.1), z - math.cos(math.radians(tilt)) * s * 0.3 * (1 if tilt < 90 else 1)),
                   (0, 180 + tilt if tilt < 90 else 180 + tilt, 0), r2=0.015, n=6, bevel=0.0)
 
-    drift(snow, P, [(x1 - 0.1, 0.35, tall / 2 + 0.17), (far + 0.6, 0.35, tall / 2 + 0.15)], 0.10, 9)
+    drift(snow, P, [(mid2 + long2 / 2 - 0.1, 0.16, name_z + 0.37), (mid2 + 0.5, 0.14, name_z + 0.38)], 0.080, 9)
+    drift(snow, P, [(mid2 - 0.1, 0.16, name_z + 0.37), (mid2 - long2 / 2 + 0.05, 0.14, name_z + 0.36)], 0.095, 11)
     top = [(math.cos(math.radians(a)) * 2.47, 0.34, math.sin(math.radians(a)) * 2.47) for a in range(134, 104, -5)]
     drift(snow, P, top, 0.105, 2)
     drift(snow, P, [(math.cos(math.radians(a)) * 2.45, 0.5, math.sin(math.radians(a)) * 2.45) for a in range(72, 46, -5)], 0.095, 3)
     drift(snow, P, [(-0.40, 0.12, 3.07), (0.36, 0.14, 3.07)], 0.075, 4)
-    drift(snow, P, [(x1 - 0.2, 0.2, tall / 2 + 0.16), (x1 - 1.9, 0.18, tall / 2 + 0.17)], 0.10, 5)
-    drift(snow, P, [(x1 - 2.6, 0.2, tall / 2 + 0.16), (far + 0.5, 0.2, tall / 2 + 0.14)], 0.075, 6)
     drift(snow, P, [(2.62, 0.15, 0.46), (2.98, 0.15, 0.46)], 0.06, 7)
 
     # ---- light: cold from up on the left, blue behind, something warm low on the right ----
@@ -431,8 +441,14 @@ def main():
     of = build()
     w, h = (W // 2, H // 2) if draft else (W, H)
     k = w / W
-    col, _ = K.render(w, h, 40 if draft else 170, tmp + "/_")
+    K.render(w, h, 1, tmp + "/_")                             # (sets Cycles up, which the masks are drawn with)
     M = masks(of, w, h, tmp)
+    # The icons are pieces of their own (a mode has its own things on the plates): the
+    # device without them.
+    for it in of["icons"].values():
+        for o in meshes(it):
+            o.hide_render = True
+    col, _ = K.render(w, h, 40 if draft else 170, tmp + "/_")
 
     # ---- the device ----
     a = col[..., 3]
@@ -461,11 +477,12 @@ def main():
         out[y:y + ph, x:x + pw] = picture
     put("body", np.dstack([rgb, whole]))
 
-    # ---- each plate alight: grey plate, white icon, a glow round it ----
+    # ---- each plate alight: grey, a glow round it; and its icon, white ----
     at = {}
     lum = srgb(col[..., :3].mean(-1) / np.maximum(a, 1e-4))
     for name in WAYS:
-        p, i = M["plate_" + name], M["icon_" + name]
+        i = M["icon_" + name]
+        p = np.clip(M["plate_" + name] + i, 0, 1)
         both = np.clip(p + i, 0, 1)
         x, y, bw, bh = bounds(both)
         x, y, pw, ph = PIECES[name][0], 0, PIECES[name][2], PIECES[name][3]
@@ -475,10 +492,11 @@ def main():
         mean = lum[p > 0.9].mean()
         bump = np.clip(lum / mean, 0.4, 1.8)
         inner = 1 - blur(p, 9 * k) * p
-        # Hot by the icon and along its edges, dark metal between.
-        hot = blur(i, 15 * k)
-        v = 0.10 + 0.13 * bump + 0.46 * np.clip(inner, 0, 1) * p + 0.62 * hot / max(hot.max(), 1e-6) * 0.8 + 0.30 * blur(i, 4 * k)
-        v = np.clip(v, 0, 0.86) * (1 - i) + i
+        # Hot behind the icon and along its edges, dark metal between.
+        ix, iy, iw, ih = bounds(i, 0.3)
+        yy, xx = np.mgrid[0:h, 0:w]
+        hot = np.exp(-(((xx - ix - iw / 2) ** 2 + (yy - iy - ih / 2) ** 2) / (40 * k) ** 2) ** 0.8)
+        v = np.clip(0.10 + 0.13 * bump + 0.46 * np.clip(inner, 0, 1) * p + 0.58 * hot, 0, 0.86)
         halo = np.clip(blur(both, 12 * k) * 0.95, 0, 1)
         alpha = both * 0.94 + halo * (1 - both)
         v = np.where(both > 0.02, v * both + 0.8 * (1 - both), 0.8)
@@ -488,16 +506,15 @@ def main():
         pic = np.pad(pic, ((pad, pad), (pad, pad), (0, 0)))[box[1] + pad:box[3] + pad, box[0] + pad:box[2] + pad]
         put(name, pic)
         at[name] = (left, top, pw, ph)
-        ix, iy, iw, ih = bounds(i, 0.3)
-        at["icon_" + name] = [int(round(q / k)) for q in (ix, iy, iw, ih)]
+        # (The icon in the middle of its piece, a little light round it.)
+        pw, ph = PIECES["icon_" + name][2:]
+        mx, my = int(round((ix + iw / 2) / k)), int(round((iy + ih / 2) / k))
+        al = i + np.clip(blur(i, 5 * k) * 0.55, 0, 1) * (1 - i)
+        box = [int(round(q * k)) for q in (mx - pw / 2, my - ph / 2, mx + pw / 2, my + ph / 2)]
+        put("icon_" + name, np.dstack([np.ones_like(al)] * 3 + [al])[box[1]:box[3], box[0]:box[2]])
+        at["icon_" + name] = [mx - pw // 2, my - ph // 2, pw, ph]
 
-    # ---- the ring, and the glass ----
-    x, y, n, _ = PIECES["ring"]
-    yy, xx = np.mgrid[0:n, 0:n] + 0.5
-    r = np.hypot(xx - n / 2, yy - n / 2) / (n / 2)
-    band = np.clip((r - 0.800) * n / 2, 0, 1) * np.clip((0.955 - r) * n / 2, 0, 1)
-    soft = np.clip(1 - np.abs(r - 0.878) / 0.12, 0, 1) ** 2
-    put("ring", np.dstack([np.ones((n, n))] * 3 + [np.clip(band * 0.96 + soft * 0.4 * (1 - band), 0, 1)]))
+    # ---- the glass ----
     x, y, n, _ = PIECES["glass"]
     yy, xx = (np.mgrid[0:n, 0:n] + 0.5) / n * 2 - 1
     r = np.hypot(xx, yy)
@@ -512,7 +529,7 @@ def main():
 
     path = os.path.join(ROOT, "assets/hud/dial.png") if not draft else os.path.join(tmp, "dial.png")
     Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(path, optimize=True)
-    for name in ("channel", "lens", "slab", "window_up", "window_right", "window_down"):
+    for name in ("channel", "lens", "slab", "window_up", "window_right", "window_down", "window_name"):
         at[name] = [int(round(q / k)) for q in bounds(M[name])]
     # (Of the channel and the glass, only what shows: whole circles, by their widest.)
     old = table("AT")

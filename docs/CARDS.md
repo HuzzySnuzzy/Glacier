@@ -100,8 +100,8 @@ Hill and on the Rooftops. They are on the minimap, `MapColor` and
 
 ## Burning it
 
-D-pad up or Z burns the card in your hand. It is on the screen, in the core of
-the device your ammo is in ([ZOMBIES.md](ZOMBIES.md), The d-pad).
+D-pad up or Z burns the card in your hand. It is on the screen, in the pouch on
+top of the device your ammo is in ([ZOMBIES.md](ZOMBIES.md), The d-pad).
 
 - One that would do nothing is not spent: Cold Snap with no zombie near, On
   the House with every perk, Boarded In on a map with no windows. You are told

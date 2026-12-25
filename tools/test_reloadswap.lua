@@ -114,13 +114,25 @@ local function you()
 		Visuals = { StopAnim = function() U.stopped = U.stopped + 1 end, PlayAnim = function() return 1 end },
 		Sounds = { StopReload = function() U.quiet = U.quiet + 1 end, Push = function() end }, Shells = { Reloaded = function() end }, Scope = { Out = function() end },
 		RoundView = { ReloadStarted = function() end }, PlayerMods = { On = function() return false end }, endCharge = function() end, resetRecoil = function() end, hasAnim = function() return false end }
-	local begin = run(piece(client, "local function beginReload(s)", "\nend\n"), env, "beginReload")
+	local begin, can = run(piece(client, "local function reloadable(s)", "\nlocal function beginReload(s)") .. piece(client, "local function beginReload(s)", "\nend\n"):sub(#"local function beginReload(s)" + 1), env, "beginReload, reloadable")
 	run(piece(client, "function Weapons.OnEquipped(s)", "\nend\n"), env)
 	run(piece(client, "function Weapons.CancelReload()", "\nend\n"), env)
 	local load_ = run(piece(visuals, "local function loadActiveWeapon()", "\nend\n"), env, "loadActiveWeapon")
 	-- What Visuals does when the slot or what is carried has changed.
 	function U.changed() load_() W.OnEquipped(State.currentWeaponStats) end
 	U.State, U.begin = State, function() begin(GUNS[Inventory.Active(State).class]) end
+	-- A press on the reload key, the real code: what it asks for.
+	local press = piece(client, "\tif State.reloadRequested then", "\n\tend\n")
+	env.beginReload, env.reloadable, env.busy = begin, can, function()
+		if State.gameTime < (State.equipEndTime or 0) then return true, "equipping" end
+		return State.isReloading == true, State.isReloading and "reloading" or nil
+	end
+	function U.press(s)
+		State.reloadRequested, State.inspectRequested = true, false
+		env.s = s
+		run("local isBusy, busyWhy = busy()\n" .. press, env)
+		return State.isReloading and "reload" or (State.inspectRequested and "inspect" or "nothing")
+	end
 	return U
 end
 local u = you()
@@ -137,6 +149,26 @@ u.changed() u.begin() u.State.slots[2] = nil u.changed()
 check(u.State.isReloading and #u.sent == 1, "something else you carry changes: the reload goes on")
 u.State.slots[1] = nil u.changed()
 check(not u.State.isReloading and u.sent[2] and u.sent[2][3] == "cancel", "the gun dropped: over")
+
+-- ---- the reload key, with nothing to reload: a look at it ----
+local function press(ammo, reserve, class, more)
+	local w = you()
+	w.State.slots[1].class = class or "rifle"
+	w.changed()
+	w.State.currentAmmo, w.State.reserveAmmo = ammo, reserve
+	for k, v in pairs(more or {}) do w.State[k] = v end
+	return w.press(GUNS[class or "rifle"]), w
+end
+GUNS.knife = { name = "knife", magSize = math.huge }
+GUNS.stick = { name = "stick" }
+check(press(3, 90) == "reload", "rounds gone and some left: it reloads")
+check(press(30, 90) == "inspect", "a full magazine: you look at it")
+check(press(12, 0) == "inspect" and press(0, 0) == "inspect", "no rounds left to put in: the same")
+check(press(math.huge, 0, "knife") == "inspect" and press(0, 0, "stick") == "inspect", "a knife, a thing that takes none")
+check(press(30, 90, nil, { equipEndTime = 9 }) == "inspect", "still coming out: kept until it is")
+check(press(3, 90, nil, { equipEndTime = 9 }) == "nothing", "but a reload is not")
+local _, w = press(3, 90)
+check(w.press(GUNS.rifle) == "reload" and not w.State.inspectRequested and #w.sent == 1, "again while it reloads: nothing more")
 
 print(("reload and swap: %d checks, %d failed"):format(n, bad))
 os.exit(bad == 0 and 0 or 1)

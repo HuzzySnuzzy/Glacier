@@ -28,6 +28,8 @@ local Spectate = require(script.Spectate)
 local Flares = require(script.Flares)
 local PackSystems = require(script.PackSystems)
 local Hud = require(script.Hud)
+local HudMotion = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("HudMotion"))
+HudMotion.setting = function() return Config.Values.cl_hud_motion end
 local LookPose = require(script.LookPose)
 local BodyPose = require(script.BodyPose)
 local Leaderboard = require(script.Leaderboard)
@@ -556,6 +558,8 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	-- death or a ride in a car.
 	Flares.Update(deltaTime)
 	Hud.Update()
+	-- The HUD hangs in front of the camera, wherever that ended up.
+	HudMotion.Update(deltaTime, State.adsAmount)
 	-- Out here for the same reason: it decides for itself when to hide --
 	-- dead, spectating, a menu open -- and inside frame() a death froze it
 	-- on screen as it was.

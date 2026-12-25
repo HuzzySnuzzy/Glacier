@@ -319,9 +319,10 @@ end
 --   { class, stats, mag, reserve, stack, reloading, note, key }
 -- (`stack`: how many of a thing that is not a gun; `note`: said after the
 -- name, its ammo and level; `key`: the reload one.) `grenadeCount`: how many
--- you carry. `now`: os.clock(). `face`: what draws the ammo instead, or nil.
+-- you carry. `now`: os.clock(). `face`: what draws the ammo instead, or nil;
+-- `tactical`: how many tactical ones, which only a face shows.
 -- Returns how solid the name is (what goes with it fades with it).
-function AmmoHud.Update(now, held, grenadeCount, face)
+function AmmoHud.Update(now, held, grenadeCount, face, tactical)
 	place(face)
 	local stats = held and held.stats
 	local size = stats and type(stats.magSize) == "number" and stats.magSize or nil
@@ -331,7 +332,7 @@ function AmmoHud.Update(now, held, grenadeCount, face)
 	local low, say = false, nil
 	if gun then low, say = AmmoHud.Low(held.mag, held.reserve, size) end
 	if face then
-		face.draw(now, held, grenadeCount or 0, low)
+		face.draw(now, held, grenadeCount or 0, low, tactical or 0)
 	else
 		drawRounds(now, held and held.class, AmmoHud.Kind(stats), gun and held.mag or nil, gun and size or nil)
 	end
@@ -371,7 +372,8 @@ function AmmoHud.Update(now, held, grenadeCount, face)
 	local solid = held and math.clamp((nameUntil + NAME_FADE - now) / NAME_FADE, 0, 1) or 0
 	if solid > 0 then
 		local name = type(stats.name) == "string" and stats.name ~= "" and stats.name or tostring(held.class or "")
-		nameLabel.Text = name .. (held.note or "")
+		-- (A face that has the name on it: what goes with it, alone.)
+		nameLabel.Text = face and face.names and string.gsub(held.note or "", "^[ \194\183]+", "") or name .. (held.note or "")
 	end
 	nameLabel.TextTransparency = 1 - solid
 	nameLabel.TextStrokeTransparency = 1 - 0.4 * solid

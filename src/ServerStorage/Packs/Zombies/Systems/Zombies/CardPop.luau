@@ -16,6 +16,7 @@ local TweenService = game:GetService("TweenService")
 local Modules = ReplicatedStorage:WaitForChild("GlacierModules")
 local CardImages = require(Modules:WaitForChild("CardImages"))
 local Cards = require(Modules:WaitForChild("Cards"))
+local HudFont = require(Modules:WaitForChild("HudFont"))
 local HudImages = require(Modules:WaitForChild("HudImages"))
 
 local CardPop = {}
@@ -47,6 +48,7 @@ local function text(name, y, high, props)
 end
 
 local function fade(up, seconds)
+	words.name.Fade(up and 0 or 1, seconds)
 	for _, one in ipairs(ink) do
 		TweenService:Create(one[1], TweenInfo.new(seconds), { [one[2]] = up and one[3] or 1 }):Play()
 	end
@@ -105,11 +107,12 @@ function CardPop.Start(gui, G)
 	table.insert(ink, { card.Letters, "TextTransparency", 0 })
 	table.insert(ink, { card.Edge, "Transparency", 0 })
 	words = {
-		name = text("CardName", 8, 36, { TextSize = 32 }),
+		name = HudFont.New(root, { name = "PopName", position = UDim2.fromOffset(LEFT, 14), wide = W - LEFT - 16, high = 23, z = 3 }),
 		sort = text("Rarity", 43, 20, { TextSize = 17 }),
 		does = text("Does", 66, 50, { TextSize = 21, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top }),
 		key = text("Key", 120, 22, { TextSize = 19, RichText = true, TextColor3 = LOOK.dim }),
 	}
+	words.name.Fade(1)
 	root.Parent = gui
 
 	local function rekey() if showing then words.key.Text = how(G) end end
@@ -130,7 +133,8 @@ function CardPop.Show(id)
 	local mine = token
 	showing = id
 	local colour, rarity = CardImages.Colour(id), Cards.Rarity(id)
-	words.name.Text, words.name.TextColor3 = def.name, colour
+	words.name.Colour(colour:Lerp(Color3.new(1, 1, 1), 0.15))
+	words.name.Set(def.name)
 	words.sort.Text = rarity.name .. (def.seconds and "   lasts " .. long(def.seconds) or "")
 	words.does.Text = def.text
 	words.key.Text = CardPop.key()

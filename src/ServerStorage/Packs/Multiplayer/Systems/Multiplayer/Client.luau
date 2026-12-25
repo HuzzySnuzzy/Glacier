@@ -119,7 +119,8 @@ function Client.Start(ctx)
 	end
 
 	-- ---- the score --------------------------------------------------------
-	local score = make("Frame", gui, {
+	-- (It hangs in front of you, as the engine's HUD does.)
+	local score = make("Frame", G.HudMount(gui, -0.85, 0.65), {
 		Name = "Score", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 20, 1, -HUD_CLEAR), Size = UDim2.fromOffset(236, 84),
 		BackgroundTransparency = 1,
 	})
@@ -162,7 +163,7 @@ function Client.Start(ctx)
 	end
 
 	-- ---- who killed whom --------------------------------------------------
-	local feed = make("Frame", gui, { Name = "Feed", Position = UDim2.fromOffset(20, 66), Size = UDim2.fromOffset(460, 160), BackgroundTransparency = 1 })
+	local feed = make("Frame", G.HudMount(gui, -0.6, -0.8), { Name = "Feed", Position = UDim2.fromOffset(20, 66), Size = UDim2.fromOffset(460, 160), BackgroundTransparency = 1 })
 	make("UIListLayout", feed, { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) })
 	local feedRows, feedAt = {}, 0
 	local function feedLine(k)
@@ -237,7 +238,8 @@ function Client.Start(ctx)
 	end
 
 	-- ---- the middle -------------------------------------------------------
-	local banner = make("Frame", gui, { Name = "Banner", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.16), Size = UDim2.fromOffset(900, 220), BackgroundTransparency = 1, Visible = false })
+	local ahead = G.HudMount(gui, 0, -0.6)
+	local banner = make("Frame", ahead, { Name = "Banner", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.16), Size = UDim2.fromOffset(900, 220), BackgroundTransparency = 1, Visible = false })
 	local small = label(banner, { Size = UDim2.new(1, 0, 0, 26), TextSize = 24, TextColor3 = LOOK.dim })
 	local big = label(banner, { Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 78), TextSize = 76 })
 	local under = label(banner, { Position = UDim2.fromOffset(0, 104), Size = UDim2.new(1, 0, 0, 30), TextSize = 25 })
@@ -249,7 +251,7 @@ function Client.Start(ctx)
 	end
 
 	-- What has just happened, one at a time.
-	local news = make("Frame", gui, { Name = "News", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.27, 0), Size = UDim2.fromOffset(700, 64), BackgroundTransparency = 1, Visible = false })
+	local news = make("Frame", ahead, { Name = "News", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.27, 0), Size = UDim2.fromOffset(700, 64), BackgroundTransparency = 1, Visible = false })
 	local newsTitle = label(news, { Size = UDim2.new(1, 0, 0, 38), TextSize = 36 })
 	local newsUnder = label(news, { Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, 24), TextSize = 20 })
 	local queue, telling = {}, false

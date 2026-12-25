@@ -248,6 +248,10 @@ local MODULES = {
 	Loadouts       = { vm = "both",   get = sharedModule("Loadouts") },   -- players' classes: five kits each
 	MenuScreen     = { vm = "client", get = sharedModule("MenuScreen") },  -- a full-screen menu, as Zombies' lobby looks
 	MenuMusic      = { vm = "client", get = sharedModule("MenuMusic") },
+	HudFont        = { vm = "client", get = sharedModule("HudFont") },    -- the HUD's own lettering
+	HudImages      = { vm = "client", get = sharedModule("HudImages") },  -- its pictures and its look
+	HudMotion      = { vm = "client", get = sharedModule("HudMotion") },  -- it hangs in front of you (HudMount)
+	HudDevice      = { vm = "client", get = sharedModule("HudDevice") },  -- the device in the corner (Glacier.HudDevice makes one)
 
 	-- client
 	State        = { vm = "client", get = clientModule("State") },
@@ -819,10 +823,33 @@ function Glacier.MinimapMark(name, at, colour, letter, look)
 	m.at, m.colour, m.letter, m.look = at, colour or Color3.new(1, 1, 1), letter and tostring(letter) or "", look
 end
 
+-- YOUR HUD, HUNG IN FRONT OF THE PLAYER (client) as the engine's is: it swings after
+-- them as they look round, leans as they move, jumps as they fire. A frame over all of
+-- `gui` (a ScreenGui) to put a panel in instead of straight into that; x, y: where on
+-- the screen the panel is, -1 left or top to 1 right or bottom. (GlacierModules/
+-- HudMotion: Layer, for a part of a panel at a depth of its own.)
+function Glacier.HudMount(gui, x, y)
+	if not IS_CLIENT then error("[Glacier] HudMount is client-only.", 2) end
+	return resolve("HudMotion").Mount(gui, x, y)
+end
+
+-- THE DEVICE (client): ammo, d-pad, a ball of energy and a card pouch in one, in the
+-- corner; what is on it is the mode's (GlacierModules/HudDevice says how). nil while
+-- its pictures have no ids (GlacierModules/DialImages).
+function Glacier.HudDevice(options)
+	if not IS_CLIENT then error("[Glacier] HudDevice is client-only.", 2) end
+	if type(options) ~= "table" or typeof(options.gui) ~= "Instance" then error("[Glacier] HudDevice needs { gui = a ScreenGui }.", 2) end
+	return resolve("HudDevice").New(Glacier, options)
+end
+
 -- YOUR OWN AMMO HUD (client), in place of the engine's (Player/AmmoHud). `face`:
---   draw(now, held, grenades, low)   each frame the HUD is up. `held`, what is in
+--   draw(now, held, grenades, low, tactical)
+--                                    each frame the HUD is up. `held`, what is in
 --                                    your hands, or nil: { class, slot, stats,
---                                    mag, reserve, stack, reloading, note, key }
+--                                    mag, reserve, stack, reloading, note, key };
+--                                    `tactical`: grenades that are (`throwable =
+--                                    { tactical = true }`), not in `grenades`
+--   names                            true: it says the gun's name itself
 --   anchor, at                       where the box goes that the gun's name, its
 --                                    XP and what you pick up are written in
 --                                    (320 x 78, the name along its bottom)

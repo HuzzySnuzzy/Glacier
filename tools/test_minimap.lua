@@ -170,6 +170,7 @@ local marks = {}
 local mods = {
 	Config = { Values = cvars }, State = State, Spectate = Spectate, Cutscene = { Active = function() return up.scene end },
 	HudImages = { Look = { font = "Oswald", dim = Color3.fromRGB(1, 1, 1), text = Color3.fromRGB(2, 2, 2) } }, MapIcons = Icons,
+	HudMotion = { Mount = function(gui) return gui end },
 	CardImages = { Rect = function() if up.cards then return "rbxassetid://77", 3, 4 end end, Colour = function() return { h = 9 } end },
 	Regions = { NameAt = function(p) asked = asked + 1 for _, a in ipairs(places) do if p.X >= a[2] and p.X <= a[3] then return a[1] end end return "" end },
 	Glacier = {

@@ -27,6 +27,7 @@ local Input = require(script.Parent.Input)
 local GunLevels = require(script.Parent.GunLevels)
 local MyCareer = require(script.Parent.MyCareer)
 local HudImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudImages"))
+local HudMotion = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudMotion"))
 local AmmoHud = require(script.Parent.AmmoHud)
 
 local Hud = {}
@@ -39,6 +40,7 @@ local shieldIcon, helmetIcon
 local xp = {}
 local hotbar, cells = nil, {}
 local leftBox, rightBox          -- health, and ammo: their corners swap for touch
+local under = nil                -- what the hotbar hangs in (HudMotion)
 local touchLayout = nil          -- the layout last laid out for (State.touchUI)
 local lastHotbar = nil   -- what the hotbar last drew, so it only redraws on change
 -- WHAT HURT YOU: the last hit, under the health bar, for a few seconds --
@@ -84,7 +86,7 @@ local function buildHotbar()
 	hotbar.AnchorPoint = Vector2.new(0.5, 1)
 	hotbar.Position = UDim2.new(0.5, 0, 1, touch and -6 or -20)
 	hotbar.Size = UDim2.fromOffset(count * (width + 6) - 6, 58)
-	hotbar.Parent = gui
+	hotbar.Parent = under
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.Padding = UDim.new(0, 6)
@@ -158,13 +160,15 @@ function Hud.Init()
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Global   -- (smears under everything)
 	gui.Parent = plr:WaitForChild("PlayerGui")
 
+	-- (Each corner in a mount of its own: it hangs in front of you.)
+	under = HudMotion.Mount(gui, 0, 0.9)
 	local left = Instance.new("Frame")
 	leftBox = left
 	left.BackgroundTransparency = 1
 	left.AnchorPoint = Vector2.new(0, 1)
 	left.Position = UDim2.new(0, 20, 1, -20)
 	left.Size = UDim2.fromOffset(220, 70)
-	left.Parent = gui
+	left.Parent = HudMotion.Mount(gui, -0.85, 0.9)
 
 	HudImages.Back(left, {
 		Position = UDim2.fromOffset(-40, -12), Size = UDim2.fromOffset(290, 84), Rotation = 180,
@@ -220,7 +224,7 @@ function Hud.Init()
 	right.AnchorPoint = Vector2.new(1, 1)
 	right.Position = UDim2.new(1, -20, 1, -20)
 	right.Size = UDim2.fromOffset(320, 78)
-	right.Parent = gui
+	right.Parent = HudMotion.Mount(gui, 0.8, 0.9)
 	AmmoHud.Init(right, gui)
 
 	xp.bar = Instance.new("Frame")
@@ -409,18 +413,24 @@ function Hud.Update()
 				.. (levels and ("  \u{00B7}  " .. (need == math.huge and "LV MAX" or "LV " .. level)) or ""),
 		}
 	end
-	-- Grenades, whichever slot or pocket they are in.
+	-- Grenades, whichever slot or pocket they are in; tactical ones (`throwable.
+	-- tactical = true`) apart.
 	if now >= (Hud.grenadesAt or 0) then
 		Hud.grenadesAt = now + 0.2
-		local n = 0
+		local n, tactical = 0, 0
 		for i = 1, Inventory.SLOT_COUNT do
 			local item = Inventory.Get(State, i)
 			local stats = item and ItemRegistry.Stats(item.class)
-			if type(stats) == "table" and type(stats.throwable) == "table" then n = n + math.max(tonumber(item.count) or 1, 1) end
+			if type(stats) == "table" and type(stats.throwable) == "table" then
+				local these = math.max(tonumber(item.count) or 1, 1)
+				if stats.throwable.tactical == true then tactical = tactical + these else n = n + these end
+			end
 		end
-		Hud.grenades = n
+		Hud.grenades, Hud.tacticals = n, tactical
 	end
-	local solid = AmmoHud.Update(now, hand, Hud.grenades, Glacier.ammoFace)
+	-- (Without a face that tells them apart: all of them.)
+	local face = Glacier.ammoFace
+	local solid = AmmoHud.Update(now, hand, (Hud.grenades or 0) + (face and 0 or Hud.tacticals or 0), face, Hud.tacticals)
 
 	-- The held gun's level: with its name, and as XP comes in.
 	local amount, ago = GunLevels.LastGain()

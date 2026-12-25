@@ -68,7 +68,7 @@ end
 -- `gui`: the Zombies HUD's ScreenGui. `G`: Glacier.
 function CraftHud.Start(gui, G)
 	-- ---- the parts box ----
-	local column = make("Frame", gui, {
+	local column = make("Frame", G.HudMount(gui, -0.8, 0), {
 		Name = "CraftParts", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 24, 0.46, 0),
 		Size = UDim2.fromOffset(230, 300), BackgroundTransparency = 1,
 	})
@@ -156,7 +156,7 @@ function CraftHud.Start(gui, G)
 	paintCraft()
 
 	-- ---- the shield ----
-	local gear = make("Frame", gui, {
+	local gear = make("Frame", G.HudMount(gui, 0.8, 0.4), {
 		Name = "Shield", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -20, 1, -HUD_CLEAR - 262),
 		Size = UDim2.fromOffset(190, 46), BackgroundTransparency = 1,
 	})

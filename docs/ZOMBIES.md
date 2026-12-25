@@ -921,17 +921,21 @@ On the pad's d-pad, or the keys Z, 4, B and N (docs/CONTROLLER.md). On a touch
 screen each has a button in the top row.
 
 **The device in the corner** has it and your ammo in one, as Black Ops 3's: a
-block of ice with the ammo glowing in it (red as it runs low, a grenade for each
-you carry), clamped to a dial. Each of its plates lights up while there is
-something to use there, the card's in its rarity's colour, the shield's going
-yellow and red. The windows beside them have the mines left and how much of
-the shield. The card in your hand is in the glass core; one that is burning
-stays there with a ring running out round it and its seconds on top. Your
-points stand over it.
+block of ice with the ammo glowing in it (red as it runs low, your lethal
+grenades and a pocket for tactical ones), the gun's name on a plate over it,
+clamped to a dial. Each of the dial's plates lights up while there is something
+to use there, the card's in its rarity's colour, the shield's going yellow and
+red. The windows beside them have the mines left and how much of the shield.
+The card in your hand stands in the pouch on top, its name on the front. In the
+middle is a ball of energy, alive all the time; it flares as you fire, and while
+a card burns it takes the card's colour, the lights round it going out one by
+one and the seconds in the window on top. Your points stand beside the pouch.
 
-It is one picture, `assets/hud/dial.png` (made by `tools/art/dial.py`). Upload it
-and put its id in `GlacierModules/DialImages` (`SHEET`): **till then a plain cross
-stands beside the engine's own ammo.** `Systems/Zombies/Dial` draws it.
+Its pictures are `assets/hud/dial.png` and `core.png`, and the lettering's
+`hudfont.png`. Upload them and put the ids in `GlacierModules/DialImages`
+(`SHEET`, `CORE`) and `HudFont` (`SHEET`): **till the first two are there a plain
+cross stands beside the engine's own ammo.** The device is the engine's
+(`GlacierModules/HudDevice`); `Systems/Zombies/Dial` says what is on it.
 
 - **Up, your card** burns. You have one from a **card machine**: the first pull
   of a round is free, and each after it dearer. All of it: [CARDS.md](CARDS.md).

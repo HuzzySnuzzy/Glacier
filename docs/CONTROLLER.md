@@ -14,19 +14,25 @@ just picking the other one up.
 | LT | aim / alt fire (`+attack2`) | brake (by trigger travel) |
 | A | jump | handbrake |
 | B | crouch (**hold**: prone; **sprinting, hold**: dive) | |
-| X | **tap** reload, **hold** use (pick up, open, buy) | get out |
+| X | **tap** reload (nothing to reload: inspect), **hold** use (pick up, open, buy) | get out |
 | Y | next weapon (round your guns) | get out |
 | RB | throw a grenade (hold to cook) | |
 | LB | hotbar wheel (hold, right stick picks) | |
 | L3 | sprint (click; lasts until you stop) | |
 | R3 | quick melee (`+melee`) | |
-| D-pad up / down / left / right | scores / drop / inspect / third person (Zombies has its own, below) | |
+| D-pad up / down / right | scores / drop / third person; left is free (Zombies has its own, below) | |
+| View (Back) | menu | |
 
 **X does two things.** A tap reloads; held on something you can use (a
 weapon on the floor, a door, a wall buy) it uses it once the bar under the
 prompt fills. With nothing to use in front of you it reloads the moment it
 goes down. A profile saved before this (X reload, Y use) is moved over.
-| View (Back) | menu | |
+
+**Inspect is on the reload button** (R on a keyboard) when there is nothing to
+reload: a full magazine, no rounds left to put in it, or something that takes
+none. It no longer has F and d-pad left; those are free, and a profile that still
+had it there is moved over. For a key of its own, bind Inspect in Controls
+(`bind f +lookatweapon`).
 
 Start stays with Roblox, which keeps it for its own menu.
 
