@@ -697,7 +697,8 @@ end
 -- ITS LOOK (a kind's `look`, from its settings or its definition), put on
 -- the way a player's avatar is put on theirs: a HumanoidDescription
 -- (ReplicatedStorage.GlacierModules.NPCLook) applied on the server, so every client sees the
--- same. Where a field holds several, this one gets one at random. Run after
+-- same. Where a field holds several, this one gets one at random; `otherwise`,
+-- another look, is worn if the avatar cannot be had. Run after
 -- it is spawned (it waits on the web); usually nobody is looking then --
 -- spawners wait until nobody is.
 local avatars = {}       -- [userId] = HumanoidDescription | false
@@ -723,9 +724,11 @@ local function dress(npc, look)
 			local ok, d = pcall(Players.GetHumanoidDescriptionFromUserIdAsync, Players, userId)
 			cached = (ok and d) or false
 			avatars[userId] = cached
+			-- (Roblox not answering: asked again, for the next one.)
+			if not cached then task.delay(60, function() if not avatars[userId] then avatars[userId] = nil end end) end
 			if not ok then lookWarn(npc, ("no avatar for user %d: %s"):format(userId, tostring(d))) end
 		end
-		if cached then desc = cached:Clone() end
+		if cached then desc = cached:Clone() elseif type(look.otherwise) == "table" then look = look.otherwise end
 	end
 	if not desc then
 		local ok, d = pcall(hum.GetAppliedDescription, hum)

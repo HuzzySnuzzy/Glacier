@@ -910,7 +910,7 @@ All optional.
 | `hostile` | true | false: only fights players who hurt it (it still hunts its `hunts`) |
 | `faction` | none | what it is to other NPCs: `"human"`, `"zombie"`, ... |
 | `hunts` | its faction's | NPC factions it fights on sight: `{ "zombie" }`; `"all"`: every NPC not of its side |
-| `look` | none | `{ shirt, pants, tshirt, face, hair = { asset ids }, accessories = { ids }, skin = { Color3 }, avatar = { user ids } }`: one of each list at random (accessories all worn). A kind's settings (NPCs tab) go over it |
+| `look` | none | `{ shirt, pants, tshirt, face, hair = { asset ids }, accessories = { ids }, skin = { Color3 }, avatar = { user ids }, otherwise = another look, if the avatar cannot be had }`: one of each list at random (accessories all worn). A kind's settings (NPCs tab) go over it |
 | `agentRadius` | 1.8 | the width routes are planned for (at least half its hull's width) |
 | `rig` | the players' body | a body model of its own: a name in `ServerStorage.NPCRigs` (a pack's `NPCs/Rigs`), or a Model. R6-shaped, or any shape with `BodyShape = "Free"` on it (A body of its own, above); `look` is not put on it |
 | `swims` | true | swims in deep water (afloat, head out, `sv_swimspeed` of its pace; climbs out at banks); false: keeps out of water |

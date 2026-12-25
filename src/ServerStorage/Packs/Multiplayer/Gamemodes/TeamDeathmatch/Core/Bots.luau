@@ -6,8 +6,10 @@
 --   how many     BotRules.Want: made up to mp_bots in all (-1: the mode's
 --                own, four a side), as many on each side. A player who joins
 --                takes one's place. More players than mp_bots_most (4): none.
---   who          BotKit: a name, a look, kit and classes of their own; the
---                same few faces come and go in one server.
+--   who          an offline friend of somebody playing, in their own avatar
+--                (Glacier.OfflineFriend); with none to be had, BotKit makes one
+--                up. Kit and classes of their own either way, and the same
+--                few faces come and go in one server.
 --   how they play  BotBrain, on an NPC's body (the kind "mp_bot").
 --
 -- A BOT IS ONE OF THE PLAYERS as far as the match goes. Core and the modes
@@ -35,6 +37,7 @@ local Bots = { Rules = BotRules, Kit = BotKit }
 
 local KIND = "mp_bot"
 local FACES = 14            -- how many different ones a server makes
+local FRIENDS_IN = 3         -- seconds the first of them wait for whose friends to be
 local GIVE_UP = 5           -- seconds one too many waits to slip away unseen
 local LONG = 1e6
 
@@ -203,16 +206,38 @@ end
 
 -- ---- coming and going -------------------------------------------------
 
--- Somebody this server has seen before and who is not in now, or new.
+-- Whether a bot may be this person now: made up, or a friend of somebody
+-- here who is not playing.
+local function free(who) return not who.friend or G.FriendOffline(who.friend) end
+
+-- Have everybody's friends been looked up, for the first of them to be? A
+-- moment, no more: then it goes by whoever is known.
+function Crew:Known()
+	if not self.known then
+		self.since = self.since or os.clock()
+		self.known = G.AwaitFriends(0) or os.clock() - self.since > FRIENDS_IN
+	end
+	return self.known
+end
+
+-- Somebody this server has seen before and who is not in now, or new: an
+-- offline friend of one of the players before anybody made up.
 function Crew:Somebody()
-	local out, names = {}, {}
+	local out, friends, names = {}, {}, {}
+	for i = #self.faces, 1, -1 do
+		local who = self.faces[i]
+		if not who.busy and not free(who) then table.remove(self.faces, i) end
+	end
 	for _, who in ipairs(self.faces) do
 		names[who.name] = true
-		if not who.busy then table.insert(out, who) end
+		if who.friend then names[who.friend] = true end
+		if not who.busy then table.insert(who.friend and friends or out, who) end
 	end
 	for _, plr in ipairs(Players:GetPlayers()) do names[plr.DisplayName] = true end
-	if #self.faces >= FACES and #out > 0 then return out[random(#out)] end
-	local who = BotKit.Someone(names, random)
+	local friend = #friends < FACES / 2 and G.OfflineFriend(names) or nil
+	if not friend and #friends > 0 then return friends[random(#friends)] end
+	if not friend and #self.faces >= FACES and #out > 0 then return out[random(#out)] end
+	local who = BotKit.Someone(names, random, friend)
 	who.colour = Color3.fromHSV(random(), 0.75, 0.9)
 	table.insert(self.faces, who)
 	return who
@@ -309,6 +334,10 @@ end
 -- All the right number, now: before a match, when nobody is about to see.
 function Crew:Fit()
 	if #self.m:players() == 0 then return self:Clear() end
+	while self:Wanted() and not self:Known() do task.wait(0.1) end
+	for _, bot in ipairs(table.clone(self.list)) do
+		if not free(bot.who) then self:Leave(bot) end
+	end
 	local off, names = self:Off()
 	for _, side in ipairs(names) do
 		for _ = 1, off[side] do
@@ -338,6 +367,10 @@ function Crew:Step()
 		return
 	end
 	local t = os.clock()
+	-- The friend one of them is comes in: not two of them.
+	for _, bot in ipairs(self.list) do
+		if bot.who.friend and Players:GetPlayerByUserId(bot.who.friend) then return self:Leave(bot) end
+	end
 	local off, names = self:Off()
 	-- (In a round, those still alive in it stay to the end of it.)
 	local bound = m.def.rounds and m.at == "live"
@@ -354,7 +387,7 @@ function Crew:Step()
 			end
 		end
 	end
-	if t < self.nextJoin then return end
+	if t < self.nextJoin or not self:Known() then return end
 	for _, side in ipairs(names) do
 		if off[side] < 0 then
 			self:Join(side)

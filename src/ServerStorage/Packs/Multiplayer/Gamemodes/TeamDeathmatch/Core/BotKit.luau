@@ -269,8 +269,10 @@ function BotKit.Class(random)
 	return class
 end
 
--- Somebody new: a name nobody has, a look, their kit, two classes.
-function BotKit.Someone(taken, random)
+-- Somebody new: a name nobody has, a look, their kit, two classes. `friend`
+-- ({ id, name }, Glacier.OfflineFriend): them, in their own avatar, with no more
+-- over it than their side's band on the arm.
+function BotKit.Someone(taken, random, friend)
 	local free = {}
 	for _, name in ipairs(BotKit.NAMES) do
 		if not taken[name] then table.insert(free, name) end
@@ -283,8 +285,10 @@ function BotKit.Someone(taken, random)
 		face = { BotRules.Pick(BotKit.FACES, random) },
 	}
 	if hair then look.hair = { BotRules.Pick(BotKit.HAIR, random) } end
+	if friend then look, pieces = { avatar = { friend.id }, otherwise = look }, { arm_left = BotKit.LIMBS.band } end
 	return {
-		name = #free > 0 and BotRules.Pick(free, random) or "Recruit " .. math.floor(random() * 900 + 100),
+		friend = friend and friend.id or nil,
+		name = friend and friend.name or #free > 0 and BotRules.Pick(free, random) or "Recruit " .. math.floor(random() * 900 + 100),
 		look = look,
 		pieces = pieces,
 		cloth = BotRules.Pick(BotKit.CLOTH, random),

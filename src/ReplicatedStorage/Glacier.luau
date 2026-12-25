@@ -298,6 +298,7 @@ local MODULES = {
 	WeaponXPServer = { vm = "server", get = registryEntry("WeaponXP") },
 	CareerServer = { vm = "server", get = registryEntry("Career") },
 	CardServer   = { vm = "server", get = registryEntry("Cards") },
+	FriendsServer = { vm = "server", get = registryEntry("Friends") },
 	Power        = { vm = "server", get = registryEntry("Power") },
 }
 
@@ -753,6 +754,30 @@ function Glacier.CardsOpen()
 	if not IS_CLIENT then return false end
 	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
 	local g = gui and gui:FindFirstChild("GlacierCardMenu")
+	return g ~= nil and g:IsA("ScreenGui") and g.Enabled
+end
+
+-- YOUR FRIENDS (client): who is online, which match they are in, joining them
+-- and asking them in (Player/FriendsMenu; docs/HUB.md), over whatever menu is
+-- up. F opens it in the engine's own main menu; a pack's calls this.
+function Glacier.OpenFriends(theme)
+	if not IS_CLIENT then error("[Glacier] OpenFriends is client-only.", 2) end
+	local gui = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("GlacierFriendsMenu", 30)
+	local open = gui and gui:FindFirstChild("Open")
+	if not open then return false, "the friends list is not there" end
+	open:Fire(type(theme) == "table" and theme or nil)
+	return true
+end
+
+function Glacier.CloseFriends()
+	if not Glacier.FriendsOpen() then return end
+	Players.LocalPlayer.PlayerGui.GlacierFriendsMenu.Open:Fire(false)
+end
+
+function Glacier.FriendsOpen()
+	if not IS_CLIENT then return false end
+	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	local g = gui and gui:FindFirstChild("GlacierFriendsMenu")
 	return g ~= nil and g:IsA("ScreenGui") and g.Enabled
 end
 
@@ -1937,6 +1962,36 @@ end
 --   CardMission(plr, what, n)  they have done something CardSettings.missions
 --                            may be about ("headshot", 1): the ids of the
 --                            Exotics that earned them, if any
+-- FRIENDS WHO ARE NOT PLAYING (server; docs/HUB.md, Friends): for a mode's bots
+-- to be, each with a friend's name and `look = { avatar = { id } }`.
+--   OfflineFriend(taken)   { id, name } of an offline friend of somebody here,
+--                          nobody in `taken` ({ [id or name] = true }); nil
+--                          for none (or sv_bot_friends 0): make somebody up
+--   FriendOffline(id)      whether one still is: not once they play, or the
+--                          player whose friend they are has gone
+--   AwaitFriends(seconds)  waits, no longer than that, until everybody's here
+--                          have been looked up (0: are they?)
+local function friendsServer() return resolve("FriendsServer", true) end
+
+function Glacier.OfflineFriend(taken)
+	requireServer("OfflineFriend")
+	local api = friendsServer()
+	return api and api.Offline(taken) or nil
+end
+
+function Glacier.FriendOffline(id)
+	requireServer("FriendOffline")
+	local api = friendsServer()
+	return api ~= nil and api.StillOffline(id)
+end
+
+function Glacier.AwaitFriends(seconds)
+	requireServer("AwaitFriends")
+	local api = friendsServer()
+	if not api and (seconds or 3) > 0 then api = Glacier.Await("FriendsServer", seconds or 3) end
+	return api ~= nil and api.Wait(seconds or 3)
+end
+
 local function cardServer()
 	return resolve("CardServer", true) or Glacier.Await("CardServer", 10)
 end

@@ -27,6 +27,8 @@
 --                        players' own -- entries as HubLogic describes, the
 --                        fullest with room first
 --   GlacierHubLocks      one hub at a time makes a server for a list
+--   GlacierHubWho        [user id] = the match they are in, so a friend can
+--                        see it and come in too (WITH A FRIEND, below)
 --
 -- For game modes: Glacier.Match() says what is being played (nil: not one of
 -- the hub's matches), Glacier.MatchStatus({ text, late, shut }) puts it in
@@ -42,6 +44,7 @@ local TeleportService    = game:GetService("TeleportService")
 local Modules  = ReplicatedStorage:WaitForChild("GlacierModules")
 local Config   = require(Modules:WaitForChild("Config"))
 local HubLogic = require(Modules:WaitForChild("HubLogic"))
+local Friends  = require(Modules:WaitForChild("Friends"))
 local OnlyFor  = require(Modules:WaitForChild("OnlyFor"))
 local G        = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
@@ -82,6 +85,7 @@ end
 
 local function setups() return MemoryStoreService:GetHashMap("GlacierHubSetups") end
 local function locks() return MemoryStoreService:GetHashMap("GlacierHubLocks") end
+local function whoIsWhere() return MemoryStoreService:GetHashMap("GlacierHubWho") end
 local function listOf(name) return MemoryStoreService:GetSortedMap("GlacierHub_" .. name) end
 
 local function listName(setup)
@@ -325,6 +329,36 @@ local function beatSoon()
 	end)
 end
 
+-- WHO IS IN IT, for their friends: said as they come, again now and then, and
+-- taken back as they go -- unless they are already somewhere else.
+local WHO_LIFE, WHO_EVERY = 300, 120
+local whoWarned = false
+
+local function sayWho(plr, gone)
+	if ROLE ~= "match" or not (match and match.game) or plr.UserId <= 0 then return end
+	local at = { list = listName(match), id = game.PrivateServerId }
+	local ok, why = pcall(function()
+		if gone then
+			whoIsWhere():UpdateAsync(tostring(plr.UserId), function(old)
+				return type(old) == "table" and old.id == at.id and {} or nil
+			end, 1)
+		else
+			whoIsWhere():SetAsync(tostring(plr.UserId), at, WHO_LIFE)
+		end
+	end)
+	if not ok and not whoWarned then
+		whoWarned = true
+		warn("[Hub] friends cannot see who is here: " .. tostring(why))
+	end
+end
+
+local function sayEveryone()
+	while not closing do
+		for _, p in ipairs(Players:GetPlayers()) do task.spawn(sayWho, p) end
+		task.wait(WHO_EVERY + math.random() * 10)
+	end
+end
+
 local function giveUp(why)
 	warn("[Hub] this match cannot be played: " .. tostring(why))
 	status.shut = true
@@ -357,7 +391,10 @@ local function runMatch()
 		if p.UserId == setup.hid then setup.madeIt = true end
 		if Registry.Host and setup.kind == "custom" then Registry.Host.Pick() end
 		beatSoon()
+		sayWho(p)
 	end)
+	Players.PlayerRemoving:Connect(function(p) sayWho(p, true) end)
+	task.spawn(sayEveryone)
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p.UserId == setup.hid then setup.madeIt = true end
 	end
@@ -609,8 +646,85 @@ local function join(plr, token, ticket)
 end
 
 --=====================================================================
+-- WITH A FRIEND
+--=====================================================================
+-- The match a friend is in (GlacierHubWho, the server's listing), and into it.
+-- Only ever told of, or let in to, a friend's.
+
+local WHERE_FOR = 10       -- seconds an answer is good for
+local whereIs, asked = {}, 0         -- [user id] = { at, list, id, entry }
+
+local function isFriend(plr, id)
+	if Registry.Friends and Registry.Friends.Is(plr, id) then return true end
+	local ok, yes = pcall(function() return plr:IsFriendsWithAsync(id) end)
+	return ok and yes == true
+end
+
+local function whereabouts(id)
+	local have = whereIs[id]
+	if have and os.clock() - have.at < WHERE_FOR then return have.entry and have or nil end
+	asked += 1
+	if asked % 400 == 0 then table.clear(whereIs) end
+	have = { at = os.clock() }
+	local ok, at = pcall(function() return whoIsWhere():GetAsync(tostring(id)) end)
+	if ok and type(at) == "table" and at.id and at.list then
+		local okE, entry = pcall(function() return listOf(at.list):GetAsync(at.id) end)
+		if okE and HubLogic.Live(entry, game.PlaceVersion, os.time()) then have.list, have.id, have.entry = at.list, at.id, entry end
+	end
+	whereIs[id] = have
+	return have.entry and have or nil
+end
+
+local function mayFollow(plr, at)
+	return HubLogic.MayJoin(at.entry, plr.UserId, function() return isFriend(plr, at.entry.hid) end)
+end
+
+local function sayWhere(plr, raw)
+	local ids = Friends.Ids(raw, 25)
+	local out, left = {}, #ids
+	for _, id in ipairs(ids) do
+		task.spawn(function()
+			local ok, why = pcall(function()
+				local at = isFriend(plr, id) and whereabouts(id)
+				if not at then return end
+				local e, catalog = at.entry, HubCatalog.Read()
+				local g = catalog[e.game] or { modes = {}, maps = {} }
+				local mode, map = HubLogic.Find(g.modes, e.mode), HubLogic.Find(g.maps, e.map)
+				local may, whyNot = mayFollow(plr, at)
+				local full = HubLogic.Free(e, os.time()) <= 0
+				table.insert(out, {
+					id = id, game = e.game, mode = e.mode, map = e.map, kind = e.kind, n = e.n, x = e.x,
+					text = string.upper((mode and mode.label or tostring(e.mode)) .. "  /  " .. (map and map.label or tostring(e.map))),
+					same = at.id == game.PrivateServerId or nil, may = may and not full or nil, why = full and "That game is full." or whyNot,
+				})
+			end)
+			if not ok then warn("[Hub] where a friend is: " .. tostring(why)) end
+			left -= 1
+		end)
+	end
+	local deadline = os.clock() + 6
+	while left > 0 and os.clock() < deadline do task.wait(0.05) end
+	say(plr, "friends", out)
+end
+
+local function with(plr, token, id)
+	if not isFriend(plr, id) then return "They are not on your friends list" end
+	whereIs[id] = nil
+	local at = whereabouts(id)
+	if not at then return "They are not in a match any more" end
+	if at.id == game.PrivateServerId and ROLE == "match" then return "They are right here" end
+	local may, why = mayFollow(plr, at)
+	if not may then return why end
+	local held, whyNot = hold(at.list, at.id, { plr.UserId })
+	if not held then return whyNot == "full" and "That game is full" or "That game is over" end
+	travel(plr, token, at.id, { text = "JOINING", game = held.game, map = held.map, mode = held.mode })
+end
+
+--=====================================================================
 -- WHAT PLAYERS ASK
 --=====================================================================
+
+local lastWhere = {}
 
 local lastAsk = {}
 local lastState = {}
@@ -645,12 +759,23 @@ remote.OnServerEvent:Connect(function(plr, op, a, b, c)
 		end
 		return
 	end
+	if op == "friends" then
+		if HERE or not OFFERED or lastWhere[plr] and now - lastWhere[plr] < 5 then return end
+		lastWhere[plr] = now
+		task.spawn(sayWhere, plr, a)
+		return
+	end
 	if lastAsk[plr] and now - lastAsk[plr] < 0.4 then return end
 	lastAsk[plr] = now
 
 	if op == "leave" then
 		if HERE then return leaveHere() end
 		if ROLE == "match" then sendHome({ plr }) end
+		return
+	end
+	-- In with a friend: from a match too, which it takes them out of.
+	if op == "with" and OFFERED and not HERE and Friends.Ids({ a })[1] then
+		start(plr, with, a)
 		return
 	end
 	-- From here on: the hub, or somewhere it can be reached from. A match
@@ -673,8 +798,21 @@ remote.OnServerEvent:Connect(function(plr, op, a, b, c)
 end)
 
 Players.PlayerRemoving:Connect(function(plr)
-	asking[plr], lastAsk[plr], lastState[plr], failed[plr] = nil, nil, nil, nil
+	asking[plr], lastAsk[plr], lastState[plr], failed[plr], lastWhere[plr] = nil, nil, nil, nil, nil
 end)
+
+-- ASKED IN by a friend (Player/MyFriends' invite carries who): in to the match
+-- that friend is in, if they are in one; else the main menu, as anybody.
+if ROLE == "hub" then
+	local function invited(plr)
+		local ok, data = pcall(function() return plr:GetJoinData() end)
+		local by = ok and type(data) == "table" and Friends.InvitedBy(data.LaunchData)
+		-- (Not again when they come back here from it.)
+		if by and not data.TeleportData and by ~= plr.UserId and isFriend(plr, by) and whereabouts(by) then start(plr, with, by) end
+	end
+	Players.PlayerAdded:Connect(invited)
+	for _, p in ipairs(Players:GetPlayers()) do task.spawn(invited, p) end
+end
 
 --=====================================================================
 -- FOR GAME MODES AND THE REST OF THE ENGINE

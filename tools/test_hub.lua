@@ -80,10 +80,12 @@ do
 	c.join = "none"
 	check(Hub.MayJoin(c, 5, yes) == false, "nobody into a closed one")
 	check(Hub.Listed(c, 7, NOW) == false, "which is not listed")
+	check(Hub.Live(c, 7, NOW) and not Hub.Live(c, 7, NOW + Hub.LIFE + 60), "but it is going, for a friend to see, until it is heard of no more")
 	c.join = "all"
 	check(Hub.MayJoin(c, 5, no) and Hub.Listed(c, 7, NOW), "an open one is, and takes anyone")
 	check(Hub.MayJoin(nil, 5, yes) == false, "nor into one that is over")
 	check(not Hub.Listed(entry({ v = 6 }), 7, NOW), "an older version is not listed")
+	check(not Hub.Live(entry({ v = 6 }), 7, NOW) and not Hub.Live(entry({ shut = true }), 7, NOW) and not Hub.Live(nil, 7, NOW), "nor gone to by a friend; nor one shut, or none")
 	local row = Hub.Row("12", entry({ n = 11, holds = { ["4"] = NOW + 9 } }), NOW)
 	check(row.id == "12" and row.n == 12 and row.full == true, "a row counts those on their way")
 	check(row.holds == nil and row.v == nil and row.hid == nil, "and keeps the server's business to itself")

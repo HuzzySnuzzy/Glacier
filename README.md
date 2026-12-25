@@ -185,7 +185,9 @@ A public server is the **main menu**, in the style of Zombies' lobby:
 MULTIPLAYER and ZOMBIES, each with official servers (found, or made when
 there is none with room), a server browser and custom games with packs of
 your choice; CLASSES, five kits of your own that work in both; the gunsmith
-and options; the store and the barracks. Every match is a server of its own,
+and options; the store and the barracks; and on F your friends, to join or
+invite. Bots are offline friends of whoever is playing, in their own avatars
+(`sv_bot_friends`). Every match is a server of its own,
 and leaving it comes back here. Credits, ranks, levels, unlocks and classes
 are one save for the whole game.
 

@@ -164,12 +164,16 @@ function Hub.Row(ticket, entry, now)
 	}
 end
 
--- Whether the browser lists it at all.
-function Hub.Listed(entry, version, now)
+-- Whether it is still going, and one this version of the game can go to.
+function Hub.Live(entry, version, now)
 	if type(entry) ~= "table" or entry.shut then return false end
 	if version and entry.v and entry.v < version then return false end
-	if entry.kind == "custom" and entry.join == "none" then return false end
 	return now - (tonumber(entry.at) or 0) <= Hub.LIFE
+end
+
+-- Whether the browser lists it at all.
+function Hub.Listed(entry, version, now)
+	return Hub.Live(entry, version, now) and not (entry.kind == "custom" and entry.join == "none")
 end
 
 --=====================================================================

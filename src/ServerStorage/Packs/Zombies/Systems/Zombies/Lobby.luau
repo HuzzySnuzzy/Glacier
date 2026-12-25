@@ -456,6 +456,8 @@ function Lobby.Start(ctx)
 		if okS and store then return true end
 		local okD, cards = pcall(G.CardsOpen)
 		if okD and cards then return true end
+		local okF, friends = pcall(G.FriendsOpen)
+		if okF and friends then return true end
 		local okG, smith = pcall(G.GunsmithOpen)
 		if okG and smith then return true end
 		local packs = playerGui:FindFirstChild("GlacierPacks")
@@ -600,6 +602,8 @@ function Lobby.Start(ctx)
 				press = function() pcall(G.OpenCareer, "store", CLASS_THEME) end })
 			add({ text = "BARRACKS", desc = "Your rank and its emblem, prestige, your clan tag, and what you have done.",
 				press = function() pcall(G.OpenCareer, "barracks", CLASS_THEME) end })
+			add({ text = "FRIENDS", desc = "Who is online. Join them, or ask them in to this game.",
+				press = function() pcall(G.OpenFriends, CLASS_THEME) end })
 			add({ text = "OPTIONS", desc = "Controls, sound, graphics: your own settings.",
 				press = function() pcall(G.OpenSettings) end })
 			add({ text = "LEAVE GAME", desc = state.match and "Back to the main menu." or "Leave this server.",
@@ -1054,9 +1058,9 @@ function Lobby.Start(ctx)
 
 	local function paintHints()
 		if usingPad() then
-			hints.Text = "A  select        B  back        D-pad  choose / change"
+			hints.Text = "A  select        B  back        D-pad  choose / change        Y  friends"
 		else
-			hints.Text = "Arrows  choose        Enter  select        Backspace  back        Left / Right  change"
+			hints.Text = "Arrows  choose        Enter  select        Backspace  back        Left / Right  change        F  friends"
 		end
 	end
 
@@ -1109,6 +1113,7 @@ function Lobby.Start(ctx)
 		pcall(G.CloseClasses)
 		pcall(G.CloseCareer)
 		pcall(G.CloseCards)
+		pcall(G.CloseFriends)
 		-- The next lobby starts with nobody ready and no countdown.
 		countdownEnds = nil
 		if state then state.ready, state.countdown = {}, nil end
@@ -1209,6 +1214,7 @@ function Lobby.Start(ctx)
 		elseif KEY_BACK[kc] then act("back")
 		elseif KEY_LEFT[kc] then act("left")
 		elseif KEY_RIGHT[kc] then act("right")
+		elseif kc == Enum.KeyCode.F or kc == Enum.KeyCode.ButtonY then pcall(G.OpenFriends, CLASS_THEME)
 		end
 	end)
 
@@ -1307,7 +1313,8 @@ function Lobby.Start(ctx)
 			local okC, classes = pcall(G.ClassesOpen)
 			local okB, store = pcall(G.CareerOpen)
 			local okD, cards = pcall(G.CardsOpen)
-			smithUp = okC and classes == true or okB and store == true or okD and cards == true
+			local okF, friends = pcall(G.FriendsOpen)
+			smithUp = okC and classes == true or okB and store == true or okD and cards == true or okF and friends == true
 		end
 		if smithUp ~= (gui:GetAttribute("SmithUp") == true) then
 			gui:SetAttribute("SmithUp", smithUp)

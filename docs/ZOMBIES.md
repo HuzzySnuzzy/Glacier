@@ -385,7 +385,7 @@ studs. When it happens to them:
 **The soldiers too**: a companion soldier (The companion, below) becomes
 one of the four no player is -- the players always come first. With two
 players and two soldiers, everyone is someone; with four players, the
-soldiers keep their own names. A player who joins later, or asks for a
+soldiers keep their own names (one who is a friend of yours does anyway). A player who joins later, or asks for a
 character (`zombies_character`), takes it from the soldier who had it, and
 that soldier takes another nobody is, or goes back to its own name. A
 soldier who is one is called it, behind the crew's tag ("[GLCR] Einar"),
@@ -452,6 +452,13 @@ colour: over its head the tag is in Glacier's blue and the name in its
 colour; in chat and on the points the tag is blue and the name its own colour. One back from
 bleeding out keeps its name and colour. `sv_zombies_bot_name` set names
 them all that instead ("[GLCR] Soldier", "[GLCR] Soldier 2").
+
+**A friend first:** while somebody playing has a friend who is offline, a
+soldier is them: their name behind "[BOT]" ("[BOT] Frostbyte"), so nobody
+takes what it says for theirs, in their own avatar. It keeps that name
+whichever of the four it talks as. If the friend comes in, it is somebody else
+from the next break, with its points kept. `sv_bot_friends 0`, or a
+`sv_zombies_bot_name`, and none are ([HUB.md](HUB.md#friends)).
 
 - **Fights** on its own: it sees, shoots, and backs off zombies that get
   close, away from all of them rather than the one in front. Your rounds

@@ -14,6 +14,7 @@ MAIN MENU ─┬─ MULTIPLAYER ─┬─ FIND A MATCH  quick play, or a mode   
            ├─ CLASSES      five of your own, the same in both
            ├─ STORE        weapons and camos, for credits
            ├─ BARRACKS     rank, prestige, clan tag, account reset
+           ├─ FRIENDS      who is online, join or invite them (F)
            └─ GUNSMITH, OPTIONS, QUIT
 ```
 
@@ -82,6 +83,33 @@ It is all kept in MemoryStores (`GlacierHubSetups`, `GlacierHub_<list>`,
 `GlacierHubLocks`), which need nothing set up. `HubLogic` has the rules
 (who is sent where, who has a seat) in plain Lua, tested by
 `tools/test_hub.lua`; `HubServer` does the talking.
+
+## Friends
+
+**F** (Triangle, Y on Xbox) on the main menu, or in Zombies' lobby, opens
+your friends list, and shuts it; FRIENDS in the menu does the same, with how
+many are online beside it.
+
+- Those **online** are listed, the ones in this game first, each with what
+  they are doing: the mode and map they are in, "At the main menu", or what
+  else they are playing. SHOW OFFLINE adds the rest.
+- **Pick one who is in a match** and you go in with them, a seat kept on the
+  way. From a match of your own it asks first. A full game, or a custom one
+  closed to others, says so.
+- **Pick anybody else**, or INVITE FRIENDS, for Roblox's own invite window.
+  A friend who takes it goes straight in to the match you are in.
+
+Only a friend is ever told where you are, or let in after you. Who is in
+which match is kept in the memory store `GlacierHubWho` for five minutes at a
+time. A pack's own menu opens the list with `Glacier.OpenFriends(theme)`. In
+Studio there is one server, so nobody can be joined or invited there; that
+needs the published game.
+
+**Bots are your friends too**: a bot takes the name and avatar of a friend of
+somebody in the server who is **not** online ([Bots](#bots), and
+[Zombies' companions](ZOMBIES.md#the-companion)). `Glacier.OfflineFriend(taken)`
+gives a mode of your own one, `sv_bot_friends 0` turns it off. The rules are
+in `GlacierModules/Friends` (`tools/test_friends.lua`).
 
 ## Classes
 
@@ -327,11 +355,16 @@ five seconds.
   know what they have seen or heard.
 - **Easy:** slow to react, a wide aim that trails anyone moving, 80% of a
   gun's damage. No two are quite alike.
-- **Each is somebody:** a name, a face, clothes and kit of its own (helmets,
-  vests, rigs, belts, knee pads, a band in its side's colour), and one or
-  two classes: a gun with its own attachments and camo, a sidearm, a blade,
-  a grenade. `sv_class_banned` goes for them too. They drop their gun like
-  anyone.
+- **Each is a friend who is not playing:** an offline friend of somebody in
+  the match, by their display name, in their own avatar (R6) with only a band
+  in their side's colour on the arm. One who comes in themselves takes the
+  bot's place at once; one seen online somewhere is not in the next match.
+  Everybody in the match sees those names. When nobody has a friend to spare,
+  or with `sv_bot_friends 0`, one is **made up**: a name, a face, clothes and
+  kit of its own (helmets, vests, rigs, belts, knee pads).
+- **Each has one or two classes:** a gun with its own attachments and camo, a
+  sidearm, a blade, a grenade. `sv_class_banned` goes for them too. They drop
+  their gun like anyone.
 - They are tagged BOT on the scoreboard, kills on them count, and you can
   watch your own side's while you are dead.
 
@@ -485,4 +518,4 @@ anybody, no crosshair, no blood, nothing gory. Keep a new one to that too.
 
 ## Not here
 
-Parties.
+Parties: friends go in after one another, not as one.

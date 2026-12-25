@@ -10,6 +10,7 @@
 --       name = "MyMenu",            -- its ScreenGui
 --       order = 49,                 -- DisplayOrder
 --       covered = function() end,   -- true: something is up over it
+--       hint = function(pad) end,   -- one more key of yours, along the bottom
 --       pages = { main = function(page) ... end },
 --   })
 --   screen:Show("main")   screen:Hide()   screen:Destroy()
@@ -36,7 +37,8 @@
 --       step = function(by) end -- Left and Right, and "<  value  >"
 --       card = { title, image, gun = class (attached, camo), lines =
 --                { { label, value } or { words } }, mark = a rank's
---                emblem (Emblems), bar = 0 to 1 }
+--                emblem (Emblems), bar = 0 to 1, whole = the picture
+--                is not cropped to fill it }
 --       disabled, small, gap    (gap: a little room above it)
 --   })
 --   page:Back("BACK")           the line that goes back
@@ -946,6 +948,7 @@ function MenuScreen:paintCard(card)
 	self.cardImage.Visible = card.image ~= nil
 	if card.image ~= nil then
 		self.cardImage.Image = MenuScreen.Picture(card.image)
+		self.cardImage.ScaleType = card.whole and Enum.ScaleType.Fit or Enum.ScaleType.Crop
 		self.cardNone.Visible = self.cardImage.Image == ""
 	end
 	self:showGun(gun, card)
@@ -1144,6 +1147,8 @@ function MenuScreen:hintLine(pad)
 		table.insert(out, "Backspace  back")
 		if not self.boarded then table.insert(out, "Left / Right  change") end
 	end
+	local more = self.opts.hint and self.opts.hint(pad)
+	if more then table.insert(out, more) end
 	return table.concat(out, "        ")
 end
 

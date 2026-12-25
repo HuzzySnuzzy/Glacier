@@ -1353,17 +1353,18 @@ local function defineKinds()
 		}
 	end
 	-- THE COMPANION (below): a soldier on the players' side.
+	Zombies.SOLDIER = {
+		shirt = { 88799608902488 },
+		pants = { 12893371045 },
+		accessories = { 122980582819130 },   -- the helmet
+		skin = { "#ffdbac", "#f1c27d", "#e0ac69", "#c68642", "#8d5524" },
+	}
 	pcall(G.DefineNPC, "zombies_survivor", {
 		displayName = (function()
 			local own = tostring(Config.Get("sv_zombies_bot_name") or "")
 			return own ~= "" and own or "Soldier"
 		end)(),
-		look = {
-			shirt = { 88799608902488 },
-			pants = { 12893371045 },
-			accessories = { 122980582819130 },   -- the helmet
-			skin = { "#ffdbac", "#f1c27d", "#e0ac69", "#c68642", "#8d5524" },
-		},
+		look = Zombies.SOLDIER,
 		faction = "human",
 		hunts = { "zombie" },
 		-- The starting weapons (Loot's start, then sv_zombies_start_weapon):
@@ -2517,6 +2518,12 @@ end
 -- THEIR NAMES: each its own off this list, behind the crew's tag
 -- (sv_zombies_bot_tag: "[GLCR] Harlow"); sv_zombies_bot_name set, every one
 -- is that (numbered). Each has its own colour over its head too.
+--
+-- FRIENDS FIRST (Glacier.OfflineFriend; sv_bot_friends): a soldier is an offline
+-- friend of somebody playing, in their own avatar, while there is one: "[BOT]
+-- Name", so that what it says in chat is never taken for theirs. It keeps that
+-- name, whichever of the four it talks as, as a player does.
+bot.FRIEND_TAG = "[BOT] "
 bot.NAMES = { "Harlow", "Voss", "Kade", "Mercer", "Reyes", "Okafor", "Brandt", "Novak", "Sato",
 	"Quinn", "Hale", "Doyle", "Rourke", "Ibarra", "Kovac", "Lund", "Ashby", "Torres", "Wilde", "Petrov" }
 bot.COLOURS = {
@@ -2571,10 +2578,12 @@ end
 
 -- One more of the crew: a zombies_survivor's body and the engine's NPC
 -- (Registry.NPC), with its own name, points (`points`), perks and mind.
-function bot.adopt(puppet, npc, points, before)
+function bot.adopt(puppet, npc, points, before, friend)
 	m.crewJoins = (m.crewJoins or 0) + 1
-	local name = freeName(before and (before.ownName or before.name))
+	-- (Never a friend's name on one that is not them any more.)
+	local name = freeName(friend and bot.FRIEND_TAG .. friend.name or before and not before.friend and (before.ownName or before.name) or nil)
 	local b = {
+		friend = friend,
 		model = puppet, npc = npc, name = name, joined = m.crewJoins,
 		colour = bot.freeColour(before and (before.ownColour or before.colour)),
 		points = points or (tonumber(Config.Get("sv_zombies_start_points")) or 500),
@@ -2611,7 +2620,7 @@ end
 -- crew's tag ("[GLCR] Einar"), in the character's colour; `c` nil, its own
 -- name and colour again (a player took the character).
 function bot.character(b, c)
-	if not b or not m or m.crew[b.model] ~= b then return end
+	if not b or not m or m.crew[b.model] ~= b or b.friend then return end
 	if c then
 		b.ownName = b.ownName or b.name
 		b.ownColour = b.ownColour or b.colour
@@ -2640,18 +2649,33 @@ function bot.voiced(b)
 	return b ~= nil and Zombies.Voice.Enabled() and Zombies.Voice.CharacterOf(b.model) ~= nil
 end
 
+-- Whose friend it is to be ({ id, name }), or nil: made up. One that is back
+-- is who it was, while they are still not playing.
+function bot.who(before)
+	if tostring(Config.Get("sv_zombies_bot_name") or "") ~= "" then return nil end
+	if before and not before.friend then return nil end
+	if before and G.FriendOffline(before.friend.id) then return before.friend end
+	local taken = {}
+	for _, b in pairs(m.crew) do
+		if b.friend then taken[b.friend.id], taken[b.friend.name] = true, true end
+	end
+	return G.OfflineFriend(taken)
+end
+
 -- One the mode brings in (m.bots), near `near`; `before`: the one it takes
 -- the place of (bled out last round), whose points it keeps.
 function bot.spawn(near, before)
 	local filter = viewFilter()
 	local at = spotNear(near, 4, filter)
 	if before then m.crew[before.model] = nil end
-	local ok, puppet, npc = pcall(G.SpawnNPC, BOT_KIND, CFrame.new(at), { weapon = startWeapon(), team = "Survivors" })
+	local friend = bot.who(before)
+	local ok, puppet, npc = pcall(G.SpawnNPC, BOT_KIND, CFrame.new(at), { weapon = startWeapon(), team = "Survivors",
+		own = friend and { displayName = friend.name, look = { avatar = { friend.id }, otherwise = Zombies.SOLDIER } } or nil })
 	if not (ok and puppet and type(npc) == "table") then
 		warn(("[Zombies] a companion could not come in: %s"):format(tostring(ok and npc or puppet)))
 		return nil
 	end
-	local b = bot.adopt(puppet, npc, before and before.points or nil, before)
+	local b = bot.adopt(puppet, npc, before and before.points or nil, before, friend)
 	b.own = true
 	return b
 end
@@ -2698,6 +2722,11 @@ function bot.refresh()
 	if not near then return end
 	for i = 1, want do
 		local b = m.bots[i]
+		-- (The friend it is has come in: somebody else, its points kept.)
+		if b and b.friend and botAlive(b) and Players:GetPlayerByUserId(b.friend.id) then
+			clearDown(b.model)
+			despawn(b.model)
+		end
 		if not botAlive(b) then
 			local made = bot.spawn(near, b)
 			if made then
@@ -4158,6 +4187,11 @@ local function playRound(gen)
 	publish("ZombiesSpecialColour", nil)
 	publish("ZombiesSpecialTint", nil)
 	publishState()
+	-- (Whose offline friends the soldiers can be: a moment, no more.)
+	if m.fresh and botCount() > 0 then
+		G.AwaitFriends(3)
+		if gen ~= generation then return false end
+	end
 	if m.fresh and not Zombies.PickClasses(gen) then return false end
 	respawnEveryone()
 	for _, p in ipairs(livingPlayers()) do topUpGrenades(p) end

@@ -35,6 +35,8 @@ local HubLogic   = require(Modules:WaitForChild("HubLogic"))
 local ClassMenu  = require(script.Parent:WaitForChild("ClassMenu"))
 local CareerMenu = require(script.Parent:WaitForChild("CareerMenu"))
 local CardMenu   = require(script.Parent:WaitForChild("CardMenu"))
+local FriendsMenu = require(script.Parent:WaitForChild("FriendsMenu"))
+local MyFriends  = require(script.Parent:WaitForChild("MyFriends"))
 local MyCards    = require(script.Parent:WaitForChild("MyCards"))
 local MyCareer   = require(script.Parent:WaitForChild("MyCareer"))
 local Gamepad    = require(script.Parent:WaitForChild("Gamepad"))
@@ -247,6 +249,9 @@ pages.main = function(page)
 			press = function() pcall(G.OpenGunsmith, "presets", themeFor("glacier")) end })
 	end
 	addCareerLines(page, match and match.game == "zm" and "zombies" or "glacier")
+	local friends = FriendsMenu.Line()
+	friends.press = function() FriendsMenu.Open(themeFor(match and match.game == "zm" and "zombies" or "glacier")) end
+	page:Add(friends)
 	addPackLines(page)
 	if hub == nil or hub.role == "open" then
 		page:Add({ text = "PACKS", desc = "What this server runs: its game mode, its map, its packs.", press = function() pcall(G.OpenPacks, nil) end })
@@ -564,7 +569,7 @@ end
 
 -- Something of the engine's is up over it.
 local function covered()
-	if ClassMenu.IsOpen() or CareerMenu.IsOpen() or CardMenu.IsOpen() or G.SettingsOpen() then return true end
+	if ClassMenu.IsOpen() or CareerMenu.IsOpen() or CardMenu.IsOpen() or FriendsMenu.IsOpen() or G.SettingsOpen() then return true end
 	local ok, smith = pcall(G.GunsmithOpen)
 	if ok and smith then return true end
 	-- A page of the engine's or a pack's own (Glacier.AddMenuButton).
@@ -615,7 +620,7 @@ local function step()
 	if over then
 		-- Only the background behind the gunsmith, the classes and the store.
 		local ok, smith = pcall(G.GunsmithOpen)
-		bare = ClassMenu.IsOpen() or CareerMenu.IsOpen() or CardMenu.IsOpen() or (ok and smith == true)
+		bare = ClassMenu.IsOpen() or CareerMenu.IsOpen() or CardMenu.IsOpen() or FriendsMenu.IsOpen() or (ok and smith == true)
 	end
 	screen:SetBare(bare)
 	local now, admin = alive(), G.IsAdmin(plr)
@@ -629,6 +634,7 @@ function FrontMenu.Init()
 	menuGui = plr:WaitForChild("PlayerGui"):WaitForChild("menu")
 	screen = MenuScreen.new({
 		name = "GlacierFront", order = 49, pages = pages, covered = covered, step = step,
+		hint = function(pad) return pad and MenuScreen.NameOf("buttony") .. "  friends" or "F  friends" end,
 		onBack = function()
 			if alive() then resume() end
 		end,
@@ -641,6 +647,10 @@ function FrontMenu.Init()
 	MyCareer.Changed.Event:Connect(refresh)
 	CardMenu.Init()
 	MyCards.Changed.Event:Connect(refresh)
+	FriendsMenu.Init(function() return screen:Live() and screen:Current() ~= "going" and (screen.look == "zombies" and "zombies" or "glacier") or nil end)
+	MyFriends.Changed.Event:Connect(function()
+		if screen:Current() == "main" then refresh() end
+	end)
 
 	-- Where a teleport here came from, and what went wrong, if anything did.
 	local ok, data = pcall(function() return TeleportService:GetLocalPlayerTeleportData() end)
