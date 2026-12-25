@@ -823,7 +823,7 @@ a normal spawn (`sv_pack_respawn 0` leaves players where they are).
 | `Glacier.Cutscene(cframe, seconds, opts)` | client: the camera cut to a shot for a few seconds -- `opts.flash` (white in and out, on), `opts.fov`, `opts.shake`, `opts.lookAt`; `nil` ends it. The game's own camera is untouched underneath (Zombies' teleporter) |
 | `Config.Define(name, default, flag)` | add cvars; a name that exists is left alone, so both halves can define it |
 | `Config.Command(name, spec)` | console commands, as the engine's own |
-| `Input.DefineCommand(cmd, { label, order, modalPassthrough, touch }, key)` | client: a bindable command, listed in Controls, on `key` if that key is free; `touch = "BAG"` also gives it a button on a phone's top row (docs/MOBILE.md) |
+| `Input.DefineCommand(cmd, { label, order, modalPassthrough, touch, icon }, key)` | client: a bindable command, listed in Controls, on `key` if that key is free; `touch = "BAG"` also gives it a button on a phone's top row (docs/MOBILE.md); `icon` is its picture on the engine's instrument when it is on the d-pad |
 | `Input.Claim(command, onPress, onRelease)` | client: borrow a command (left click to place instead of fire); returns the function that gives it back |
 | `Input.SetModal(owner, open)` | client: free the cursor for a panel |
 
@@ -882,8 +882,9 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
   panel is, -1 left or top to 1 right or bottom. `HudMotion.Layer(frame, 0.3)`
   makes a part of a panel stand off it.
 - **`Glacier.HudDevice(options)`** (client): the device in the corner, frozen
-  over as Zombies has it or a hologram as Multiplayer has it (`look = "holo"`),
-  with your mode's things on it. Below.
+  over as Zombies has it, a hologram as Multiplayer has it (`look = "holo"`) or the
+  engine's own steel instrument (`look = "steel"`), with your mode's things on it.
+  Below. Put none up and the instrument is there by itself, with the d-pad on it.
 - **`Glacier.HudFont.New(parent, options)`** (client): a word in the HUD's own
   crystal lettering (`GlacierModules/HudFont` has the options; `Set`, `Write`,
   `Colour`, `Fade`).
@@ -975,6 +976,14 @@ end
 - The scale round it turns with the camera: its arrow is north.
 
 Multiplayer's is `Systems/Multiplayer/Pad`.
+
+**The instrument** is the same with `look = "steel"` (`GlacierModules/HudSteel`):
+counters, rounds in a slot, label tape and a compass. All of the above works on it,
+`colour` being its keys' lamps. `Middle(what)` stands over the compass, `Jolt(0.5)`
+knocks it. Its icons: `scores`, `person`, `drop`, `torch`, `inspect`, `classes`,
+`bomb`, `bag`, `spare`, `frag`, `smoke`, `HudImages`' pieces, your own white ones.
+A mode that puts none up has it anyway (`Player/CoreDial`), its keys what the d-pad
+does there: give your commands an `icon`, and `Input.Overlay` for the buttons.
 
 ## Only for some players
 

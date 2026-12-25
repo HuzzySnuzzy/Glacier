@@ -365,7 +365,7 @@ local GAMEPAD_DEFAULTS = {
 	-- R3 MELEES; prone is B held (Physics: hold crouch to go prone).
 	{ "buttonl3", "+sprint" }, { "buttonr3", "+melee" },
 	{ "dpadup", "+showscores" }, { "dpaddown", "drop" },
-	{ "dpadright", "thirdperson" },   -- (its left is free)
+	{ "dpadright", "thirdperson" }, { "dpadleft", "flashlight" },
 	{ "buttonselect", "togglemenu" },
 
 	-- Driving: the triggers are throttle and brake (their travel too -- see
@@ -451,6 +451,14 @@ local function commandFor(keyName)
 		if override and override[keyName] then return override[keyName] end
 	end
 	return overlaid[keyName] or binds[keyName]
+end
+
+-- For showing it (Player/CoreDial): the command on a key, and the picture it was
+-- defined with, if it was given one. Your binds as they are, a mode's over them.
+function Input.CommandOn(keyName)
+	local command = commandFor(keyName)
+	local def = command and COMMANDS[command]
+	return command, def and def.icon or nil
 end
 
 local buttonSources = {}   -- [command] = { [source] = true }
@@ -1140,6 +1148,7 @@ function Input.DefineCommand(command, def, defaultKey, padKey)
 		label = def.label or command,
 		button = false,
 		modalPassthrough = def.modalPassthrough == true,
+		icon = def.icon ~= nil and tostring(def.icon) or nil,   -- (on the dial: CommandOn)
 		exec = true,
 	}
 	if type(def.onPress) == "function" then

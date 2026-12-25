@@ -55,6 +55,7 @@ do
 	assert(loadstring("local Glacier, IS_CLIENT, MODULES = ...\nlocal function resolve(name) error('unknown module ' .. tostring(name), 3) end\n" .. face .. meta))(Glacier, true, {})
 end
 local mounts = 0
+local core, coreShown = nil, nil      -- what Player/CoreDial has up
 local loaded = {
 	Config = { Values = {}, cl_hud = true, cl_hotbar = true },
 	Inventory = { SLOT_COUNT = 10, ShownCount = function() return slots end, FreeSlots = function() return false end, SlotName = function(i) return "slot " .. i end,
@@ -65,6 +66,7 @@ local loaded = {
 	Input = { KeyLabel = function(c) return (c:gsub("slot", ""):gsub("%+reload", "R")) end, UsingPad = function() return false end },
 	GunLevels = { On = function() return true end, Loaded = function() return true end, Get = function() return 100, 3, 40, 200 end, LastGain = function() return 0, math.huge end },
 	MyCareer = { LastGain = function() return 0, math.huge end },
+	CoreDial = { Face = function() return core end, Shown = function(on) coreShown = on end },
 	HudMotion = { Mount = function() mounts = mounts + 1 return thing("Frame") end },
 }
 game = { GetService = function(_, name) return name == "Players" and { LocalPlayer = thing("Player") } or thing(name) end }
@@ -123,6 +125,23 @@ State.currentAmmo = 29
 frame("the device gone")
 check(drawn == 1 and said("29<font") and said("29<font").Visible, "and the engine's is back")
 check(not pcall(Glacier.AmmoFace, {}), "a face needs a draw")
+
+-- The engine's own dial (Player/CoreDial): there when no mode has one, out of the way
+-- when one has.
+local mine, theirs = 0, 0
+core = { names = true, draw = function(_, held) mine = mine + 1 check(held.kind == "pistol" or held.kind == "rifle", "told the kind of round") end }
+frame("the engine's dial")
+check(mine == 1 and coreShown == true and not said("29<font").Visible, "it draws the ammo")
+Glacier.AmmoFace({ draw = function() theirs = theirs + 1 end })
+frame("a mode's over it")
+check(mine == 1 and theirs == 1, "a mode's own goes first")
+Glacier.AmmoFace(nil)
+State.menuOpen = true
+frame("the menu")
+check(coreShown == false, "away with the HUD")
+State.menuOpen, core = false, nil
+frame("neither")
+check(said("29<font").Visible, "the plain ammo")
 
 print(("%d checks, %d bad"):format(n, bad))
 if bad > 0 then os.exit(1) end

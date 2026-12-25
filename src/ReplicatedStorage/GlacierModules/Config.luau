@@ -958,7 +958,8 @@ Define("sv_names_range", 300, FCVAR.REPLICATED)  -- studs: past this, not under 
 -- over your head.
 Define("cl_minimap", true, FCVAR.CLIENT)
 Define("cl_minimap_rotate", true, FCVAR.CLIENT)  -- turns with your view; 0: north stays up
-Define("cl_hud_device_size", 1, FCVAR.CLIENT)        -- how big the device in the corner is (HudDevice, HudHolo: ammo and d-pad in Zombies and Multiplayer), 0.6..1.6
+Define("cl_hud_dial", true, FCVAR.CLIENT)       -- the engine's instrument in the corner (Player/CoreDial: ammo and d-pad), where a mode has none of its own; 0: the plain ammo
+Define("cl_hud_device_size", 1, FCVAR.CLIENT)   -- how big the device in the corner is, that one or a mode's (HudDevice, HudHolo, HudSteel), 0.6..1.6
 Define("cl_minimap_size", 200, FCVAR.CLIENT)     -- px across, 100..400 (a phone: 0.6 of it)
 Define("cl_minimap_range", 140, FCVAR.CLIENT)    -- studs across it, 40..600
 Define("cl_minimap_smooth", 0.1, FCVAR.CLIENT)   -- seconds it turns behind your view, 0..0.5 (0: with it)

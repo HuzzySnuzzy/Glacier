@@ -1664,7 +1664,7 @@ function Client.Start(ctx)
 	})
 	for _, key in ipairs(Input.GetKeysFor("build")) do Input.Unbind(key) end
 	-- On a controller, d-pad up (the scoreboard's, unless you moved it).
-	Input.DefineCommand("inventory", { label = "Backpack", order = 40, modalPassthrough = true, touch = "BAG" }, "i", "dpadup")
+	Input.DefineCommand("inventory", { label = "Backpack", order = 40, modalPassthrough = true, touch = "BAG", icon = "bag" }, "i", "dpadup")
 
 	local okState, stateRemote = pcall(G.Remote, Shared.REMOTE_STATE, 120)
 	local okAction, action = pcall(G.Remote, Shared.REMOTE_ACTION, 120)

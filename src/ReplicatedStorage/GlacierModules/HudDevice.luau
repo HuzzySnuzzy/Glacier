@@ -14,9 +14,12 @@
 --
 -- Or, with look = "holo", THE HOLOGRAM (GlacierModules/HudHolo): the same calls on a
 -- thing made of thin light, for what is not frozen over; Multiplayer has that one.
+-- Or, with look = "steel", THE ENGINE'S OWN (GlacierModules/HudSteel): a field instrument,
+-- up by itself where no mode has a device of its own (Player/CoreDial).
 --
 --   local d = G.HudDevice({ gui = screenGui, pouch = true })     nil without its pictures
---                                                                (DialImages, HoloImages)
+--                                                                (DialImages, HoloImages,
+--                                                                SteelImages)
 --   d.On(true)                      up, for as long as the engine's HUD is; false: away
 --   d.Plate("right", {              up, right, down or left; nil: nothing on it
 --       icon = "mine",              card, mine, shield, case; one of HudImages' pieces
@@ -29,7 +32,7 @@
 --   d.Card({ image, offset, size,   a card in the pouch; nil: none
 --       name, colour, id })         (id: another one slides in)
 --   d.Flare(0.5)                    the ball, for a moment
---   d.Middle, d.Jolt                the hologram's (HudHolo); nothing on this one
+--   d.Middle, d.Jolt                the other two's (HudHolo); nothing on this one
 --   d.Layout()                      again (how big: cl_hud_device_size), after the screen or the device changed
 --   d.Room                          { side, up }: px from the right edge, and from the
 --                                   bottom (on a touch screen from the top), that are
@@ -67,6 +70,7 @@ HudDevice.ICE = Color3.fromRGB(78, 186, 255)
 HudDevice.WARN = Color3.fromRGB(255, 196, 72)
 HudDevice.BAD = Color3.fromRGB(255, 74, 58)
 local ICE, HOT = HudFont.ICE, HudFont.HOT
+local LOOKS = { holo = "HudHolo", steel = "HudSteel" }      -- (else this one)
 
 function HudDevice.Has() return DialImages.Has() end
 
@@ -102,8 +106,15 @@ function HudDevice.Read(held, low)
 	}
 end
 
+-- On a phone a device is up in the top corner: how far down it goes, for what is under
+-- it (the player's GlacierCorner attribute; Player/Leaderboard). nil: nothing there.
+function HudDevice.Corner(up)
+	up = up and math.floor(up) or nil
+	if plr:GetAttribute("GlacierCorner") ~= up then plr:SetAttribute("GlacierCorner", up) end
+end
+
 function HudDevice.New(G, o)
-	if o.look == "holo" then return require(Modules:WaitForChild("HudHolo")).New(G, o) end
+	if LOOKS[o.look] then return require(Modules:WaitForChild(LOOKS[o.look])).New(G, o) end
 	if not DialImages.Has() then return nil end
 	local self = { on = false, Moved = nil, ICE = HudDevice.ICE, WARN = HudDevice.WARN, BAD = HudDevice.BAD }
 	local MIDDLE = Vector2.new(0.5, 0.5)

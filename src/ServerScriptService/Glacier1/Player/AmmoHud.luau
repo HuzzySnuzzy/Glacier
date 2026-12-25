@@ -331,10 +331,11 @@ function AmmoHud.Update(now, held, grenadeCount, face, tactical)
 	-- The rounds, and the count.
 	local low, say = false, nil
 	if gun then low, say = AmmoHud.Low(held.mag, held.reserve, size) end
+	if held then held.kind = AmmoHud.Kind(stats) end
 	if face then
 		face.draw(now, held, grenadeCount or 0, low, tactical or 0)
 	else
-		drawRounds(now, held and held.class, AmmoHud.Kind(stats), gun and held.mag or nil, gun and size or nil)
+		drawRounds(now, held and held.class, held and held.kind or "rifle", gun and held.mag or nil, gun and size or nil)
 	end
 	local beat = 0.5 + 0.5 * math.sin(now * 7)
 	if held and held.stack then

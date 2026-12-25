@@ -835,8 +835,8 @@ end
 
 -- THE DEVICE (client): ammo, d-pad, a ball of energy and a card pouch in one, in the
 -- corner; what is on it is the mode's (GlacierModules/HudDevice says how). Frozen over,
--- or with look = "holo" a hologram (GlacierModules/HudHolo). nil while its pictures
--- have no ids (GlacierModules/DialImages, HoloImages).
+-- or with look = "holo" a hologram (GlacierModules/HudHolo), or "steel" the engine's own
+-- (HudSteel). nil while its pictures have no ids (DialImages, HoloImages, SteelImages).
 function Glacier.HudDevice(options)
 	if not IS_CLIENT then error("[Glacier] HudDevice is client-only.", 2) end
 	if type(options) ~= "table" or typeof(options.gui) ~= "Instance" then error("[Glacier] HudDevice needs { gui = a ScreenGui }.", 2) end
@@ -847,7 +847,8 @@ end
 --   draw(now, held, grenades, low, tactical)
 --                                    each frame the HUD is up. `held`, what is in
 --                                    your hands, or nil: { class, slot, stats,
---                                    mag, reserve, stack, reloading, note, key };
+--                                    mag, reserve, stack, reloading, note, key,
+--                                    kind (its round: a HudImages piece) };
 --                                    `tactical`: grenades that are (`throwable =
 --                                    { tactical = true }`), not in `grenades`
 --   names                            true: it says the gun's name itself

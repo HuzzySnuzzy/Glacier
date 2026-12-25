@@ -29,6 +29,7 @@ local MyCareer = require(script.Parent.MyCareer)
 local HudImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudImages"))
 local HudMotion = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudMotion"))
 local AmmoHud = require(script.Parent.AmmoHud)
+local CoreDial = require(script.Parent.CoreDial)
 
 local Hud = {}
 
@@ -360,6 +361,7 @@ function Hud.Update()
 	-- Not under the main/pause menu: health, ammo and the hotbar are not
 	-- left on show behind it.
 	gui.Enabled = Config.cl_hud ~= false and alive and not State.menuOpen
+	CoreDial.Shown(gui.Enabled)
 	if not gui.Enabled then return end
 
 	if hurtLabel then
@@ -429,8 +431,9 @@ function Hud.Update()
 		end
 		Hud.grenades, Hud.tacticals = n, tactical
 	end
-	-- (Without a face that tells them apart: all of them.)
-	local face = Glacier.ammoFace or nil
+	-- What draws the ammo: the mode's own device, else the engine's (Player/CoreDial),
+	-- else the plain one (which does not tell grenades apart: all of them).
+	local face = Glacier.ammoFace or CoreDial.Face() or nil
 	local solid = AmmoHud.Update(now, hand, (Hud.grenades or 0) + (face and 0 or Hud.tacticals or 0), face, Hud.tacticals)
 
 	-- The held gun's level: with its name, and as XP comes in.

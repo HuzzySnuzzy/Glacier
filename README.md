@@ -675,8 +675,9 @@ Settings > HUD and Settings > Effects have each of them.
 
 ## The HUD
 
-After World at War's. Bottom right, the magazine drawn round by round (rifle
-rounds, pistol rounds, shells, a rocket), one gone as each is fired and back
+After World at War's. Bottom right is the engine's **instrument** (The device,
+below) wherever no game mode has one of its own; until its picture has an id, or
+with it switched off, the magazine is drawn there round by round (rifle rounds, pistol rounds, shells, a rocket), one gone as each is fired and back
 as you reload; the count, red as it runs low; rounds you pick up; your grenades; and the gun's
 name, ammo and level for a moment as you take it up. Low, it says so under
 the crosshair: Press R to reload, Low ammo, No ammo. Bottom left, health and
@@ -706,10 +707,32 @@ energy in the middle and a pouch for a card on top, frozen over. Zombies uses it
 ([docs/ZOMBIES.md](docs/ZOMBIES.md), The d-pad). **The hologram**
 (`GlacierModules/HudHolo`) is the other look of it, thin light and no ice:
 Multiplayer's ([docs/HUB.md](docs/HUB.md), On the screen). Any mode can put up
-either with its own things on it: `Glacier.HudDevice`
+any of them with its own things on it: `Glacier.HudDevice`
 ([docs/PACKS.md](docs/PACKS.md)). How big is `SIZE` at the top of each module,
 times each player's Settings > HUD > Ammo device size (`cl_hud_device_size`, 0.6
-to 1.6). Four pictures to upload:
+to 1.6).
+
+**The instrument** (`GlacierModules/HudSteel`, put up by `Player/CoreDial`) is the
+engine's own, in every game whose mode has no device: a field instrument, worn
+paint on steel.
+- **Counters**: what is in the gun and what is left, on wheels that roll round to
+  it. Red when it is low, and a lamp blinks; the sign for no end when there is none.
+- **The slot** under them holds the rounds, of the kind the gun fires. They feed
+  along as you shoot and drop in as you reload; a long magazine has one stand for
+  several.
+- **Label tape** with the gun's name, and two pockets: lethal and tactical.
+- **The compass** turns as you do and swings past before it settles; the red arrow
+  is north. A shot shakes it, a hit knocks it. Still with the HUD's movement at 0.
+- **Its four keys** are your d-pad as it is now: scores up, drop down, third person
+  right, the torch left (new: d-pad left was free). Each shows what is really bound
+  there, with its keyboard key if you play on one, and its lamp is up while the
+  thing is on. A pack's command brings its own picture
+  (`Input.DefineCommand(cmd, { icon = "bag" })`).
+
+Settings > HUD > Instrument (`cl_hud_dial`) puts the plain ammo back. Tested by
+`tools/test_hudsteel.lua`.
+
+Five pictures to upload:
 
 | Picture | Drawn by | Its id goes in |
 | --- | --- | --- |
@@ -717,9 +740,11 @@ to 1.6). Four pictures to upload:
 | `assets/hud/core.png` | `tools/art/core.py` | `GlacierModules/DialImages`, `CORE` |
 | `assets/hud/hudfont.png` | `tools/art/hudfont.py` | `GlacierModules/HudFont`, `SHEET` |
 | `assets/hud/holo.png` | `tools/art/holo.py` | `GlacierModules/HoloImages`, `SHEET` |
+| `assets/hud/steel.png` | `tools/art/steel.py` | `GlacierModules/SteelImages`, `SHEET` |
 
 Without the first two the ammo above stays in Zombies (which draws a plain cross
-beside it); without `holo.png` it stays in Multiplayer. Without `hudfont.png` the
+beside it); without `holo.png` it stays in Multiplayer, without `steel.png`
+everywhere else. Without `hudfont.png` the
 lettering is the HUD's plain face.
 
 **Lethal and tactical.** A grenade is lethal unless its module says
