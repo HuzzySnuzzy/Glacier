@@ -1752,10 +1752,19 @@ local function travelTo(npc, goal, now)
 		return
 	end
 	npc.goal = goal
+	-- AS NEAR AS IT GETS: a moment ago the way there fell short, and it is
+	-- where that ended. It stands there, looking for another way now and then
+	-- (a door opened) -- not at the wall between, back to the end of the next
+	-- route, and at the wall again.
+	local short = npc.fellShort
+	if short and (now - short.at > 4 or flat(short.goal - goal).Magnitude > 3 or math.abs(short.goal.Y - goal.Y) > 4) then
+		short = nil
+	end
 	if not npc.computing and borrowRoute(npc, goal, now) then return end
-	if not npc.waypoints then npc.moveTo = goal end
+	if not npc.waypoints then npc.moveTo = not short and goal or nil end
 	if npc.computing or not API.Slots:Free() then return end
 	if now < (npc.nextPathAt or 0) then return end
+	if short and not npc.waypoints and now - (npc.pathAt or 0) < 1.5 and flat(short.last - from).Magnitude < 3 then return end
 	npc.pathAt = now
 
 	local token = {}
@@ -1775,6 +1784,7 @@ local function travelTo(npc, goal, now)
 			local wps = path:GetWaypoints()
 			last = wps[#wps] and wps[#wps].Position or nil
 			reached = routeReaches(npc, last, goal)
+			npc.fellShort = not reached and last and { goal = goal, last = last, at = GameClock.Now() } or nil
 			if leg then
 				-- (No way to the pad after all: it is not where it was
 				-- thought to be. Placed afresh, below.)
@@ -2243,11 +2253,80 @@ function API.DropTo(npc, feet, now)
 end
 -- (end of PADS) --------------------------------------------------------------
 
+API.CrowdLanes = require(script.Parent:WaitForChild("CrowdLanes"))
+-- THE WIDTH OF THE WAY at a point of a route (CrowdLanes.Room), worked out
+-- once for all who walk it: { along, left, right }, or false (a jump, a
+-- climb, its last point: those are walked as they are).
+API.Widths = setmetatable({}, { __mode = "k" })
+function API.WidthAt(npc, wps, k)
+	local known = API.Widths[wps]
+	if not known then
+		known = {}
+		API.Widths[wps] = known
+	end
+	if known[k] == nil then
+		known[k] = false
+		local after = wps[k + 1]
+		local plain = after ~= nil and wps[k].Action == Enum.PathWaypointAction.Walk and after.Action == Enum.PathWaypointAction.Walk
+		local along = plain and API.CrowdLanes.Along(wps, k)
+		if along then
+			local left, right = API.CrowdLanes.Room(wps[k].Position, along, npc.hullSize, solid(), STEP_UP, function(spot)
+				return not API.Deadly(wps[k].Position, spot) and not (landBound(npc) and wet(spot))
+			end)
+			if left + right > 0.5 then known[k] = { along = along, left = left, right = right } end
+		end
+	end
+	return known[k]
+end
+-- Its own spot across the way there (ai:Tune: fill), or nil: the route's own.
+function API.LaneSpot(npc, wps, k)
+	local fill = math.clamp(tonumber(npc.tune.fill) or 0, 0, 1)
+	local now = GameClock.Now()
+	npc.lane = npc.lane and API.CrowdLanes.Drift(npc.lane, (math.random() - 0.5) * math.min((now - (npc.lanedAt or now)) * 0.4, 0.4)) or math.random()
+	npc.lanedAt = now
+	local at = wps[k].Position
+	local width = API.WidthAt(npc, wps, k)
+	for _, share in ipairs({ 1, 0.5 }) do
+		local spot = nil
+		if width then
+			spot = API.CrowdLanes.Spot(npc.pos, at, width.along, width.left, width.right, npc.lane, fill * share)
+		elseif k == #wps and (npc.direct or k > 1) then
+			-- THE LAST STRETCH, straight at you from far off: still abreast,
+			-- closing in on you over the last of it.
+			local to = flat(at - npc.pos)
+			local fan = math.min((to.Magnitude - (tonumber(npc.tune.slotRange) or 12)) * 0.35, 7)
+			if fan > 0.5 then
+				spot = at + Vector3.new(-to.Z, 0, to.X).Unit * ((npc.lane * 2 - 1) * fan * fill * share)
+			end
+		end
+		if not spot then return nil end
+		if walkable(npc.pos, spot) then return spot end
+	end
+	return nil
+end
+
 local function followPath(npc, now)
 	local wps = npc.waypoints
 	if not wps or not npc.wp then return end
 	local wp = wps[npc.wp]
 	local feet = npc.pos
+	local fills = npc.tune ~= nil and (tonumber(npc.tune.fill) or 0) > 0 and (tonumber(Config.Values.sv_npc_flock_spread) or 0) > 0
+
+	-- Level with it, over on its own side of the way: that will do, if it can
+	-- go on from there. If not (it is on the floor beside a stair the route
+	-- goes up), or it stands on its spot: to the point itself.
+	if fills and wp and npc.laneWp == wp and npc.laneAt and npc.wp < #wps then
+		local width = API.WidthAt(npc, wps, npc.wp)
+		if (width and API.CrowdLanes.Past(feet, wp.Position, width.along, width.left, width.right))
+			or flat(npc.laneAt - feet).Magnitude < 0.5 then
+			if math.abs(wp.Position.Y - feet.Y) < 1.5 and walkable(feet, wps[npc.wp + 1].Position) then
+				npc.wp += 1
+				wp = wps[npc.wp]
+			else
+				npc.laneAt = nil
+			end
+		end
+	end
 
 	-- Reached: on to the next.
 	while wp and flat(wp.Position - feet).Magnitude < 1.5 and math.abs(wp.Position.Y - feet.Y) < 3.5 do
@@ -2299,7 +2378,15 @@ local function followPath(npc, now)
 	-- walk to that point (worked out once per point it heads for).
 	local spread = math.clamp(tonumber(Config.Values.sv_npc_flock_spread) or 0, 0, 1.3)
 		* (npc.tune and tonumber(npc.tune.lane) or 1)   -- (ai:Tune: a single-file train)
-	if spread > 0 and not npc.direct and wp.Action == Enum.PathWaypointAction.Walk and npc.wp < #wps then
+	if fills then
+		-- THE WHOLE WAY, WALL TO WALL (API.LaneSpot). Straight at someone the
+		-- point moves with them: looked at again a few times a second.
+		if npc.laneWp ~= wp or (npc.wp == #wps and now >= (npc.laneNext or 0)) then
+			npc.laneNext = now + 0.4
+			npc.laneWp, npc.laneAt = wp, API.LaneSpot(npc, wps, npc.wp)
+		end
+		if npc.laneAt then npc.moveTo = npc.laneAt end
+	elseif spread > 0 and not npc.direct and wp.Action == Enum.PathWaypointAction.Walk and npc.wp < #wps then
 		if npc.laneWp ~= wp then
 			npc.laneWp, npc.laneAt = wp, nil
 			local prev = wps[npc.wp - 1]
@@ -3585,6 +3672,9 @@ function AI:Now() return GameClock.Now() end
 -- nil: its own mind again. Arrived: when it got there, or false.
 function AI:Order(goal, opts) return API.Order(self.model, goal, opts) end
 function AI:Arrived() return API.Arrived(self.model) end
+-- Whether it could walk straight to a point from where it is: nothing solid
+-- between, floor all the way.
+function AI:CanWalk(point) return typeof(point) == "Vector3" and walkable(self.npc.pos, point) end
 -- Over something to `to` by way of `via` (a sill), in `seconds`.
 function AI:Vault(to, via, seconds) return API.Vault(self.model, to, via, seconds) end
 function AI:Moving() return self.npc.gliding ~= nil end   -- mid-climb or vault: not its to steer
@@ -3631,7 +3721,8 @@ end
 function AI:Act() return self.model:GetAttribute("PoseAct") end
 -- How it moves among others, nil for the defaults: { crowd = share of
 -- sv_npc_crowd's gap (0..1), push = how hard it is shoved off them (1),
--- lane = share of sv_npc_flock_spread (0: single file), slotRange = studs
+-- lane = share of sv_npc_flock_spread (0: single file), fill = share of the
+-- width of the way they spread over, wall to wall (0..1; none), slotRange = studs
 -- from its target at which it heads for its own spot round them (12) }.
 function AI:Tune(t)
 	self.npc.tune = type(t) == "table" and t or nil

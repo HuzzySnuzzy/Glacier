@@ -42,10 +42,11 @@ local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitF
 
 local Zombie = {}
 
--- HUNTING, A TRAIN: on the same route in single file, shoulder to shoulder
--- (a light nudge apart, not the window queue's room), straight at you from
--- range and fanning out round you inside 14 studs (ai:Tune: NPC.md).
-local HUNT_TUNE = { crowd = 0.25, push = 0.5, lane = 0.15, slotRange = 14 }
+-- HUNTING, A HORDE: on the same route but all over it, wall to wall
+-- (fill), so the faster ones come past the slower, shoulder to shoulder (a
+-- light nudge apart, not the window queue's room), and fanning out round you
+-- inside 14 studs (ai:Tune: NPC.md).
+local HUNT_TUNE = { crowd = 0.25, push = 0.5, fill = 1, slotRange = 14 }
 
 -- STUCK: hunting, no one in reach, and still within STUCK_RADIUS studs of
 -- where it was STUCK_TIME seconds ago -- wedged, or jittering in a corner
@@ -128,12 +129,13 @@ local function atTheWindow(ai, z, world, now, at)
 	-- they count as at the window too.
 	if z.phase == "approach" then
 		local arrived = ai:Arrived() and true or false
-		-- STUCK ON THE WAY (a corner, a fence post, a wall it hugs): not half
-		-- a stud in 4 s. Close to its window, helped up to the gap; further,
-		-- a fresh route, and after two of those it comes back from a spawn.
+		-- STUCK ON THE WAY (a corner, a fence post, a wall it hugs or paces
+		-- along): not 3 studs from where it was in 4 s. Close to its window,
+		-- helped up to the gap; further, a fresh route, and after two of
+		-- those it comes back from a spawn.
 		-- One waiting its turn behind another at the window is only
 		-- queueing, and is left be.
-		if not z.lastAt or (at - z.lastAt).Magnitude > 0.5 then
+		if not z.lastAt or (at - z.lastAt).Magnitude > 3 then
 			z.lastAt, z.stillSince = at, now
 		end
 		if not arrived and flatOut >= 4.5 and z.stillSince and now - z.stillSince > 4 then
@@ -227,12 +229,17 @@ local function checkIn(ai, z, world, now)
 	-- OUT THERE AND HUNTING (a climb that left it outside, or a route that
 	-- brought it round to a window to watch you through it): it comes in the
 	-- way the rest do, to the window it is standing outside of -- the
-	-- boards, then over the sill.
+	-- boards, then over the sill. (Outside of: where it could walk to the
+	-- spot in front of it. Close by with a wall between, it is in the next
+	-- room, a yard round the corner from the window: it was sent through
+	-- that wall, and paced along it for good.)
 	if not lost and at and z.phase == "hunt" and not moving then
 		for _, w in pairs(world.Windows()) do
 			local off = at - w.outside
-			if Vector3.new(off.X, 0, off.Z).Magnitude < 7 and math.abs(off.Y) < 6
-				and (at - w.part.Position):Dot(w.out) > 0.5 then
+			local far = Vector3.new(off.X, 0, off.Z).Magnitude
+			if far < 7 and math.abs(off.Y) < 6
+				and (at - w.part.Position):Dot(w.out) > 0.5
+				and (far < 2 or ai:CanWalk(Vector3.new(w.outside.X, at.Y, w.outside.Z))) then
 				z.window, z.phase = w, "approach"
 				z.lastAt, z.stillSince, z.unsticks, z.queueWaits, z.anchorAt = nil, nil, 0, 0, nil
 				goTo(ai, w)

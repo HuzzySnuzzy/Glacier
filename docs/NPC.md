@@ -681,8 +681,9 @@ errors is warned about once and the engine's mind carries on.
 | `ai:Face(point)`, `ai:Stoop(on)`, `ai:SaferSpot()` | where it was sent: turned to a point; down in a crouch; somewhere away from who it is after (or nil) |
 | `ai:Pace(scale)`, `ai:Health()` | its walk, run and sprint times `scale` (1: as it spawned); its health and its most (`40, 150`) |
 | `ai:Play(name)` | one of its animations, once, on every screen: a body of any shape's (its Animations folder: `"Roar"`, `"Hurt"`), or a person-shaped kind's `animations` |
+| `ai:CanWalk(point)` | whether it could walk straight there from where it is: nothing solid between, floor all the way |
 | `ai:TargetPosition()`, `ai:Sound(key)` | where its target's feet are now (nil: none); a sound key (SoundKeys, or a pack's Sounds) from its head, for everyone in earshot |
-| `ai:Tune({ crowd, push, lane, slotRange })`, `ai:Tune(nil)` | how it moves among others: share of `sv_npc_crowd`'s gap, how hard it is shoved apart, share of `sv_npc_flock_spread` (0 = single file), studs from its target at which it heads for its own spot round them (12); nil = the defaults |
+| `ai:Tune({ crowd, push, lane, fill, slotRange })`, `ai:Tune(nil)` | how it moves among others: share of `sv_npc_crowd`'s gap, how hard it is shoved apart, share of `sv_npc_flock_spread` (0 = single file), share of the whole width of the way they spread over (`fill`, 0 to 1; none), studs from its target at which it heads for its own spot round them (12); nil = the defaults |
 
 **Dev Tools:** each kind in the NPCs tab has a **Behaviour** button. It
 opens the behaviour the kind runs, or (**Add behaviour**) makes one from a
@@ -994,6 +995,21 @@ asks first. Each keeps to its own side of a route by up to
 `sv_npc_flock_spread` studs (1; `0`: none), the same side every time, so a
 crowd spreads across a corridor instead of queueing down its middle. Never
 at a jump or the route's end, and only where it can walk to.
+
+**Wall to wall** (`ai:Tune`'s `fill`, 0 to 1; the Zombies pack's horde has
+1; `CrowdLanes`). At each point of the shared route the floor there is to
+either side is measured, to the wall or the edge, once for all who walk it,
+up to 14 studs across. Each heads for its own place across that, which
+wanders a little as it goes: one takes a corner tight, another wide, and
+nobody has to go through the same spot. With a line of its own a faster one
+comes past the slower ones. It goes on to the next point once it is level
+with this one and can walk on from there. Straight at you from far off they
+stay abreast, and close in over the last of it. `sv_npc_flock_spread 0`
+turns this off too.
+
+**As near as it gets.** Where the way there falls short (a wall or a shut
+door between), it stands at the end of it and looks for another way every
+second and a half. It does not walk at the wall and back.
 
 ## Seeing their routes
 

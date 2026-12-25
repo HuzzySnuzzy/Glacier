@@ -1024,10 +1024,13 @@ back when stuck) is the pack's own zombie behaviour,
 `Behaviors/Zombie.luau`. Edit it there. Dev Tools' NPCs tab opens it from
 any zombie kind (Behaviour). docs/NPC.md, Behaviours, has what it can call.
 
-Once in and hunting, zombies move as a train: one shared route in single
-file, shoulder to shoulder (a light nudge apart instead of the window
-queue's room), straight at you from range, fanning out round you inside 14
-studs (`HUNT_TUNE` at the top of the behaviour). A zombie counts as in only
+Once in and hunting, zombies move as a horde: one shared route, but all
+over it, wall to wall (`fill`), each on its own line, so the faster ones
+come past the slower. They run shoulder to shoulder (a light nudge apart
+instead of the window queue's room) and fan out round you inside 14 studs
+(`HUNT_TUNE` at the top of the behaviour). One that ends up outside a window
+comes in by it like the rest; one with a wall between it and the window is
+in the next room, not outside, and just comes after you. A zombie counts as in only
 once its climb over the sill has finished, and boards come off only from
 outside a window.
 
@@ -1085,8 +1088,8 @@ a zombie pushing into you never shoves you through a wall. Cornered by
 them, you can't slip through: kill your way out. They keep a little room
 between each other (the engine's `sv_npc_crowd`), so a crowd at a window
 queues a few studs back, and the ones behind count as at the window too.
-One that stops moving on its way to its window for 4 seconds is helped up
-to the gap if it's close, given a fresh route if it's far, and after two of
+One that gets no further than 3 studs in 4 seconds on its way to its window
+(standing still, or pacing along a wall) is helped up to the gap if it's close, given a fresh route if it's far, and after two of
 those sent back to a spawn. One simply waiting its turn is left alone.
 
 **Out of sight.** A zombie only comes in at a spawn no player can see

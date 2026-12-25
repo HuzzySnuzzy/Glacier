@@ -1,7 +1,8 @@
 -- lua5.1 tools/test_npcsteer.lua [repo root]
 --
--- Runs the real SlipRound (Glacier1/SlipRound.luau) in a small world of upright
--- boxes: what an NPC heads for when something stands in its way.
+-- Runs the real SlipRound and CrowdLanes (Glacier1) in a small world of upright
+-- boxes: what an NPC heads for when something stands in its way, and where a
+-- horde walks across the width of the way.
 
 local root = (arg and arg[1]) or "."
 local fails, checks = 0, 0
@@ -74,9 +75,15 @@ local function read(path)
 	f:close()
 	return s
 end
-local text = read("src/ServerScriptService/Glacier1/SlipRound.luau")
+function workspace:Raycast(from, by, params) return self:Blockcast(CFrame.new(from), vec(0, 0, 0), by, params) end
+Vector3.zero, Vector3.zAxis = vec(), vec(0, 0, 1)
+
+local function module(name)
+local text = read("src/ServerScriptService/Glacier1/" .. name .. ".luau")
 text = text:gsub("([%w_%.]+)%s*([%+%-])=%s*([^\n]-) end\n", "%1 = %1 %2 (%3) end\n"):gsub("([%w_%.]+)%s*([%+%-])=%s*([^\n]+)", "%1 = %1 %2 (%3)")
-local Slip = assert(loadstring(text, "SlipRound"))()
+return assert(loadstring(text, name))()
+end
+local Slip = module("SlipRound")
 
 local SIZE, STEP = vec(2, 5, 2), 2.2
 local function look(from, to, opts, ahead)
@@ -222,6 +229,77 @@ local server = read("src/ServerScriptService/Glacier1/NPCServer.server.luau")
 local at1 = server:find("\n\tfollowPath(npc, now)\n\tAPI.Slip(npc, now)\n\tmoveBody(npc, dt)", 1, true)
 check(at1 ~= nil, "NPCServer looks before each move")
 check(server:find("npc.slip and npc.slip.at or npc.moveTo", 1, true) ~= nil, "and moves by what it found")
+
+-- A HORDE ACROSS THE WAY (CrowdLanes): a corridor along x, z 0..12, its route
+-- hugging the near wall; then round a corner.
+local Lanes = module("CrowdLanes")
+local function near(a, b, by) return math.abs(a - b) < (by or 0.02) end
+local function route(...)
+	local o = {}
+	for i, p in ipairs({ ... }) do o[i] = { Position = vec(p[1], p[3] or 0, p[2]) } end
+	return o
+end
+clear()
+box(0, 6, -0.5, 100, 12, 1)
+box(0, 6, 12.5, 100, 12, 1)
+local wps = route({ 0, 1.4 }, { 4, 1.4 }, { 8, 1.4 }, { 8, 6 }, { 8, 12 }, { 4, 12 }, { 4, 6 })
+local along = Lanes.Along(wps, 2)
+check(near(along.X, 1) and near(along.Z, 0), "a straight stretch runs straight on")
+along = Lanes.Along(wps, 3)
+check(near(along.X, along.Z) and along.X > 0.7, "at a corner, half way between the way in and the way out")
+check(Lanes.Along(wps, 6) ~= nil and Lanes.Along(route({ 0, 0 }, { 4, 0 }, { 0, 1 }), 2) == nil, "doubling back, it is walked as it is")
+check(Lanes.Along(route({ 0, 0 }), 1) == nil, "so is a point on its own")
+local function room(at, dir, safe) return Lanes.Room(at, dir, SIZE, {}, STEP, safe) end
+local left, right = room(vec(4, 0, 1.4), vec(1, 0, 0))
+check(near(left, 0.1) and near(right, 9.3), "the room there is, wall to wall, less its body: " .. left .. ", " .. right)
+clear()
+left, right = room(vec(0, 0, 0), vec(1, 0, 0))
+check(near(left, 7) and near(right, 7), "in the open, no wider than a horde: " .. left .. ", " .. right)
+boxes = {}
+box(0, -0.5, 0, 100, 1, 10)
+left, right = room(vec(0, 0, 0), vec(1, 0, 0))
+check(left <= 4.2 and left >= 2 and near(left, right), "not over an edge: " .. left)
+clear()
+box(0, -1, 5, 100, 1, 6)
+boxes[1].hi.Z = 2
+left, right = room(vec(0, 0, 0), vec(1, 0, 0))
+check(near(right, 6), "a floor half a stud lower is still floor, to its end: " .. right)
+clear()
+box(0, 0.75, 0, 100, 1.5, 4)     -- a stair's side: it stands on it, 1.5 up
+left, right = room(vec(0, 1.5, 0), vec(1, 0, 0))
+check(left < 1.3 and right < 1.3, "nor off the side of a stair: " .. left)
+clear()
+left, right = room(vec(0, 0, 0), vec(1, 0, 0), function(p) return p.Z < 1 end)
+check(near(right, 0) and near(left, 12), "nor where it must not stand: " .. right)
+-- Its own place across it, and over to it no faster than it goes on.
+local at = vec(20, 0, 1.4)
+local spotL = Lanes.Spot(vec(0, 0, 1.4), at, vec(1, 0, 0), 0.1, 9.3, 0, 1)
+local spotR = Lanes.Spot(vec(0, 0, 1.4), at, vec(1, 0, 0), 0.1, 9.3, 1, 1)
+check(near(spotL.Z, 1.3) and near(spotR.Z, 10.7) and near(spotR.X, 20), "lane 0 is one wall, lane 1 the other")
+check(near(Lanes.Spot(vec(0, 0, 1.4), at, vec(1, 0, 0), 0.1, 9.3, 1, 0.5).Z, 6.05), "half filled, half way")
+local close = Lanes.Spot(vec(17, 0, 1.4), at, vec(1, 0, 0), 0.1, 9.3, 1, 1)
+check(near(close.Z, 4.4), "three studs off, three studs over at most: " .. close.Z)
+for i = 0, 50 do
+	local l = Lanes.Drift(i / 50, (i % 7 - 3) * 0.15)
+	check(l >= 0 and l <= 1, "a lane stays on the way")
+end
+-- Level with a point, wherever across.
+local function past(x, z) return Lanes.Past(vec(x, 0, z), at, vec(1, 0, 0), 0.1, 9.3) end
+check(not past(15, 10) and past(20, 10) and past(21, 1.4) and not past(20, 14) and not past(30, 5), "past a point: level with it, on the way")
+-- A HUNDRED OF THEM, all over it.
+local lo, hi = 99, -99
+for i = 1, 100 do
+	local s = Lanes.Spot(vec(0, 0, 6), at, vec(1, 0, 0), 0.1, 9.3, (i * 0.618034) % 1, 1)
+	lo, hi = math.min(lo, s.Z), math.max(hi, s.Z)
+end
+check(lo < 1.6 and hi > 10.4, "a horde uses the whole width")
+
+-- And the server walks them that way, the pack asks for it.
+check(server:find("API.CrowdLanes.Past(feet, wp.Position", 1, true) ~= nil and server:find("npc.laneAt = nil", 1, true) ~= nil, "level with it, or to the point itself")
+check(server:find("npc.moveTo = not short and goal or nil", 1, true) ~= nil, "a way that falls short: it stands at the end of it, not at the wall")
+local zombie = read("src/ServerStorage/Packs/Zombies/Behaviors/Zombie.luau")
+check(zombie:find("fill = 1", 1, true) ~= nil and not zombie:find("lane = 0.15", 1, true), "zombies hunt all over the way")
+check(zombie:find("ai:CanWalk(", 1, true) ~= nil, "outside a window is where it can walk to it")
 
 print(("npc steering: %d checks, %d failed"):format(checks, fails))
 os.exit(fails == 0 and 0 or 1)
