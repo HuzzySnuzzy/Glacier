@@ -42,7 +42,7 @@ While Zombies runs the d-pad is Black Ops 3's:
 
 | D-pad | Key | |
 | --- | --- | --- |
-| Up | Z | **tap** pulls a card, **hold** brings up the next (docs/CARDS.md) |
+| Up | Z | burns the card in your hand (docs/CARDS.md) |
 | Down | 4 | your shield up, or back to your gun |
 | Right | B | a trip mine at your feet, or a special gun's other way of firing |
 | Left | N | the quest item you carry, put where it goes |

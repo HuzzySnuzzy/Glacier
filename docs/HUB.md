@@ -132,8 +132,8 @@ Pick a box to change what is in it.
 | **ABILITY** | one small extra (below) |
 
 **Zombies has five classes of its own:** the pistol you start with, its camo
-and attachments, an ability, and **five cards** to pull in the game
-([CARDS.md](CARDS.md)).
+and attachments, an ability, and the **five cards** a card machine
+draws yours from ([CARDS.md](CARDS.md)).
 
 All of it works with a controller (D-pad or stick, A, B), the arrows, Enter
 and Backspace, a mouse, or a finger (the first touch on a thing to pick says

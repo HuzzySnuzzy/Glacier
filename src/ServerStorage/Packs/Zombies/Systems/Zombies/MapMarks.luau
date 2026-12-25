@@ -2,7 +2,8 @@
 --
 -- WHAT IS FOR SALE, ON THE MINIMAP (client): each perk machine by its own
 -- picture (Loot's icons, the same as on your HUD; its first letter without
--- one), each gun on a wall by the wall-buy icon.
+-- one), each card machine by the back of a card, each gun on a wall by the
+-- wall-buy icon.
 --
 -- A Color3 attribute MapColor on a machine or a wall buy is its icon's colour.
 -- Otherwise guns are in the player's own (cl_minimap_color_guns) and a perk's
@@ -12,11 +13,12 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local CardImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("CardImages"))
 
 local MapMarks = {}
 
 local EVERY = 0.5                     -- seconds between looks: they hardly ever move
-local PERK_SIZE, GUN_SIZE = 25, 26    -- px
+local PERK_SIZE, GUN_SIZE, CARD_SIZE = 25, 26, 27    -- px
 local WHITE = Color3.new(1, 1, 1)
 
 -- "perk:ironhide=123;item:Fuse=456" (ZombiesIcons): the perks' of it.
@@ -61,6 +63,14 @@ function MapMarks.Start(G, perkColours)
 					local image = pictures[id]
 					mark(inst, seen, at, colourOf(inst, image and WHITE or perkColours[id] or WHITE), string.upper(string.sub(id, 1, 1)),
 						{ image = image, size = PERK_SIZE, place = true })
+				end
+			end
+			local image, offset, size = CardImages.Rect(nil)
+			for _, inst in ipairs(CollectionService:GetTagged("ZombieCardMachine")) do
+				local at = inst:IsDescendantOf(workspace) and inst:GetAttribute("NoMinimapIcon") ~= true and placeOf(inst)
+				if at then
+					mark(inst, seen, at, colourOf(inst, image and WHITE or CardImages.Colour(nil)), "C",
+						{ image = image, rect = image and { offset, size } or nil, size = CARD_SIZE, place = true })
 				end
 			end
 			local guns = typeof(Config.Values.cl_minimap_color_guns) == "Color3" and Config.Values.cl_minimap_color_guns or WHITE

@@ -12,7 +12,7 @@
 --                 yours and each teammate's -- above the ammo
 --   above them    your perks
 --   over heads    everyone else's name, and the companion's (red when down)
---   the d-pad     beside the ammo: your cards, shield, trip mines and quest
+--   the d-pad     beside the ammo: your card, shield, trip mines and quest
 --                 item (Pad)
 --   the lobby     before a game (and after game over): the Lobby module,
 --                 in place of the main menu -- the map, the custom rules,
@@ -132,7 +132,14 @@ function Client.Start(ctx)
 		end)
 		if not ok then warn("[Zombies] the crate and upgrader won't be drawn: " .. tostring(why)) end
 	end)
-	-- THE MINIMAP: the perk machines and the guns on the walls.
+	-- THE CARD MACHINES: their screens, and the card coming out.
+	task.spawn(function()
+		local ok, why = pcall(function()
+			require(script.Parent:WaitForChild("CardMachines")).Start(G)
+		end)
+		if not ok then warn("[Zombies] the card machines won't be drawn: " .. tostring(why)) end
+	end)
+	-- THE MINIMAP: the perk and card machines, and the guns on the walls.
 	task.spawn(function()
 		local ok, why = pcall(function()
 			require(script.Parent:WaitForChild("MapMarks")).Start(G, PERK_COLOURS)

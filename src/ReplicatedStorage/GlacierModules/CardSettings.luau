@@ -1,7 +1,7 @@
 -- CARDS: which there are, how likely, and what they cost (GlacierModules.Cards
--- has the rules; docs/CARDS.md). A card is pulled in a game of Zombies --
--- D-pad up -- burns away in your hand, and does what it says, once. Five go
--- in with you: a Zombies class's (Create a Class).
+-- has the rules; docs/CARDS.md). In a game of Zombies a card machine gives you
+-- one of the five on your Zombies class (Create a Class); D-pad up, and it burns
+-- away in your hand and does what it says, once.
 --
 -- NEVER FOR MONEY. Cards come from playing, and so does Essence. Nothing here
 -- is sold for Robux, nor for anything Robux buys, and no player can give,

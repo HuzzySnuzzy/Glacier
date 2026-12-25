@@ -108,6 +108,17 @@ return {
 		},
 	},
 	{
+		name = "ZombieCardMachine",
+		label = "Card machine",
+		help = "Gives a player one of the five cards on their class: the first pull of a round free, the next 1250 points and each one after it 1250 more, until the new round (sv_zombies_card_cost, sv_zombies_card_step). They have 10 seconds to take it. One near where the game starts, and more round the map: nobody has a card without one. Its screen and the card are drawn on its face.",
+		system = "Zombies",
+		classes = { "BasePart", "Model" },
+		attributes = {
+			{ name = "Face", type = "string", default = "Front", options = { "Front", "Back", "Left", "Right" }, help = "The side its screen is on (of a model: of the part named Screen in it)." },
+			{ name = "MapColor", type = "color", help = "A tint for its icon on the minimap (the card as drawn when left out)." },
+		},
+	},
+	{
 		name = "ZombieUpgrader",
 		label = "Upgrader",
 		help = "Hold use with a gun in hand and pay: it slides in and comes back out upgraded -- another weapon, or the same one with better numbers (Dev Tools' Hooks tab (Zombies), Loot) -- and waits 30 seconds to be taken. The slide: attachments GunIn (in front), GunInside, GunOut (where it waits), the gun along their yellow arrows; else out of its Front face.",

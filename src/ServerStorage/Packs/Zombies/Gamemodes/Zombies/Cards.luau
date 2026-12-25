@@ -1,10 +1,12 @@
--- ModuleScript: Zombies/Cards -- pulling a card, and what each one does
+-- ModuleScript: Zombies/Cards -- the card in a player's hand, and what each
+-- one does
 --
--- The five cards of a player's class (docs/CARDS.md) are in their hand from
--- the moment they go in, round and round: d-pad up (or Z) pulls the top one,
--- held a moment turns to the next. It burns away in their hand, and as the
--- last of it goes (LANDS) it does what it says, below: DO.<card>. One a
--- round (sv_zombies_cards), Exotics not counted.
+-- They go in with none (docs/CARDS.md). A card machine (CardMachine) gives
+-- them one of the five on their class: the first pull of a round is free, the
+-- next sv_zombies_card_cost points, each one after it sv_zombies_card_step
+-- more, until the new round. They hold ONE: another takes its place. D-pad up
+-- (or Z) burns it in their hand, and as the last of it goes (LANDS) it does
+-- what it says, below: DO.<card>.
 --
 --   CAN.<card>   why it would do nothing just now: said, and the card kept
 --   DO.<card>    what it does. One that lasts (CardSettings' `seconds`) is on
@@ -12,12 +14,15 @@
 --                over; END.<card> is what comes off then. Returns false and
 --                why if it came to nothing after all: they have it back.
 --
--- A card that runs out is theirs no more once pulled (CardServer). What is
--- won is handed out here too: cards at the end of a game by the rounds each
--- player got through, and Exotics for the missions (CardSettings.missions).
+-- A card that runs out is theirs no more once it is taken out of the machine
+-- (CardServer): burnt, given up for another or lost with their life, it is
+-- gone; left in the machine, it is not. What is won is handed out here too:
+-- cards at the end of a game by the rounds each player got through, and Exotics
+-- for the missions (CardSettings.missions).
 --
--- The HUD reads the player's ZombieCards (their hand, "id,id", the next
--- first), ZombieCardsLeft (how many more this round; -1: any number).
+-- Said on the player: ZombieCard (the one in their hand), ZombieCardPrice (what
+-- the next pull costs them; -1: no more this round) and ZombieCardPull (the
+-- same in words, for the machines' prompt).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -29,8 +34,8 @@ Cards.Use(require(Modules:WaitForChild("CardSettings")))
 local Deck = {}
 Deck.__index = Deck
 
-Deck.LANDS = 1.1        -- seconds from the pull to what it does (Player/CardHand burns it to this)
-Deck.LENGTH = 1.75      -- and until the next can be pulled
+Deck.LANDS = 1.1        -- seconds from lighting it to what it does (Player/CardHand burns it to this)
+Deck.LENGTH = 1.75      -- and until the next can be burnt
 local COLD_REACH = 34   -- studs: Cold Snap's
 local COLD_SNAP = 8     -- seconds
 local ICE = Color3.fromRGB(140, 215, 255)
@@ -41,14 +46,15 @@ local FUN = {
 	Featherweight = { "float", true }, Haymaker = { "knockback", 10 }, Porcelain = { "shatter", true },
 	DiscoDead = { "disco", true }, PartyPopper = { "confetti", true }, Helium = { "voices", 1.6 },
 }
--- Those that can be pulled lying down.
+-- Those that can be burnt lying down.
 local DOWN_TOO = { Sunrise = true }
 
 function Deck.new(env)
 	local self = setmetatable({
 		env = env,
-		hand = {},      -- [plr] = { id, ... }, the next first
-		used = {},      -- [plr] = pulled this round (Exotics not counted)
+		hand = {},      -- [plr] = the card they hold
+		pulls = {},     -- [plr] = pulls at the machines this round
+		seen = {},      -- [plr] = { [id] = true }: drawn since they were last all there to draw from
 		busy = {},      -- [plr] = until when one is burning
 		on = {},        -- [plr] = { [id] = until when }
 		half = {},      -- [plr] = the next thing they buy costs half (Haggle)
@@ -68,48 +74,86 @@ function Deck.new(env)
 end
 
 --=====================================================================
--- THE HAND
+-- THE MACHINES' SIDE OF IT (CardMachine)
 --=====================================================================
 
-local function perRound() return math.floor(tonumber(Config.Get("sv_zombies_cards")) or 1) end
+local function setting(key, or_) return math.max(math.floor(tonumber(Config.Get(key)) or or_), 0) end
+-- Pulls each player has a round; -1: any number; 0: no cards.
+local function perRound() return math.floor(tonumber(Config.Get("sv_zombies_cards")) or -1) end
 
--- How many more they may pull this round; -1: any number.
-function Deck:Left(plr)
-	local n = perRound()
-	return n < 0 and -1 or math.max(n - (self.used[plr] or 0), 0)
+function Deck:On() return perRound() ~= 0 and Config.Get("sv_cards") ~= false end
+
+function Deck:Held(plr) return self.hand[plr] end
+
+-- What their next pull costs: the first of a round nothing, then more each
+-- time. nil: they have had all there are this round.
+function Deck:Price(plr)
+	local n, most = self.pulls[plr] or 0, perRound()
+	if most >= 0 and n >= most then return nil end
+	return n == 0 and 0 or setting("sv_zombies_card_cost", 1250) + (n - 1) * setting("sv_zombies_card_step", 1250)
 end
 
-function Deck:publish(plr)
-	if not plr.Parent then return end
-	local hand = self.hand[plr] or {}
-	plr:SetAttribute("ZombieCards", #hand > 0 and perRound() ~= 0 and table.concat(hand, ",") or nil)
-	plr:SetAttribute("ZombieCardsLeft", self:Left(plr))
+-- A card for them, or nil and why not: one of those on their class they have,
+-- not the one in their hand, each of them once before any comes again.
+function Deck:Draw(plr)
+	if not self:On() then return nil, "No cards in this game" end
+	if not self.env.playing() then return nil, "Not now" end
+	if not self:Price(plr) then return nil, "No more cards for you this round" end
+	local ok, class = pcall(self.env.G.DealCards, plr)
+	local list, new = {}, {}
+	for _, id in ipairs(ok and type(class) == "table" and class or {}) do
+		if id ~= self.hand[plr] then table.insert(list, id) end
+	end
+	if #list == 0 then
+		return nil, ok and class and #class > 0 and "You are holding the only card you have" or "No cards: put five on your class"
+	end
+	local seen = self.seen[plr] or {}
+	for _, id in ipairs(list) do if not seen[id] then table.insert(new, id) end end
+	if #new == 0 then seen, new = {}, list end
+	self.seen[plr] = seen
+	return new[math.random(1, #new)]
 end
 
-local function sorted(list)
-	local out = {}
-	for i, id in ipairs(list) do out[i] = id end
-	table.sort(out)
-	return table.concat(out, ",")
-end
-
--- Their class's five (every life: they may have another class on). The same
--- cards stay in the order they were in.
-function Deck:Deal(plr)
-	local ok, hand = pcall(self.env.G.DealCards, plr)
-	if not ok or type(hand) ~= "table" then return end
-	local had = self.hand[plr]
-	if not had or sorted(had) ~= sorted(hand) then self.hand[plr] = hand end
+-- They have pulled that (and paid): the next is dearer.
+function Deck:Pulled(plr, id)
+	self.pulls[plr] = (self.pulls[plr] or 0) + 1
+	self.seen[plr][id] = true
 	self:publish(plr)
 end
 
--- The top one to the bottom.
-function Deck:Turn(plr)
-	local hand = self.hand[plr]
-	if hand and #hand > 1 then
-		Cards.Turn(hand)
-		self:publish(plr)
-	end
+-- The card out of the machine and in their hand, in place of any there, and
+-- one fewer of it theirs. False and why; and true besides when it is only to
+-- be asked again.
+function Deck:Take(plr, id)
+	if (self.busy[plr] or 0) > self.env.now() then return false, "One at a time", true end
+	local ok, got = pcall(self.env.G.PullCard, plr, id)
+	if not ok or not got then return false, "You have none of it left" end
+	self.hand[plr] = id
+	self:publish(plr)
+	return true
+end
+
+--=====================================================================
+-- THE HAND
+--=====================================================================
+
+function Deck:publish(plr)
+	if not plr.Parent then return end
+	local price = self:Price(plr)
+	if price then price = self:Cost(plr, price) end        -- (half, with a Haggle waiting)
+	plr:SetAttribute("ZombieCard", self.hand[plr])
+	plr:SetAttribute("ZombieCardPrice", price or -1)
+	plr:SetAttribute("ZombieCardPull", not price and "a card -- no more this round" or price == 0 and "a card -- free" or ("a card -- %d"):format(price))
+end
+
+-- They are in: with an empty hand, whichever life it is.
+function Deck:In(plr) self:publish(plr) end
+
+-- Out of the game till the next round, everything they carried lost: the card
+-- in their hand too.
+function Deck:Lose(plr)
+	self.hand[plr] = nil
+	self:publish(plr)
 end
 
 -- One of theirs that lasts, still on.
@@ -118,37 +162,25 @@ function Deck:Has(plr, id)
 	return till ~= nil and till > self.env.now()
 end
 
--- Why the top card cannot be pulled now, or nil.
+-- Why the card in their hand cannot be burnt now, or nil.
 function Deck:whyNot(plr, id)
 	local env, card = self.env, Cards.Get(id)
 	if not env.playing() then return "Not now" end
 	if not env.standing(plr) and not (DOWN_TOO[id] and env.isDown(plr)) then return "Not from down there" end
-	if not Cards.Earned(id) and self:Left(plr) == 0 then
-		local n = perRound()
-		return n == 1 and "One card a round" or ("%d cards a round"):format(n)
-	end
 	if FUN[id] and (self.fun[id] or 0) > env.now() then return card.name .. " is still going" end
 	if card.seconds and self:Has(plr, id) then return card.name .. " is still going" end
 	return CAN[id] and CAN[id](self, plr, env) or nil
 end
 
--- D-PAD UP: the top card of their hand.
-function Deck:Pull(plr)
+-- D-PAD UP: the card in their hand.
+function Deck:Burn(plr)
 	local env = self.env
 	local now = env.now()
 	if (self.busy[plr] or 0) > now then return false end
-	if perRound() == 0 then
-		env.deny(plr, "No cards in this game")
-		return false
-	end
-	local hand = self.hand[plr]
-	if not hand or #hand == 0 then
-		self:Deal(plr)
-		hand = self.hand[plr]
-	end
-	local id = hand and hand[1]
+	local id = self.hand[plr]
 	if not id then
-		env.deny(plr, "No cards: put five on your class")
+		local any = self.machines and self.machines:Any() and self:On()
+		env.deny(plr, any and "No card in your hand: a card machine has one for you" or "No cards in this game")
 		return false
 	end
 	local why = self:whyNot(plr, id)
@@ -156,14 +188,8 @@ function Deck:Pull(plr)
 		env.deny(plr, why)
 		return false
 	end
-	local ok, got = pcall(env.G.PullCard, plr, hand)
-	if not ok or not got then
-		self:publish(plr)
-		return false
-	end
-	id = got
 	self.busy[plr] = now + Deck.LENGTH
-	if not Cards.Earned(id) then self.used[plr] = (self.used[plr] or 0) + 1 end
+	self.hand[plr] = nil
 	self:publish(plr)
 	pcall(env.G.BurnCard, plr, id)
 	local this = self.game
@@ -182,10 +208,9 @@ function Deck:land(plr, id)
 			warn(("[Zombies] the card %s: %s"):format(id, tostring(ok)))
 			why = nil
 		end
-		-- Nothing came of it: back in their hand, and not counted.
-		if not Cards.Earned(id) then self.used[plr] = math.max((self.used[plr] or 1) - 1, 0) end
-		if Cards.Counted(id) then pcall(env.G.GiveCard, plr, id) end
-		self:Deal(plr)
+		-- Nothing came of it: back in their hand.
+		self.hand[plr] = self.hand[plr] or id
+		self:publish(plr)
 		env.deny(plr, why or "Nothing came of it")
 		return
 	end
@@ -274,7 +299,10 @@ END.SlickMags = function(_, plr, env) mod(env, plr, "SlickMags", "ReloadSpeed", 
 DO.KeenEye = function() end     -- (OnKill)
 
 CAN.Haggle = function(self, plr) return self.half[plr] and "Your next buy is half price already" or nil end
-DO.Haggle = function(self, plr) self.half[plr] = true end
+DO.Haggle = function(self, plr)
+	self.half[plr] = true
+	self:publish(plr)
+end
 
 CAN.ColdSnap = function(self, plr, env) return #self:near(plr, COLD_REACH) == 0 and "No zombie is near enough" or nil end
 DO.ColdSnap = function(self, plr, env)
@@ -401,6 +429,7 @@ end
 function Deck:Bought(plr, cost)
 	if cost <= 0 or not self.half[plr] then return false end
 	self.half[plr] = nil
+	self:publish(plr)
 	self.env.event(plr, "card_end", "Haggle")
 	return true
 end
@@ -408,6 +437,7 @@ end
 -- And had their points back for it: so is the Haggle.
 function Deck:Refunded(plr)
 	self.half[plr] = true
+	self:publish(plr)
 	self.env.event(plr, "card", "Haggle")
 end
 
@@ -443,9 +473,9 @@ function Deck:TakeLonger()
 	return n
 end
 
--- A round starts: a card each again.
+-- A round starts: the first pull is free again.
 function Deck:NewRound()
-	self.used = {}
+	self.pulls = {}
 	for _, plr in ipairs(self.env.joined()) do
 		self:publish(plr)
 		-- (The round they have got to by playing: a game started on round 20
@@ -483,22 +513,26 @@ function Deck:Out(plr)
 	for id in pairs(self.on[plr] or {}) do self:stop(plr, id) end
 	if self.half[plr] then
 		self.half[plr] = nil
+		self:publish(plr)
 		self.env.event(plr, "card_end", "Haggle")
 	end
 end
 
-function Deck:Forget(plr)
-	self:Out(plr)
-	for _, list in ipairs({ self.hand, self.used, self.busy, self.on, self.half, self.lasted }) do list[plr] = nil end
-	if plr.Parent then
-		plr:SetAttribute("ZombieCards", nil)
-		plr:SetAttribute("ZombieCardsLeft", nil)
-	end
+local function unsaid(plr)
+	if not plr.Parent then return end
+	for _, key in ipairs({ "ZombieCard", "ZombieCardPrice", "ZombieCardPull" }) do plr:SetAttribute(key, nil) end
 end
 
--- Several times a second: what has run out, and the frozen.
+function Deck:Forget(plr)
+	self:Out(plr)
+	for _, list in ipairs({ self.hand, self.pulls, self.seen, self.busy, self.on, self.half, self.lasted }) do list[plr] = nil end
+	unsaid(plr)
+end
+
+-- Several times a second: the machines, what has run out, and the frozen.
 function Deck:Step()
 	local now = self.env.now()
+	if self.machines then self.machines:Step() end
 	for plr, on in pairs(self.on) do
 		for id, till in pairs(on) do
 			if till <= now then self:stop(plr, id) end
@@ -523,28 +557,25 @@ function Deck:Step()
 	end
 end
 
--- A new game: everything over, the hands dealt afresh as they go in.
+-- A new game: everything over, every hand empty.
 function Deck:Reset()
 	self.game = {}
 	for plr in pairs(self.on) do self:Out(plr) end
 	for id in pairs(self.fun) do self.env.G.SetBodyFun(FUN[id][1], nil) end
 	for _, rec in pairs(self.ice) do rec.glow:Destroy() end
-	for plr in pairs(self.hand) do
-		if plr.Parent then
-			plr:SetAttribute("ZombieCards", nil)
-			plr:SetAttribute("ZombieCardsLeft", nil)
-		end
-	end
-	for _, plr in ipairs(self.env.joined()) do self.env.event(plr, "card_end") end
-	self.hand, self.used, self.busy, self.on, self.half, self.fun, self.ice, self.lasted = {}, {}, {}, {}, {}, {}, {}, {}
+	if self.machines then self.machines:Reset() end
+	self.hand, self.pulls, self.seen, self.busy, self.on, self.half, self.fun, self.ice, self.lasted = {}, {}, {}, {}, {}, {}, {}, {}, {}
 	self.longer, self.coldTill = 0, 0
-	-- (Those in it already may go on without a new life: theirs again.)
-	for _, plr in ipairs(self.env.joined()) do self:Deal(plr) end
+	for _, plr in ipairs(self.env.joined()) do
+		self.env.event(plr, "card_end")
+		self:publish(plr)
+	end
 end
 
 function Deck:Stop()
 	self:Reset()
 	for _, plr in ipairs(self.env.joined()) do self:Forget(plr) end
+	if self.machines then self.machines:Clear() end
 	self.off()
 end
 

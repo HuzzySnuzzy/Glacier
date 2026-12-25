@@ -1,18 +1,18 @@
 -- ModuleScript: ReplicatedStorage/GlacierModules/Cards
 --
 -- CARDS, AS RULES: what a player has of them, how one is drawn, what one
--- costs, and the order they are pulled in a game. The cards, the odds and
--- the prices are GlacierModules.CardSettings; CardServer keeps each player's
+-- costs, and which of them a class goes in with. The cards, the odds and the
+-- prices are GlacierModules.CardSettings; CardServer keeps each player's
 -- in their own save; docs/CARDS.md has it all. WHICH FIVE they go in with is
 -- in their class (GlacierModules.Loadouts: a Zombies class's `cards`).
 --
 -- THREE SORTS, by what a rarity says of itself (CardSettings.rarities):
 --   endless  everyone has them and they never run out: none are drawn, won,
 --            chosen or melted (commons)
---   earned   one is theirs for good, however often it is pulled, and comes
+--   earned   one is theirs for good, however often it is played, and comes
 --            only by what it is `from`: an easter egg, a mission, or the
 --            developers (Exotics)
---   neither  counted, and one is gone each time it is pulled (the rest)
+--   neither  counted, and one is gone each time it is played (the rest)
 --
 -- A PLAYER'S (plain data, saved as it is):
 --   have     { [id] = how many } (an earned one: 1; an endless one is not in it)
@@ -131,13 +131,16 @@ function Cards.Take(state, id)
 	return true
 end
 
--- One pulled: gone, if it is one that runs out.
-function Cards.Burn(state, id)
+-- One in their hand in a game (out of a card machine): theirs no more, if it is
+-- one that runs out. False when there is none.
+function Cards.Pull(state, id)
 	if not byId[id] or Cards.Has(state, id) < 1 then return false end
 	if counted(id) then Cards.Take(state, id) end
-	tally(state, "burnt")
 	return true
 end
+
+-- And burnt: one more to their name.
+function Cards.Burnt(state) tally(state, "burnt") end
 
 --=====================================================================
 -- THE DRAW
@@ -321,26 +324,6 @@ function Cards.Toggle(state, list, id)
 	if #out >= S.deck then return nil, ("this class has its %d cards"):format(S.deck) end
 	table.insert(out, id)
 	return out, true
-end
-
--- The top one to the bottom. (With one card, or none, as it was.)
-function Cards.Turn(hand)
-	if #hand > 1 then table.insert(hand, table.remove(hand, 1)) end
-	return hand[1]
-end
-
--- IN A GAME the deck is held in the hand, first to be pulled first. The top
--- one pulled and burnt: it goes to the bottom, or -- the last of them -- out
--- of the hand. Its id, or nil.
-function Cards.Pull(state, hand)
-	local id = hand[1]
-	if not id or not Cards.Burn(state, id) then
-		if id then table.remove(hand, 1) end
-		return nil
-	end
-	table.remove(hand, 1)
-	if Cards.Has(state, id) > 0 then table.insert(hand, id) end
-	return id
 end
 
 return Cards

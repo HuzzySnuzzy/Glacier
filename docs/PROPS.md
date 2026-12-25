@@ -70,10 +70,12 @@ within reach (by distance to its surface), and `Glacier.DamageProp`.
 |-----------|---|
 | `UseVerb` | the prompt's verb (`Use` when left out) |
 | `UseLabel` | what the prompt calls it (its name when left out) |
+| `UseLabelFrom` | an attribute of the player's: what the prompt calls it to them, while they have it (a price that is each player's own) |
 | `UseCooldown` | seconds before anyone can use it again |
 | `UseEnabled` | `false` hides the prompt and refuses the use -- a script can switch it (a locked door, a spent terminal) |
 | `UseTeam` | a team's name: only its players see the prompt and can use it |
 | `UseWith` | an attribute's name: only players who have it set to `true` (`mp_bomb`, the one carrying the bomb) |
+| `UseOnlyFor` | a player's UserId: only they see the prompt and can use it (`UseNotFor`: everyone but them) |
 | `UseRequires` | items needed, and kept: `Keycard`, `Battery x2, Tape` |
 | `UseConsumes` | items needed, and used up by the use: `Fuse`, `Scrap Metal x3` |
 | `UseRequiresHeld` | `true`: one of those items must be in hand, not only carried |

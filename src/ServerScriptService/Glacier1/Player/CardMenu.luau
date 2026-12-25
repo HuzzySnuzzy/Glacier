@@ -3,8 +3,8 @@
 -- pad or a finger.
 --
 -- The five of the class you go into Zombies with across the top (Player/
--- ClassMenu, which changes any class's), first to be pulled first, and under
--- them every card there is: picking one you have puts it in the class or takes
+-- ClassMenu, which changes any class's), any of which a card machine may give
+-- you, and under them every card there is: picking one you have puts it in the class or takes
 -- it out; the other button has more about it (choose one for its price, melt
 -- one, how an Exotic is earned). DISTIL gives one at random for Essence, every
 -- rarity's chance written beside the button before you press it.
@@ -104,7 +104,7 @@ end
 --=====================================================================
 
 pages.cards = function(page)
-	dress(page, "CARDS", "PULL ONE IN A GAME OF ZOMBIES, AND IT BURNS")
+	dress(page, "CARDS", "FIVE FOR THE CARD MACHINES IN ZOMBIES TO DRAW FROM")
 	page.heading, page.below = "<  BACK", BELOW
 	if waiting(page) then return end
 	local c, size, deck = MyCards.Get(), Cards.Settings().deck, deckNow()
@@ -202,7 +202,7 @@ pages.card = function(page)
 			disabled = busy or short > 0, why = short > 0 and ("You need %s more Essence"):format(words(short)) or nil,
 			desc = "This card, no luck in it. Essence comes from playing.", press = spend("choose", function() return "One more " .. card.name end) },
 		{ id = "deck", text = inDeck and "TAKE IT OUT OF YOUR CLASS" or "PUT IT IN YOUR CLASS", note = className(), disabled = busy or not inDeck and (have < 1 or full),
-			why = have < 1 and "You have none of those" or "Your class has its five", desc = "What you can pull in your next game.", press = function() toggle(id) end },
+			why = have < 1 and "You have none of those" or "Your class has its five", desc = "What a card machine can give you in your next game.", press = function() toggle(id) end },
 		{ id = "melt", text = "MELT ONE", note = "+" .. words(r.melt) .. " ESSENCE", disabled = busy or have < 1, why = "You have none of those",
 			desc = "One of these, back into Essence.", press = spend("melt", function(got) return "+" .. words(got) .. " Essence" end) },
 	}

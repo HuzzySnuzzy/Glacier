@@ -343,12 +343,16 @@ Interact.AddSource("tagged", function(add)
 			-- No power: said before it is pressed, not only after.
 			local blocked = Power.Blocked(object)
 			if blocked then verb = Power.DeniedText(object) end
+			-- What it is called may be each player's own (what it costs THEM):
+			-- an attribute of theirs, named by UseLabelFrom.
+			local from = object:GetAttribute("UseLabelFrom")
+			local own = type(from) == "string" and plr:GetAttribute(from) or nil
 			add({
 				instance = object,
 				kind = "tagged",
 				command = "+use",
 				verb = verb,
-				label = object:GetAttribute("UseLabel") or object.Name,
+				label = own or object:GetAttribute("UseLabel") or object.Name,
 				-- (Said as it is, with no "Press E to" before it.)
 				said = blocked or verb == "Locked",
 			})

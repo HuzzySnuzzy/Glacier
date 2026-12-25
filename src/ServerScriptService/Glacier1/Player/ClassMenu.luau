@@ -12,7 +12,8 @@
 --   the rest      the blade, the grenade, the ability
 --
 -- In Zombies it is five of their own: the pistol you start with, its camo and
--- attachments, an ability, and the five cards you go in with (docs/CARDS.md).
+-- attachments, an ability, and the five cards a card machine can give you
+-- (docs/CARDS.md).
 --
 -- SELECT A CLASS is the same five on the way into a game (Glacier.PickClass,
 -- on the server), with the same two buttons: pick one, and in you go with it,
@@ -233,7 +234,7 @@ function ClassMenu.Choose(i, of)
 	ClassMenu.Changed:Fire()
 end
 
--- ITS CARDS, first to be pulled first: as picked, whether or not there are any
+-- ITS CARDS: as picked, whether or not there are any
 -- of them left (Zombies' classes only).
 function ClassMenu.Cards(i)
 	return mine.zombies.list[i or mine.zombies.at].cards or {}
@@ -325,7 +326,7 @@ local function cardBoxes(page, x, y, w, h)
 		page:Box({ id = "card" .. n, x = x + (n - 1) * (bw + GAP), y = y, w = bw, h = h, head = n == 1 and "CARDS" or nil, size = 16,
 			draw = card and CardImages.Draw(card.id, out and 0.72 or nil) or nil, glyph = not card and "+" or nil,
 			note = out and "NONE LEFT" or nil, disabled = c == nil, why = "Your save has not loaded yet",
-			desc = out and "You have run out of it. Pick another." or card and ("%s: %s"):format(card.name, card.text) or "A card to pull in the game.",
+			desc = out and "You have run out of it. Pick another." or card and ("%s: %s"):format(card.name, card.text) or "A card for the machines in the game to draw.",
 			press = function() screen:Open("card", { slot = n }) end })
 	end
 end

@@ -357,7 +357,7 @@ local function mark(size)
 end
 
 -- m: x, y (px from the middle), colour, facing (degrees from up; nil: nowhere),
--- letter, solid (1), icon (a piece of MapIcons), image and size (one's own),
+-- letter, solid (1), icon (a piece of MapIcons), image, rect and size (one's own),
 -- grow (1), order (what lies over what).
 local function put(b, m)
 	local colour, facing, letter, solid = m.colour, m.facing, m.letter, m.solid or 1
@@ -366,11 +366,13 @@ local function put(b, m)
 	b.holder.Position = UDim2.new(0.5, m.x, 0.5, m.y)
 	b.holder.Rotation = facing or 0
 	b.holder.ZIndex = m.order or 1
-	local size = nil
+	local size, wide = nil, 1
 	if m.image then
 		b.picture.Image, b.picture.ImageColor3 = m.image, colour
-		b.picture.ImageRectOffset, b.picture.ImageRectSize = Vector2.zero, Vector2.zero
+		local rect = m.rect
+		b.picture.ImageRectOffset, b.picture.ImageRectSize = rect and rect[1] or Vector2.zero, rect and rect[2] or Vector2.zero
 		size = m.size or 24
+		wide = rect and rect[2].Y > 0 and rect[2].X / rect[2].Y or 1
 	elseif m.icon then
 		size = MapIcons.Put(b.picture, m.icon, colour)
 		size = size and (m.size or size)
@@ -378,7 +380,7 @@ local function put(b, m)
 	b.picture.Visible = size ~= nil
 	if size then
 		size = size * scale * (m.grow or 1)
-		b.picture.Size = UDim2.fromOffset(size, size)
+		b.picture.Size = UDim2.fromOffset(size * wide, size)
 		b.picture.ImageTransparency = 1 - solid
 		letter = nil
 	end
@@ -578,7 +580,7 @@ function Minimap.Update()
 		local look = m.look or {}
 		local here = not look.place or (m.at.Y < floor + FLOOR_UP and m.at.Y > floor - FLOOR_DOWN)
 		spot(m.at, {
-			colour = m.colour, letter = m.letter, icon = look.icon, image = look.image, size = look.size,
+			colour = m.colour, letter = m.letter, icon = look.icon, image = look.image, rect = look.rect, size = look.size,
 			solid = here and 1 or FAINT, hold = not look.place, order = look.place and 1 or 2,
 		})
 	end

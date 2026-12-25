@@ -379,6 +379,13 @@ local function place(ctx, kind)
 			p.Material = Enum.Material.WoodPlanks
 			p.Color = Color3.fromRGB(120, 86, 52)
 			CollectionService:AddTag(p, "ZombieCrate")
+		elseif kind == "card machine" then
+			p.Name = "CardMachine_" .. tostring(#CollectionService:GetTagged("ZombieCardMachine") + 1)
+			p.Size = Vector3.new(4, 7, 3)
+			p.Material = Enum.Material.Metal
+			p.Color = Color3.fromRGB(17, 28, 43)
+			p:SetAttribute("Face", "Front")
+			CollectionService:AddTag(p, "ZombieCardMachine")
 		else
 			p.Name = "Upgrader"
 			p.Size = Vector3.new(3, 5, 3)
@@ -1149,9 +1156,10 @@ function ZombiesTab.Render(body, ctx)
 
 	-- ---- on the map ----
 	local map = UI.Section(body, "On the map", true)
-	local crates, ups = tagged("ZombieCrate"), tagged("ZombieUpgrader")
-	UI.Label(map, ("%d Mystery Crate place%s, %d upgrader%s. A new one goes where the camera looks, into the selected folder or the map being edited."):format(
-		#crates, #crates == 1 and "" or "s", #ups, #ups == 1 and "" or "s"), { small = true, dim = true })
+	local crates, ups, cards = tagged("ZombieCrate"), tagged("ZombieUpgrader"), tagged("ZombieCardMachine")
+	UI.Label(map, ("%d Mystery Crate place%s, %d upgrader%s, %d card machine%s. A new one goes where the camera looks, into the selected folder or the map being edited."):format(
+		#crates, #crates == 1 and "" or "s", #ups, #ups == 1 and "" or "s", #cards, #cards == 1 and "" or "s"), { small = true, dim = true })
+	if #cards == 0 then UI.Label(map, "With no card machine on the map, nobody has a card in it.", { small = true }) end
 	local r1 = UI.Row(map)
 	UI.Button(r1, "Add a crate place", function() place(ctx, "crate") end, { width = 140 })
 	UI.Button(r1, "Add an upgrader", function() place(ctx, "upgrader") end, { width = 140 })
@@ -1163,6 +1171,12 @@ function ZombiesTab.Render(body, ctx)
 	UI.Button(r2, "Select upgraders", function()
 		Selection:Set(ups)
 		ctx.setStatus(("%d selected"):format(#ups))
+	end, { width = 140 })
+	local rc = UI.Row(map)
+	UI.Button(rc, "Add a card machine", function() place(ctx, "card machine") end, { width = 140 })
+	UI.Button(rc, "Select card machines", function()
+		Selection:Set(cards)
+		ctx.setStatus(("%d selected -- Face says which side its screen is on"):format(#cards))
 	end, { width = 140 })
 	-- Your own model for a machine, and where its guns go (MachineTools).
 	MachineTools.Render(map, ctx, state.guns, UI, History)

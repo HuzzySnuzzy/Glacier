@@ -170,6 +170,7 @@ local marks = {}
 local mods = {
 	Config = { Values = cvars }, State = State, Spectate = Spectate, Cutscene = { Active = function() return up.scene end },
 	HudImages = { Look = { font = "Oswald", dim = Color3.fromRGB(1, 1, 1), text = Color3.fromRGB(2, 2, 2) } }, MapIcons = Icons,
+	CardImages = { Rect = function() if up.cards then return "rbxassetid://77", 3, 4 end end, Colour = function() return { h = 9 } end },
 	Regions = { NameAt = function(p) asked = asked + 1 for _, a in ipairs(places) do if p.X >= a[2] and p.X <= a[3] then return a[1] end end return "" end },
 	Glacier = {
 		SameSide = function(a, b) return sideOf(a) ~= nil and sideOf(a) == sideOf(b) end, ClassesOpen = function() return up.classes end,
@@ -498,6 +499,13 @@ do
 	check(count == 2 and got["wallbuy8"], "one that goes is off the map")
 	gun.Parent = house again()
 	check((all())["wallbuy5"], "and back in the colour as it is now")
+	local cards = sold("Cards", "ZombieCardMachine", {}) again()
+	check((all()).C9, "a card machine: a letter with no pictures uploaded")
+	up.cards = true again()
+	local m = nil
+	for _, x in pairs(marks) do if x.look.image == "rbxassetid://77" then m = x end end
+	check(m and m.look.rect[1] == 3 and m.look.rect[2] == 4 and m.look.place, "or the back of a card, cut from its sheet")
+	cards:Destroy() up.cards = nil
 	info:SetAttribute("ZombiesActive", false) again()
 	check(next(marks) == nil, "none of it outside Zombies")
 	for _, p in ipairs({ a, b, gun, own }) do p:Destroy() end

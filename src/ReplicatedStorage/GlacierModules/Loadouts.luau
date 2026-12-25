@@ -6,7 +6,7 @@
 --
 --   mp        a primary, a secondary, a blade, a grenade and an ability
 --             (Glacier.GiveClass: at every spawn)
---   zombies   a starting pistol, an ability and five cards to pull
+--   zombies   a starting pistol, an ability and five cards to draw from
 --             (Glacier.WearClass: at the start of each life; docs/CARDS.md)
 --
 -- A gun in a class has its own KIT there: up to three attachments and a

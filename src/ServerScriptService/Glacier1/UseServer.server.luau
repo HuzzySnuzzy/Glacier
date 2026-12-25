@@ -13,7 +13,7 @@
 -- real tagged thing in the world.
 --
 -- WHO MAY: UseTeam (a team's name), UseWith (an attribute the player must
--- have true), UseNotFor, UseEnabled -- Glacier.MayUse, which the prompt goes
+-- have true), UseNotFor, UseOnlyFor, UseEnabled -- Glacier.MayUse, which the prompt goes
 -- by as well.
 --
 -- ITEMS. A thing can call for items (ReplicatedStorage.GlacierModules.ItemList lists:

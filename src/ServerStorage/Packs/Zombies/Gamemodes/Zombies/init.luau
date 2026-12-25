@@ -74,9 +74,11 @@ local Machinery = {
 	-- shield that's built from them (Shield).
 	Craft = require(script:WaitForChild("Craft")),
 	Shield = require(script:WaitForChild("Shield")),
-	-- The five cards of your class (Cards: d-pad up), and trip mines, a
-	-- special gun's other way of firing and the quest item (Gear: right, left).
+	-- The card in your hand (Cards: d-pad up burns it), the machines that give
+	-- you one (CardMachine), and trip mines, a special gun's other way of
+	-- firing and the quest item (Gear: right, left).
 	Cards = require(script:WaitForChild("Cards")),
+	CardMachine = require(script:WaitForChild("CardMachine")),
 	Gear = require(script:WaitForChild("Gear")),
 	CraftDefs = (function()
 		local mod = script:FindFirstChild("Craftables")
@@ -135,7 +137,10 @@ Config.Define("sv_zombies_upgraded_ammo_cost", 4500, FLAG)   -- a wall buy's amm
 Config.Define("sv_zombies_start_weapon", "glock,USP", FLAG)     -- with none of Loot's start installed: the first of these that is
 Config.Define("sv_zombies_class", "sidearm", FLAG)              -- what of your classes you go in with: pistol (nothing: the map's), sidearm (your starting pistol and ability), all (your multiplayer class too)
 Config.Define("sv_zombies_class_time", 20, FLAG)               -- seconds everyone has to pick a class as a game starts (it starts once all have); 0: not asked, in with the last one
-Config.Define("sv_zombies_cards", 1, FLAG)                     -- cards each player may pull a round (Exotics not counted); 0 none, -1 any number
+Config.Define("sv_zombies_cards", -1, FLAG)                    -- pulls each player has a round at the card machines; -1 any number, 0 no cards
+Config.Define("sv_zombies_card_cost", 1250, FLAG)              -- points for a pull at a card machine after the round's first, which is free
+Config.Define("sv_zombies_card_step", 1250, FLAG)              -- and how much more each one after that costs, until the new round
+Config.Define("sv_zombies_card_time", 10, FLAG)                -- seconds a card stands in the machine before it takes it back
 Config.Define("sv_zombies_late_round", 5, FLAG)                -- the main menu sends nobody new to a game past this round (0: always)
 Config.Define("sv_zombies_break", 12, FLAG)                     -- seconds between rounds
 Config.Define("sv_zombies_max_alive", 24, FLAG)                 -- zombies on the map at once
@@ -217,9 +222,9 @@ local RULES = {
 	{ group = "Players", key = "sv_zombies_class", label = "Starting Class", choices = { "pistol", "sidearm", "all" },
 		names = { "Map's pistol", "Your pistol", "Whole class" },
 		desc = "What of their own each player goes in with: nothing, the starting pistol and ability of their Zombies class, or their multiplayer class's guns too." },
-	{ group = "Players", key = "sv_zombies_cards", label = "Cards", choices = { 1, 2, 3, -1, 0 },
-		names = { "One a round", "Two a round", "Three a round", "Any number", "None" },
-		desc = "How many of the five cards on their class each player can pull in a round. Exotic cards do not count: they are only for fun." },
+	{ group = "Players", key = "sv_zombies_cards", label = "Card Machines", choices = { -1, 1, 2, 3, 0 },
+		names = { "Any number of pulls", "One pull a round", "Two pulls a round", "Three pulls a round", "Off" },
+		desc = "A card machine gives you one of the five cards on your class. The first pull of a round is free, and each one after it costs more until the next round." },
 	{ group = "Players", key = "sv_zombies_regen", label = "Health Regeneration", choices = { true, false },
 		desc = "Health comes back after a few seconds without being hurt." },
 	{ group = "Players", key = "sv_zombies_laststand", label = "Last Stand", choices = { true, false },
@@ -791,8 +796,7 @@ local function kit(plr)
 	applyPerks(plr)
 	local more = Zombies.OfAbility(plr, "health")
 	if more > 0 then pcall(G.Heal, plr, more) end
-	-- The class's five cards, in their hand.
-	if m and m.cards then m.cards:Deal(plr) end
+	if m and m.cards then m.cards:In(plr) end
 end
 
 --=====================================================================
@@ -5166,6 +5170,8 @@ local function run(gen)
 	local okHand, hand = pcall(Machinery.Cards.new, Zombies.HandEnv)
 	if okHand then
 		m.cards, Machinery.activeCards = hand, hand
+		local okCm, machines = pcall(Machinery.CardMachine.new, map, Zombies.HandEnv, hand)
+		if okCm then hand.machines = machines else warn("[Zombies] the card machines did not set up: " .. tostring(machines)) end
 	else
 		warn("[Zombies] the cards did not set up: " .. tostring(hand))
 	end
@@ -5258,6 +5264,7 @@ local function onUsed(plr, inst)
 	-- THE EASTER EGG's parts and its reward.
 	if m.quest and m.quest:OnUsed(plr, inst) then return end
 	if m.crate and m.crate:OnUsed(plr, inst) then return end
+	if m.cards and m.cards.machines and m.cards.machines:OnUsed(plr, inst) then return end
 	if m.upgrader and m.upgrader:OnUsed(plr, inst) then return end
 	if m.traps and m.traps:OnUsed(plr, inst) then return end
 	if m.teleporter and m.teleporter:OnUsed(plr, inst) then return end
@@ -5515,6 +5522,7 @@ local function onKilled(victim, attacker, group)
 		else
 			m.perks[plr] = {}
 			if m.gear then m.gear:Out(plr) end
+			if m.cards then m.cards:Lose(plr) end
 			plr:SetAttribute("ZombiePerks", "")
 			pcall(G.ClearModifiers, plr, "zombies_perks")
 			pcall(G.SetClassBonus, plr, "zombies_perks", nil)
@@ -5826,16 +5834,14 @@ function Zombies.Start()
 	track(RequestSpawn.OnServerEvent:Connect(deploy))
 	track(G.On("ClassPicked", Zombies.Chosen))
 	track(Lobby.OnServerEvent:Connect(onLobby))
-	-- THE D-PAD (the HUD's Pad): up a card, held the next one; right, left.
+	-- THE D-PAD (the HUD's Pad): up burns the card in hand; right, left.
 	track(G.EnsureRemote("ZombiesPad").OnServerEvent:Connect(function(plr, what)
 		if not (m and m.joined[plr]) then return end
 		m.padAt = m.padAt or {}
 		if os.clock() - (m.padAt[plr] or 0) < 0.1 then return end
 		m.padAt[plr] = os.clock()
 		if what == "card" and m.cards then
-			m.cards:Pull(plr)
-		elseif what == "turn" and m.cards then
-			m.cards:Turn(plr)
+			m.cards:Burn(plr)
 		elseif what == "gear" and m.gear then
 			m.gear:Use(plr)
 		elseif what == "item" and m.gear then

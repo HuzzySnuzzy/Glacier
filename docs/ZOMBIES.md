@@ -192,7 +192,7 @@ menu is the usual one again.
 |  | Hidden Spawns | `sv_zombies_hidden_spawns` | on |
 |  | Slow Motion | `sv_zombies_last_slowmo` | on |
 |  | Special Rounds | `sv_zombies_specials` | on |
-| **Players** | Cards | `sv_zombies_cards` | 1 a round ([CARDS.md](CARDS.md)) |
+| **Players** | Card Machines | `sv_zombies_cards` | any number of pulls a round ([CARDS.md](CARDS.md)) |
 |  | Health Regeneration | `sv_zombies_regen` | on |
 |  | Last Stand | `sv_zombies_laststand` | on |
 |  | Bleed-Out Time | `sv_zombies_bleedout` | 30 s |
@@ -920,8 +920,8 @@ and how many spots the map has, and
 Beside the ammo, and on the pad's d-pad or the keys Z, 4, B and N
 (docs/CONTROLLER.md). On a touch screen each has a button in the top row.
 
-- **Up, a card.** Tap to pull the one on top, hold for the next. One a round
-  (`sv_zombies_cards`). All of it: [CARDS.md](CARDS.md).
+- **Up, your card** burns. You have one from a **card machine**: the first pull
+  of a round is free, and each after it dearer. All of it: [CARDS.md](CARDS.md).
 - **Down, the shield**, or back to your gun.
 - **Right, special equipment.** A **trip mine** at your feet: live after a
   second, its red line 9 studs out in front; the first zombie through it sets
@@ -936,7 +936,7 @@ Beside the ammo, and on the pad's d-pad or the keys Z, 4, B and N
 
 `Gamemodes/Zombies/Gear` is the mines, the other way of firing and the item;
 `Systems/Zombies/Pad` draws it and has the commands: `zombies_card`,
-`zombies_card_next`, `zombies_shield`, `zombies_gear`, `zombies_item`.
+`zombies_shield`, `zombies_gear`, `zombies_item`.
 
 ### Power-ups
 
@@ -1018,7 +1018,7 @@ place, they aren't there):
   and put its new id here.
   `tools/art/perk_icons.py` draws them (another seed, another arrangement
   of the ice; `node tools/art/render.js` makes the PNGs).
-- **On the map:** put down a crate place, an upgrader, a **trap** (its
+- **On the map:** put down a crate place, an upgrader, a card machine, a **trap** (its
   handle and one zone, linked by a new name) or a **teleporter** (the pad,
   a mainframe beside it, where it sends you and the scene's camera looking
   at the pad -- all with a new name; move them where they belong) where the
@@ -1226,6 +1226,7 @@ these tags with its attributes (the pack's `MapTags`):
 | `ZombiePerk` | a perk machine | `Perk` (ironhide, quickhands, rapidround, fleetfoot, thirdhand, secondwind), `Cost`, `MapColor`, `NoMinimapIcon` |
 | `ZombiePower` | the power switch | `Grid` (an engine power grid to turn on with it) |
 | `ZombieLight` | lights that come on with the power | |
+| `ZombieCardMachine` | gives a player a card of their class ([CARDS.md](CARDS.md#the-card-machine)) | `Face` (the side its screen is on), `MapColor`, `NoMinimapIcon` |
 | `ZombieCrate` | a place the Mystery Crate can be | `Start` (where it starts; else any), `Cost` |
 | `ZombieUpgrader` | the Upgrader | `Cost` (5000), `Power` (waits for the power) |
 
@@ -1285,15 +1286,15 @@ that **only a jump pad reaches**. From above:
 
 | Area | Zone | Way in | Barricades | In it |
 |---|---|---|---|---|
-| The gatehouse (start) | `Start` | | 4 | USP and M4A1 on the walls, the Mystery Crate's first spot, the foreman's locker; a door west and a door east |
+| The gatehouse (start) | `Start` | | 4 | USP and M4A1 on the walls, the Mystery Crate's first spot, the foreman's locker; a door west and a door east, a card machine |
 | The platform | `Platform` | gatehouse's west door, 750 | 4 | a boxcar on the loading lane to run round, Quickhands and Second Wind, the Glock and flintlock |
 | The yard | `Yard` | gatehouse's east door, 750 | 4 | Iron Hide, the AK-47, the truck and a container, the trap, the pad up to the Rooftops |
 | The roundhouse | `Roundhouse` | the platform's door or the yard's, 1000 each | 2 | the hub: a turntable with the teleporter on it, four pillars to circle round, Fleet Foot, the Negev |
-| The lake | `Lake` | roundhouse's north door, 1250 | 4 | a pond with a dock, the Hellock; the far shore a terrace 7 up with two ramps: the teleporter's mainframe, a pad up to the Viaduct |
+| The lake | `Lake` | roundhouse's north door, 1250 | 4 | a pond with a dock, the Hellock; the far shore a terrace 7 up with two ramps: the teleporter's mainframe, a pad up to the Viaduct, a card machine by the way in |
 | The coalyard | `Coalyard` | platform's west door, 1000 | 4 | an apron with the M1911, two ramps down to the coal pit (12 down), heaps to run up and over, the pad up to the Tipple |
-| The undercroft | `Undercroft` | from the coal pit or the hill, 1250 each | 4 | tunnels 12 under the map and a chamber below the roundhouse: a generator and four pillars to circle, the M4A1 again |
-| The hill | `Hill` | yard's east door, 1000 | 7 | an apron, a terrace 8 up and a top 18 up, two ramps to each; the **power switch** on the signal box at the top, Rapid Round, a pad up to the Viaduct, a ramp down to the undercroft |
-| The rooftops | `Rooftops` | **jump pads**: the yard's, the Tipple's, the Viaduct's | 3 | the platform's, the gatehouse's and the roundhouse's roofs, joined (13 up, and 17 with ramps); the M14 |
+| The undercroft | `Undercroft` | from the coal pit or the hill, 1250 each | 4 | tunnels 12 under the map and a chamber below the roundhouse: a generator and four pillars to circle, the M4A1 again, a card machine |
+| The hill | `Hill` | yard's east door, 1000 | 7 | an apron, a terrace 8 up and a top 18 up, two ramps to each; the **power switch** on the signal box at the top, Rapid Round, a pad up to the Viaduct, a ramp down to the undercroft, a card machine on the terrace |
+| The rooftops | `Rooftops` | **jump pads**: the yard's, the Tipple's, the Viaduct's | 3 | the platform's, the gatehouse's and the roundhouse's roofs, joined (13 up, and 17 with ramps); the M14, a card machine by the hut |
 | The viaduct | `Viaduct` | **jump pads**: the hill's, the lake's | 2, one at each end | a broken railway bridge 26 up over the lake: a boxcar to circle, Third Hand, the RPG-7 |
 | The tipple | `Tipple` | **jump pads**: the coal pit's, the Rooftops' | 3 | a coal loading house on legs over the pit, 14 up: the hopper to circle, a balcony, the Trench Gun |
 
@@ -1520,7 +1521,10 @@ The heartbeat when you are low (and while you are down) is the engine's
 | `sv_zombies_last_highlight` | true | the round's last zombie glows orange, seen through walls by everyone |
 | `sv_zombies_last_slowmo` | true | the round's last zombie, and all a Blast catches, fall in slow motion (`sv_slowmo 0`: no slow motion at all, game over's too) |
 | `sv_pause_all` | true (the engine's own is off) | everyone's pause menu up: the game stops until one of them resumes |
-| `sv_zombies_cards` | 1 | cards each player may pull a round, Exotics not counted; 0 none, -1 any number |
+| `sv_zombies_cards` | -1 | pulls each player has at the card machines a round; -1 any number, 0 the machines are off |
+| `sv_zombies_card_cost` | 1250 | what the second pull of a round costs (the first is free) |
+| `sv_zombies_card_step` | 1250 | and how much more each one after it |
+| `sv_zombies_card_time` | 10 | seconds a card stands in the machine for you to take |
 | `sv_zombies_specials` | true | special rounds now and then (the Ice Round); 0 never |
 | `sv_zombies_voices` | true | the four talk (subtitles; audio once recorded); 0 quiet |
 | `sv_zombies_bot_characters` | true | companion soldiers become whichever of the four no player is (players first) and talk like them |
@@ -1637,7 +1641,7 @@ early builds, nor any weapon module with `hidden = true`
 
 The game mode is `Gamemodes/Zombies/init.luau`, with modules beside it:
 - `Quest`: the easter egg.
-- `Cards`: what each card does, and `Gear`: trip mines, a gun's other way of firing.
+- `CardMachine`: the card machines; `Cards`: the card in your hand and what each does; `Gear`: trip mines, a gun's other way of firing.
 - `Powerups`.
 - `Crate`: the Mystery Crate.
 - `Upgrader`.

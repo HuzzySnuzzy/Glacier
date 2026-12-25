@@ -798,6 +798,8 @@ end
 -- `look` (optional) draws it otherwise, and `letter` is then what stands in for
 -- a picture there is none of:
 --   image = "rbxassetid://..."   a picture of your own, tinted `colour`
+--   rect = { offset, size }      the piece of it (two Vector2), as wide for its
+--                                height as that is
 --   icon = "wallbuy"             or a piece of the engine's (MapIcons)
 --   size = 26                    px across
 --   place = true                 it is a place, not an objective: not held at
@@ -980,6 +982,7 @@ end
 -- attributes say -- the one answer the prompt and the server both go by:
 --   UseEnabled   false: nobody            Broken    true: nobody
 --   UseNotFor    a UserId: not them (your own revive)
+--   UseOnlyFor   a UserId: only them (a card they have paid for)
 --   UseTeam      a team's name: only its players (a bomb to defuse)
 --   UseWith      an attribute's name: only players who have it true (the one
 --                carrying the bomb)
@@ -987,6 +990,8 @@ end
 function Glacier.MayUse(plr, thing)
 	if thing:GetAttribute("UseEnabled") == false or thing:GetAttribute("Broken") == true then return false end
 	if thing:GetAttribute("UseNotFor") == plr.UserId or plr:GetAttribute("Downed") == true then return false end
+	local only = thing:GetAttribute("UseOnlyFor")
+	if only ~= nil and only ~= plr.UserId then return false end
 	local team, with = thing:GetAttribute("UseTeam"), thing:GetAttribute("UseWith")
 	if type(team) == "string" and team ~= "" and not (plr.Team and plr.Team.Name == team) then return false end
 	if type(with) == "string" and with ~= "" and plr:GetAttribute(with) ~= true then return false end
@@ -1949,13 +1954,12 @@ end
 -- CARDS (CardServer; docs/CARDS.md). Server. Kept in the player's save for
 -- the whole game; Glacier.Cards is the shared rules. Essence comes with what
 -- CareerEarn is told of; the rest is a mode's:
---   DealCards(plr)           the five of their Zombies class, for a game: a
---                            list of ids, first to be pulled first, the mode's
---                            to keep (turned with Glacier.Cards.Turn)
---   PullCard(plr, hand)      the first of that list pulled: theirs no more, if
---                            it is one that runs out, and the list put right.
---                            Its id; nil for none. What it does is the mode's
---   BurnCard(plr, id)        seen to burn, in their hand, by everybody
+--   DealCards(plr)           the ones they have of the five on their Zombies
+--                            class: a list of ids, for a mode to draw from
+--   PullCard(plr, id)        that one in their hand: theirs no more, if it is
+--                            one that runs out. False when they have none
+--   BurnCard(plr, id)        seen to burn, in their hand, by everybody. What it
+--                            does is the mode's
 --   AwardCards(plr, rounds)  for a game over (CardSettings.awards): the ids
 --                            they got, the best last
 --   GiveCard(plr, id, n)     outright
@@ -2002,10 +2006,10 @@ function Glacier.DealCards(plr)
 	return api and api.Deal(plr) or {}
 end
 
-function Glacier.PullCard(plr, hand)
+function Glacier.PullCard(plr, id)
 	requireServer("PullCard")
 	local api = cardServer()
-	return api and api.Pull(plr, hand) or nil
+	return api ~= nil and api.Pull(plr, id)
 end
 
 function Glacier.BurnCard(plr, id)

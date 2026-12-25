@@ -153,6 +153,7 @@ return {
 		attributes = {
 			{ name = "UseVerb", type = "string", default = "Use", help = "The prompt's verb: Press E to open ..." },
 			{ name = "UseLabel", type = "string", help = "What it is called in the prompt (the name when left out)." },
+			{ name = "UseLabelFrom", type = "string", help = "The name of an attribute on the player: what it is called to them instead, while they have it (a price of their own)." },
 			{ name = "UseCooldown", type = "number", help = "Seconds before anyone can use it again (none when left out)." },
 			{ name = "UseEnabled", type = "boolean", help = "false hides the prompt and refuses the use -- a script can switch it (a locked door)." },
 			{ name = "UseRequires", type = "string", help = "Items needed to use it, and kept: \"Keycard\", \"Battery x2, Tape\". Counted in the hotbar and a pack's bag (Entropy Station's backpack)." },

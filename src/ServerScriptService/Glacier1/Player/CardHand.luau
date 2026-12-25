@@ -33,7 +33,7 @@ local State = require(script.Parent:WaitForChild("State"))
 
 local plr = Players.LocalPlayer
 
--- THE CLOCK, in seconds of game time from the pull.
+-- THE CLOCK, in seconds of game time from the button.
 local UP = 0.24                     -- the hand is up
 local TURN_FROM, TURN_TO = 0.18, 0.46
 local LIGHT, GONE = 0.72, 1.5       -- it catches; the last of it goes

@@ -1,7 +1,7 @@
 -- ModuleScript: Zombies/Pad -- the d-pad, bottom right beside the ammo
 --
---   UP     a card: tapped, the one on top of your hand is pulled and burns;
---          held, the next one comes up (Z on a keyboard)
+--   UP     burns the card in your hand, the one a card machine gave you (Z
+--          on a keyboard)
 --   DOWN   your shield, or back to your gun (4: CraftHud's zombies_shield)
 --   RIGHT  a trip mine at your feet -- or, with a gun that has one, its
 --          other way of firing (B)
@@ -11,9 +11,8 @@
 -- runs (Input.Overlay): your own binds stay as they are, and any of the four
 -- can be put on another key or button (Settings, Controls: "Zombies: ...").
 --
--- Drawn: the next card, its name as it changes, dimmed when you have had this
--- round's (ZombieCards, ZombieCardsLeft); the mines left (ZombieMines); the
--- shield, as full as it is (ZombieShield); the item (ZombieEggItem). The
+-- Drawn: the card you hold, its name as it changes (ZombieCard); the mines left
+-- (ZombieMines); the shield, as full as it is (ZombieShield); the item (ZombieEggItem). The
 -- arms of the cross have the keys on them for a keyboard, and light for what
 -- there is to use. On a touch screen each has a button in the top row.
 
@@ -33,8 +32,6 @@ local Pad = {}
 
 local plr = Players.LocalPlayer
 local LOOK = HudImages.Look
-local HOLD = 0.32                 -- seconds: longer than a tap, the next card
-local NEXT = 0.5                  -- held on: and the one after
 local W, H = 144, 164
 local CARD_H = 70
 local CROSS, ARM = 58, 20         -- the cross, and how wide its arms are
@@ -80,37 +77,16 @@ local function on() return ReplicatedStorage:GetAttribute("ZombiesActive") == tr
 -- THE COMMANDS, and their keys.
 local function commands(G)
 	local Input = G.Input
-	-- The card: down and up, so that a tap is one thing and a hold another.
-	local press = nil
-	local function down()
-		if not on() then return end
-		local mine = {}
-		press = mine
-		task.delay(HOLD, function()
-			while press == mine and Input.IsDown("+zombies_card") and not Input.IsModal() do
-				mine.turned = true
-				ask("turn")
-				task.wait(NEXT)
-			end
-		end)
-	end
-	local function up()
-		local mine = press
-		press = nil
-		-- (A menu opening lets go of every key: not a tap.)
-		if mine and not mine.turned and not Input.IsModal() and on() then ask("card") end
-	end
 	local function command(name, what, help)
 		Config.Command(name, { args = {}, help = help .. " (Zombies)", run = function()
 			if on() then ask(what) end
 			return true
 		end })
 	end
-	command("zombies_card", "card", "pull the card on top of your hand")
-	command("zombies_card_next", "turn", "the next card of your hand to the top")
+	command("zombies_card", "card", "burn the card in your hand")
 	command("zombies_gear", "gear", "a trip mine at your feet, or your gun's other way of firing")
 	command("zombies_item", "item", "use what the easter egg has you carrying")
-	Input.DefineCommand("+zombies_card", { label = "Zombies: Card (hold: next)", order = 41, onPress = down, onRelease = up }, "z")
+	Input.DefineCommand("+zombies_card", { label = "Zombies: Burn Card", order = 41, onPress = function() if on() then ask("card") end end }, "z")
 	Input.DefineCommand("zombies_gear", { label = "Zombies: Trip Mine / Alternate Fire", order = 41.2 }, "b")
 	Input.DefineCommand("zombies_item", { label = "Zombies: Quest Item", order = 41.3 }, "n")
 end
@@ -145,14 +121,10 @@ function Pad.Start(gui, G)
 		BackgroundColor3 = OFF, BackgroundTransparency = 0.25, BorderSizePixel = 0,
 	})
 
-	-- ---- up: the next card ----
+	-- ---- up: the card you hold ----
 	local card = CardImages.Make(root, nil, {
-		Name = "Next", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(CX, 0),
+		Name = "Held", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(CX, 0),
 		Size = UDim2.fromOffset(math.floor(CARD_H * CardImages.W / CardImages.H + 0.5), CARD_H), Visible = false,
-	})
-	local more = text(root, {
-		Name = "More", Position = UDim2.fromOffset(CX + 24, CARD_H - 24), Size = UDim2.fromOffset(40, 20), TextSize = 19,
-		TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = LOOK.key,
 	})
 	local name = text(root, {
 		Name = "CardName", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromOffset(CX, -4), Size = UDim2.fromOffset(240, 22), TextSize = 20,
@@ -221,10 +193,8 @@ function Pad.Start(gui, G)
 	local function paint()
 		local lit = {}
 		-- The card.
-		local hand = plr:GetAttribute("ZombieCards")
-		local id = type(hand) == "string" and string.match(hand, "^[^,]+") or nil
-		local left = tonumber(plr:GetAttribute("ZombieCardsLeft")) or 0
-		card.Visible = id ~= nil and Cards.Get(id) ~= nil
+		local id = plr:GetAttribute("ZombieCard")
+		card.Visible = Cards.Get(id) ~= nil
 		if card.Visible then
 			if id ~= shown then
 				CardImages.Set(card, id)
@@ -232,11 +202,9 @@ function Pad.Start(gui, G)
 				card.Position = UDim2.fromOffset(CX, 8)
 				TweenService:Create(card, TweenInfo.new(0.16), { Position = UDim2.fromOffset(CX, 0) }):Play()
 			end
-			lit.card = left ~= 0 or Cards.Earned(id)
-			CardImages.Dim(card, lit.card and 0 or 0.65)
+			lit.card = true
 		end
 		shown = card.Visible and id or nil
-		more.Text = card.Visible and left > 1 and ("x%d"):format(left) or ""
 		-- The mines (or the gun in hand's other way of firing).
 		local n = tonumber(plr:GetAttribute("ZombieMines"))
 		mine.Visible = n ~= nil
@@ -279,7 +247,7 @@ function Pad.Start(gui, G)
 		root.Visible = card.Visible or mine.Visible or Pad.alt == true or shield.Visible or item.Visible
 	end
 
-	for _, what in ipairs({ "ZombieCards", "ZombieCardsLeft", "ZombieMines", "ZombieShield", "ZombieEggItem" }) do
+	for _, what in ipairs({ "ZombieCard", "ZombieMines", "ZombieShield", "ZombieEggItem" }) do
 		plr:GetAttributeChangedSignal(what):Connect(paint)
 	end
 	Input.DeviceChanged:Connect(paint)

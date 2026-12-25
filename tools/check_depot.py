@@ -400,7 +400,7 @@ def check(parts):
     room = player.walk([player.gap(*HEART["Room"])])
     npc_room = npc.walk([npc.gap(*HEART["Room"])], drops=False)
     shot = {"shoot", "souls"}
-    for tag in ("ZombieWallBuy", "ZombiePerk", "ZombieCrate", "ZombieUpgrader", "ZombiePower", "ZombieTeleporter",
+    for tag in ("ZombieWallBuy", "ZombiePerk", "ZombieCrate", "ZombieCardMachine", "ZombieUpgrader", "ZombiePower", "ZombieTeleporter",
                 "ZombieMainframe", "ZombieTrap", "CraftBench", "CraftPart", "ZombieEgg", "ZombieEggReward", "ZombieSongEgg"):
         for p in tagged(tag):
             if tag == "ZombieEgg" and p.attrs.get("Action") in shot:
@@ -431,6 +431,22 @@ def check(parts):
             elif tag in ("ZombieWallBuy", "ZombiePerk", "ZombieCrate", "ZombiePower", "ZombieTeleporter", "ZombieMainframe") \
                     and not stood(npc, npc_all):
                 bad.append("%s: a soldier can't stand at it" % p.name)
+    # The card machines: against something, and nothing in front of them.
+    cards = tagged("ZombieCardMachine")
+    if not any(in_zone("Start", *p.pos) for p in cards):
+        bad.append("no card machine where the game starts")
+    for p in cards:
+        out = {"Left": (0, -1), "Right": (0, 1), "Front": (2, -1), "Back": (2, 1)}[p.attrs["Face"]]
+        other = 2 - out[0]
+        for q in parts:
+            if q is p or not q.solid or q.tags & {"NPCClip", "PlayerOnlyClip"}:
+                continue
+            gap = (q.pos[out[0]] - p.pos[out[0]]) * out[1] - p.half[out[0]] - q.half[out[0]]
+            if -0.01 < gap + 2 * q.half[out[0]] and gap < 4 and abs(q.pos[other] - p.pos[other]) < q.half[other] + p.half[other] - 0.05 \
+                    and abs(q.pos[1] - p.pos[1] - 0.5) < q.half[1] + p.half[1] - 0.6:
+                bad.append("%s has %s in front of it" % (p.name, q.name))
+            if all(abs(p.pos[i] - q.pos[i]) < p.half[i] + q.half[i] - 0.05 for i in range(3)):
+                bad.append("%s is inside %s" % (p.name, q.name))
     if len(tagged("ZombieUpgrader")) != 1:
         bad.append("%d Upgraders" % len(tagged("ZombieUpgrader")))
     dests = tagged("ZombieTeleportDest")

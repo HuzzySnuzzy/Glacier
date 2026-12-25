@@ -349,6 +349,7 @@ def wall_buy(name, weapon, cost, pos, face, label=None):
          children=[sign(face, "%s\n%d" % (label or weapon, cost), 40, (1, 0.85, 0.35))])
 
 
+CARD_ICE = [0.4706, 0.8235, 1.0]
 PERKS = {
     "ironhide": ("IRON HIDE", [0.7451, 0.1176, 0.1176]),
     "rapidround": ("RAPID ROUND", [0.9216, 0.6275, 0.1176]),
@@ -364,6 +365,14 @@ def perk(perk_id, pos, face):
     size = (3, 7, 4) if face in ("Left", "Right") else (4, 7, 3)
     part("Perk_" + perk_id, pos, size, color, "SmoothPlastic", tags=["ZombiePerk"], attrs={"Perk": perk_id},
          children=[sign(face, label, 30)])
+
+
+def card_machine(name, pos, face):
+    """A card machine; its screen and the card are drawn on `face` in the game."""
+    size = (3, 7, 4) if face in ("Left", "Right") else (4, 7, 3)
+    part("CardMachine_" + name, pos, size, [0.0667, 0.1098, 0.1686], "Metal", tags=["ZombieCardMachine"], attrs={"Face": face},
+         children=[sign(face, "CARDS", 30, CARD_ICE), point_light(0.8, 13, CARD_ICE)])
+    part("CardMachine_%sTrim" % name, (pos[0], pos[1] + 3.6, pos[2]), (size[0] + 0.2, 0.2, size[2] + 0.2), CARD_ICE, "Neon", **DECOR)
 
 
 def crate(name, pos, along_x, start=False):
@@ -510,6 +519,7 @@ for i, (x, z) in enumerate(((-8, -4), (8, -4), (-8, 6), (8, 6)), start=1):
 wall_buy("USP", "USP", 500, (-12, 4.5, -19.35), "Back")
 wall_buy("M4A1", "M4A1", 1200, (0, 4.5, 19.35), "Front")
 crate("Start", (14, 1.25, -18.5), True, start=True)
+card_machine("Start", (28, 3.5, -14), "Left")
 part("Gate_Desk1", (-16, 1.5, 9), (6, 3, 3), [0.4314, 0.3137, 0.2157], "Wood")
 part("Gate_Desk2", (16, 1.5, 9), (6, 3, 3), [0.4314, 0.3137, 0.2157], "Wood")
 part("Gate_Counter", (0, 1.75, -8), (10, 3.5, 2), [0.3529, 0.3333, 0.3137], "Wood")
@@ -678,6 +688,7 @@ for i, (dx, dz) in enumerate(((-1.6, -15), (1.6, -15), (-1.6, -1.5), (1.6, -1.5)
 part("Lake_Board", (69.2, 3, -102), (0.6, 6, 6), WOOD, "WoodPlanks")
 wall_buy("Hellock", "hellock", 2000, (68.8, 4, -102), "Left")
 crate("Lake", (-67.5, 1.25, -104), False)
+card_machine("Lake", (20, 3.5, -92.1), "Front")
 part("Lake_Boat", (48, 1, -118), (6, 2, 14), WOOD, "WoodPlanks", ori=yaw_to(0.5, 1))
 npc_clip("LakeBoat", (48, 2, -118), (12, 4, 15))
 part("Lake_Bench", (-28, 0.75, -140), (6, 1.5, 2), WOOD, "Wood")
@@ -790,6 +801,7 @@ with level(PIT):
     part("Under_Pipe2", (67, 9.6, -61), (73, 1, 1), [0.3, 0.2, 0.16], "CorrodedMetal", **DECOR)
     wall_buy("M4A1_Under", "M4A1", 1200, (-20, 4.5, -28.65), "Front")
     crate("Undercroft", (24, 1.25, -76.3), True)
+    card_machine("Undercroft", (-24, 3.5, -76), "Back")
 rail("Cut_North", "x", -62.3, 104, 128)
 rail("Cut_South", "x", -43.7, 104, 128)
 rail("Cut_West", "z", 103.7, -62, -44)
@@ -832,6 +844,7 @@ with level(T1):
     ramp("HillTopNorth", 172, 186, -86, -60, T2 - T1, "+z", EARTH, "Ground")
     ramp("HillTopSouth", 172, 186, 10, 36, T2 - T1, "-z", EARTH, "Ground")
     perk("rapidround", (163, 3.5, -25), "Left")
+    card_machine("Hill", (163.4, 3.5, -8), "Left")
     part("Hill_Tree2", (143, 7, -58), (1.8, 14, 1.8), [0.1961, 0.1569, 0.1294], "Wood")
     part("Hill_Tree2Limb", (143, 11, -55), (0.8, 0.8, 6), [0.1961, 0.1569, 0.1294], "Wood", **DECOR)
     part("Hill_Rock", (150, 2, 0), (8, 4, 6), [0.3529, 0.3529, 0.3333], "Slate")
@@ -889,6 +902,7 @@ with level(ROOF):
     npc_clip("RoofHut", (-38, 4.5, -8), (11, 9, 12))
     wall_buy("M14", "M-14", 1200, (-42.65, 4.5, -8), "Left", label="M14")
     crate("Rooftops", (-88.3, 1.25, -62), False)
+    card_machine("Rooftops", (-38, 3.5, -14.6), "Front")
     lamp_post("Roof_Lamp1", -46, -66)
     lamp_post("Roof_Lamp2", 26, -14)
     jump_pad("Rooftops_Tipple", (-84, ROOF, 4), (-127, 14, -14), "Tipple", "TIPPLE", time=1.6)

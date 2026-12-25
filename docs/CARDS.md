@@ -1,8 +1,8 @@
 # Cards
 
-A card is pulled in a game of Zombies: d-pad up (or Z), it comes up in your
-hand, turns over, burns away from its corner, and does what it says. Five go
-in with you, the ones on your Zombies class. A picture of every one:
+In a game of Zombies a **card machine** gives you a card, one of the five on
+your Zombies class. D-pad up (or Z), and it comes up in your hand, turns over,
+burns away from its corner, and does what it says. A picture of every one:
 `assets/cards`.
 
 | | |
@@ -12,7 +12,8 @@ in with you, the ones on your Zombies class. A picture of every one:
 | Who has what, every draw | `Glacier1/CardServer` |
 | The menu | `Player/CardMenu` (main menu, **CARDS**) |
 | The card burning in the hand | `Player/CardHand` |
-| What each one does | Zombies' `Gamemodes/Zombies/Cards` |
+| The card you hold, prices, what each one does | Zombies' `Gamemodes/Zombies/Cards` |
+| The card machines | Zombies' `Gamemodes/Zombies/CardMachine`; drawn by `Systems/Zombies/CardMachines` |
 | The pictures | `GlacierModules/CardImages` |
 
 ## Three sorts
@@ -20,13 +21,12 @@ in with you, the ones on your Zombies class. A picture of every one:
 - **Common cards never run out.** Everyone has all seven, from the start.
   They are never drawn, won or bought.
 - **Uncommon, rare, epic and legendary cards are used up.** One is gone each
-  time it is pulled. One you have run out of keeps its place in the class and
-  is dealt again as soon as you get another; until then you go in with one card
-  fewer.
-- **Exotic cards are kept for good**, however often you pull them, and are
+  time you take it out of a machine. One you have run out of keeps its place in
+  the class and can come out again as soon as you get another; until then the
+  machine has one card fewer to draw from.
+- **Exotic cards are kept for good**, however often you burn them, and are
   only for fun: they change how the dead look and sound for everyone in the
-  game for two minutes, and help nobody. They do not count towards the
-  round's card.
+  game for two minutes, and help nobody.
 
 ## The cards
 
@@ -56,7 +56,7 @@ in with you, the ones on your Zombies class. A picture of every one:
 | Not Today | epic | go down and get up by yourself, perks kept, 180 s |
 | The Works | legendary | every perk |
 | Dead of Winter | legendary | every zombie frozen, 20 s, those that come too |
-| Sunrise | legendary | everyone back up, the ones out as well. Can be pulled lying down |
+| Sunrise | legendary | everyone back up, the ones out as well. Can be burnt lying down |
 | Featherweight | exotic | the dead float away |
 | Haymaker | exotic | killed zombies fly ten times as hard |
 | Porcelain | exotic | zombies shatter as they die |
@@ -64,17 +64,46 @@ in with you, the ones on your Zombies class. A picture of every one:
 | Party Popper | exotic | kills go off in confetti |
 | Helium | exotic | zombies' voices are high |
 
-## Pulling one
+## The card machine
 
-**Tap** d-pad up or Z: the card on top of your hand. **Hold** it: the next one
-comes to the top. What is next is on the screen, beside the ammo.
+You go in with **no card**. A card machine gives you one: use it, and one of
+the five on your class comes out, turns over, and stands there **for you
+alone**.
 
-- **One a round** each (`sv_zombies_cards`, the lobby's **Cards** rule: up to
-  three, any number, or none). A new round, another one. Exotics are free.
-- The hand goes round: a card that does not run out goes to the bottom.
+- **The first pull of a round is free.** The next costs 1250 points, the one
+  after it 2500, then 3750, and so on, for each player by their own pulls,
+  until the new round (`sv_zombies_card_cost`, `sv_zombies_card_step`). The
+  price on the screen is yours. A Haggle halves the next one.
+- **You have 10 seconds to take it** (`sv_zombies_card_time`). Left there, the
+  machine takes it back. It is **not used up**: you have as many as before.
+  The pull is gone, and what it cost.
+- **Taking it is what uses it up** (one fewer of it, unless it is a common or
+  an Exotic).
+- **You hold one card.** Another takes its place, and the one you held is gone.
+- All of your five come out once before any comes again, and never the one in
+  your hand.
+- Bleed out, and the card in your hand is lost with your guns and perks. Going
+  down and getting up again, or a Second Wind, keeps it.
+- A machine sees to one player at a time. Companion soldiers leave it alone.
+
+`sv_zombies_cards` (the lobby's **Card Machines** rule) says how many pulls each
+player has a round: any number (-1), so many, or none (0).
+
+**On a map**: any part or model tagged `ZombieCardMachine`. `Face` says which
+side its screen is on; in a model, the part named `Screen` has it. Dev Tools >
+Zombies > On the map puts one down. **A map with no card machine has no cards.**
+The Depot has five: by the start, on the lake shore, in the Undercroft, on the
+Hill and on the Rooftops. They are on the minimap, `MapColor` and
+`NoMinimapIcon` as for a perk machine.
+
+## Burning it
+
+D-pad up or Z burns the card in your hand. It is on the screen, beside the ammo.
+
 - One that would do nothing is not spent: Cold Snap with no zombie near, On
   the House with every perk, Boarded In on a map with no windows. You are told
-  why. If it comes to nothing as it burns (the gun put away), you have it back.
+  why. If it comes to nothing as it burns (the gun put away), it is back in
+  your hand.
 - One that lasts shows its seconds at the bottom of the screen.
 
 ## Getting them
@@ -132,8 +161,8 @@ Roblox's PolicyService says may not be sold one. Have it looked at first.
    give it an `image` of its own.
 2. What it does, in `Gamemodes/Zombies/Cards`: `DO.<id> = function(self, plr,
    env, card)`. Return `false, "why"` if it came to nothing. `CAN.<id>` says
-   why it cannot be pulled now; `END.<id>` takes off what lasted.
-3. `lua5.1 tools/test_zombies_cards.lua .` pulls every card there is.
+   why it cannot be burnt now; `END.<id>` takes off what lasted.
+3. `lua5.1 tools/test_zombies_cards.lua .` burns every card there is, and works the machines.
 
 An Exotic for a mission of your own: a line in `CardSettings.missions`, and
 `Glacier.CardMission(plr, what, n)` where it is done.

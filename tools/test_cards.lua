@@ -163,14 +163,15 @@ check(#gone == 5 and gone[1] == "Haggle" and gone[5] == "Payday", "one they have
 deck = { "Haggle", "SlickMags", "ThickCoat" }
 Cards.Add(g, "Helium")
 table.insert(deck, "Helium")
-local hand = Cards.DeckOf(g, deck)
-check(Cards.Turn(hand) == "SlickMags" and hand[4] == "Haggle", "turned: the top one to the bottom")
-check(Cards.Pull(g, hand) == "SlickMags" and Cards.Has(g, "SlickMags") == 1 and hand[4] == "SlickMags", "pulled: one fewer, and to the bottom")
-check(Cards.Pull(g, hand) == "ThickCoat" and hand[4] == "ThickCoat", "a common stays, however often")
-check(Cards.Pull(g, hand) == "Helium" and hand[4] == "Helium" and g.have.Helium == 1, "and so does an Exotic")
-check(Cards.Pull(g, hand) == "Haggle" and #hand == 3 and g.have.Haggle == nil, "the last of one is out of the hand")
-for _ = 1, 40 do Cards.Pull(g, hand) end
-check(#hand == 2 and Cards.Pull(g, hand) ~= nil and Cards.Pull(g, {}) == nil and g.count.burnt == 45, "what does not run out is all that is left: " .. g.count.burnt)
+check(#Cards.DeckOf(g, deck) == 4, "a class's, all there")
+local before = Cards.Has(g, "SlickMags")
+check(Cards.Pull(g, "SlickMags") and Cards.Has(g, "SlickMags") == before - 1, "in a hand: one fewer")
+for _ = 1, 40 do check(Cards.Pull(g, "ThickCoat") and Cards.Pull(g, "Helium"), "a common and an Exotic stay, however often") end
+check(g.have.Helium == 1 and Cards.Pull(g, "Haggle") and g.have.Haggle == nil, "the last of one is gone")
+check(not Cards.Pull(g, "Haggle") and not Cards.Pull(g, "Nothing") and not Cards.Pull(g, nil), "and there is no more of it")
+check(#Cards.DeckOf(g, deck) == 3 and (g.count.burnt or 0) == 0, "nor in what is drawn from; none burnt yet")
+Cards.Burnt(g)
+check(g.count.burnt == 1, "burnt, and counted")
 
 -- ---- missions ----
 local paid, mine = {}, Cards.Clean({})

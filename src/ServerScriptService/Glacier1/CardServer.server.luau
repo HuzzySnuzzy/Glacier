@@ -7,10 +7,10 @@
 -- (Glacier.CareerEarn: CareerServer tells this); cards from a game's end
 -- (Glacier.AwardCards), from distilling, or chosen for a price; and an Exotic
 -- from a mission (Glacier.CardMission) or as a gift (Glacier.GiveCard). A mode
--- that plays with them deals each player the five of their class
--- (Glacier.DealCards) and says when one is pulled (Glacier.PullCard): one
--- that runs out is theirs no more from that moment. What a card DOES is the
--- mode's.
+-- that plays with them draws from the five of a player's class
+-- (Glacier.DealCards) and says when one is in their hand (Glacier.PullCard):
+-- one that runs out is theirs no more from that moment. What a card DOES is
+-- the mode's.
 --
 -- Everything is decided here: the client asks (the GlacierCards remote), and
 -- the draw is made with this server's own dice. No way to give, sell or swap
@@ -189,26 +189,22 @@ end
 -- PLAYING WITH THEM (a mode's)
 --=====================================================================
 
--- The cards of the class they go in with, first to be pulled first, less any
--- they have run out of: a list of ids, the mode's to keep. Empty with none, or
--- no save in.
+-- The cards of the class they go in with, less any they have run out of: a list
+-- of ids. Empty with none, or no save in.
 function API.Deal(plr)
 	local c = on() and cardsOf(plr)
 	local classes = Registry.Loadouts
 	return c and classes and Cards.DeckOf(c, classes.Cards(plr, "zombies")) or {}
 end
 
--- The top card of that hand pulled: gone from what they have, and its id;
--- nil when there was none after all.
-function API.Pull(plr, hand)
+-- That one in their hand: gone from what they have, if it is one that runs out.
+-- False when there was none after all.
+function API.Pull(plr, id)
 	local c = on() and cardsOf(plr)
-	if not c then return nil end
-	local id = Cards.Pull(c, hand)
-	if id then
-		saveIn(plr)
-		sendAll(plr)
-	end
-	return id
+	if not c or not Cards.Pull(c, id) then return false end
+	saveIn(plr)
+	sendAll(plr)
+	return true
 end
 
 -- Everyone sees it burn: them in their own hand, the rest in theirs
@@ -216,6 +212,11 @@ end
 function API.Show(plr, id)
 	if not Cards.Get(id) then return end
 	Remote:FireAllClients("burn", plr, id)
+	local c = cardsOf(plr)
+	if c then
+		Cards.Burnt(c)
+		tellLater(plr)
+	end
 	-- (The arm up, for those looking on: Player/BodyPose.)
 	local puppet = Glacier.PuppetOf(plr)
 	if not puppet then return end

@@ -1,5 +1,6 @@
--- tools/test_zombies_cards.lua: what Zombies' cards and its d-pad gear do
--- (Gamemodes/Zombies/Cards, Gear), on stand-ins. Run: lua5.1 tools/test_zombies_cards.lua .
+-- tools/test_zombies_cards.lua: what Zombies' cards do, the machines that give
+-- them, and its d-pad gear (Gamemodes/Zombies/Cards, CardMachine, Gear), on
+-- stand-ins. Run: lua5.1 tools/test_zombies_cards.lua .
 local ROOT = (arg and arg[1] or ".") .. "/src/"
 local GM, Z = ROOT .. "ReplicatedStorage/GlacierModules/", ROOT .. "ServerStorage/Packs/Zombies/Gamemodes/Zombies/"
 local n, bad = 0, 0
@@ -31,7 +32,7 @@ Instance = { new = function(class) return { ClassName = class, Destroy = functio
 function warn(...) bad = bad + 1 print("WARN", ...) end
 table.find = table.find or function(t, x) for i, y in ipairs(t) do if y == x then return i end end end
 
-local cv = { sv_zombies_cards = 1 }
+local cv = { sv_zombies_cards = -1, sv_zombies_card_cost = 1250, sv_zombies_card_step = 1250, sv_zombies_card_time = 10, sv_cards = true }
 local mods = {}
 local function wait(self, name) return { path = name, WaitForChild = wait } end
 local RS = { WaitForChild = wait }
@@ -44,14 +45,14 @@ function require(m)
 end
 local Cards = require({ path = "Cards" })
 Cards.Use(require({ path = "CardSettings" }))
-local Deck, Gear = dofile(Z .. "Cards.luau"), dofile(Z .. "Gear.luau")
+local Deck, Gear, Machine = dofile(Z .. "Cards.luau"), dofile(Z .. "Gear.luau"), dofile(Z .. "CardMachine.luau")
 
 -- A game with everything in it.
 local function world()
 	local w = { now = 100, points = {}, events = {}, mods = {}, body = {}, stun = {}, later = {}, given = {}, denied = {},
-		zeds = {}, left = {}, power = {}, up = true, refilled = {}, nades = {}, sounds = {}, burnt = {}, blasts = {}, slots = {} }
+		zeds = {}, left = {}, power = {}, up = true, refilled = {}, nades = {}, sounds = {}, burnt = {}, blasts = {}, slots = {}, used = {} }
 	local function player(name)
-		local p = { Name = name, DisplayName = name, Parent = {}, attrs = {}, at = v3(0, 0, 0), stands = true, down = false }
+		local p = { Name = name, DisplayName = name, UserId = #name, Parent = {}, attrs = {}, at = v3(0, 0, 0), stands = true, down = false }
 		function p:SetAttribute(k, v) self.attrs[k] = v end
 		function p:GetAttribute(k) return self.attrs[k] end
 		return p
@@ -78,7 +79,13 @@ local function world()
 		SetBodyFun = function(what, value) if what then w.body[what] = value else w.body = {} end end,
 		StunNPC = function(m, s) w.stun[m] = s end,
 		DealCards = function(p) local out = {} for i, id in ipairs(w.deck[p]) do out[i] = id end return out end,
-		PullCard = function(_, hand) local id = table.remove(hand, 1) table.insert(hand, id) return id end,
+		PullCard = function(p, id)
+			local i = table.find(w.deck[p], id)
+			if not i then return false end
+			table.insert(w.used, p.Name .. ":" .. id)
+			if Cards.Counted(id) then table.remove(w.deck[p], i) end
+			return true
+		end,
 		BurnCard = function(p, id) table.insert(w.burnt, p.Name .. ":" .. id) end,
 		GiveCard = function(p, id) table.insert(w.given, p.Name .. ":" .. id) return true end,
 		AwardCards = function(_, rounds) return rounds >= 5 and { "ColdSnap" } or {} end,
@@ -105,7 +112,13 @@ local function world()
 		folder = function() return {} end, sound = function(k) table.insert(w.sounds, k) end,
 		event = function(p, ...) table.insert(w.events, { p, ... }) end, eventAll = function(...) table.insert(w.events, { "all", ... }) end,
 		note = function() end, deny = function(p, why) table.insert(w.denied, why) w.last = why end,
-		spend = function(p, cost) if (w.points[p] or 0) < cost then return false end w.points[p] = w.points[p] - cost return true end,
+		spend = function(p, full)
+			local cost = w.cards:Cost(p, full)
+			if (w.points[p] or 0) < cost then return false end
+			w.points[p] = w.points[p] - cost
+			w.cards:Bought(p, full)
+			return true
+		end,
 		delay = function(s, fn) table.insert(w.later, { at = w.now + s, fn = fn }) end,
 		zombies = function() return w.zeds end, zombieAt = function(m) return m.at end,
 		powerups = function() return w.pu end, hasWindows = function() return w.windows ~= false end, boardAll = function() w.boarded = true end,
@@ -131,6 +144,29 @@ local function world()
 		return nil
 	end
 	w.cards = Deck.new(w.env)
+	-- A card in their hand, as from a machine.
+	function w.give(p, id)
+		w.deck[p] = { id }
+		w.cards:In(p)
+		check(w.cards:Take(p, id), id .. " taken")
+	end
+	-- `n` card machines.
+	function w.machines(count)
+		local list = {}
+		for i = 1, count do
+			local inst = { Position = v3(i * 50, 0, 0), attrs = {} }
+			function inst:SetAttribute(k, v) self.attrs[k] = v end
+			function inst:GetAttribute(k) return self.attrs[k] end
+			function inst:IsA(c) return c == "BasePart" end
+			function inst:IsDescendantOf() return false end
+			list[i] = inst
+		end
+		w.env.tagged = function(_, tag) return tag == "ZombieCardMachine" and list or {} end
+		w.env.useable = function(inst, verb, label, on, hold) inst.attrs.UseVerb, inst.attrs.UseLabel, inst.attrs.UseEnabled, inst.attrs.UseHold = verb, label, on, hold end
+		w.env.shared = function() return w.now + 1000 end
+		w.cards.machines = Machine.new({}, w.env, w.cards)
+		return list, w.cards.machines
+	end
 	return w
 end
 
@@ -143,12 +179,11 @@ for _, id in ipairs(Cards.All()) do
 	p.held, p.slot = "ak47", 1
 	w.zed(5, 5) w.zed(10, 0)
 	w.up = card.id ~= "Sunrise"
-	w.deck[p] = { card.id }
-	c:Deal(p)
-	check(p.attrs.ZombieCards == card.id, card.id .. " in hand")
-	check(c:Pull(p) == true, card.id .. " pulled: " .. tostring(w.last))
+	w.give(p, card.id)
+	check(p.attrs.ZombieCard == card.id, card.id .. " in hand")
+	check(c:Burn(p) == true and p.attrs.ZombieCard == nil, card.id .. " burnt: " .. tostring(w.last))
 	check(w.burnt[1] == "Ann:" .. card.id, card.id .. " seen burning")
-	check(not c:Pull(p), "not two at once")
+	check(not c:Burn(p) and not c:Take(p, card.id), "not two at once")
 	check(#w.events == 0, card.id .. " does nothing until it has burnt")
 	w.run(1.3)
 	local e = w.saw(Cards.Earned(card.id) and "all" or p, "card", card.id)
@@ -162,23 +197,21 @@ for _, id in ipairs(Cards.All()) do
 	elseif Cards.Earned(card.id) then
 		local what = Deck.FUN[card.id][1]
 		check(w.body[what] ~= nil, card.id .. " turns on " .. what)
-		check(c:Left(p) == 1, "an Exotic is not one of the round's")
 		w.run(0.6)
-		check(not c:Pull(p) and w.last:find("still going"), card.id .. " not twice over")
+		w.give(p, card.id)
+		check(not c:Burn(p) and w.last:find("still going") and p.attrs.ZombieCard == card.id, card.id .. " not twice over, and kept")
 		w.run(card.seconds + 1)
 		check(w.body[what] == nil, card.id .. " ends")
 	end
-	if not Cards.Earned(card.id) then check(c:Left(p) == 0, card.id .. " is the round's one") end
 end
 
 -- ---- what some of them come to ---------------------------------------------
 local function play(id, setup, held)
 	local w = world()
 	w.a.held = held == nil and "ak47" or held or nil
-	w.deck[w.a] = { id }
+	w.give(w.a, id)
 	if setup then setup(w) end
-	w.cards:Deal(w.a)
-	local ok = w.cards:Pull(w.a)
+	local ok = w.cards:Burn(w.a)
 	w.run(1.3)
 	return w, w.cards, w.a, ok
 end
@@ -190,7 +223,7 @@ do
 	w, c, p = play("SpareRounds", nil, false)
 	check(#w.burnt == 0 and w.last == "Hold the gun it is for", "kept with none in hand")
 	w, c, p = play("SpareRounds", function(x) x.env.delay = function(s, fn) x.a.held = nil table.insert(x.later, { at = x.now + s, fn = fn }) end end)
-	check(c:Left(p) == 1 and p.attrs.ZombieCards == "SpareRounds", "put away as it burnt: the card is back, uncounted")
+	check(p.attrs.ZombieCard == "SpareRounds" and #w.given == 0, "put away as it burnt: the card is back in hand")
 	w, c, p = play("ThickCoat")
 	check(w.guard({}, 50, {}, p) == 25 and w.guard({}, 50, {}, w.b) == nil and w.guard({}, 50, {}, nil) == nil, "half, for them alone")
 	w, c, p = play("Tailwind")
@@ -244,65 +277,152 @@ do
 	w.run(0.3)
 	check(w.stun[late] and w.stun[late] > 15 and w.stun[late] < 20, "those that come later too, for what is left")
 	w, c, p = play("Sunrise", function(x) x.up, x.a.stands, x.a.down = false, false, true end)
-	check(w.raised, "pulled lying down")
+	check(w.raised, "burnt lying down")
 	w, c, p = play("LooseChange", function(x) x.a.stands, x.a.down = false, true end)
 	check(#w.burnt == 0 and w.last == "Not from down there", "the others are not")
 	w, c, p = play("LooseChange", function(x) x.playing = false end)
 	check(#w.burnt == 0, "nor with no game on")
 end
 
--- ---- the hand, the limit, the end of things ----------------------------------
+-- ---- the machines, the hand, the end of things ----------------------------------
 do
 	local w = world()
 	local c, p, q = w.cards, w.a, w.b
-	c:Deal(p)
-	check(p.attrs.ZombieCards == "LooseChange,Tailwind,GlassJaw,Helium,Haggle" and p.attrs.ZombieCardsLeft == 1, "dealt")
-	c:Turn(p)
-	check(p.attrs.ZombieCards == "Tailwind,GlassJaw,Helium,Haggle,LooseChange", "turned")
-	c:Deal(p)
-	check(p.attrs.ZombieCards == "Tailwind,GlassJaw,Helium,Haggle,LooseChange", "a new life leaves them as they lie")
-	c:Pull(p) w.run(2)
-	check(p.attrs.ZombieCardsLeft == 0 and not c:Pull(p) and w.last == "One card a round", "one a round")
-	c:Turn(p)
-	check(c:Pull(p), "but an Exotic") w.run(2)
+	local list, ms = w.machines(2)
+	local a, b = list[1], list[2]
+	w.points[p], w.points[q] = 5000, 0
+	c:In(p) c:In(q)
+	check(ms:Any() and a.attrs.CardState == "idle" and a.attrs.UseEnabled and a.attrs.UseVerb == "Pull" and a.attrs.UseLabelFrom == "ZombieCardPull", "ready")
+	check(p.attrs.ZombieCard == nil and p.attrs.ZombieCardPrice == 0 and p.attrs.ZombieCardPull == "a card -- free", "in with none, the first one free")
+	check(not c:Burn(p) and w.last:find("a card machine has one"), "none to burn")
+	check(ms:OnUsed(p, a) and a.attrs.CardState == "drawing" and not a.attrs.UseEnabled and a.attrs.CardId == nil, "pulled")
+	check(w.points[p] == 5000 and p.attrs.ZombieCardPrice == 1250 and p.attrs.ZombieCardPull == "a card -- 1250", "for nothing; the next is 1250")
+	ms:OnUsed(p, a) check(w.last == "Wait for it", "not out yet")
+	ms:OnUsed(q, a) check(w.last == "That one isn't yours", "nor another's to touch")
+	ms:OnUsed(p, b) check(w.last:find("other machine") and b.attrs.CardState == "idle", "one at a time each")
+	check(ms:OnUsed(q, b) and b.attrs.CardState == "drawing", "but another's machine is theirs") 
+	w.run(1.6)
+	local id = a.attrs.CardId
+	check(a.attrs.CardState == "offer" and table.find(w.deck[p], id) and a.attrs.CardBy == p.UserId and a.attrs.UseOnlyFor == p.UserId and a.attrs.CardOffer == 10, "one of their class's, for them")
+	check(a.attrs.UseVerb == "Take" and a.attrs.UseLabel == Cards.Get(id).name and a.attrs.UseLabelFrom == nil and a.attrs.UseEnabled, "and says which")
+	check(p.attrs.ZombieCard == nil and #w.used == 0, "not theirs till they take it")
+	-- left there: the machine has it back, and so have they
+	w.run(9) check(a.attrs.CardState == "offer", "ten seconds of it")
+	w.run(1.5)
+	check(a.attrs.CardState == "idle" and a.attrs.CardBy == nil and a.attrs.UseOnlyFor == nil and a.attrs.CardId == nil and #w.used == 0 and #w.deck[p] == 5, "taken back, and none used")
+	check(w.saw(p, "note") and w.saw(p, "note")[3]:find("not used up"), "and told")
+	check(p.attrs.ZombieCard == nil and p.attrs.ZombieCardPrice == 1250, "the pull is had")
+	-- the second, paid, taken
+	ms:OnUsed(p, a) w.run(1.6)
+	local second = a.attrs.CardId
+	check(w.points[p] == 3750 and second ~= id, "1250 for another card")
+	ms:OnUsed(p, a)
+	check(p.attrs.ZombieCard == second and w.used[1] == "Ann:" .. second and a.attrs.CardState == "idle" and a.attrs.CardBy == p.UserId, "in their hand, used up now")
+	check(p.attrs.ZombieCardPrice == 2500, "and the next dearer: " .. p.attrs.ZombieCardPrice)
+	-- another takes its place
+	ms:OnUsed(p, a) w.run(1.6)
+	local third = a.attrs.CardId
+	check(w.points[p] == 1250 and third ~= second and third ~= id and a.attrs.UseLabel == Cards.Get(third).name .. " in place of " .. Cards.Get(second).name, a.attrs.UseLabel)
+	ms:OnUsed(p, a)
+	check(p.attrs.ZombieCard == third and #w.used == 2 and p.attrs.ZombieCardPrice == 3750, "one card, never two")
+	ms:OnUsed(p, a)
+	check(a.attrs.CardState == "idle" and w.points[p] == 1250 and p.attrs.ZombieCardPrice == 3750, "too dear: nothing pulled")
+	-- a new round
 	c:NewRound()
-	check(p.attrs.ZombieCardsLeft == 1 and w.did.round == 1, "another each round")
+	check(p.attrs.ZombieCardPrice == 0 and p.attrs.ZombieCard == third and w.did.round == 1, "free again, the card still in hand")
 	c:RoundOver() c:RoundOver() c:NewRound()
 	check(w.did.round == 3, "the round they are on, by playing")
-	cv.sv_zombies_cards = -1
-	c:NewRound()
-	check(c:Left(p) == -1 and c:Pull(p), "any number") w.run(2)
-	check(c:Pull(p), "and another") w.run(2)
-	cv.sv_zombies_cards = 0
-	check(not c:Pull(p) and w.last == "No cards in this game", "none at all")
+	-- Haggle: half of what it costs, and nothing of a free one
+	c.half[p] = true c:publish(p)
+	ms:OnUsed(p, a)
+	check(c.half[p] and p.attrs.ZombieCardPrice == 630, "a free pull is no buy; the next is half: " .. p.attrs.ZombieCardPrice)
+	w.run(12)
+	w.points[p] = 700 ms:OnUsed(p, a)
+	check(w.points[p] == 70 and not c.half[p] and p.attrs.ZombieCardPrice == 2500, "paid at half, and full price after: " .. w.points[p])
+	w.run(12)
+	-- gone with a card in it
+	c:NewRound() ms:OnUsed(p, a) w.run(1.6)
+	p.Parent = nil w.run(0.2)
+	check(a.attrs.CardState == "idle" and a.attrs.UseEnabled, "left: free for the next")
+	p.Parent = {}
+	-- the last of one melted while it stood there
+	c:NewRound() ms:OnUsed(p, a) w.run(1.6)
+	local had = w.deck[p]
+	w.deck[p] = {}
+	ms:OnUsed(p, a)
+	check(w.last == "You have none of it left" and a.attrs.CardState == "idle" and p.attrs.ZombieCard == third, "no more of it: the one in hand stays")
+	-- a class of one, and it is in their hand; and of none
+	w.deck[p] = { third } c:NewRound() ms:OnUsed(p, a)
+	check(w.last:find("the only card you have") and p.attrs.ZombieCardPrice == 0, "nothing else to draw, nothing paid")
+	w.deck[p] = {} ms:OnUsed(p, a)
+	check(w.last:find("put five on your class") and p.attrs.ZombieCardPrice == 0, "a class with none")
+	-- the rule
+	w.deck[p] = { "LooseChange", "Tailwind" }
 	cv.sv_zombies_cards = 1
-	-- out: what was on is off
-	c:NewRound()
-	w.deck[p] = { "Tailwind" } c:Deal(p)
-	c:Out(p) w.run(0.2)
-	check(not c:Has(p, "Tailwind") and w.mods[p]["card_Tailwind.MoveScale"] == nil, "out: over")
+	c:NewRound() ms:OnUsed(p, a) w.run(12)
+	check(p.attrs.ZombieCardPrice == -1 and p.attrs.ZombieCardPull:find("no more this round"), "one a round, if that is the rule")
+	ms:OnUsed(p, a) check(w.last:find("this round") and a.attrs.CardState == "idle", "and no more")
+	cv.sv_zombies_cards = 0
+	w.run(0.2) check(a.attrs.UseEnabled == false, "off")
+	cv.sv_zombies_cards = -1 cv.sv_zombies_card_cost, cv.sv_zombies_card_step = 500, 100
+	c:NewRound() ms:OnUsed(p, a) check(p.attrs.ZombieCardPrice == 500, "a price of the host's") w.run(12)
+	w.points[p] = 500 ms:OnUsed(p, a) check(p.attrs.ZombieCardPrice == 600, "and step") w.run(12)
+	cv.sv_zombies_card_cost, cv.sv_zombies_card_step = 1250, 1250
+	w.playing = false c:NewRound() ms:OnUsed(p, a) check(w.last == "Not now" and a.attrs.CardState == "idle", "with no game on, nothing") w.playing = nil
+	-- burning as they take another: one at a time
+	w.give(p, "LooseChange") c:NewRound()
+	w.deck[p] = { "Tailwind" } ms:OnUsed(p, a) w.run(1.6)
+	c:Burn(p) ms:OnUsed(p, a)
+	check(w.last == "One at a time" and a.attrs.CardState == "offer", "the hand is busy, the card waits")
+	w.run(2) ms:OnUsed(p, a) check(p.attrs.ZombieCard == "Tailwind", "and then taken")
+	-- out: what was on is off, and the card is gone; whoever goes down keeps it
+	c:Out(p) check(p.attrs.ZombieCard == "Tailwind", "up again with it (Second Wind)")
+	c:Burn(p) w.run(2) check(c:Has(p, "Tailwind"), "on")
+	w.give(p, "ThickCoat")
+	c:Out(p) c:Lose(p) w.run(0.2)
+	check(not c:Has(p, "Tailwind") and w.mods[p]["card_Tailwind.MoveScale"] == nil and p.attrs.ZombieCard == nil, "out: over, and empty-handed")
 	-- burning as the game ends: nothing comes of it in the next
-	w.deck[p] = { "LooseChange" } c:Deal(p)
-	local had = w.points[p]
-	check(c:Pull(p), "pulled")
+	w.run(2) w.give(p, "LooseChange")
+	local points = w.points[p]
+	check(c:Burn(p), "burnt")
 	for _ = 1, 5 do c:RoundOver() end
 	c:Award()
 	check(w.saw(p, "cards", "ColdSnap") and w.saw(q, "cards", "ColdSnap"), "cards for the rounds they got through")
+	w.deck[q] = { "KeenEye" } c:Take(q, "KeenEye") c:NewRound() ms:OnUsed(p, a)
 	c:Reset() w.run(2)
-	check(w.points[p] == had and next(c.lasted) == nil and p.attrs.ZombieCards == "LooseChange", "a new game, a new hand")
+	check(w.points[p] == points and next(c.lasted) == nil and q.attrs.ZombieCard == nil and q.attrs.ZombieCardPrice == 0 and a.attrs.CardState == "idle", "a new game, empty hands, empty machines")
 	c:Did(p, "egg")
 	check(w.saw(p, "exotic", "Featherweight"), "the easter egg's Exotic")
 	-- a card that breaks costs nobody one
 	local was, quiet = Deck.DO.GlassJaw, warn
 	Deck.DO.GlassJaw = function() error("no") end
 	warn = function() end
-	w.deck[p] = { "GlassJaw" } c:NewRound() c:Deal(p) c:Pull(p) w.run(1.3)
+	w.give(p, "GlassJaw") c:Burn(p) w.run(1.3)
 	warn, Deck.DO.GlassJaw = quiet, was
-	check(w.given[1] == "Ann:GlassJaw" and c:Left(p) == 1, "given back")
+	check(p.attrs.ZombieCard == "GlassJaw", "back in hand")
 	c:Forget(q)
-	check(q.attrs.ZombieCards == nil, "gone")
+	check(q.attrs.ZombieCardPull == nil and q.attrs.ZombieCardPrice == nil, "gone")
 	c:Stop()
-	check(w.guard == nil and next(w.body) == nil and p.attrs.ZombieCards == nil, "all of it off")
+	check(w.guard == nil and next(w.body) == nil and p.attrs.ZombieCard == nil and p.attrs.ZombieCardPull == nil, "all of it off")
+	check(a.attrs.CardState == nil and a.attrs.UseEnabled == false and a.attrs.UseLabelFrom == nil, "the machines too")
+end
+
+-- ---- each of the five before any comes again ------------------------------------
+do
+	local w = world()
+	local c, p = w.cards, w.a
+	c:In(p)
+	local five = w.deck[p]
+	for _ = 1, 40 do
+		local seen, k = {}, 0
+		for _ = 1, #five do
+			local id = c:Draw(p)
+			if not seen[id] then k = k + 1 end
+			seen[id] = true
+			c:Pulled(p, id)
+		end
+		check(k == 5, "all five in five")
+	end
 end
 
 -- ---- trip mines, the other way of firing, the quest item ----------------------
