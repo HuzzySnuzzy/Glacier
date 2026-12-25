@@ -1175,7 +1175,7 @@ function Core.Mode(id, hooks)
 		end)
 		pcall(G.SetScoreColumns, {
 			{ attr = "MpScore", label = "SCORE" }, { attr = "Kills", label = "KILLS" },
-			{ attr = "MpAssists", label = "ASSISTS" }, { attr = "Deaths", label = "DEATHS", low = true },
+			{ attr = "MpAssists", label = "ASSISTS", wide = true }, { attr = "Deaths", label = "DEATHS", low = true },
 		})
 
 		local function track(c) table.insert(conns, c) end

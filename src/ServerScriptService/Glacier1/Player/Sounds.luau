@@ -1289,6 +1289,22 @@ function Sounds.StopHeld()
 	end
 end
 
+-- YOUR RELOAD'S SOUND, cut off with the reload (Weapons.CancelReload): what is
+-- playing of it, and any of it waiting to. Others hear theirs out.
+local reloadSound = nil   -- { player, asset }
+
+function Sounds.StopReload()
+	for i = #queue, 1, -1 do
+		local e = queue[i]
+		if e.kind == "weapon" and tostring(e.value):find("^Reload") then table.remove(queue, i) end
+	end
+	local r = reloadSound
+	reloadSound = nil
+	if r and r.player.Asset == r.asset then
+		pcall(function() r.player:Stop() end)
+	end
+end
+
 function Sounds.HoldWeapon(kind)
 	Sounds.StopHeld()
 	local def = weaponSound(kind)
@@ -1397,7 +1413,8 @@ function Sounds.Update(deltaTime)
 				local var = def.pitchVar or 0
 				local pitch = ((def.pitch or 1) + (math.random() - 0.5) * 2 * var)
 					* math.clamp(tonumber(e.speed) or 1, 0.25, 4)
-				play(def.id, (def.volume or 0.5) * (Config.cl_weaponVolume or 1), pitch)
+				local p = play(def.id, (def.volume or 0.5) * (Config.cl_weaponVolume or 1), pitch)
+				if p and tostring(e.value):find("^Reload") then reloadSound = { player = p, asset = p.Asset } end
 				-- Others hear it by its key, at its full range rather than the
 				-- viewmodel's close mix: the module's netKey, else the one the
 				-- weapon's own sound is given (SoundKeys.NetKeyFor).

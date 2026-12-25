@@ -79,7 +79,7 @@ local function serve(ammo, reserve)
 	local at, session, item, ended = 0, {}, { ammo = ammo }, nil
 	local env = { Reload = Reload, Registry = {}, Inventory = { SlotIndex = function() end },
 		GameClock = { Wait = function(t) at = at + t end }, task = { spawn = function(f) f() end },
-		reloadItem = function() return item end,
+		reloadItem = function() return item, nil, true end,
 		loadOne = function() if reserve <= 0 then return false end reserve = reserve - 1 item.ammo = item.ammo + 1 return true end,
 		endShell = function() ended = at session.shellReload = nil end }
 	lift(server, "startShell", env)(1, session, GUN, "Trench", 1, Reload.Cap(GUN, ammo))

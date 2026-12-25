@@ -1537,17 +1537,15 @@ local function loadActiveWeapon()
 	if not item then
 		State.currentWeaponStats = nil
 		State.currentAmmo, State.reserveAmmo = 0, 0
-		State.isReloading = false
 		return
 	end
 
 	State.currentWeaponStats = Inventory.Stats(item)
 	Inventory.Pull(State)   -- ammo comes FROM the item, not from magSize
 
-	-- Reload progress is deliberately not preserved. Swapping out of a reload
-	-- cancels it in CS, and a half-elapsed reloadEndTime would resume against
-	-- a stale clock anyway.
-	State.isReloading = false
+	-- (A reload under way is Weapons.OnEquipped's to end, just after this: it
+	-- has to know there was one, to tell the server. Cleared here, as it
+	-- was, the server never heard, and loaded the gun you had put away.)
 end
 
 -- The held thing's poses on our own body, arms only. Loaded again, once,

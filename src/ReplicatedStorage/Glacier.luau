@@ -475,8 +475,9 @@ end
 --   })
 --
 -- The board is sorted by the first column, most first (low = true on a
--- column sorts it fewest first). Ping is always the last column. nil puts
--- back the engine's own: kills and deaths.
+-- column sorts it fewest first). Ping is always the last column. wide = true
+-- leaves a column off the narrow copy in the corner. nil puts back the
+-- engine's own: kills and deaths.
 function Glacier.SetScoreColumns(columns)
 	requireServer("SetScoreColumns")
 	if columns == nil then
@@ -491,10 +492,26 @@ function Glacier.SetScoreColumns(columns)
 			return false, ("SetScoreColumns: %s is no attribute name"):format(tostring(attr))
 		end
 		local label = tostring(col.label or attr):gsub("[;:,]", ""):sub(1, 12)
-		table.insert(parts, attr .. ":" .. label .. (col.low and ":low" or ""))
+		local flags = (col.low and "low" or "") .. (col.wide and "wide" or "")
+		table.insert(parts, attr .. ":" .. label .. (flags ~= "" and ":" .. flags or ""))
 		if #parts >= 6 then break end
 	end
 	workspace:SetAttribute("GlacierScoreColumns", table.concat(parts, ";"))
+	return true
+end
+
+-- THE BIG SCOREBOARD, PUT UP BY A MODE (client): as if Tab were held, until
+-- it is called with nil. For when a match is over. `info`, all optional:
+-- title (in place of the map's name: "VICTORY"), color (the title's), under
+-- (in place of the mode's name) and right (in place of the head count: the
+-- score; rich text). Not over the main menu.
+function Glacier.ShowScoreboard(info)
+	if not IS_CLIENT then error("[Glacier] ShowScoreboard is client-only.", 2) end
+	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	local board = gui and gui:FindFirstChild("GlacierLeaderboard")
+	local show = board and board:FindFirstChild("Show")
+	if not show then return false, "the scoreboard is not there" end
+	show:Fire(type(info) == "table" and info or nil)
 	return true
 end
 

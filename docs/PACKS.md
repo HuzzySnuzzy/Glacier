@@ -854,9 +854,13 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
   - **`Frozen`** stops their movement; Entropy Station's sleep and the mod
     menu's freeze both use it, and neither undoes the other.
 - **`Glacier.SetScoreColumns(list)`**: the scoreboard's columns while your
-  mode runs, each `{ attr, label, low }` read from an attribute on every
-  Player; nil when you stop puts the engine's kills and deaths back. Zombies
-  shows points, kills and downs this way.
+  mode runs, each `{ attr, label, low, wide }` read from an attribute on
+  every Player (`wide`: only on the big one, not in the corner); nil when
+  you stop puts the engine's kills and deaths back. Zombies shows points,
+  kills and downs this way.
+- **`Glacier.ShowScoreboard(info)`** (client): the big scoreboard up without
+  Tab, for the end of a match, until it is called with nil. `info`: `title`
+  and its `color`, `under`, `right` (rich text), each optional.
 - **`Glacier.ScoreBot(key, fields)`**: a scoreboard row for a bot (a
   companion soldier): tagged BOT, ping 0. `fields` are `DisplayName`,
   `Team` (a team's name), `NameColor`, `Dead`, and the attributes your

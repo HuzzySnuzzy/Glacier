@@ -333,6 +333,15 @@ function Client.Start(ctx)
 	-- ---- every so often ---------------------------------------------------
 	local lastTick, shownPhase = nil, nil
 	local wasLeading = nil
+	-- A match is over: who won, large, and then the whole scoreboard, up till
+	-- the next map.
+	local BOARD_AFTER = 4
+	local overAt, boardUp = nil, false
+	local function board(info)
+		if (info ~= nil) == boardUp or not G.ShowScoreboard then return end
+		boardUp = info ~= nil
+		pcall(G.ShowScoreboard, info)
+	end
 
 	local function draw()
 		local phase = get("Phase")
@@ -386,10 +395,17 @@ function Client.Start(ctx)
 			local won
 			if get("Teams") then won = winner == mine else won = get("WinnerId") == plr.UserId end
 			local draw_ = winner == "draw"
-			show(get("Label"), draw_ and "DRAW" or (won and "VICTORY" or "DEFEAT"),
+			overAt = overAt or os.clock()
+			local score_ = ("<font color='%s'>%d</font>  -  <font color='%s'>%d</font>"):format(hex(OURS), a[1], hex(THEIRS), b[1])
+			if os.clock() - overAt >= BOARD_AFTER then
+				board({
+					title = draw_ and "DRAW" or (won and "VICTORY" or "DEFEAT"), color = draw_ and LOOK.text or (won and OURS or THEIRS), right = score_,
+					under = ("%s%s"):format(get("Label") or "", get("Why") and "  -  " .. get("Why") or ""),
+				})
+			end
+			if boardUp then banner.Visible = false else show(get("Label"), draw_ and "DRAW" or (won and "VICTORY" or "DEFEAT"),
 				(not get("Teams") and not draw_ and not won) and ("%s WINS"):format(string.upper(tostring(winner))) or get("Why"),
-				("<font color='%s'>%d</font>  -  <font color='%s'>%d</font>"):format(hex(OURS), a[1], hex(THEIRS), b[1]),
-				draw_ and LOOK.text or (won and OURS or THEIRS))
+				score_, draw_ and LOOK.text or (won and OURS or THEIRS)) end
 		elseif phase == "problem" then
 			show(get("Label"), "NOT ON THIS MAP", get("Why"))
 		else
@@ -403,6 +419,10 @@ function Client.Start(ctx)
 				cue(won and "mp_won" or "mp_lost")
 			end
 			if phase == "countdown" or phase == "loading" then lastDeath, wasLeading = nil, nil end
+			if phase ~= "over" then
+				overAt = nil
+				board(nil)
+			end
 			shownPhase = phase
 		end
 		-- Taking the lead, or losing it.
@@ -514,6 +534,8 @@ function Client.Start(ctx)
 		state = ReplicatedStorage:FindFirstChild("MultiplayerMatch")
 		shownPhase, lastTick, lastDeath, wasLeading = nil, nil, nil, nil
 		if not state then
+			overAt = nil
+			board(nil)
 			for _, row in ipairs(feedRows) do row:Destroy() end
 			table.clear(feedRows)
 			table.clear(queue)
@@ -528,7 +550,7 @@ function Client.Start(ctx)
 	RunService.RenderStepped:Connect(function(dt)
 		local on = state ~= nil and not G.MenuOpen() and not G.ClassesOpen()
 		if gui.Enabled ~= on then gui.Enabled = on end
-		if on then world:Step(state, dt) else world:Hide() end
+		if on then world:Step(state, dt) else world:Hide() board(nil) end
 		acc += dt
 		if on and acc >= 0.1 then
 			acc = 0

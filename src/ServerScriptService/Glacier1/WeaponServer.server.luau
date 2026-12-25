@@ -1865,11 +1865,21 @@ end)
 -- RELOAD
 --=====================================================================
 
--- The player's inventory and the item in `slot` (or held) for a reload.
-local function reloadItem(p, weaponName, slot)
+-- THE GUN BEING RELOADED: the item in `slot` (`id`: that very one), the
+-- inventory, and whether it is still in their hands. It only looks: heldItem
+-- takes a slot named by the client for the one they hold and moves them to
+-- it, which is right for a shot and was wrong for a timer going off after a
+-- swap -- it put them back on the gun they had left, and filled it.
+local function reloadItem(p, weaponName, slot, id)
 	local Lifecycle = Registry.Lifecycle
 	local inv = Lifecycle and Lifecycle.GetInventory and Lifecycle.GetInventory(p)
-	return heldItem(p, weaponName, slot), inv, Lifecycle
+	if not inv then return nil, nil, false end
+	local index = Inventory.SlotIndex(slot) or inv.activeSlot
+	local item = index and Inventory.Get(inv, index)
+	if not item or (weaponName and not namesItem(weaponName, item.class)) or (id ~= nil and item.id ~= id) then
+		return nil, inv, false
+	end
+	return item, inv, inv.activeSlot == index
 end
 
 -- ONE ROUND AT A TIME (Reload.IsShell): a round every shellTime, as the
@@ -1896,18 +1906,15 @@ local function endShell(p, session, sr)
 	syncRecoil(p, false)
 end
 
-local function startShell(p, session, s, weaponName, slot, cap)
-	local sr = { weapon = weaponName, slot = slot, loaded = 0, cap = cap }
+local function startShell(p, session, s, weaponName, slot, cap, id)
+	local sr = { weapon = weaponName, slot = slot, loaded = 0, cap = cap, id = id }
 	session.shellReload = sr
 	local start, each = Reload.ShellTimes(s, p)
 	task.spawn(function()
 		GameClock.Wait(start)
 		while session.shellReload == sr do
-			local item = reloadItem(p, weaponName, slot)
-			local Lifecycle = Registry.Lifecycle
-			local wanted = Inventory.SlotIndex(slot)
-			local active = Lifecycle and Lifecycle.ActiveSlot and Lifecycle.ActiveSlot(p)
-			if not item or (wanted and active and active ~= wanted) then break end
+			local item, _, inHand = reloadItem(p, weaponName, slot, sr.id)
+			if not (item and inHand) then break end   -- put away, or another gun there now
 			if (item.ammo or 0) >= sr.cap or not loadOne(p, weaponName, slot) then break end
 			sr.loaded += 1
 			GameClock.Wait(each)   -- (the last one's time too, as the client has it)
@@ -1918,13 +1925,11 @@ end
 
 ReloadWeapon.OnServerEvent:Connect(function(p, weaponName, slot, action, loaded)
 	local session = sessions[p]
-	-- The held gun's own numbers: an extended mag fills to its own size, a
-	-- fast mag on its own time.
-	local _, s = heldStats(p, weaponName, slot)
-	if not (session and s) then return end
+	if not session then return end
 
 	-- SWAPPED AWAY mid-reload: it never finishes. Nothing goes in, and the
-	-- timer below finds its reload gone.
+	-- timer below finds its reload gone. (Before anything looks at the slot it
+	-- names: that is the one they have left.)
 	if action == "cancel" then
 		session.reloadToken = nil
 		session.reloadEnd = 0
@@ -1932,6 +1937,11 @@ ReloadWeapon.OnServerEvent:Connect(function(p, weaponName, slot, action, loaded)
 		if sr then endShell(p, session, sr) end
 		return
 	end
+
+	-- The held gun's own numbers: an extended mag fills to its own size, a
+	-- fast mag on its own time.
+	local _, s = heldStats(p, weaponName, slot)
+	if not s then return end
 
 	-- A shell-by-shell reload the client stopped (a shot): what it put in.
 	if action == "stop" then
@@ -1960,12 +1970,12 @@ ReloadWeapon.OnServerEvent:Connect(function(p, weaponName, slot, action, loaded)
 	-- chambered (Reload.Cap); from empty, its own time (Reload.Time).
 	local cap = Reload.Cap(s, ammo)
 	if Reload.IsShell(s) then
-		startShell(p, session, s, weaponName, slot, cap)
+		startShell(p, session, s, weaponName, slot, cap, item and item.id)
 		return
 	end
 	local time = Reload.Time(s, ammo, p)
 	session.reloadEnd = now + time
-	local token = {}
+	local token, id = {}, item and item.id
 	session.reloadToken = token
 
 	GameClock.Delay(time, function()
@@ -1979,7 +1989,11 @@ ReloadWeapon.OnServerEvent:Connect(function(p, weaponName, slot, action, loaded)
 		-- client does in finishReload -- otherwise a reload here would refill
 		-- the magazine while the client's reserve went down, and the two would
 		-- disagree the moment the weapon was dropped.
-		local held, inv = reloadItem(p, weaponName, slot)
+		-- Only into the gun it was begun with, and only if it is in their
+		-- hands: put away without a word, dropped, or another in its place, and
+		-- nothing goes in.
+		local held, inv, inHand = reloadItem(p, weaponName, slot, id)
+		if inv and id ~= nil and not (held and inHand) then return end
 		if held and held.usesAmmo then
 			-- Inventory.TakeReserve: the player's pool of the gun's ammo class
 			-- first (AmmoTypes), then the gun's own -- the same rule the

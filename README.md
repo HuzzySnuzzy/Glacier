@@ -1297,7 +1297,16 @@ Each column is an attribute on every Player; rows sort by the first
 (`low = true` sorts fewest first), and `Glacier.SetScoreColumns(nil)` puts
 the engine's back. A narrow copy is docked top right the rest of the time
 (not in the main menu); `cl_scoreboard 0` (Settings: Leaderboard in the
-corner) turns it off.
+corner) turns it off. It has every column but those marked `wide = true`
+(Multiplayer's assists). Both are as wide as what is in them, so names show
+whole; on a small screen the corner's heads go to a letter (K, D) first,
+and only then are long names drawn smaller.
+
+**When a match is over** the big one comes up by itself: a mode's client
+calls `Glacier.ShowScoreboard({ title = "VICTORY", color = ..., under =
+"Score limit reached", right = "75 - 62" })`, and `ShowScoreboard(nil)` to
+take it away. Multiplayer shows who won for four seconds, then this until
+the next map.
 
 **Bots get rows too**: `Glacier.ScoreBot(key, { DisplayName, Team,
 NameColor, Dead, <your columns' attributes> })` lists something that is not

@@ -6,7 +6,12 @@
 -- while Tab is held (+showscores), the map and mode across the top, a
 -- numbered row for everyone, yours picked out in gold. A narrow copy is
 -- docked top right the rest of the time (cl_scoreboard, on by default; not
--- in the main menu).
+-- in the main menu). A mode puts the big one up itself when a match is over,
+-- with who won across the top (Glacier.ShowScoreboard).
+--
+-- As wide as what is in it: every column is its numbers' width and the names
+-- have the rest, whole. Where the screen has no room for that the corner's
+-- column heads go to a letter (K, D), and only then are names drawn smaller.
 --
 -- Players are grouped by team, each under a band of the team's colour with
 -- its head count and its total. A team with nobody on it is not listed;
@@ -15,7 +20,8 @@
 -- COLUMNS come from attributes on each Player. The engine's are kills and
 -- deaths (ScoreServer keeps them); a mode or pack names its own with
 -- Glacier.SetScoreColumns (Zombies: points, kills, downs). Rows are sorted
--- by the first column, then the next. Ping is always last.
+-- by the first column, then the next. Ping is always last. The corner has
+-- them all but those marked `wide` (Multiplayer's assists).
 --
 -- Before a name: their rank's emblem and their clan tag (GlacierModules
 -- .Emblems). Beside it: HOST for the host, ADMIN for an admin with their powers
@@ -46,8 +52,10 @@ local Leaderboard = {}
 
 local plr = Players.LocalPlayer
 
-local WIDE = 660           -- held, in the middle
-local DOCKED = 300         -- docked, top right
+local WIDE = 660           -- held, in the middle: at least this wide
+local DOCKED = 300         -- and docked, top right
+local DOCKED_MOST = 480    -- no wider than this there, nor than DOCKED_SHARE of the screen
+local DOCKED_SHARE = 0.42
 local ROW_H = 24
 local BAND_H = 26
 local HEAD_H = 52
@@ -76,7 +84,9 @@ local LEVEL_TAGS = { [2] = "VIP", [3] = "ADMIN", [4] = "CO-HOST" }
 
 local gui, pane, list, header, headerTitle, headerMode, headerCount, columnsRow
 local lastSignature = nil
-local held = false
+local held = false          -- the big one: Tab, or put up by a mode
+local shownBy = nil         -- what a mode put it up with: { title, under, right, color }
+local paneWidth = DOCKED
 
 --=====================================================================
 -- PIECES
@@ -97,6 +107,17 @@ local function label(parent, text, props)
 	}, parent)
 	for key, value in pairs(props or {}) do l[key] = value end
 	return l
+end
+
+local function widthOf(text, size, font)
+	local ok, v = pcall(TextService.GetTextSize, TextService, text, size, font, Vector2.new(4000, 100))
+	return ok and math.ceil(v.X) + 1 or math.ceil(#text * size * 0.62)
+end
+
+-- The largest size, `size` or under, at which it fits.
+local function sizeFor(text, size, font, room)
+	while size > 10 and widthOf(text, size, font) > room do size -= 1 end
+	return size
 end
 
 --=====================================================================
@@ -131,7 +152,7 @@ local function stat(p, key)
 	return tonumber(v) and math.floor(tonumber(v)) or 0
 end
 
--- "ZombiePoints:POINTS;ZombieKills:KILLS;Deaths:DOWNS:low" -> columns.
+-- "ZombiePoints:POINTS;MpAssists:ASSISTS:wide;Deaths:DOWNS:low" -> columns.
 local function columnsNow()
 	local spec = workspace:GetAttribute("GlacierScoreColumns")
 	if type(spec) ~= "string" or spec == "" then return DEFAULT_COLUMNS, "" end
@@ -140,7 +161,8 @@ local function columnsNow()
 		local attr, rest = part:match("^([%a_][%w_]*):?(.*)$")
 		if attr then
 			local name, flag = rest:match("^([^:]*):?(.*)$")
-			table.insert(out, { attr = attr, label = (name ~= "" and name or attr):upper(), low = flag == "low" })
+			table.insert(out, { attr = attr, label = (name ~= "" and name or attr):upper(),
+				low = flag:find("low", 1, true) ~= nil, wide = flag:find("wide", 1, true) ~= nil })
 		end
 	end
 	if #out == 0 then return DEFAULT_COLUMNS, "" end
@@ -234,6 +256,11 @@ local function groups(columns)
 	return out
 end
 
+local function mapName()
+	local map = tostring(Config.Values.mp_map or "")
+	return (map ~= "" and map or "GLACIER"):gsub("_", " "):upper()
+end
+
 local function modeName()
 	local mode = tostring(Config.Values.mp_gamemode or "")
 	mode = mode:gsub("(%l)(%u)", "%1 %2"):gsub("_", " ")
@@ -241,7 +268,10 @@ local function modeName()
 end
 
 local function signatureOf(groupList, columns, spec)
-	local parts = { tostring(#Players:GetPlayers()) .. "+" .. tostring(#botEntries()), spec, tostring(held),
+	local camera = workspace.CurrentCamera
+	local up = shownBy and ("%s/%s/%s"):format(tostring(shownBy.title), tostring(shownBy.under), tostring(shownBy.right)) or ""
+	local parts = { tostring(#Players:GetPlayers()) .. "+" .. tostring(#botEntries()), spec, tostring(held), up,
+		tostring(camera and camera.ViewportSize.X),
 		tostring(Config.Values.mp_map), modeName(), tostring(Config.Values.sv_modmenu) }
 	for _, group in ipairs(groupList) do
 		table.insert(parts, group.team and (group.team.Name .. tostring(group.team.TeamColor)) or "-")
@@ -264,31 +294,85 @@ end
 -- DRAWING
 --=====================================================================
 
--- The columns shown: all of them held, the first alone docked.
+-- The columns shown: all of them held, docked those not marked wide.
 local function shownColumns(columns)
 	if held then return columns end
-	return { columns[1] }
+	local out = {}
+	for i, col in ipairs(columns) do
+		if i == 1 or not col.wide then table.insert(out, col) end
+	end
+	return out
 end
 
-local function numbersWidth(columns)
-	return #columns * COL_W + PING_W
+local HEAD_SIZE, ROW_SIZE = 11, 14
+local BOLD = Enum.Font.GothamBold
+
+-- How wide everything is for what is in it now: { columns, heads, widths,
+-- ping, numbers (all of those together), name (a name's room), pane }.
+local function measure(groupList, columns)
+	local cols = shownColumns(columns)
+	local camera = workspace.CurrentCamera
+	local screen = camera and camera.ViewportSize.X or 1280
+	local least = held and WIDE or DOCKED
+	local most = held and math.max(screen - 40, 320) or math.min(DOCKED_MOST, screen * (screen < 1000 and 0.5 or DOCKED_SHARE))
+
+	-- What the names want, with their emblem, and their tags beside them.
+	local names = 0
+	for _, group in ipairs(groupList) do
+		for _, p in ipairs(group.players) do
+			local w = widthOf(shownName(p), ROW_SIZE, p == plr and BOLD or FONT_ROW)
+			if Emblems.MarkOf(p) then w += ROW_H + 3 end
+			if held then
+				for _, tag in ipairs((tagsOf(p))) do w += #tag[1] * 7 + 13 end
+				w += 8
+			end
+			names = math.max(names, w)
+		end
+	end
+
+	local m = { columns = cols }
+	local function fitHeads(short)
+		m.heads, m.widths, m.ping = {}, {}, held and PING_W or widthOf("PING", HEAD_SIZE, BOLD) + 12
+		m.numbers = m.ping
+		for i, col in ipairs(cols) do
+			local head = short and i > 1 and col.label:sub(1, 1) or col.label
+			local w = widthOf(head, HEAD_SIZE, BOLD)
+			for _, group in ipairs(groupList) do
+				local sum = 0
+				for _, p in ipairs(group.players) do
+					local v = stat(p, col.attr)
+					sum += v
+					w = math.max(w, widthOf(tostring(v), ROW_SIZE, BOLD))
+				end
+				if group.team then w = math.max(w, widthOf(tostring(sum), ROW_SIZE - 1, BOLD)) end
+			end
+			m.heads[i], m.widths[i] = head, math.max(w + 14, held and COL_W or 0)
+			m.numbers += m.widths[i]
+		end
+		return RANK_W + 16 + names + 12 + m.numbers + 10
+	end
+	local want = fitHeads(false)
+	if want > most and not held then want = fitHeads(true) end
+	m.pane = math.floor(math.clamp(want, math.min(least, most), most))
+	m.name = m.pane - (RANK_W + 16) - 12 - m.numbers - 10
+	return m
 end
 
 -- The numbers, right-aligned in their columns, ping last.
-local function numbers(parent, values, ping, props)
+local function numbers(parent, m, values, ping, props)
 	props = props or {}
 	local x = 10
 	local function cell(text, w, colour)
 		label(parent, text, {
 			AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -x, 0.5, 0),
 			Size = UDim2.fromOffset(w - 6, 18), TextXAlignment = Enum.TextXAlignment.Right,
-			TextSize = props.TextSize or 14, TextColor3 = colour or props.TextColor3 or TEXT,
-			Font = props.Font or Enum.Font.GothamBold, TextTruncate = Enum.TextTruncate.None,
+			TextSize = props.TextSize or ROW_SIZE, TextColor3 = colour or props.TextColor3 or TEXT,
+			Font = props.Font or BOLD, TextTruncate = Enum.TextTruncate.None,
 		})
 		x += w
 	end
-	cell(ping.text, PING_W, ping.colour)
-	for i = #values, 1, -1 do cell(values[i], COL_W) end
+	cell(ping.text, m.ping, ping.colour)
+	for i = #values, 1, -1 do cell(values[i], m.widths[i]) end
 end
 
 local function pingCell(p)
@@ -301,7 +385,7 @@ local function pingCell(p)
 	return { text = tostring(ping), colour = colour }
 end
 
-local function teamBand(group, columns, order)
+local function teamBand(group, m, order)
 	local team = group.team
 	local tint = team and team.TeamColor.Color or NO_TEAM
 	local band = make("Frame", {
@@ -311,23 +395,24 @@ local function teamBand(group, columns, order)
 	make("Frame", {   -- the team's colour, solid, down the left edge
 		Size = UDim2.new(0, 4, 1, 0), BackgroundColor3 = tint, BorderSizePixel = 0,
 	}, band)
-	local cols = shownColumns(columns)
 	-- (A team's Label, where a mode calls it something of its own.)
 	local called = team and (team:GetAttribute("Label") or team.Name) or "Players"
-	label(band, ("%s   %d"):format(tostring(called):upper(), #group.players), {
-		Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -14 - numbersWidth(cols) - 10, 1, 0),
-		Font = FONT, TextSize = 16,
+	local text = ("%s   %d"):format(tostring(called):upper(), #group.players)
+	local room = m.pane - 14 - m.numbers - 16
+	label(band, text, {
+		Position = UDim2.fromOffset(14, 0), Size = UDim2.new(0, room, 1, 0),
+		Font = FONT, TextSize = sizeFor(text, 16, FONT, room),
 	})
 	local totals = {}
-	for i, col in ipairs(cols) do
+	for i, col in ipairs(m.columns) do
 		local sum = 0
 		for _, p in ipairs(group.players) do sum += stat(p, col.attr) end
 		totals[i] = tostring(sum)
 	end
-	numbers(band, totals, { text = "", colour = DIM }, { TextSize = 13, TextColor3 = TEXT })
+	numbers(band, m, totals, { text = "", colour = DIM }, { TextSize = 13, TextColor3 = TEXT })
 end
 
-local function playerRow(p, rank, tint, columns, order, stripe)
+local function playerRow(p, rank, tint, m, order, stripe)
 	local isMe = p == plr
 	local tags, state = tagsOf(p)
 	local row = make("Frame", {
@@ -351,30 +436,30 @@ local function playerRow(p, rank, tint, columns, order, stripe)
 		BackgroundColor3 = tint, BorderSizePixel = 0,
 	}, row)
 
-	local cols = shownColumns(columns)
 	local nameX = RANK_W + 16
+	local nameRoom = m.name
 	local mark = Emblems.MarkOf(p)
 	if mark then
 		Emblems.Make(row, mark, ROW_H - 2, { Position = UDim2.fromOffset(nameX - 2, 1), ImageTransparency = faded and 0.45 or 0 })
 		nameX += ROW_H + 3
+		nameRoom -= ROW_H + 3
 	end
-	local nameRoom = (held and WIDE or DOCKED) - 16 - nameX - numbersWidth(cols) - 14
-	-- The name, then its tags after it, as much of them as fits.
+	-- The name, all of it, then its tags after it, as many of them as fit.
 	local tagW = 0
 	local tagsShown = held and tags or {}
 	for _, tag in ipairs(tagsShown) do tagW += #tag[1] * 7 + 14 end
-	local nameW = math.max(nameRoom - tagW, 60)
+	local nameW = math.max(nameRoom - tagW, math.min(nameRoom, 90))
+	local font = isMe and BOLD or FONT_ROW
+	local size = sizeFor(shownName(p), ROW_SIZE, font, nameW)
 	local botColour = isBot(p) and p:GetAttribute("NameColor")
 	local nameColour = isMe and GOLD
 		or (typeof(botColour) == "Color3" and not faded and botColour)
 		or textColour
-	local nameLabel = label(row, shownName(p), {
+	label(row, shownName(p), {
 		Position = UDim2.fromOffset(nameX, 0), Size = UDim2.new(0, nameW, 1, 0),
-		Font = isMe and Enum.Font.GothamBold or FONT_ROW, TextColor3 = nameColour,
+		Font = font, TextSize = size, TextColor3 = nameColour,
 	})
-	local ok, size = pcall(TextService.GetTextSize, TextService, shownName(p), nameLabel.TextSize,
-		nameLabel.Font, Vector2.new(2000, 100))
-	local used = math.min(ok and size.X or nameW, nameW)
+	local used = math.min(widthOf(shownName(p), size, font), nameW)
 	local x = nameX + used + 8
 	for _, tag in ipairs(tagsShown) do
 		local w = #tag[1] * 7 + 8
@@ -391,15 +476,16 @@ local function playerRow(p, rank, tint, columns, order, stripe)
 	end
 
 	local values = {}
-	for i, col in ipairs(cols) do values[i] = tostring(stat(p, col.attr)) end
-	numbers(row, values, pingCell(p), { TextColor3 = textColour })
+	for i, col in ipairs(m.columns) do values[i] = tostring(stat(p, col.attr)) end
+	numbers(row, m, values, pingCell(p), { TextColor3 = textColour })
 end
 
 local function redraw(groupList, columns)
 	for _, child in ipairs(list:GetChildren()) do
 		if child:IsA("GuiObject") then child:Destroy() end
 	end
-	local cols = shownColumns(columns)
+	local m = measure(groupList, columns)
+	paneWidth = m.pane
 
 	-- The column names.
 	for _, child in ipairs(columnsRow:GetChildren()) do
@@ -413,9 +499,7 @@ local function redraw(groupList, columns)
 		Position = UDim2.fromOffset(RANK_W + 16, 0), Size = UDim2.new(0, 120, 1, 0),
 		TextSize = 11, TextColor3 = DIM, Font = Enum.Font.GothamBold,
 	})
-	local heads = {}
-	for i, col in ipairs(cols) do heads[i] = col.label end
-	numbers(columnsRow, heads, { text = "PING", colour = DIM }, { TextSize = 11, TextColor3 = DIM })
+	numbers(columnsRow, m, m.heads, { text = "PING", colour = DIM }, { TextSize = HEAD_SIZE, TextColor3 = DIM })
 
 	local teamed = false
 	for _, group in ipairs(groupList) do
@@ -425,21 +509,34 @@ local function redraw(groupList, columns)
 	for _, group in ipairs(groupList) do
 		if teamed then
 			order += 1
-			teamBand(group, columns, order)
+			teamBand(group, m, order)
 		end
 		local tint = group.team and group.team.TeamColor.Color or NO_TEAM
 		for rank, p in ipairs(group.players) do
 			order += 1
-			playerRow(p, rank, tint, columns, order, rank % 2 == 0)
+			playerRow(p, rank, tint, m, order, rank % 2 == 0)
 		end
 	end
 
-	local map = tostring(Config.Values.mp_map or "")
-	headerTitle.Text = (map ~= "" and map or "GLACIER"):gsub("_", " "):upper()
-	headerMode.Text = modeName()
-	headerCount.Text = ("%d / %d  PLAYERS"):format(#Players:GetPlayers(), Players.MaxPlayers)
-	headerMode.Visible = held
-	headerCount.Visible = held
+	-- The map and the mode; or what a mode has put it up to say.
+	local title, under = mapName(), modeName()
+	local right = held and ("%d / %d  PLAYERS"):format(#Players:GetPlayers(), Players.MaxPlayers) or ""
+	if shownBy then
+		title, right = tostring(shownBy.title or title), tostring(shownBy.right or right)
+		under = tostring(shownBy.under or (modeName() .. "  -  " .. mapName()))
+	end
+	local rightSize = shownBy and shownBy.right and 24 or 12
+	local rightFont = shownBy and shownBy.right and FONT or BOLD
+	local rightW = right ~= "" and widthOf((right:gsub("<[^>]+>", "")), rightSize, rightFont) + 24 or 0
+	local room = m.pane - 50 - 12 - rightW
+	headerTitle.Text, headerTitle.TextSize = title, sizeFor(title, 22, FONT, room)
+	headerTitle.TextColor3 = shownBy and typeof(shownBy.color) == "Color3" and shownBy.color or TEXT
+	headerTitle.Size = UDim2.fromOffset(room, 26)
+	headerMode.Text, headerMode.TextSize = under, sizeFor(under, 12, headerMode.Font, room)
+	headerMode.Size = UDim2.fromOffset(room, 16)
+	headerCount.Text, headerCount.TextSize, headerCount.Font = right, rightSize, rightFont
+	headerCount.TextColor3 = shownBy and shownBy.right and TEXT or DIM
+	headerCount.Size = UDim2.fromOffset(rightW, 28)
 end
 
 -- The pane's height follows its rows, up to most of the screen; past that
@@ -456,12 +553,12 @@ local function fit()
 	if held then
 		pane.AnchorPoint = Vector2.new(0.5, 0.5)
 		pane.Position = UDim2.fromScale(0.5, 0.45)
-		pane.Size = UDim2.fromOffset(WIDE, top + listH + 8)
+		pane.Size = UDim2.fromOffset(paneWidth, top + listH + 8)
 	else
 		pane.AnchorPoint = Vector2.new(1, 0)
 		-- (On a phone, under the ammo, which has gone up to that corner.)
 		pane.Position = UDim2.new(1, -12, 0, plr:GetAttribute("GlacierTouch") == true and 84 or 12)
-		pane.Size = UDim2.fromOffset(DOCKED, top + listH + 8)
+		pane.Size = UDim2.fromOffset(paneWidth, top + listH + 8)
 	end
 end
 
@@ -523,6 +620,7 @@ function Leaderboard.Init()
 	headerCount = label(header, "", {
 		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(170, 20),
 		TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = DIM, TextSize = 12, Font = Enum.Font.GothamBold,
+		RichText = true, TextTruncate = Enum.TextTruncate.None,
 	})
 
 	columnsRow = make("Frame", {
@@ -554,8 +652,14 @@ function Leaderboard.Init()
 		fit()
 	end
 
+	-- Glacier.ShowScoreboard(info): the big one put up by a mode; nil, away.
+	make("BindableEvent", { Name = "Show" }, gui).Event:Connect(function(info)
+		shownBy = type(info) == "table" and info or nil
+		lastSignature = nil
+	end)
+
 	RunService.RenderStepped:Connect(function()
-		local nowHeld = Input.IsDown("+showscores")
+		local nowHeld = Input.IsDown("+showscores") or (shownBy ~= nil and not State.menuOpen)
 		-- The corner copy (on unless turned off) stays out of the main menu.
 		local shown = nowHeld or (Config.Values.cl_scoreboard == true and not State.menuOpen)
 		if nowHeld ~= held then

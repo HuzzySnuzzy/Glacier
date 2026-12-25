@@ -469,6 +469,8 @@ local function beginReload(s)
 	Scope.Out()
 	State.isReloading = true
 	State.reloadingWeapon, State.reloadingSlot = s.name, State.activeSlot
+	local reloading = Inventory.Active(State)
+	State.reloadingItem = reloading and reloading.id or nil
 	State.reloadCap = Reload.Cap(s, ammo)
 	RoundView.ReloadStarted()   -- the round you see back at the reload's event
 
@@ -916,6 +918,9 @@ function Weapons.Update()
 	cfg = cfg or Recoil.readCfg(Config)
 
 	-- ---- reload completion ----
+	-- (The slot changes a moment before OnEquipped hears of it: nothing may go
+	-- into the gun just taken out.)
+	if State.isReloading and State.reloadingSlot ~= nil and State.activeSlot ~= State.reloadingSlot then Weapons.CancelReload() end
 	if State.isReloading and State.shellReload then
 		stepShellReload(s, pressedThisFrame)
 		if not State.isReloading then pressedThisFrame = false end   -- that pull stopped it
@@ -1120,18 +1125,12 @@ function Weapons.OnEquipped(s)
 	endCharge(true)
 	burstLeft = 0
 	pullAt = nil
-	-- SWAPPED AWAY MID-RELOAD: the reload is over, here, on the server (which
-	-- would otherwise finish it and fill the magazine anyway) and on the body.
-	if State.isReloading and State.reloadingWeapon then
-		if ReloadWeapon then ReloadWeapon:FireServer(State.reloadingWeapon, State.reloadingSlot, "cancel") end
-		for _, name in ipairs({ "Reload", "ReloadEmpty", "ReloadStart", "ReloadShell", "ReloadEnd" }) do
-			pcall(Visuals.StopAnim, name, 0.1)
-		end
-	end
-	State.reloadingWeapon, State.reloadingSlot = nil, nil
-	State.isReloading = false
-	State.shellReload = nil
-	State.reloadCap = nil
+	-- SWAPPED AWAY MID-RELOAD: the reload is over. (Not when it is still the
+	-- same gun in the same hands and something else you carry has changed.)
+	local item = Inventory.Active(State)
+	local same = State.isReloading and item ~= nil and s ~= nil and item.id == State.reloadingItem
+		and State.activeSlot == State.reloadingSlot and s.name == State.reloadingWeapon
+	if not same then Weapons.CancelReload() end
 	State.nextFireTime = 0
 	-- Or swapping away mid-bite leaves the next weapon "using" for the rest
 	-- of the old item's window and refusing to fire.
@@ -1200,11 +1199,18 @@ quickMelee = function(s)
 	end, item and item.class or nil)
 end
 
+-- A RELOAD CUT SHORT (a swap, a knife): here, on the server -- which would
+-- otherwise finish it and fill the magazine anyway --, on the body and in the
+-- ear. What a shell-by-shell one had put in stays in.
 function Weapons.CancelReload()
-	if State.isReloading and State.reloadingWeapon and ReloadWeapon then
-		ReloadWeapon:FireServer(State.reloadingWeapon, State.reloadingSlot, "cancel")
+	if State.isReloading and State.reloadingWeapon then
+		if ReloadWeapon then ReloadWeapon:FireServer(State.reloadingWeapon, State.reloadingSlot, "cancel") end
+		for _, name in ipairs({ "Reload", "ReloadEmpty", "ReloadStart", "ReloadShell", "ReloadEnd" }) do
+			pcall(Visuals.StopAnim, name, 0.1)
+		end
+		Sounds.StopReload()
 	end
-	State.reloadingWeapon, State.reloadingSlot = nil, nil
+	State.reloadingWeapon, State.reloadingSlot, State.reloadingItem = nil, nil, nil
 	State.isReloading = false
 	State.shellReload = nil
 	State.reloadCap = nil
