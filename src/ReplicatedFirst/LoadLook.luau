@@ -29,8 +29,8 @@ local LoadLook = {}
 
 -- THE PICTURES (0: a plain dark sky, and the name in letters). To change
 -- them: upload the file, and put its id here.
-LoadLook.PICTURE = 0     -- art/loading/loading_screen.jpg
-LoadLook.LOGO = 0        -- art/loading/logo.png
+LoadLook.PICTURE = 79401329904734     -- art/loading/loading_screen.jpg
+LoadLook.LOGO = 119635344422220       -- art/loading/logo.png
 LoadLook.ENGINE = 139773569388926   -- Glacier's icon, small in the corner
 
 LoadLook.NAME = "ENFROSTED"
