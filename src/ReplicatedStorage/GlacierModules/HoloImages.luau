@@ -11,7 +11,7 @@
 
 local HoloImages = {}
 
-HoloImages.SHEET = 0   -- holo.png   1024 x 1024
+HoloImages.SHEET = 99984531392795   -- holo.png   1024 x 1024
 
 -- x, y, width, height on the sheet. `body`: all of it with nothing lit; `plate`: the
 -- top one lit (turned for the others); `orbit`: the scale round it that turns with you;
