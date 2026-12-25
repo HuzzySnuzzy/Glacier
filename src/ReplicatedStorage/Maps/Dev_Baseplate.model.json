@@ -28634,6 +28634,1717 @@
           ]
         }
       ]
+    },
+    {
+      "name": "TrickCourse",
+      "className": "Model",
+      "children": [
+        {
+          "name": "Bounce_RampUp",
+          "className": "WedgePart",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              16,
+              44
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -150,
+                  8,
+                  12
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.55,
+              0.56,
+              0.58
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "slope"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Bounce_Tower",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              16,
+              12
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -150,
+                  8,
+                  40
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.32,
+              0.33,
+              0.36
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Sign",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Right",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 30,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "1  BOUNCE",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      0.95,
+                      0.75,
+                      0.25
+                    ],
+                    "TextStrokeTransparency": 0.5
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Bounce_Line",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              0.06,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -150,
+                  16.03,
+                  45.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.95,
+              0.75,
+              0.25
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Bounce_Plate",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              0.6,
+              20
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -150,
+                  8.0194,
+                  65.9815
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0.5736,
+                    0.8192
+                  ],
+                  [
+                    0,
+                    -0.8192,
+                    0.5736
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.45,
+              0.48,
+              0.52
+            ],
+            "Material": "DiamondPlate",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Bounce_PropL",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1,
+              13.2,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -156.5,
+                  6.6,
+                  70.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.32,
+              0.33,
+              0.36
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Bounce_PropR",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              1,
+              13.2,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -143.5,
+                  6.6,
+                  70.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.32,
+              0.33,
+              0.36
+            ],
+            "Material": "Metal",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Bounce_Ledge",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              17,
+              16
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -150,
+                  8.5,
+                  88
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.35,
+              0.55,
+              0.85
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Sign",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 12,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "MADE IT",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.5
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Bounce_WayDown",
+          "className": "WedgePart",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              17,
+              48
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -150,
+                  8.5,
+                  120
+                ],
+                "orientation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    -1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.55,
+              0.56,
+              0.58
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "slope"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Downhill_Top",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              34,
+              10
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -190,
+                  17,
+                  9
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.32,
+              0.33,
+              0.36
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "children": [
+            {
+              "name": "Sign",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Right",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 20,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "2  DOWNHILL HOPS\\nhow far off the end?",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      0.95,
+                      0.75,
+                      0.25
+                    ],
+                    "TextStrokeTransparency": 0.5
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Downhill_RampUp",
+          "className": "WedgePart",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              34,
+              82
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -190,
+                  17,
+                  -37
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.55,
+              0.56,
+              0.58
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "Tags": {
+              "Tags": [
+                "slope"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Downhill_Slope",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              1,
+              113.7585
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -190,
+                  19.0165,
+                  68.8725
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    0.967,
+                    -0.2549
+                  ],
+                  [
+                    0,
+                    0.2549,
+                    0.967
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.55,
+              0.56,
+              0.58
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Downhill_Lip",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              5,
+              3
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -190,
+                  2.5,
+                  125.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.32,
+              0.33,
+              0.36
+            ],
+            "Material": "Concrete",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Downhill_Line",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              0.06,
+              1
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -190,
+                  5.03,
+                  126.5
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.95,
+              0.75,
+              0.25
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          }
+        },
+        {
+          "name": "Downhill_Mark20",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              0.06,
+              0.6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -190,
+                  0.03,
+                  147
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.95,
+              0.75,
+              0.25
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Downhill_Far20",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              0.04,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -190,
+                  0.02,
+                  150
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.35,
+              0.55,
+              0.85
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Sign",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 20,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "20",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.5
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Downhill_Mark30",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              0.06,
+              0.6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -190,
+                  0.03,
+                  157
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.95,
+              0.75,
+              0.25
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Downhill_Far30",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              0.04,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -190,
+                  0.02,
+                  160
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.35,
+              0.55,
+              0.85
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Sign",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 20,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "30",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.5
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Downhill_Mark40",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              0.06,
+              0.6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -190,
+                  0.03,
+                  167
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.95,
+              0.75,
+              0.25
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Downhill_Far40",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              0.04,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -190,
+                  0.02,
+                  170
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.35,
+              0.55,
+              0.85
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Sign",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 20,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "40",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.5
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Downhill_Mark50",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              0.06,
+              0.6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -190,
+                  0.03,
+                  177
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.95,
+              0.75,
+              0.25
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Downhill_Far50",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              0.04,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -190,
+                  0.02,
+                  180
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.35,
+              0.55,
+              0.85
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Sign",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 20,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "50",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.5
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Downhill_Mark60",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              0.06,
+              0.6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -190,
+                  0.03,
+                  187
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.95,
+              0.75,
+              0.25
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Downhill_Far60",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              0.04,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -190,
+                  0.02,
+                  190
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.35,
+              0.55,
+              0.85
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Sign",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 20,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "60",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.5
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Downhill_Mark70",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              0.06,
+              0.6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -190,
+                  0.03,
+                  197
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.95,
+              0.75,
+              0.25
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Downhill_Far70",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              0.04,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -190,
+                  0.02,
+                  200
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.35,
+              0.55,
+              0.85
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Sign",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 20,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "70",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.5
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Downhill_Mark80",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              16,
+              0.06,
+              0.6
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -190,
+                  0.03,
+                  207
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.95,
+              0.75,
+              0.25
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          }
+        },
+        {
+          "name": "Downhill_Far80",
+          "className": "Part",
+          "properties": {
+            "Anchored": true,
+            "Size": [
+              6,
+              0.04,
+              4
+            ],
+            "CFrame": {
+              "CFrame": {
+                "position": [
+                  -190,
+                  0.02,
+                  210
+                ],
+                "orientation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            },
+            "Color": [
+              0.35,
+              0.55,
+              0.85
+            ],
+            "Material": "SmoothPlastic",
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth",
+            "CanCollide": false,
+            "CastShadow": false
+          },
+          "children": [
+            {
+              "name": "Sign",
+              "className": "SurfaceGui",
+              "properties": {
+                "Face": "Top",
+                "SizingMode": "PixelsPerStud",
+                "PixelsPerStud": 20,
+                "LightInfluence": 0
+              },
+              "children": [
+                {
+                  "name": "Text",
+                  "className": "TextLabel",
+                  "properties": {
+                    "Size": {
+                      "UDim2": [
+                        [
+                          1,
+                          0
+                        ],
+                        [
+                          1,
+                          0
+                        ]
+                      ]
+                    },
+                    "BackgroundTransparency": 1,
+                    "Text": "80",
+                    "TextScaled": true,
+                    "Font": "GothamBold",
+                    "TextColor3": [
+                      1,
+                      1,
+                      1
+                    ],
+                    "TextStrokeTransparency": 0.5
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

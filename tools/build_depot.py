@@ -294,6 +294,16 @@ def ramp(name, x0, x1, z0, z1, rise, up, color=CONCRETE, material="Concrete"):
         part("RampFill_%s_%d" % (name, k), (cx + dx * off, h / 2, cz + dz * off), size, color, material, CastShadow=False)
 
 
+def lean(name, foot, width, length, deg, color, material, thick=0.6):
+    """A sheet stood on its edge at `foot` and leant back to the south, `deg`
+    up: a plain box, tilted, so it is solid as it looks."""
+    a = math.radians(deg)
+    c, s = math.cos(a), math.sin(a)
+    x, y, z = foot
+    part(name, (x, y + s * length / 2 - c * thick / 2, z + c * length / 2 + s * thick / 2), (width, thick, length), color, material,
+         ori=[[1, 0, 0], [0, round(c, 6), round(s, 6)], [0, round(-s, 6), round(c, 6)]])
+
+
 def jump_pad(name, at, land, opens, says, rise=12.0, time=2.0):
     """A jump pad on the floor at `at`, to the floor at `land` (both x, y, z:
     heights off the ground, not this level): an arc `rise` studs over the
@@ -677,6 +687,12 @@ part("Lake_Rock3", (26, 1.25, -110), (3, 2.5, 3), [0.3529, 0.3529, 0.3333], "Sla
 lamp_post("Lake_Lamp1", -24, -96)
 lamp_post("Lake_Lamp2", 24, -142)
 lamp_post("Lake_Lamp5", 58, -96)
+# A steel sheet propped up below the far shore: jump the rail at a sprint,
+# come down on it, and the bounce (mv_bounce) throws you into the pond. Low
+# enough that whoever stands on top of it can still be got at.
+lean("Lake_Sheet", (-9, 0, -153.5), 14, 4.4, 55, METAL, "DiamondPlate")
+for i, dx in enumerate((-6, 6), start=1):
+    part("Lake_SheetPost%d" % i, (-9 + dx, 1, -151.2), (0.5, 2, 0.5), POLE, "Metal")
 dig_spawn("Lake_1", -44, -137, "Lake")
 dig_spawn("Lake_2", 44, -98, "Lake")
 dig_spawn("Lake_3", 36, -144, "Lake")

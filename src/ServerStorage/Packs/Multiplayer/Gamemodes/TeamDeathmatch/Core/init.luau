@@ -1146,6 +1146,10 @@ function Core.Mode(id, hooks)
 		local settings = { spec_everyone = not def.teams }
 		if def.rounds then settings.spec_forcemode, settings.spec_allowFreecam = 0, false end
 		for key, value in pairs(SETTINGS) do settings[key] = value end
+		-- MOVEMENT TRICKS (bounces, downhill hops) can take a player where the
+		-- maps were never checked: a rule in custom games, off in official ones.
+		local hub = G.Match()
+		if hub and hub.kind == "official" then settings.mv_tricks = false end
 		for key, value in pairs(settings) do
 			local was = Config.Get(key)
 			if was ~= nil then

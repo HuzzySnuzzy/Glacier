@@ -1351,6 +1351,14 @@ function Sounds.Update(deltaTime)
 			play(select(1, pickSample("jump")), Config.cl_jumpVolume or 0.5, pitch)
 			Sounds.Broadcast("jump", e.pos, pitch, 1)
 
+		elseif e.kind == "bounce" then
+			local id, def = pickSample("bounce")
+			if id then
+				local pitch = 0.72 + math.random() * 0.06
+				play(id, def.volume * (Config.cl_jumpVolume or 0.5) / 0.5, pitch)
+				Sounds.Broadcast("bounce", e.pos, pitch, 1)
+			end
+
 		elseif e.kind == "splash" then
 			-- Into water: louder the harder you went in.
 			local t = math.clamp(math.abs(e.value or 0) / 40, 0.3, 1)

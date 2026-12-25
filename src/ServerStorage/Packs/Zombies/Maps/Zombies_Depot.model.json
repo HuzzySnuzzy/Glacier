@@ -18336,6 +18336,144 @@
    ]
   },
   {
+   "name": "Lake_Sheet",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     14,
+     0.6,
+     4.4
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -9,
+       1.63,
+       -151.992
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        0.573576,
+        0.819152
+       ],
+       [
+        0,
+        -0.819152,
+        0.573576
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.3529,
+     0.3725,
+     0.3922
+    ],
+    "Material": "DiamondPlate",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Lake_SheetPost1",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     0.5,
+     2,
+     0.5
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -15,
+       1,
+       -151.2
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.2353,
+     0.2353,
+     0.2353
+    ],
+    "Material": "Metal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Lake_SheetPost2",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     0.5,
+     2,
+     0.5
+    ],
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -3,
+       1,
+       -151.2
+      ],
+      "orientation": [
+       [
+        1,
+        0,
+        0
+       ],
+       [
+        0,
+        1,
+        0
+       ],
+       [
+        0,
+        0,
+        1
+       ]
+      ]
+     }
+    },
+    "Color": [
+     0.2353,
+     0.2353,
+     0.2353
+    ],
+    "Material": "Metal",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
    "name": "ZDig_Lake_1",
    "className": "Part",
    "properties": {

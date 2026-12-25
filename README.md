@@ -362,7 +362,49 @@ would brush past:
 - **Wedged** between two faces too steep to stand on, you can stand there,
   and jump out.
 
-`tools/test_movement.lua` runs the real thing over all of these.
+`tools/test_movement.lua` runs the real thing over all of these, and the
+tricks below.
+
+## Movement tricks
+
+Two that take timing, both on (`mv_tricks`) in the engine, in Zombies and in
+custom games, where they are a rule of the game (**Movement tricks**).
+Official Multiplayer matches have them off.
+
+- **Downhill hops.** Jump as you land running down a slope and part of the
+  fall becomes speed: steeper gives more, and each hop adds to the last.
+  Flat ground and uphill give nothing; walking or standing on a slope is as
+  it always was. The jump counts within `mv_hopWindow` of the landing, or
+  `mv_jumpBuffer` before it.
+- **Bounces**, as in the older Call of Duty games. Fall fast onto something
+  too steep to stand on (41 to 70 degrees), running at it, and you are
+  thrown up off it with all the speed you had. Falling onto it at under
+  `mv_bounceMinFall` you slide off, and riding along it is still a surf. A
+  bounce breaks the fall: only the next landing can hurt.
+
+A slope never gives or takes speed by itself: landing on one, you keep the
+pace you had over the ground, in every mode.
+
+| Cvar | Default | |
+|---|---|---|
+| `mv_tricks` | true | both, on or off |
+| `mv_hopDownhill` | 0.5 | share of what the fall gives along the slope; 0 none |
+| `mv_hopWindow` | 0.08 | seconds after landing a jump still counts |
+| `mv_bounce` | true | bounces |
+| `mv_bounceMinFall` | 28 | studs/s down, at least (from about 5.5 studs up) |
+| `mv_bounceScale` | 1 | times the speed you come off with |
+| `mv_trickMaxSpeed` | 60 | the fastest over the ground either makes you; 0 no limit |
+
+**To try them:** Dev_Baseplate has a course west of the spawns
+(`TrickCourse`). Lane 1 is a tower, a steel plate and a ledge higher than the
+tower that only a bounce reaches; lane 2 a long slope with distances marked
+past its end. In the Depot, sprint off the lake's far shore over the rail
+and come down on the steel sheet: it throws you into the pond.
+
+**On your own map:** a box Part tilted 41 to 70 degrees, or a wedge tagged
+`slope` that steep, with a drop of 6 studs or more in front of it and its
+top edge not far above where players land on it. Mind what it lets them get
+onto.
 
 ## Prone and downed
 

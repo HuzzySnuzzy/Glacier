@@ -293,6 +293,25 @@ Define("mv_debugStops", false, FCVAR.CLIENT)
 -- ADVANCED MOVEMENT TECH
 --=====================================================================
 
+-- TRICKS THAT TAKE TIMING (Player/Physics; README, Movement tricks). mv_tricks
+-- is both of them on or off: off in official Multiplayer matches, a rule in
+-- custom games.
+Define("mv_tricks", true, FCVAR.REPLICATED + FCVAR.CHEAT)
+-- DOWNHILL HOPS: jump as you land running down a slope, and this share of
+-- what the fall gives along it is yours. 0: none. Within mv_hopWindow seconds
+-- of the landing, and best on it: the ground slows you from then on.
+Define("mv_hopDownhill", 0.5, FCVAR.REPLICATED + FCVAR.CHEAT)
+Define("mv_hopWindow", 0.08, FCVAR.REPLICATED + FCVAR.CHEAT)
+-- BOUNCES, as in the older Call of Duty games: fall at mv_bounceMinFall
+-- studs/s or more (28: from about 5.5 studs up) onto a face too steep to stand
+-- on, running at it, and you are thrown up along it with all of your speed,
+-- times mv_bounceScale.
+Define("mv_bounce", true, FCVAR.REPLICATED + FCVAR.CHEAT)
+Define("mv_bounceMinFall", 28, FCVAR.REPLICATED + FCVAR.CHEAT)
+Define("mv_bounceScale", 1, FCVAR.REPLICATED + FCVAR.CHEAT)
+-- The fastest over the ground either can make you, in studs/s (0: no limit).
+Define("mv_trickMaxSpeed", 60, FCVAR.REPLICATED + FCVAR.CHEAT)
+
 -- Accelerated Back Hopping (Source PM_Jump bug). The speed cap correction is
 -- applied along the VIEW vector rather than the movement vector, so moving
 -- backwards turns a reduction into a gain.

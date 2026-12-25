@@ -56,6 +56,9 @@ local SKIN = 0.02            -- gap kept between hull and geometry
 local UPRIGHT_Y = 0.3        -- a face whose normal leans less than this is a wall
 local WEDGED_SPEED = 20      -- studs/s: held between two steep faces only when slower than this
 local DIVE_LONGEST = 2.5     -- seconds a dive may hold the controls
+local BOUNCE_LOW, BOUNCE_HIGH = 0.34, 0.75   -- a bounce's face: 41 to 70 degrees steep (its normal's Y)
+local BOUNCE_ON = 0.6        -- met within about 53 degrees of straight on: along it is a surf
+local BOUNCE_RUN = 6         -- studs/s across the ground, at least: dropped onto it, you slide off
 local GROUND_NORMAL_Y = 0.75 -- steeper than this is not walkable (~41 degrees)
 local CARRY_MAX = 25        -- studs a floor may move under you in one tick and still carry you
 -- The floor's speed is measured over the time since it LAST moved, not one
@@ -527,9 +530,11 @@ end
 -- (noUp = maxStep > 0), which quietly made the two the same thing: switching
 -- air-stepping on that way would also switch noUp on, and noUp exists to
 -- suppress exactly the +Y that clipping against a ramp produces. That is surf.
+local faceMet = nil   -- the first face the last move met (its normal), or nil
 local function MoveWithStep(pos, vel, size, dt, params, op, maxStep, grounded)
 	local noUp = grounded
 	local flatPos, flatVel, blocked, blockNormal, wall = MoveAndSlide(pos, vel, size, dt, params, noUp)
+	faceMet = blockNormal
 
 	if not blocked or maxStep <= 0 then
 		return flatPos, flatVel, wall
@@ -644,6 +649,50 @@ local function RoundCorner(from, vel, pos, slid, wall, size, dt, params)
 	if not side then return pos, slid end
 	local went = Vector3.new(pos.X - from.X, 0, pos.Z - from.Z).Magnitude
 	return pos + side * math.clamp(speed * dt - went, 0, reach), Vector3.new(vel.X, slid.Y, vel.Z)
+end
+
+--=====================================================================
+-- TRICKS  (mv_tricks): speed out of a slope, height out of a fall
+--=====================================================================
+
+-- No faster over the ground than mv_trickMaxSpeed, by a trick: `flat` cut to
+-- it, or to the `had` you brought, if that was more already.
+local function trickCap(flat, had)
+	local cap = tonumber(Config.mv_trickMaxSpeed) or 60
+	if cap <= 0 then return flat end
+	cap = math.max(cap, had)
+	return flat.Magnitude > cap and flat.Unit * cap or flat
+end
+
+-- DOWNHILL HOPS. Landing on a slope going down it, the fall is part of the
+-- way along it: what of it would be speed over the ground, along the way
+-- you are going. Kept for the moment (section 3) and yours if you jump at
+-- once (section 5): stay down and there is nothing.
+local function downhillGain(flat, fall, normal)
+	local lean = Vector3.new(normal.X, 0, normal.Z)
+	if fall <= 0 or lean.Magnitude < 0.05 or flat.Magnitude < 5 then return 0 end
+	local into = Vector3.new(flat.X, -fall, flat.Z):Dot(normal)
+	return math.max((lean * -into):Dot(flat.Unit), 0)
+end
+
+-- BOUNCES, as in the older Call of Duty games: a fast fall onto a face too
+-- steep to stand on, run at head on, is turned up along it with nothing
+-- lost. The way you were going is kept, all of the speed is, and only which
+-- way it points changes: the steeper the face the higher, the flatter the
+-- further. Returns the new velocity, or nil: not one.
+local function bounceOff(vel, normal)
+	if Config.mv_tricks == false or Config.mv_bounce == false or not normal then return nil end
+	if normal.Y < BOUNCE_LOW or normal.Y >= BOUNCE_HIGH then return nil end
+	if -vel.Y < (tonumber(Config.mv_bounceMinFall) or 28) then return nil end
+	local flat = Vector3.new(vel.X, 0, vel.Z)
+	local speed = flat.Magnitude
+	if speed < BOUNCE_RUN then return nil end
+	local lean = Vector3.new(normal.X, 0, normal.Z)
+	if -flat.Unit:Dot(lean.Unit) < BOUNCE_ON then return nil end
+	local up = -flat:Dot(normal) / normal.Y
+	local scale = vel.Magnitude / math.sqrt(speed * speed + up * up) * (tonumber(Config.mv_bounceScale) or 1)
+	local out = trickCap(flat * scale, speed)
+	return Vector3.new(out.X, up * scale, out.Z)
 end
 
 -- HOW FAST you may go that way: sv_backspeed of your speed straight back,
@@ -1515,6 +1564,23 @@ function Physics.Step(deltaTime)
 
 	State.groundNormal = groundNormal
 
+	-- LANDING KEEPS YOUR PACE over the ground, whatever the slope. The probe
+	-- above finds most floors just before the move touches them; a fast
+	-- fall's move can get there first, and is clipped by the slope -- so one
+	-- landing in a few threw you down a steep ramp half as fast again, or
+	-- cost you on the way up one, by nothing but where the tick fell.
+	-- (Section 7 kept what you had: State.landFlat.)
+	if State.isGrounded and not wasGrounded then
+		if State.landFlat then
+			vel = Vector3.new(State.landFlat.X, vel.Y, State.landFlat.Z)
+		end
+		State.hopGain, State.hopAt = 0, State.gameTime or 0
+		if Config.mv_tricks ~= false and not swimming and not State.isDiving and not State.onLadder then
+			State.hopGain = downhillGain(Vector3.new(vel.X, 0, vel.Z),
+				math.max(-vel.Y, State.fallSpeed or 0), groundNormal) * (tonumber(Config.mv_hopDownhill) or 0)
+		end
+	end
+
 	-- WHAT CARRIES YOU next tick (0b): the floor you are on now. Leaving it,
 	-- its motion becomes yours, on top of your own (which is measured
 	-- against the floor while you are on it): a jump off a platform going
@@ -1680,6 +1746,20 @@ function Physics.Step(deltaTime)
 			and Sweep(pos, hullSize, Vector3.new(0, needed, 0), params) ~= nil
 
 		if not blocked then
+			-- A DOWNHILL HOP (section 3): the landing's, if this is within
+			-- mv_hopWindow of it. (Later in that is worth less by itself:
+			-- the ground has been slowing you since.)
+			local window = tonumber(Config.mv_hopWindow) or 0.08
+			local late = (State.gameTime or 0) - (State.hopAt or 0)
+			if (State.hopGain or 0) > 0 and State.isGrounded and late <= window then
+				local flat = Vector3.new(vel.X, 0, vel.Z)
+				if flat.Magnitude > 1 then
+					local more = trickCap(flat + flat.Unit * State.hopGain, flat.Magnitude)
+					vel = Vector3.new(more.X, vel.Y, more.Z)
+				end
+			end
+			State.hopGain = 0
+
 			-- CS:GO PreventBunnyJumping, which runs BEFORE the jump velocity
 			-- is applied and so only ever touches horizontal speed. This is
 			-- the whole reason hops do not compound in CS:GO.
@@ -2194,6 +2274,7 @@ function Physics.Step(deltaTime)
 	end
 
 	vel = clipIntoNPCs(pos, vel, hullSize)
+	State.landFlat = nil
 	do
 		local from, asked = pos, vel
 		local wall
@@ -2204,6 +2285,27 @@ function Physics.Step(deltaTime)
 		-- Falling, and hardly fell: something under you that may not be
 		-- ground (section 3, wedgedOn).
 		State.fallHeld = not grounded and asked.Y < 0 and from.Y - pos.Y < -asked.Y * deltaTime * 0.25
+
+		if faceMet and asked.Y < 0 and not grounded and not swimming and not State.onLadder then
+			if faceMet.Y >= GROUND_NORMAL_Y then
+				-- Down on a floor, and nothing else in the way: section 3.
+				if not wall then State.landFlat = Vector3.new(asked.X, 0, asked.Z) end
+			elseif not State.isDiving then
+				local up = bounceOff(asked, faceMet)
+				if up then
+					vel = up
+					pendingGravity = 0
+					ViewBob.Land(State.fallSpeed)
+					State.fallSpeed = 0   -- nothing of that fall is left to land with
+					State.fallHeld = false
+					State.isJumping = true
+					State.jumpStartTime = State.gameTime
+					Visuals.PlayAnim("Jump", 0.0, nil, false, true)
+					Sounds.Push("bounce")
+					ViewSway.Jump()
+				end
+			end
+		end
 	end
 	pos, vel = blockByNPCs(pos, vel, hullSize, params)
 

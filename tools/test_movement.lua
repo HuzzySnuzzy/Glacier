@@ -247,9 +247,10 @@ local services = {
 		FindFirstChild = function(_, n) return n == "GlacierRemotes" and remotes or nil end,
 	},
 }
+local heard = {}   -- [sound] = times
 local loaded = {
 	Config = Config,
-	Visuals = { PlayAnim = quiet }, Sounds = { Push = quiet },
+	Visuals = { PlayAnim = quiet }, Sounds = { Push = function(kind) heard[kind] = (heard[kind] or 0) + 1 end },
 	ViewBob = { Punch = quiet, Land = quiet }, ViewSway = { Land = quiet, Jump = quiet },
 	Flinch = { SpeedScale = one }, Regions = { GravityAt = one },
 	PlayerMods = { On = no, Scale = one }, MoveShapes = { Apply = function(p) return p end },
@@ -607,6 +608,140 @@ go(0.15)
 check(State.isDiving, "sprinting, a dive")
 go(1.2)
 check(not State.isDiving and State.isProne, "and down where it lands")
+
+--=====================================================================
+-- TRICKS (mv_tricks)
+--=====================================================================
+
+local RIGHT = vec(1, 0, 0)
+local hopFeel = { mv_hopDownhill = values.mv_hopDownhill, mv_bounce = values.mv_bounce, mv_tricks = values.mv_tricks }
+local function with(over, fn)
+	for k, v in pairs(over) do values[k] = v end
+	local a, b, c = fn()
+	for k, v in pairs(hopFeel) do values[k] = v end
+	return a, b, c
+end
+
+-- HOPS: down (or up) a long slope `deg` steep, jumping on every landing or
+-- `late` seconds after it. The speed at the start and at the last.
+local function hop(deg, late, seconds)
+	empty()
+	local rise = math.tan(math.rad(deg)) * 600
+	slope(-20, 0, 580, -rise)
+	parts[1].Position = vec(0, -600, 0)
+	parts[1].CFrame = CF.new(0, -600, 0)
+	fresh(-10, 2.6 - math.tan(math.rad(deg)) * 10 + 0.5, 0)
+	State.wantsSprint = true
+	way = RIGHT
+	go(1)
+	local first, down = speed(), 0
+	go(seconds or 5, function()
+		down = State.isGrounded and down + 1 / 60 or 0
+		if late == 0 or down > (late or 99) then jump() end
+	end)
+	return first, speed()
+end
+local a, b = hop(20, 0)
+check(b > a + 20, ("hopping down 20 degrees you gain: %.1f to %.1f"):format(a, b))
+check(b <= values.mv_trickMaxSpeed + 0.5, ("and no more than mv_trickMaxSpeed: %.1f"):format(b))
+a, b = hop(10, 0)
+check(b > a + 10, ("10 degrees gives less, but gives: %.1f to %.1f"):format(a, b))
+a, b = hop(35, 0)
+check(b <= values.mv_trickMaxSpeed + 0.5, ("a steep one stops at the cap too: %.1f"):format(b))
+a, b = hop(0, 0)
+check(math.abs(b - a) < 0.5, ("flat ground gives nothing: %.1f to %.1f"):format(a, b))
+a, b = hop(-15, 0, 2)
+check(b < a + 0.5, ("nor does uphill: %.1f to %.1f"):format(a, b))
+a, b = hop(20, 0.2, 3)
+check(b < a + 0.5, ("a jump long after landing is just a jump: %.1f to %.1f"):format(a, b))
+a, b = hop(20, nil, 2)
+check(math.abs(b - a) < 0.5, ("nor does running down it: %.1f to %.1f"):format(a, b))
+for _, deg in ipairs({ 10, 20, 30, 35 }) do
+	a, b = with({ mv_tricks = false }, function() return hop(deg, 0) end)
+	check(math.abs(b - a) < 0.5, ("off, a slope of %d gives nothing by luck: %.1f to %.1f"):format(deg, a, b))
+end
+
+-- BOUNCES: off a tower `high` up, onto a face `deg` steep whose foot is
+-- `out` studs from it. How far up you go after, and where you come down.
+local function fall(high, deg, out, over)
+	return with(over or {}, function()
+		empty()
+		box(-30, high / 2, 0, 60, high, 60)
+		local r = math.rad(deg)
+		slope(out, 0, out + 14 * math.cos(r), 14 * math.sin(r))
+		fresh(-20, high + 2.6, 0)
+		State.wantsSprint = true
+		way = RIGHT
+		heard.bounce = nil
+		local top
+		go(4, function()
+			if heard.bounce then top = math.max(top or 0, feet()) end
+			return State.isGrounded and body.Position.X > 2 or nil
+		end)
+		return top, body.Position.X, heard.bounce or 0
+	end)
+end
+local top, x, times = fall(16, 55, 12)
+check(top and times == 1, "a fall onto a steep face at a run is a bounce, once")
+check(top and top > 13 and x > 30, ("up off it and over: %.1f high, down %.1f out"):format(top or 0, x))
+local shallow, far = fall(16, 45, 12)
+check(shallow and top and shallow < top and far > x, ("a flatter face throws you further, not so high: %.1f high, %.1f out"):format(shallow or 0, far))
+top = fall(16, 55, 12, { mv_bounce = false })
+check(not top, "not with mv_bounce off")
+top = fall(16, 55, 12, { mv_tricks = false })
+check(not top, "nor with mv_tricks off")
+top, x = fall(16, 38, 12)
+check(not top, "a slope you can stand on is landed on")
+top = fall(16, 78, 8)
+check(not top, "a wall, near enough, is a wall")
+top = fall(3, 55, 3)
+check(not top, "a small drop only slides")
+
+-- Its speed is all kept, whatever way it is turned.
+do
+	empty()
+	box(-30, 8, 0, 60, 16, 60)
+	local r = math.rad(55)
+	slope(12, 0, 12 + 14 * math.cos(r), 14 * math.sin(r))
+	fresh(-20, 18.6, 0)
+	State.wantsSprint = true
+	way = RIGHT
+	heard.bounce = nil
+	local before, after
+	go(3, function()
+		local v = State.velocity.Magnitude
+		if heard.bounce then after = v return true end
+		before = v
+	end, 120)
+	check(after and math.abs(after - before) < 3, ("all your speed comes with you: %.1f to %.1f"):format(before or 0, after or 0))
+end
+
+-- Along the face, falling as fast: a surf, not a bounce.
+do
+	empty()
+	box(-30, 8, 0, 60, 16, 60)
+	local r = math.rad(55)
+	slope(3, -8, 3 + 26 * math.cos(r), -8 + 26 * math.sin(r))
+	fresh(-6, 18.6, 25)
+	State.wantsSprint = true
+	way = vec(0.35, 0, -1).Unit
+	heard.bounce = nil
+	go(1.5)
+	check(not heard.bounce, "ridden along, a steep face is a surf")
+end
+
+-- Jumping about on the flat, at walls and up steps, never bounces.
+do
+	empty()
+	box(20, 4, 0, 4, 8, 60)
+	box(8, 0.75, 0, 6, 1.5, 60)
+	fresh(-20, 2.6, 0)
+	State.wantsSprint = true
+	way = RIGHT
+	heard.bounce = nil
+	go(4, function() if State.isGrounded then jump() end end)
+	check(not heard.bounce, "a jump is a jump")
+end
 
 print(("movement: %d checks, %d failed"):format(checks, fails))
 os.exit(fails == 0 and 0 or 1)

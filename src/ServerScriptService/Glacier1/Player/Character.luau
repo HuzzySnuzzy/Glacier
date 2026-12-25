@@ -54,6 +54,7 @@
 		State.isDiving, State.diveHeld, State.diveRequested, State.padDuckDive = false, false, false, false
 		State.standJumpUntil = nil
 		State.proneOnLanding, State.wasProne, State.fallHeld = false, false, false
+		State.landFlat, State.hopGain = nil, 0
 
 		workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
 		Character.UpdateVisibility()

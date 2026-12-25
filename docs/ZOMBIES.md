@@ -185,6 +185,7 @@ menu is the usual one again.
 | **The Game** | Starting Round | `sv_zombies_start_round` | 1 |
 |  | Starting Points | `sv_zombies_start_points` | 500 |
 |  | Power | `sv_zombies_power_start` | find the switch |
+|  | Movement Tricks | `mv_tricks` | on (README, Movement tricks) |
 |  | Time Between Rounds | `sv_zombies_break` | 12 s |
 | **Zombies** | Zombie Health | `sv_zombies_health` | x1 |
 |  | Zombies At Once | `sv_zombies_max_alive` | 24 |

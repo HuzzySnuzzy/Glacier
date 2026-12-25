@@ -33,6 +33,8 @@ local function bots(own, most)
 	return { Key = "mp_bots", Label = "Bots", Desc = "Bots make it up to this many, until more than four of you are playing", Choices = choices, Default = own, Names = { [0] = "None" }, Fmt = "Up to %g" }
 end
 local FRIENDLY = { Key = "mp_friendlyfire", Label = "Friendly fire", Desc = "Your own side can be hurt too", Choices = { false, true }, Default = false }
+-- (Always off in official matches: Core.)
+local TRICKS = { Key = "mv_tricks", Label = "Movement tricks", Desc = "Bounce off steep faces, gain speed hopping downhill", Choices = { true, false }, Default = true }
 
 -- Somewhere to come in: a side's own spawns, or anyone's.
 local SIDES = { "spawn_CT", "spawn_any" }
@@ -49,18 +51,18 @@ return {
 		Game = "mp",
 		Modes = {
 			{ Mode = "TeamDeathmatch", Name = "Team Deathmatch", Desc = "Two teams. Every kill is a point.", Max = 12, Min = 2, Needs = { SIDES },
-				Rules = with(rules(SCORE, { 25, 50, 75, 100, 150 }, 75, { 5, 10, 15, 20, 0 }, 10), respawn(3), bots(8, 12), FRIENDLY) },
+				Rules = with(rules(SCORE, { 25, 50, 75, 100, 150 }, 75, { 5, 10, 15, 20, 0 }, 10), respawn(3), bots(8, 12), FRIENDLY, TRICKS) },
 			{ Mode = "Hardpoint", Name = "Hardpoint", Desc = "Hold the hardpoint for a point a second. It moves every minute.", Max = 12, Min = 2, Needs = { SIDES, "mp_hardpoint" },
 				Rules = with(rules(SCORE, { 100, 150, 200, 250, 300 }, 250, { 5, 8, 10, 15, 0 }, 8), respawn(4),
-					{ Key = "mp_hardpoint_time", Label = "Moves every", Desc = "Seconds the hardpoint stays in one place", Choices = { 30, 45, 60, 90, 120 }, Fmt = "%g s" }, bots(8, 12), FRIENDLY) },
+					{ Key = "mp_hardpoint_time", Label = "Moves every", Desc = "Seconds the hardpoint stays in one place", Choices = { 30, 45, 60, 90, 120 }, Fmt = "%g s" }, bots(8, 12), FRIENDLY, TRICKS) },
 			{ Mode = "Domination", Name = "Domination", Desc = "Capture the flags. Each one you hold scores.", Max = 12, Min = 2, Needs = { SIDES, "mp_flag" },
 				Rules = with(rules(SCORE, { 100, 150, 200, 300 }, 200, { 5, 10, 15, 20, 0 }, 15), respawn(4),
-					{ Key = "mp_flagtime", Label = "Capture time", Desc = "Seconds for one player to turn a flag", Choices = { 4, 6, 8, 10, 15 }, Fmt = "%g s" }, bots(8, 12), FRIENDLY) },
+					{ Key = "mp_flagtime", Label = "Capture time", Desc = "Seconds for one player to turn a flag", Choices = { 4, 6, 8, 10, 15 }, Fmt = "%g s" }, bots(8, 12), FRIENDLY, TRICKS) },
 			{ Mode = "SearchAndDestroy", Name = "Search and Destroy", Desc = "One life a round. Plant the bomb, or stop it.", Max = 12, Min = 2, Needs = { SIDES, "mp_bombsite" },
 				Rules = with(rules("Rounds to win", { 2, 3, 4, 5, 6, 8 }, 4, { 1.5, 2, 2.5, 3, 5 }, 2.5),
-					{ Key = "mp_bombtimer", Label = "Bomb timer", Desc = "Seconds from planted to the explosion", Choices = { 30, 40, 45, 60 }, Fmt = "%g s" }, bots(8, 12), FRIENDLY) },
+					{ Key = "mp_bombtimer", Label = "Bomb timer", Desc = "Seconds from planted to the explosion", Choices = { 30, 40, 45, 60 }, Fmt = "%g s" }, bots(8, 12), FRIENDLY, TRICKS) },
 			{ Mode = "FreeForAll", Name = "Free for All", Desc = "Everyone for themselves. Most kills wins.", Max = 8, Min = 2, Needs = { { "spawn_FFA", "spawn_any", "spawn_CT" } },
-				Rules = with(rules(SCORE, { 10, 15, 20, 30, 50 }, 30, { 5, 10, 15, 0 }, 10), respawn(2), bots(6, 8)) },
+				Rules = with(rules(SCORE, { 10, 15, 20, 30, 50 }, 30, { 5, 10, 15, 0 }, 10), respawn(2), bots(6, 8), TRICKS) },
 		},
 	},
 }
