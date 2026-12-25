@@ -1312,7 +1312,7 @@ local function moveBody(npc, dt)
 	local swimPace = tonumber(Config.Values.sv_swimspeed) or 0.8
 	local desired = Vector3.zero
 	if npc.moveTo then
-		local d = flat(npc.moveTo - npc.pos)
+		local d = flat((npc.slip and npc.slip.at or npc.moveTo) - npc.pos)   -- (round a pole: API.Slip)
 		local dist = d.Magnitude
 		if dist > 0.15 then
 			local pace = npc.moveSpeed * (npc.swimming and swimPace or 1)
@@ -2054,6 +2054,65 @@ function API.RoundCorner(npc, to)
 	return nil
 end
 
+-- ROUND A POLE, NOT INTO IT (SlipRound): on its way to where it is going it
+-- feels a few strides ahead with its whole body, and heads for beside anything
+-- narrow that stands there. The faster it goes the further ahead. Sets
+-- npc.slip = { at }, which moveBody goes by; nil: straight on.
+API.SlipRound = require(script.Parent:WaitForChild("SlipRound"))
+function API.Slip(npc, now)
+	local to = npc.moveTo
+	if not to or not npc.grounded or npc.jump or npc.sidle or npc.swimming then
+		npc.slip = nil
+		return
+	end
+	local slip = npc.slip
+	if now < (npc.slipNext or 0) and not (slip and flat(slip.at - npc.pos).Magnitude < 0.4) then return end
+	local pace = math.max(npc.moveSpeed or 0, 4)
+	-- The side it went last, a moment ago, it keeps to; coming fresh at one
+	-- dead ahead, some go left and some right.
+	local fresh = not npc.slipSide or now - (npc.slipLast or 0) > 0.7
+	local spot, side, blocked = API.SlipRound.Look(npc.pos, npc.hullSize, to, math.clamp(pace * 0.65, 5, 12), solid(), {
+		step = STEP_UP,
+		side = fresh and ((npc.id or 0) % 2 == 0 and 1 or -1) or npc.slipSide,
+		keep = fresh and 0.2 or 5,
+		held = flat(npc.vel).Magnitude < pace * 0.3,
+		safe = function(at)
+			return workspace:Raycast(at + Vector3.new(0, 1.5, 0), Vector3.new(0, -5, 0), solid()) ~= nil
+				and not API.Deadly(npc.pos, at) and not (landBound(npc) and wet(at) and not wet(npc.pos))
+		end,
+	})
+	-- (A point of its route right by what is in the way, no room for it there:
+	-- on to the next.)
+	local wps = npc.waypoints
+	if (spot or blocked) and wps and npc.wp and npc.wp < #wps and flat(to - npc.pos).Magnitude < 9
+		and wps[npc.wp].Action == Enum.PathWaypointAction.Walk and not API.RoomAt(npc, Vector3.new(to.X, npc.pos.Y + STEP_UP, to.Z)) then
+		npc.wp += 1
+		npc.slip = nil
+		return
+	end
+	-- STRAIGHT THERE, AND NO GETTING THROUGH (a fence its gaps let the straight
+	-- walk's test through): a route, now, not once it has stood against it.
+	if blocked and npc.direct and npc.goal and npc.pathReach and npc.pathReach.ok and not (npc.order and npc.order.direct) then
+		npc.straightFailedAt, npc.straightFailedGoal = now, npc.goal
+		npc.direct = false
+		npc.pathAt, npc.nextPathAt, npc.nextThink = 0, 0, 0
+	end
+	-- ONE SIDE, THEN THE OTHER, AND BACK: it is getting nowhere. Straight on
+	-- for a second, and what is there for the stuck has its turn (followPath).
+	if spot and not fresh and side ~= npc.slipSide then
+		npc.slipTurns = (now - (npc.slipTurned or 0) < 0.8 and npc.slipTurns or 0) + 1
+		npc.slipTurned = now
+		if npc.slipTurns >= 4 then
+			npc.slip, npc.slipSide, npc.slipTurns = nil, nil, 0
+			npc.slipNext = now + 1
+			return
+		end
+	end
+	npc.slip = spot and { at = spot } or nil
+	if spot then npc.slipSide, npc.slipLast = side, now end
+	npc.slipNext = now + (spot and 0.06 or blocked and 0.35 or 0.1)
+end
+
 -- ONTO WHAT IT IS STUCK AGAINST, on its way to `to`: something with a top no
 -- higher than CLIMB over its feet, and room for it there -- or, too thin to
 -- stand on (a rail), over it, where the ground goes on beyond. Never onto an
@@ -2099,7 +2158,9 @@ function API.DropTo(npc, feet, now)
 	if npc.gliding then return true end
 	local most = tonumber(npc.def.drops) or 0
 	local down = npc.pos.Y - feet.Y
-	if most <= 0 or down < 3.5 or down > most or not npc.grounded or npc.crawling or npc.swimming then
+	-- (Nowhere else to go: off a crate it landed on, too.)
+	local least = npc.stranded and STEP_UP or 3.5
+	if most <= 0 or down < least or down > most or not npc.grounded or npc.crawling or npc.swimming then
 		npc.dropAt = nil
 		return false
 	end
@@ -2133,16 +2194,21 @@ function API.DropTo(npc, feet, now)
 				-- A rail: one thin thing it can climb. A wall is the end of it.
 				if y > ground + API.CLIMB - 0.3 or (rail and s - rail.s > 1) then break end
 				rail = { s = s, y = y }
-			elseif y < ground - 3 then
-				-- THE EDGE. Over it, a hull's width clear of the side.
+			elseif y < ground - math.min(3, least) then
+				-- THE EDGE. Over it, a hull's width clear of the side -- or a
+				-- leap further out, past a crate right under it.
 				local top = (rail and rail.y or ground) + 0.1
-				local out = npc.pos + way * (s + 1.2)
-				local over, land = Vector3.new(out.X, top, out.Z), nil
 				local hull = Vector3.new(npc.hullSize.X, 0.05, npc.hullSize.Z)
-				local floor = workspace:Blockcast(CFrame.new(over), hull, Vector3.new(0, -most - 4, 0), params)
-				if floor and floor.Normal.Y > 0.3 then land = Vector3.new(out.X, floor.Position.Y, out.Z) end
-				if land and land.Y > feet.Y - 2.5 and not API.Deadly(over, land) and API.RoomAt(npc, over) and API.Footing(land) and walkable(land, feet) then
-					npc.dropAt = { feet = feet, from = last, via = Vector3.new(last.X, top, last.Z), over = over }
+				for _, leap in ipairs({ 1.2, 2.6, 4 }) do
+					local out = npc.pos + way * (s + leap)
+					local over, land = Vector3.new(out.X, top, out.Z), nil
+					if not API.RoomAt(npc, over) then break end
+					local floor = workspace:Blockcast(CFrame.new(over), hull, Vector3.new(0, -most - 4, 0), params)
+					if floor and floor.Normal.Y > 0.3 then land = Vector3.new(out.X, floor.Position.Y, out.Z) end
+					if land and land.Y > feet.Y - 2.5 and not API.Deadly(over, land) and API.Footing(land) and walkable(land, feet) then
+						npc.dropAt = { feet = feet, from = last, via = Vector3.new(last.X, top, last.Z), over = over }
+						break
+					end
 				end
 				break
 			else
@@ -3243,6 +3309,7 @@ local function step(npc, now, dt)
 		if not handled then think(npc, now, thinkDt) end
 	end
 	followPath(npc, now)
+	API.Slip(npc, now)
 	moveBody(npc, dt)
 
 	-- FACING: at whatever it is fighting or looking at; otherwise the way

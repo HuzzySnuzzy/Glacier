@@ -461,6 +461,15 @@ target it searches where they were last seen for `memory` seconds.
   PathfindingModifier labelled `Danger` costs a lot, and `DangerZone` is never
   crossed. Death barriers that kill NPCs are given that one themselves, and no
   straight walk crosses them either. Partial routes are used when the goal itself cannot be reached.
+- **Round poles, not into them** (`Glacier1/SlipRound`). On its way anywhere an
+  NPC feels ahead with its whole body, about two thirds of a second's walk (5
+  to 12 studs), and anything narrow standing there (a pole, a lamp post, a
+  tree, a pillar, a crate, the edge of a doorway) it bends its way round
+  without slowing. Each goes by the side nearer to it and keeps to that one,
+  and of those coming dead at the middle half go left and half right, so a
+  horde parts round a pole and closes up behind it. It never bends off a
+  ledge, over a death barrier or into water it can't cross. A wall, or a
+  fence no gap in which it fits, is no pole: it asks for a route at once.
 - **Corner cutting.** A later waypoint in plain reach is gone to directly, so
   it cuts corners like a person instead of touching every point.
 - **Re-routing.** When something moves into the route (`Path.Blocked`), or the
@@ -481,7 +490,8 @@ target it searches where they were last seen for `memory` seconds.
   only along a route.
 - **Drops** (`drops`). After somebody below, over a ledge or a rail and down,
   when that is a good deal shorter than the way round and the ground there is
-  clear.
+  clear: right under the edge, or up to 4 studs out from it when something
+  lies there. One stood lost on top of a crate steps off that too.
 - **Unsticking**, in stages: along the wall it caught a corner of, up onto
   something low (4 studs) or over a rail, a hop, then a fresh route, then a
   step aside.
