@@ -41,6 +41,7 @@ local GuiService        = game:GetService("GuiService")
 local TweenService      = game:GetService("TweenService")
 local Emblems           = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
 local UiSound           = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UiSound"))
+local ButtonIcons       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 
 local Lobby = {}
 
@@ -1065,9 +1066,11 @@ function Lobby.Start(ctx)
 
 	local function paintHints()
 		if usingPad() then
-			hints.Text = "A  select        B  back        D-pad  choose / change        Y  friends"
+			local mark = ButtonIcons.Mark
+			ButtonIcons.Write(hints, ("%s  select        %s  back        %s  choose / change        %s  friends")
+				:format(mark("buttona"), mark("buttonb"), mark("dpad"), mark("buttony")))
 		else
-			hints.Text = "Arrows  choose        Enter  select        Backspace  back        Left / Right  change        F  friends"
+			ButtonIcons.Write(hints, "Arrows  choose        Enter  select        Backspace  back        Left / Right  change        F  friends")
 		end
 	end
 

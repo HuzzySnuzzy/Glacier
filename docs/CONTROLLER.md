@@ -70,14 +70,18 @@ button it has not used.
 
 ## Prompts follow your hands
 
-Every on-screen key prompt names the key for whatever you touched last:
-"[Hold E] Pick up AK-47" after the keyboard, "[Hold X] Pick up AK-47" (or
-"[Hold Square]") after the pad — as the keys are bound now, not as they
-shipped. That covers use prompts, the hotbar's slot keys (blank on a pad,
-where RB / LB step through slots), the spectator bar, and the Entropy Station
-backpack and building hints. Button names come from the connected controller;
-`joy_glyphs` (Options → Controller → Button names) forces Xbox or
-PlayStation if the guess is wrong.
+Every on-screen key prompt shows the key for whatever you touched last: "Hold E
+to pick up AK-47" after the keyboard, and after the pad the same with **a picture
+of its button** where the E was, as the keys are bound now, not as they shipped.
+Use and reload prompts, the menus' hints, the lobby, the class and respawn prompts,
+the spectator bar, the card pop-up, Settings (its hints and the Keys page), the
+hotbar wheel, the mod menu, the loading screen and Entropy Station all do. The
+pictures are a PlayStation 5 pad's or an Xbox one's, by the connected controller;
+`joy_glyphs` (Options → Controller → Button names) forces one if the guess is wrong.
+
+They are one picture to upload: `assets/hud/buttons.png` (drawn by
+`tools/art/buttons.py`), its id in `GlacierModules/ButtonIcons`, `SHEET`. At 0 the
+buttons are written by name: "Hold Square to pick up AK-47".
 
 Spectating on a pad: A changes mode, RB / LB switch player, the right stick
 looks; in the free camera the left stick flies, RT / LT rise and sink, and
@@ -87,8 +91,18 @@ The Entropy Station backpack opens on d-pad up on a pad (taking it from the
 scoreboard unless you have moved that). In the box view X takes all, Y
 stores matching and B closes; moving single items still needs a mouse.
 
-Code that draws its own prompt asks `Input.KeyLabel(command)` for the name,
-and listens to `Input.DeviceChanged` if it is not redrawn every frame. A pack
+A prompt of your own, in any pack or mode, in any label with one line in it:
+
+```lua
+local ButtonIcons = require(ReplicatedStorage.GlacierModules.ButtonIcons)
+ButtonIcons.Write(label, "Hold " .. (Glacier.Input.KeyMark("+use") or "Use") .. " to open")
+ButtonIcons.Write(label, ButtonIcons.Mark("buttona") .. "  ready")   -- a button, not a command
+```
+
+`KeyMark` is the button on a pad and the key's name on a keyboard; `Write` takes the
+label's own font, size, colour, alignment and fading. (`Input.KeyLabel(command)` is
+the name in plain letters, for anything that is not a label.) Listen to
+`Input.DeviceChanged` if it is not redrawn every frame. A pack
 command can ship a pad button too: `Input.DefineCommand(name, def, "i", "dpadup")`.
 One that is held rather than pressed has `onPress` and `onRelease` in its `def`.
 

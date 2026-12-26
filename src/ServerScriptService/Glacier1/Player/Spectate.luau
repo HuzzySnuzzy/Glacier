@@ -28,6 +28,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Emblems = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
 local TouchHud = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
+local ButtonIcons = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 local State  = require(script.Parent.State)
 local LocalHide = require(script.Parent.LocalHide)
 local Gamepad = require(script.Parent.Gamepad)
@@ -384,17 +385,17 @@ local function updateHud()
 	-- or the pad's own buttons (see Spectate.Init for what each does).
 	local modeHint, switchHint, speedHint = "Space", "Mouse1/Mouse2", "Wheel"
 	if Gamepad.UsingPad() then
-		local name = Gamepad.ButtonName
-		modeHint = name("buttona")
-		switchHint = name("buttonr1") .. "/" .. name("buttonl1")
-		speedHint = "D-pad Up/Down"
+		local mark = ButtonIcons.Mark
+		modeHint = mark("buttona")
+		switchHint = mark("buttonr1") .. "/" .. mark("buttonl1")
+		speedHint = mark("dpadup") .. "/" .. mark("dpaddown")
 	elseif TouchHud.Using() then
 		switchHint = "Tap"
 	end
 
 	-- (Whoever got you: there is nothing to switch.)
 	if onlyId() then
-		hudLabel.Text = Spectate.target and "SPECTATING  " .. nameOf(Spectate.target) or ""
+		ButtonIcons.Write(hudLabel, Spectate.target and "SPECTATING  " .. nameOf(Spectate.target) or "")
 		return
 	end
 
@@ -402,15 +403,15 @@ local function updateHud()
 	local modeStr = forced and "" or ("   [%s]"):format(MODE_NAME[Spectate.mode] or "?")
 	local modeKey = forced and "" or ("   " .. modeHint .. ": mode")
 	if Spectate.mode == Spectate.MODE.FREE then
-		hudLabel.Text = string.format(
+		ButtonIcons.Write(hudLabel, string.format(
 			"FREECAM%s   %.0f studs/s   |%s   %s: speed",
-			forced and " (forced)" or "", freeSpeed, modeKey, speedHint)
+			forced and " (forced)" or "", freeSpeed, modeKey, speedHint))
 	elseif Spectate.target then
-		hudLabel.Text = string.format(
+		ButtonIcons.Write(hudLabel, string.format(
 			"SPECTATING  %s%s   |   %s: switch%s",
-			nameOf(Spectate.target), modeStr, switchHint, modeKey)
+			nameOf(Spectate.target), modeStr, switchHint, modeKey))
 	else
-		hudLabel.Text = "NO ONE TO SPECTATE" .. (forced and "" or ("   |   " .. modeHint .. ": mode"))
+		ButtonIcons.Write(hudLabel, "NO ONE TO SPECTATE" .. (forced and "" or ("   |   " .. modeHint .. ": mode")))
 	end
 end
 

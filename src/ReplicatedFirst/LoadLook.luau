@@ -282,8 +282,14 @@ end
 function Screen:Skip(fn)
 	local input = game:GetService("UserInputService")
 	local function name()
-		local text = "SKIP"
-		if string.find(tostring(input:GetLastInputType()), "Gamepad", 1, true) then
+		local text, pad = "SKIP", string.find(tostring(input:GetLastInputType()), "Gamepad", 1, true)
+		-- (The button's picture, once the rest of the game is far enough in to have it.)
+		local drawn = pcall(function()
+			local icons = require(game:GetService("ReplicatedStorage").GlacierModules.ButtonIcons)
+			icons.Write(self.skip, pad and text .. "   " .. icons.Mark("buttona") or text)
+		end)
+		if drawn then return end
+		if pad then
 			local ok, key = pcall(input.GetStringForKeyCode, input, Enum.KeyCode.ButtonA)
 			text = text .. ((ok and key == "ButtonCross") and "   CROSS" or "   A")
 		end

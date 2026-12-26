@@ -733,7 +733,7 @@ paint on steel.
 Settings > HUD > Instrument (`cl_hud_dial`) puts the plain ammo back. Tested by
 `tools/test_hudsteel.lua`.
 
-Seven pictures to upload:
+Eight pictures to upload:
 
 | Picture | Drawn by | Its id goes in |
 | --- | --- | --- |
@@ -744,11 +744,13 @@ Seven pictures to upload:
 | `assets/hud/steel.png` | `tools/art/steel.py` | `GlacierModules/SteelImages`, `SHEET` |
 | `assets/hud/medals.png` | `tools/art/medals.py` | `GlacierModules/MedalImages`, `SHEET` (docs/MEDALS.md) |
 | `assets/hud/medals2.png` | the same | the same, `SHEET2` |
+| `assets/hud/buttons.png` | `tools/art/buttons.py` | `GlacierModules/ButtonIcons`, `SHEET` (docs/CONTROLLER.md) |
 
 Without the first two the ammo above stays in Zombies (which draws a plain cross
 beside it); without `holo.png` it stays in Multiplayer, without `steel.png`
 everywhere else. Without `hudfont.png` the
-lettering is the HUD's plain face.
+lettering is the HUD's plain face, and without `buttons.png` a controller's buttons
+are written by name.
 
 **Lethal and tactical.** A grenade is lethal unless its module says
 `throwable = { tactical = true, ... }`; the device has a pocket for each.

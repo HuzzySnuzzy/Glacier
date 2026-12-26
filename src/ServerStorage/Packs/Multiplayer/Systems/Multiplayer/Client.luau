@@ -24,6 +24,7 @@ local TweenService      = game:GetService("TweenService")
 local UserInputService  = game:GetService("UserInputService")
 
 local Modules   = ReplicatedStorage:WaitForChild("GlacierModules")
+local ButtonIcons = require(Modules:WaitForChild("ButtonIcons"))
 local UiSound   = require(Modules:WaitForChild("UiSound"))
 local HudImages = require(Modules:WaitForChild("HudImages"))
 local Emblems   = require(Modules:WaitForChild("Emblems"))
@@ -311,7 +312,7 @@ function Client.Start(ctx)
 		if TouchHud.Using() then
 			key = "TAP HERE TO "
 		elseif Input and Input.UsingPad() then
-			key = Input.KeyName("buttona") .. "   "
+			key = ButtonIcons.Mark("buttona") .. "   "
 		end
 		return ("%sRESPAWN   (%d)"):format(key, math.max(math.ceil(for_ - workspace:GetServerTimeNow()), 1))
 	end
@@ -461,7 +462,7 @@ function Client.Start(ctx)
 		if dead and (live or phase == "waiting" or phase == "final") and (wait_ > 0 or asks or (rounds and lastDeath)) then
 			lowTitle.Text = lastDeath and (lastDeath.by and ("KILLED BY %s%s"):format(string.upper(lastDeath.by), lastDeath.with and "  -  " .. lastDeath.with or "") or "YOU DIED") or "YOU DIED"
 			lowTitle.TextColor3 = THEIRS
-			lowUnder.Text = (wait_ > 0 or asks) and backLine(wait_) or "BACK NEXT ROUND"
+			ButtonIcons.Write(lowUnder, (wait_ > 0 or asks) and backLine(wait_) or "BACK NEXT ROUND")
 		else
 			lowUnder.Text = ""
 			local title, colour, p = nil, nil, nil

@@ -25,6 +25,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HudImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudImages"))
 local TouchHud = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
+local ButtonIcons = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 
 local AmmoHud = {}
 
@@ -364,10 +365,10 @@ function AmmoHud.Update(now, held, grenadeCount, face, tactical)
 	-- What to do about it.
 	if say and not held.reloading and not stats.throwable then
 		if say == "reload" then
-			warnLabel.Text = held.key and ('Press <font color="%s">%s</font> to reload'):format(LOOK.keyHex, held.key) or "Reload"
+			ButtonIcons.Write(warnLabel, held.key and ('Press <font color="%s">%s</font> to reload'):format(LOOK.keyHex, held.key) or "Reload")
 			warnLabel.TextColor3 = LOOK.text
 		else
-			warnLabel.Text = say == "empty" and "No ammo" or "Low ammo"
+			ButtonIcons.Write(warnLabel, say == "empty" and "No ammo" or "Low ammo")
 			warnLabel.TextColor3 = say == "empty" and LOOK.low or LOOK.key
 		end
 		warnLabel.TextTransparency = 0.45 * (1 - beat)

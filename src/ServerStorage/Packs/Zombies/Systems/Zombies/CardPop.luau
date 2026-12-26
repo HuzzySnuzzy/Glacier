@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Modules = ReplicatedStorage:WaitForChild("GlacierModules")
+local ButtonIcons = require(Modules:WaitForChild("ButtonIcons"))
 local CardImages = require(Modules:WaitForChild("CardImages"))
 local Cards = require(Modules:WaitForChild("Cards"))
 local HudFont = require(Modules:WaitForChild("HudFont"))
@@ -67,7 +68,7 @@ end
 -- What burns it, in the words of what they are holding.
 local function how(G)
 	if TouchHud.Using() and TouchHud.HasDial() then return "Tap it, up on the dial, to burn it" end
-	local key = G.Input.KeyLabel("+zombies_card", true)
+	local key = G.Input.KeyMark("+zombies_card", true)
 	if not key then return "" end
 	return ('<font color="%s">%s</font>  burns it'):format(LOOK.keyHex, string.upper(key))
 end
@@ -119,7 +120,7 @@ function CardPop.Start(gui, G)
 	words.name.Fade(1)
 	root.Parent = gui
 
-	local function rekey() if showing then words.key.Text = how(G) end end
+	local function rekey() if showing then ButtonIcons.Write(words.key, how(G)) end end
 	G.Input.DeviceChanged:Connect(rekey)
 	G.Input.BindingChanged.Event:Connect(function() task.defer(rekey) end)
 	TouchHud.Connect(relayout)
@@ -141,7 +142,7 @@ function CardPop.Show(id)
 	words.name.Set(def.name)
 	words.sort.Text = rarity.name .. (def.seconds and "   lasts " .. long(def.seconds) or "")
 	words.does.Text = def.text
-	words.key.Text = CardPop.key()
+	ButtonIcons.Write(words.key, CardPop.key())
 	relayout()
 	-- Its back first, turned over: narrower to nothing, and wide again.
 	CardImages.Set(card, nil)

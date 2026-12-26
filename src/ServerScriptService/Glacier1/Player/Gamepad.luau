@@ -25,6 +25,7 @@ local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local ButtonIcons = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 local State = require(script.Parent.State)
 
 local Gamepad = {}
@@ -180,19 +181,7 @@ end
 -- Cross on a PlayStation one. Roblox does not say which pad is connected,
 -- but the glyph it would draw for A does -- its image path names the family.
 -- joy_glyphs forces one (1 Xbox, 2 PlayStation) for when the guess is wrong.
-
-local XBOX = {
-	buttona = "A", buttonb = "B", buttonx = "X", buttony = "Y",
-	buttonl1 = "LB", buttonr1 = "RB", buttonl2 = "LT", buttonr2 = "RT",
-	buttonl3 = "LS", buttonr3 = "RS", buttonstart = "Menu", buttonselect = "View",
-	dpadup = "D-pad Up", dpaddown = "D-pad Down", dpadleft = "D-pad Left", dpadright = "D-pad Right",
-}
-local PLAYSTATION = {
-	buttona = "Cross", buttonb = "Circle", buttonx = "Square", buttony = "Triangle",
-	buttonl1 = "L1", buttonr1 = "R1", buttonl2 = "L2", buttonr2 = "R2",
-	buttonl3 = "L3", buttonr3 = "R3", buttonstart = "Options", buttonselect = "Create",
-	dpadup = "D-pad Up", dpaddown = "D-pad Down", dpadleft = "D-pad Left", dpadright = "D-pad Right",
-}
+-- (Their names and their pictures: GlacierModules/ButtonIcons.)
 
 local family, familyAt = nil, -math.huge
 
@@ -210,11 +199,10 @@ function Gamepad.Family()
 	return family
 end
 
+ButtonIcons.Family = Gamepad.Family
+
 -- keyName: Input's canonical name (buttona, dpadup).
-function Gamepad.ButtonName(keyName)
-	local names = Gamepad.Family() == "playstation" and PLAYSTATION or XBOX
-	return names[keyName] or keyName
-end
+Gamepad.ButtonName = ButtonIcons.Name
 
 --=====================================================================
 -- RUMBLE

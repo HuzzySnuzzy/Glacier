@@ -28,6 +28,7 @@ local TeleportService   = game:GetService("TeleportService")
 
 local G          = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Modules    = ReplicatedStorage:WaitForChild("GlacierModules")
+local ButtonIcons = require(Modules:WaitForChild("ButtonIcons"))
 local Config     = require(Modules:WaitForChild("Config"))
 local MenuScreen = require(Modules:WaitForChild("MenuScreen"))
 local MenuMusic  = require(Modules:WaitForChild("MenuMusic"))
@@ -39,7 +40,6 @@ local FriendsMenu = require(script.Parent:WaitForChild("FriendsMenu"))
 local MyFriends  = require(script.Parent:WaitForChild("MyFriends"))
 local MyCards    = require(script.Parent:WaitForChild("MyCards"))
 local MyCareer   = require(script.Parent:WaitForChild("MyCareer"))
-local Gamepad    = require(script.Parent:WaitForChild("Gamepad"))
 local TravelScreen = require(script.Parent:WaitForChild("TravelScreen"))
 
 local FrontMenu = {}
@@ -634,13 +634,12 @@ function FrontMenu.Init()
 	menuGui = plr:WaitForChild("PlayerGui"):WaitForChild("menu")
 	screen = MenuScreen.new({
 		name = "GlacierFront", order = 49, pages = pages, covered = covered, step = step,
-		hint = function(pad) return pad and MenuScreen.NameOf("buttony") .. "  friends" or "F  friends" end,
+		hint = function(pad) return pad and ButtonIcons.Mark("buttony") .. "  friends" or "F  friends" end,
 		onBack = function()
 			if alive() then resume() end
 		end,
 	})
 	menuGui:SetAttribute("Front", true)
-	MenuScreen.NameOf = Gamepad.ButtonName
 	ClassMenu.Init()
 	ClassMenu.Changed.Event:Connect(refresh)
 	CareerMenu.Init()

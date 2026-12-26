@@ -25,6 +25,7 @@ local GuiService = game:GetService("GuiService")
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Config"))
 local State  = require(script.Parent.State)
 local Inventory = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Inventory"))
+local ButtonIcons = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 local Gamepad = require(script.Parent.Gamepad)
 local Touch = require(script.Parent.Touch)
 
@@ -1517,10 +1518,18 @@ function Input.KeyName(keyName)
 	return string.upper(tostring(keyName))
 end
 
+-- The same for a prompt written with ButtonIcons.Write: a controller's button
+-- as a picture of it.
+local function keyMark(keyName)
+	if isPadKey(keyName) then return ButtonIcons.Mark(keyName) end
+	return string.upper(tostring(keyName))
+end
+
 -- The key to show for a command, or nil when it has none. The device in use
 -- first; failing that any key it has, unless `strict` -- for a prompt that
 -- would rather show nothing than a keyboard key to someone on a pad.
-function Input.KeyLabel(command, strict)
+-- KeyLabel is the key's name, for plain text; KeyMark is for ButtonIcons.Write.
+local function keyOf(command, strict, say)
 	-- On a touch screen: the button it is on.
 	if Touch.InUse() then
 		local onScreen = Touch.LabelFor(command)
@@ -1529,11 +1538,13 @@ function Input.KeyLabel(command, strict)
 	local keys = Input.GetKeysFor(command)
 	local pad = Gamepad.UsingPad()
 	for _, keyName in ipairs(keys) do
-		if isPadKey(keyName) == pad then return Input.KeyName(keyName) end
+		if isPadKey(keyName) == pad then return say(keyName) end
 	end
 	if strict or #keys == 0 then return nil end
-	return Input.KeyName(keys[1])
+	return say(keys[1])
 end
+function Input.KeyLabel(command, strict) return keyOf(command, strict, Input.KeyName) end
+function Input.KeyMark(command, strict) return keyOf(command, strict, keyMark) end
 
 -- Bind syntax, so the output pastes straight back into the console or a cfg.
 --

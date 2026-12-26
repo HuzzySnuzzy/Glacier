@@ -36,6 +36,7 @@ local RunService        = game:GetService("RunService")
 local UserInputService  = game:GetService("UserInputService")
 
 local Modules      = ReplicatedStorage:WaitForChild("GlacierModules")
+local ButtonIcons  = require(Modules:WaitForChild("ButtonIcons"))
 local Config       = require(Modules:WaitForChild("Config"))
 local ItemRegistry = require(Modules:WaitForChild("ItemRegistry"))
 local OnlyFor      = require(Modules:WaitForChild("OnlyFor"))
@@ -51,7 +52,6 @@ local G            = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Goods        = require(script.Parent:WaitForChild("Goods"))
 local GunLevels    = require(script.Parent:WaitForChild("GunLevels"))
 local GunsmithMenu = require(script.Parent:WaitForChild("GunsmithMenu"))
-local Gamepad      = require(script.Parent:WaitForChild("Gamepad"))
 local Input        = require(script.Parent:WaitForChild("Input"))
 local MyCards      = require(script.Parent:WaitForChild("MyCards"))
 local MyCareer     = require(script.Parent:WaitForChild("MyCareer"))
@@ -848,8 +848,8 @@ local function prompt(playerGui)
 		if gui.Enabled ~= on then gui.Enabled = on end
 		if not on then return end
 		local touch = TouchHud.Using()
-		local key = touch and "" or (Input.UsingPad() and Gamepad.ButtonName("buttonx") or "E") .. "   "
-		button.Text = key .. "CHANGE CLASS"
+		local key = touch and "" or (Input.UsingPad() and ButtonIcons.Mark("buttonx") or "E") .. "   "
+		ButtonIcons.Write(button, key .. "CHANGE CLASS")
 	end)
 end
 

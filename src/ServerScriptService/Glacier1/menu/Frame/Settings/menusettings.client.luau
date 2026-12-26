@@ -49,6 +49,7 @@ local Players           = game:GetService("Players")
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local UiSound = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UiSound"))
+local ButtonIcons = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 
 local button = script.Parent
 local gui = button:FindFirstAncestorWhichIsA("ScreenGui")
@@ -1161,6 +1162,7 @@ local function bindRow(entry)
 			local text, isPad = keycap(key)
 			local b, stroke = chip(text, isPad)
 			b.LayoutOrder = i
+			if isPad and ButtonIcons.Picture(key) then ButtonIcons.Write(b, ButtonIcons.Mark(key)) end
 			b.MouseEnter:Connect(function()
 				Kit.Tween(stroke, Kit.HOVER, { Color = C.danger, Transparency = 0 })
 				Kit.Tween(b, Kit.HOVER, { TextColor3 = C.danger })
@@ -1327,7 +1329,7 @@ if Input then
 	-- Batched: Reset everything fires this once per key, and repainting
 	-- every row each time is thousands of chips for nothing.
 	local queued = false
-	Input.BindingChanged.Event:Connect(function()
+	local function repaint()
 		if queued then return end
 		queued = true
 		task.defer(function()
@@ -1335,7 +1337,10 @@ if Input then
 			for _, r in ipairs(bindRows) do r.paint() end
 			refreshSoon()
 		end)
-	end)
+	end
+	Input.BindingChanged.Event:Connect(repaint)
+	-- (Another pad's buttons, or joy_glyphs.)
+	Config.OnChange("joy_glyphs", repaint)
 else
 	note("The Input module was not found, so key binds cannot be shown.")
 end
@@ -1364,12 +1369,31 @@ slider("joy_aimassist_slowdown", "Slowdown", "How much your look slows with the 
 toggle("joy_aimassist_snap", "Snap when aiming", "Aiming down sights with a target near the crosshair turns onto it.", { needs = "joy_aimassist", warn = serverAssist })
 section("Feel")
 slider("joy_vibration", "Vibration", "Rumble when you fire and when you are hit. 0 turns it off.", 0, 1, 0.05, pct, { parse = parsePct, keywords = "rumble haptics" })
-choice("joy_glyphs", "Button names", "What prompts call the buttons. They follow whatever you touched last, keyboard or controller.", {
+choice("joy_glyphs", "Button names", "Whose buttons prompts show. They follow whatever you touched last, keyboard or controller.", {
 	{ label = "Automatic", value = 0 },
 	{ label = "Xbox", value = 1 },
 	{ label = "PlayStation", value = 2 },
 }, { keywords = "glyphs icons prompts" })
-note("Default layout: RT fire, LT aim, A jump, B crouch, X reload (held: use; nothing to reload: inspect), Y switch weapon, RB grenade, LB hotbar wheel, L3 sprint, R3 melee, d-pad up / down / right scores / drop / third person, its left free, View opens this menu.")
+do
+	-- The layout it comes with, a few buttons a line.
+	local lines = {
+		{ "buttonr2", "fire", "buttonl2", "aim", "buttonr1", "grenade", "buttonl1", "hotbar wheel" },
+		{ "buttona", "jump", "buttonb", "crouch", "buttonx", "reload, inspect; held: use", "buttony", "switch weapon" },
+		{ "buttonl3", "sprint", "buttonr3", "melee", "buttonselect", "this menu" },
+		{ "dpadup", "scores", "dpaddown", "drop", "dpadright", "third person", "dpadleft", "free" },
+	}
+	note("The layout it comes with:")
+	for _, line in ipairs(lines) do
+		local l = note("")
+		l.AutomaticSize, l.TextWrapped, l.TextYAlignment = Enum.AutomaticSize.None, false, Enum.TextYAlignment.Center
+		l.Size = UDim2.new(1, 0, 0, 40)
+		local words = {}
+		for i = 1, #line, 2 do table.insert(words, ButtonIcons.Mark(line[i]) .. "  " .. line[i + 1]) end
+		local function paint() ButtonIcons.Write(l, table.concat(words, "        ")) end
+		paint()
+		if Input and Input.DeviceChanged then Input.DeviceChanged:Connect(paint) end
+	end
+end
 
 newPage("touch", "Touch", "The on-screen controls on a phone or tablet: a stick for your left thumb, drag to look, buttons for the rest.")
 section("Controls")
@@ -2808,12 +2832,18 @@ UI.close.Activated:Connect(hide)
 local function key(name) return ('<font color="%s">%s</font>'):format(KEY_HEX, name) end
 local function paintTips()
 	local pad = Input and Input.UsingPad and Input.UsingPad()
-	UI.done.Text = (pad and key("B") or key("BACKSPACE")) .. " BACK"
-	UI.tabKey.Text = (pad and key("LB RB") or key("Q E")) .. " PAGE"
-	UI.searchKey.Text = (pad and key("Y") or key("/")) .. " SEARCH"
-	UI.resetKey.Text = (pad and key("X") or key("R")) .. " RESET TO DEFAULT"
-	UI.advancedKey.Text = (pad and (key("L3") .. " ") or "") .. "ADVANCED: " .. (showingAdvanced() and "ON" or "OFF")
+	local write, mark = ButtonIcons.Write, ButtonIcons.Mark
+	write(UI.done, (pad and key(mark("buttonb")) or key("BACKSPACE")) .. " BACK")
+	write(UI.tabKey, (pad and key(mark("buttonl1") .. " " .. mark("buttonr1")) or key("Q E")) .. " PAGE")
+	write(UI.searchKey, (pad and key(mark("buttony")) or key("/")) .. " SEARCH")
+	write(UI.resetKey, (pad and key(mark("buttonx")) or key("R")) .. " RESET TO DEFAULT")
+	write(UI.advancedKey, (pad and (key(mark("buttonl3")) .. " ") or "") .. "ADVANCED: " .. (showingAdvanced() and "ON" or "OFF"))
 	UI.tips.Text = ""
+end
+if Input and Input.DeviceChanged then
+	Input.DeviceChanged:Connect(function()
+		if S.open then paintTips() end
+	end)
 end
 
 -- ADVANCED off: each page's everyday settings (BASIC) and its own

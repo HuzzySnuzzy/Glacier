@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService  = game:GetService("UserInputService")
 
 local Modules    = ReplicatedStorage:WaitForChild("GlacierModules")
+local ButtonIcons = require(Modules:WaitForChild("ButtonIcons"))
 local Friends    = require(Modules:WaitForChild("Friends"))
 local MenuScreen = require(Modules:WaitForChild("MenuScreen"))
 local G          = require(ReplicatedStorage:WaitForChild("Glacier"))
@@ -144,7 +145,7 @@ function FriendsMenu.Init(when)
 	live = when
 	screen = MenuScreen.new({
 		name = "GlacierFriendsMenu", order = 53, pages = pages, onBack = FriendsMenu.Close,
-		hint = function(pad) return pad and MenuScreen.NameOf("buttony") .. "  close" or "F  close" end,
+		hint = function(pad) return pad and ButtonIcons.Mark("buttony") .. "  close" or "F  close" end,
 		covered = function() return G.SettingsOpen() end,
 	})
 	local opener = Instance.new("BindableEvent")

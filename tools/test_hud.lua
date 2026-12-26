@@ -64,7 +64,7 @@ local loaded = {
 	AmmoTypes = { Def = function(k) return { name = string.upper(k) .. " Ammo" } end },
 	ItemRegistry = { Stats = function(c) return guns[c] end, BaseOf = function(c) return c end },
 	Glacier = Glacier, State = State,
-	Input = { KeyLabel = function(c) return (c:gsub("slot", ""):gsub("%+reload", "R")) end, UsingPad = function() return false end },
+	Input = { KeyMark = function(c) return (c:gsub("slot", ""):gsub("%+reload", "R")) end, UsingPad = function() return false end },
 	GunLevels = { On = function() return true end, Loaded = function() return true end, Get = function() return 100, 3, 40, 200 end, LastGain = function() return 0, math.huge end },
 	MyCareer = { LastGain = function() return 0, math.huge end },
 	CoreDial = { Face = function() return core end, Shown = function(on) coreShown = on end },
@@ -80,6 +80,8 @@ local here = setmetatable({}, { __index = function(_, k) return k end })
 script = { Parent = here }
 require = function(name) return assert(loaded[name], name) end
 loaded.HudImages = assert(loadstring(read("ReplicatedStorage/GlacierModules/HudImages.luau")))()
+loaded.ButtonIcons = assert(loadstring(read("ReplicatedStorage/GlacierModules/ButtonIcons.luau")))()
+loaded.ButtonIcons.SHEET = 0
 local TouchHud, onPhone = assert(loadfile(root .. "/tools/phone_standin.lua"))()(root)
 loaded.TouchHud = TouchHud
 loaded.AmmoHud = assert(loadstring(read("ServerScriptService/Glacier1/Player/AmmoHud.luau")))()

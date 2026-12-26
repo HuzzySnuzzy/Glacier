@@ -19,6 +19,7 @@ local UserInputService  = game:GetService("UserInputService")
 
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 local Inventory    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
+local ButtonIcons  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 local State        = require(script.Parent.State)
 local Input        = require(script.Parent.Input)
 local Gamepad      = require(script.Parent.Gamepad)
@@ -191,14 +192,15 @@ local function paint()
 	if picked then
 		local count = item and (item.count or 1) or 0
 		u.centreName.Text = item and nameOf(item) or "Empty"
-		u.centreNote.Text = ("Slot %d%s"):format(picked == 10 and 0 or picked, count > 1 and ("  ·  x" .. count) or "")
+		local note = ("Slot %d%s"):format(picked == 10 and 0 or picked, count > 1 and ("  ·  x" .. count) or "")
 		if item and Input.Holdable and not Input.Holdable(picked) then
-			u.centreNote.Text = Gamepad.UsingPad() and "Thrown with R1, not held" or "Thrown with G, not held"
+			note = ("Thrown with %s, not held"):format(Input.KeyMark("+grenade") or "its key")
 		end
+		ButtonIcons.Write(u.centreNote, note)
 	else
 		-- What letting go now does (putAway).
 		u.centreName.Text = Inventory.Get(State, State.activeSlot) and "Put away" or "Take out last"
-		u.centreNote.Text = Gamepad.UsingPad() and "or push the stick at a slot" or "or move the mouse at a slot"
+		ButtonIcons.Write(u.centreNote, Gamepad.UsingPad() and ("or push %s at a slot"):format(ButtonIcons.Mark("rightstick")) or "or move the mouse at a slot")
 	end
 end
 

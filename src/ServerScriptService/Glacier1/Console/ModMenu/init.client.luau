@@ -42,6 +42,7 @@ local Workspace         = game:GetService("Workspace")
 local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local TouchHud     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
+local ButtonIcons  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 local WeaponRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponRegistry"))
 local WeaponTuning = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponTuning"))
@@ -255,10 +256,11 @@ ui.brand = text(ui.panel, {
 -- THE INSTRUCTIONS, along the bottom of the screen while it is open.
 ui.footer = text(gui, {
 	TextSize = 17, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -40),
-	Size = UDim2.fromOffset(760, 26), TextXAlignment = Enum.TextXAlignment.Center,
+	Size = UDim2.fromOffset(200, 26), AutomaticSize = Enum.AutomaticSize.X, TextXAlignment = Enum.TextXAlignment.Center,
 	BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Visible = false,
 	TextStrokeTransparency = 0.5,
 })
+make("UIPadding", ui.footer, { PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18) })
 ui.footStroke = make("UIStroke", ui.footer, { Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.4 })
 
 -- The feed: what the menu did, bottom left, fading.
@@ -667,14 +669,15 @@ local function render()
 
 	-- The game's own buttons, as those menus had them: whatever they are
 	-- bound to here.
-	local function key(cmd, fallback) return Input.KeyLabel(cmd, true) or fallback end
-	local use = Input.KeyLabel("+use", true) or Input.KeyLabel("+usereload", true) or "Use"
 	local c = hex(colour)
-	local line = ('<font color="%s">[%s]</font> Up    <font color="%s">[%s]</font> Down    <font color="%s">[%s]</font> Select    <font color="%s">[%s]</font> Back')
-		:format(c, key("+attack2", "Aim"), c, key("+attack", "Fire"), c, use, c, key("+melee", "Melee"))
+	local function key(say, cmd, or_)
+		local k = Input.KeyMark(cmd, true) or (or_ and Input.KeyMark(or_, true)) or say
+		return ButtonIcons.Has(k) and k or ('<font color="%s">[%s]</font>'):format(c, k)
+	end
+	local line = ("%s Up    %s Down    %s Select    %s Back")
+		:format(key("Aim", "+attack2"), key("Fire", "+attack"), key("Use", "+use", "+usereload"), key("Melee", "+melee"))
 	if not Input.UsingPad() then line = line .. "    (arrow keys too)" end
-	ui.footer.Text = line
-	ui.footer.Size = UDim2.fromOffset(math.max(ui.footer.TextBounds.X + 36, 200), 26)
+	ButtonIcons.Write(ui.footer, line)
 end
 
 local function push(builder)

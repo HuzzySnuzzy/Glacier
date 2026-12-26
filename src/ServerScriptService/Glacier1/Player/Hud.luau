@@ -29,6 +29,7 @@ local MyCareer = require(script.Parent.MyCareer)
 local HudImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudImages"))
 local HudMotion = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudMotion"))
 local TouchHud = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
+local ButtonIcons = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 local AmmoHud = require(script.Parent.AmmoHud)
 local CoreDial = require(script.Parent.CoreDial)
 
@@ -276,7 +277,7 @@ end
 -- controller, only a pad button: the slots are not on one by default (RB and
 -- LB step through them), and a "1" under a slot is no use to a thumb.
 local function keyFor(index)
-	return Input.KeyLabel("slot" .. index, true) or ""
+	return Input.KeyMark("slot" .. index, true) or ""
 end
 
 local function updateHotbar()
@@ -315,7 +316,7 @@ local function updateHotbar()
 			end
 		end
 		rows[index] = row
-		table.insert(parts, ("%s|%s|%s"):format(row.key, row.name or "", row.ammo or ""))
+		table.insert(parts, ("%s|%s|%s"):format(ButtonIcons.Plain(row.key), row.name or "", row.ammo or ""))
 	end
 	local signature = table.concat(parts, ";")
 	if signature == lastHotbar then return end
@@ -324,7 +325,7 @@ local function updateHotbar()
 	for index, cell in ipairs(cells) do
 		local row = rows[index]
 		cell.frame.Visible = row.name ~= nil or not touchLayout
-		cell.key.Text = row.key
+		ButtonIcons.Write(cell.key, row.key)
 		cell.name.Text = row.name or "empty"
 		cell.name.TextColor3 = row.name and LOOK.text or LOOK.dim
 		cell.ammo.Text = row.ammo or ""
@@ -430,7 +431,7 @@ function Hud.Update()
 			mag = State.currentAmmo, reserve = State.reserveAmmo,
 			stack = held and (held.count or 1) > 1 and held.count or nil,
 			reloading = State.isReloading == true,
-			key = (Input.UsingPad and Input.UsingPad() and Input.KeyLabel("+usereload", true)) or Input.KeyLabel("+reload"),
+			key = (Input.UsingPad and Input.UsingPad() and Input.KeyMark("+usereload", true)) or Input.KeyMark("+reload"),
 			note = (def and ("  \u{00B7}  " .. def.name) or "")
 				.. (levels and ("  \u{00B7}  " .. (need == math.huge and "LV MAX" or "LV " .. level)) or ""),
 		}

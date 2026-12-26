@@ -62,6 +62,7 @@ local Movers = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local Power = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Power"))
 local LOOK = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudImages")).Look
 local TouchHud = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
+local ButtonIcons = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 
 -- The tag a plugin puts on anything it wants +use to reach.
 Interact.TAG = "GlacierUse"
@@ -531,7 +532,7 @@ end
 -- answer to the one question it was put there to answer. And on the device
 -- in your hands: Y (or Triangle) on a controller, E on a keyboard.
 local function keyText(command)
-	if Input.KeyLabel then return Input.KeyLabel(command) end
+	if Input.KeyMark then return Input.KeyMark(command) end
 	local keys = Input.GetKeysFor and Input.GetKeysFor(command)
 	if type(keys) ~= "table" or #keys == 0 then return nil end
 	return string.upper(tostring(keys[1]))
@@ -598,12 +599,12 @@ function Interact.PromptText(target)
 	-- is where it is.
 	local command = target.command or "+use"
 	local key = nil
-	if command == "+use" and Input.UsingPad and Input.UsingPad() and Input.KeyLabel then
-		key = Input.KeyLabel("+usereload", true)
+	if command == "+use" and Input.UsingPad and Input.UsingPad() and Input.KeyMark then
+		key = Input.KeyMark("+usereload", true)
 	end
 	-- On a touch screen: the USE button.
-	if Input.UsingTouch and Input.UsingTouch() and Input.KeyLabel then
-		key = Input.KeyLabel(command, true) or key
+	if Input.UsingTouch and Input.UsingTouch() and Input.KeyMark then
+		key = Input.KeyMark(command, true) or key
 	end
 	key = key or keyText(command)
 	-- UNBOUND IS SAID OUT LOUD rather than shown as an empty bracket. "[ ] Pick
@@ -919,7 +920,7 @@ function Interact.Update(deltaTime)
 		return
 	end
 
-	label.Text = Interact.PromptText(target)
+	ButtonIcons.Write(label, Interact.PromptText(target))
 	panel.Visible = true
 	local progress = Interact.HoldProgress()
 	bar.Visible = progress ~= nil
@@ -1010,7 +1011,7 @@ Config.Command("use_report", {
 
 		local current = Interact.Target()
 		table.insert(lines, ("  target: %s"):format(
-			current and Interact.PromptText(current):gsub("<[^>]->", "") or "none"))
+			current and ButtonIcons.Plain(Interact.PromptText(current)):gsub("<[^>]->", "") or "none"))
 
 		ctx.reply(table.concat(lines, "\n"))
 	end,

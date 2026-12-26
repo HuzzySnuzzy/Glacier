@@ -99,6 +99,7 @@ local BoxNav       = require(script.Parent:WaitForChild("BoxNav"))
 local Emblems      = require(script.Parent:WaitForChild("Emblems"))
 local TouchHud     = require(script.Parent:WaitForChild("TouchHud"))
 local UiSound      = require(script.Parent:WaitForChild("UiSound"))
+local ButtonIcons  = require(script.Parent:WaitForChild("ButtonIcons"))
 
 local MenuScreen = {}
 MenuScreen.__index = MenuScreen
@@ -112,11 +113,6 @@ MenuScreen.ORANGE = Color3.fromRGB(255, 146, 38)
 MenuScreen.ICE = Color3.fromRGB(120, 210, 255)
 MenuScreen.GOOD = Color3.fromRGB(70, 232, 112)
 MenuScreen.FONT = "rbxasset://fonts/families/Oswald.json"
-
--- What a button is called on the pad in their hands: Cross and Square on a
--- PlayStation one (Player/FrontMenu gives it Gamepad.ButtonName).
-local XBOX = { buttona = "A", buttonb = "B", buttonx = "X" }
-MenuScreen.NameOf = function(button) return XBOX[button] or button end
 
 -- The accent that goes with a backdrop's light.
 function MenuScreen.Accent(look)
@@ -1144,7 +1140,7 @@ function MenuScreen:step(dt)
 	if self.slow > 0.25 then
 		self.slow = 0
 		local pad = not byTouch() and string.find(UserInputService:GetLastInputType().Name, "Gamepad") ~= nil
-		self.hints.Text = self:hintLine(pad)
+		ButtonIcons.Write(self.hints, self:hintLine(pad))
 	end
 	if self:Live() then
 		local sel = GuiService.SelectedObject
@@ -1158,10 +1154,11 @@ function MenuScreen:hintLine(pad)
 	local keys = item and item.keys or {}
 	local pick, out = keys.pick or "select", nil
 	if pad then
-		out = { MenuScreen.NameOf("buttona") .. "  " .. pick }
-		if keys.alt then table.insert(out, MenuScreen.NameOf("buttonx") .. "  " .. keys.alt) end
-		table.insert(out, MenuScreen.NameOf("buttonb") .. "  back")
-		table.insert(out, self.boarded and "D-pad or stick  choose" or "D-pad  choose / change")
+		local mark = ButtonIcons.Mark
+		out = { mark("buttona") .. "  " .. pick }
+		if keys.alt then table.insert(out, mark("buttonx") .. "  " .. keys.alt) end
+		table.insert(out, mark("buttonb") .. "  back")
+		table.insert(out, self.boarded and mark("dpad") .. " or " .. mark("leftstick") .. "  choose" or mark("dpad") .. "  choose / change")
 	else
 		out = { "Arrows  choose", (keys.pick and "Left click or Enter  " or "Enter  ") .. pick }
 		if keys.alt then table.insert(out, "Right click or E  " .. keys.alt) end

@@ -23,6 +23,7 @@ local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):Wa
 local Inventory = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 local Classes = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Classes"))
 local ArmorSets = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ArmorSets"))
+local ButtonIcons = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 local Shared = require(script.Parent:WaitForChild("Shared"))
 local Manage = require(script.Parent:WaitForChild("Manage"))
 
@@ -566,8 +567,10 @@ local function renderDetails()
 		-- mouse; a controller has the box's two shortcuts and its way out.
 		local text = "Select something. Drag to move it, shift-click to send it across, right-click for more."
 		if Input and Input.UsingPad and Input.UsingPad() then
-			text = ("%s takes all, %s stores matching, %s closes. Moving things around needs a mouse for now.")
-				:format(Input.KeyName("buttonx"), Input.KeyName("buttony"), Input.KeyName("buttonb"))
+			local mark = ButtonIcons.Mark
+			ButtonIcons.Write(label(details, "", { Size = UDim2.new(1, 0, 0, 24), TextColor3 = DIM }),
+				("%s takes all,  %s stores matching,  %s closes."):format(mark("buttonx"), mark("buttony"), mark("buttonb")))
+			text = "Moving things around needs a mouse for now."
 		end
 		label(details, text,
 			{ Size = UDim2.new(1, 0, 0, 40), TextColor3 = DIM, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
@@ -1198,10 +1201,10 @@ local function buildGui()
 	-- your hands: R and F, or the pad's X and Y.
 	local function keyLabels()
 		local pad = Input and Input.UsingPad and Input.UsingPad()
-		takeAll.Text = ("Take all  [%s]"):format(pad and Input.KeyName("buttonx")
-			or keyName("cl_entropy_key_takeall", "R"))
-		storeMatch.Text = ("Store matching  [%s]"):format(pad and Input.KeyName("buttony")
-			or keyName("cl_entropy_key_store", "F"))
+		ButtonIcons.Write(takeAll, "Take all  " .. (pad and ButtonIcons.Mark("buttonx")
+			or ("[%s]"):format(keyName("cl_entropy_key_takeall", "R"))))
+		ButtonIcons.Write(storeMatch, "Store matching  " .. (pad and ButtonIcons.Mark("buttony")
+			or ("[%s]"):format(keyName("cl_entropy_key_store", "F"))))
 	end
 	keyLabels()
 	panelKeyLabels = keyLabels
@@ -1340,7 +1343,7 @@ end
 
 -- The key as bound, for the device in your hands.
 local function boundKey(command, fallback)
-	return (Input.KeyLabel and Input.KeyLabel(command)) or fallback
+	return (Input.KeyMark and Input.KeyMark(command)) or fallback
 end
 
 local function setHint()
@@ -1359,7 +1362,7 @@ local function setHint()
 		text = packText
 	end
 	hint.Visible = text ~= nil
-	if text and hint.Text ~= text then hint.Text = text end
+	if text then ButtonIcons.Write(hint, text) end
 end
 
 -- Where the copy would go, and whether it can.
