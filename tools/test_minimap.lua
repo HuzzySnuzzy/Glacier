@@ -178,6 +178,8 @@ local mods = {
 		MinimapMarks = marks,
 	},
 }
+local TouchHud, onPhone = assert(loadfile(root .. "/tools/phone_standin.lua"))()(root)
+mods.TouchHud = TouchHud
 local holder = { WaitForChild = function(_, k) return k end }
 local RS = { WaitForChild = function(_, k) return k == "GlacierModules" and holder or k end }
 game = { GetService = function(_, k) return k == "Players" and Players or k == "CollectionService" and Tagged or RS end }
@@ -597,10 +599,15 @@ check(shown() and near(cam.CFrame.from.X, -30), "or a bot of your side")
 Spectate.target, State.dead = nil, nil
 run(0.1)
 
--- On a phone: smaller, and it keeps off nothing.
-State.touchUI = true run(0.1)
-check(gui():FindFirstChild("Map").Size.X.Offset == 120 and me:GetAttribute("GlacierMinimap") == nil, "a phone's is smaller, beside your health")
-State.touchUI = nil run(0.1)
+-- On a phone: where its plan has it, smaller, and still says how far down it comes.
+onPhone(true) run(0.1)
+do
+	local at, map = TouchHud.Now().map, gui():FindFirstChild("Map")
+	check(map.Size.X.Offset == at.w and at.w < 150 and map.Position.X.Offset == at.x and map.Position.Y.Offset == at.y, "a phone's is smaller, where the plan has it")
+	check((me:GetAttribute("GlacierMinimap") or 0) >= at.y + at.h, "and what is under it is told")
+end
+onPhone(false) run(0.1)
+check(gui():FindFirstChild("Map").Size.X.Offset == 200, "and back")
 
 -- ---- another map, or none ----------------------------------------------
 house:Destroy()

@@ -27,9 +27,10 @@ Enum = setmetatable({}, { __index = function(t, k) local e = setmetatable({}, { 
 task = { spawn = function() end }
 
 -- Things: a new TextLabel says "Label", as Roblox's does.
-local labels = {}
+local labels, things = {}, {}
 local function thing(class)
 	local o = { ClassName = class, Visible = true, Enabled = true, attributes = {} }
+	things[#things + 1] = o
 	if class == "TextLabel" then o.Text = "Label" labels[#labels + 1] = o end
 	function o:Destroy() self.gone = true end
 	function o:GetAttribute(k) return self.attributes[k] end
@@ -79,6 +80,8 @@ local here = setmetatable({}, { __index = function(_, k) return k end })
 script = { Parent = here }
 require = function(name) return assert(loaded[name], name) end
 loaded.HudImages = assert(loadstring(read("ReplicatedStorage/GlacierModules/HudImages.luau")))()
+local TouchHud, onPhone = assert(loadfile(root .. "/tools/phone_standin.lua"))()(root)
+loaded.TouchHud = TouchHud
 loaded.AmmoHud = assert(loadstring(read("ServerScriptService/Glacier1/Player/AmmoHud.luau")))()
 local Hud = assert(loadstring(read("ServerScriptService/Glacier1/Player/Hud.luau")))()
 
@@ -142,6 +145,22 @@ check(coreShown == false, "away with the HUD")
 State.menuOpen, core = false, nil
 frame("neither")
 check(said("29<font").Visible, "the plain ammo")
+
+
+-- On a phone: up at the top, smaller, and the bar only what you have.
+local function shownCells() local c = 0 for _, o in ipairs(things) do if o.Name and tostring(o.Name):find("^Slot%d") and not o.gone and not (o.Parent and o.Parent.gone) and o.Visible then c = c + 1 end end return c end
+slots = 5
+frame("five slots")
+check(shownCells() == 5, "a desk shows every slot: " .. shownCells())
+onPhone(true)
+frame("a phone")
+local plan = TouchHud.Now()
+check(shownCells() == 3, "a phone the three it has: " .. shownCells())
+local at = said("29<font").Parent
+check(at.AnchorPoint.X == 1 and at.AnchorPoint.Y == 0 and at.Position[2] == plan.device.right - 6, "its ammo at the top")
+onPhone(false)
+frame("a desk again")
+check(shownCells() == 5 and at.AnchorPoint.Y == 1, "and back")
 
 print(("%d checks, %d bad"):format(n, bad))
 if bad > 0 then os.exit(1) end

@@ -29,7 +29,7 @@ function Dial.New(gui, G)
 	local device = assert(G.HudDevice({ gui = gui, name = "Dial", pouch = true }), "no pictures")
 	local ICE, WARN, BAD = device.ICE, device.WARN, device.BAD
 	Dial.device = device
-	local self = { Layout = device.Layout }
+	local self = { Layout = device.Layout, tapped = true }      -- (its keys are buttons, on a phone)
 	local was = nil              -- what Pad last said
 	local burnt = nil            -- the card that is on
 

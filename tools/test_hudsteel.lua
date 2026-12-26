@@ -66,10 +66,12 @@ local loaded = {
 	State = State,
 	Flashlight = { IsOn = function() return torch end },
 	Input = {
-		CommandOn = function(key) return binds[key], icons[binds[key]] end, UsingPad = function() return pad end, IsDown = function(c) return down[c] == true end,
+		CommandOn = function(key) return binds[key], icons[binds[key]] end, UsingPad = function() return pad end, UsingTouch = function() return false end, IsDown = function(c) return down[c] == true end,
 		KeyLabel = function(c) return ({ ["+showscores"] = "TAB", drop = "H", flashlight = "MOUSE3", inventory = "I" })[c] end,
 	},
 }
+local TouchHud, onPhone = assert(loadfile(root .. "/tools/phone_standin.lua"))()(root)
+loaded.TouchHud = TouchHud
 script = { Parent = here }
 require = function(name)
 	if not loaded[name] then
@@ -224,13 +226,18 @@ frames(1, mp40)
 check(math.abs(math.abs(named.Compass.Rotation) - 180) < 1, "nothing swings for one who has the HUD still")
 
 -- ---- a phone, another mode's, off, and a fault ----
-check(me.attributes.GlacierCorner == nil, "nothing is up in the corner")
-me.attributes.GlacierTouch, State.touchUI = true, true
+check(named.Instrument.AnchorPoint.Y == 1, "at the bottom, on a desk")
+onPhone(true)
 frames(10, mp40)
-check(me.attributes.GlacierCorner and me.attributes.GlacierCorner > 100 and named.Instrument.AnchorPoint.Y == 0, "a phone: in the top corner, and how far down")
+do
+	local at, plan = named.Instrument, TouchHud.Now()
+	check(at.AnchorPoint.X == 1 and at.AnchorPoint.Y == 0 and at.Position.X.Offset == plan.device.right and at.Position.Y.Offset == plan.device.y, "a phone: up in the corner its plan has for it")
+	check(TouchHud.HasDial() and named.upKey ~= nil, "and its keys can be tapped")
+end
 clock = clock + 1                              -- (a mode's own has the corner: nothing draws this one)
 step(1 / 60)
-check(not named.Instrument.Visible and me.attributes.GlacierCorner == nil, "it makes way by itself")
+check(not named.Instrument.Visible and not TouchHud.HasDial(), "it makes way by itself, and what was its keys is not one")
+onPhone(false)
 frames(5, mp40)
 check(named.Instrument.Visible, "and is back after")
 CoreDial.Shown(false)

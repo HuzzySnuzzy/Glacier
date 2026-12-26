@@ -39,6 +39,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local UiSound = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UiSound"))
 local HudImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudImages"))
 local Emblems = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
+local TouchHud = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
 local CardImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("CardImages"))
 local Cards = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Cards"))
 
@@ -339,14 +340,26 @@ function Client.Start(ctx)
 		Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder,
 	})
 
-	-- ON A PHONE (the engine's touch controls up: GlacierTouch on you): clear
-	-- of the notch or Dynamic Island and the corners always; and with the
-	-- engine's health and ammo gone up to the top corners and thumbs over the
-	-- bottom ones, the round and perks go up top-left (smaller) and the
-	-- points top-right, under the ammo.
+	-- ---- the four, talking (the mode's Voice): subtitles ----
+	-- Each line: who says it, in their colour, and what -- up while it takes
+	-- to read, three at most (one, on a phone; the oldest goes). A line with a
+	-- recording plays it from the one saying it (your own, in your ears).
+	local subs = make("Frame", gui, {
+		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -HUD_CLEAR - 46),
+		Size = UDim2.new(0.7, 0, 0, 140), BackgroundTransparency = 1,
+	})
+	make("UIListLayout", subs, {
+		VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4),
+	})
+	local subMost, subWide = 3, 720
+
+	-- ON A PHONE (you play by touch): each where the plan of its screen has it
+	-- (GlacierModules/TouchHud), and smaller: thumbs are over the bottom.
+	-- Clear of the notch or Dynamic Island and the corners always.
 	pcall(function() gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets end)
 	local shrink = {}
-	for _, inst in ipairs({ round, tally, left, perks }) do
+	for _, inst in ipairs({ round, tally, left, perks, pointsBox, others, big, small, downBox, refusal, eggLine, timers, subs }) do
 		shrink[inst] = make("UIScale", inst, { Scale = 1 })
 	end
 	local listLayout = others:FindFirstChildOfClass("UIListLayout")
@@ -354,24 +367,34 @@ function Client.Start(ctx)
 	-- pouch, over the gun's name.)
 	local device = require(ReplicatedStorage.GlacierModules:WaitForChild("DialImages")).Has() and require(script.Parent:WaitForChild("Dial")).device or nil
 	local function relayout()
-		local touch = plr:GetAttribute("GlacierTouch") == true
-		local s = touch and 0.6 or 1
-		for _, scale in pairs(shrink) do scale.Scale = s end
-		if touch then
-			-- (Under Roblox's top bar and the engine's health and ammo.)
-			round.AnchorPoint, round.Position = Vector2.zero, UDim2.fromOffset(14, 140)
-			tally.AnchorPoint, tally.Position = Vector2.zero, UDim2.fromOffset(14, 140)
-			left.AnchorPoint, left.Position = Vector2.zero, UDim2.fromOffset(18, 210)
-			perks.AnchorPoint, perks.Position = Vector2.zero, UDim2.fromOffset(18, 228)
-			pointsBox.AnchorPoint, pointsBox.Position = Vector2.new(1, 0), UDim2.new(1, -14, 0, 144)
-			others.AnchorPoint, others.Position = Vector2.new(1, 0), UDim2.new(1, -14, 0, 192)
-			if listLayout then listLayout.VerticalAlignment = Enum.VerticalAlignment.Top end
-			timers.Position = UDim2.new(0.5, 0, 1, -72)
-			if device then
-				-- (Under the device your ammo is in.)
-				pointsBox.Position, others.Position = UDim2.new(1, -14, 0, device.Room.up), UDim2.new(1, -14, 0, device.Room.up + 48)
+		local plan = TouchHud.Now()
+		for _, scale in pairs(shrink) do scale.Scale = 1 end
+		-- (Whose name it is goes where there is room for it.)
+		whoAmI.Visible = plan == nil
+		subMost, subWide = plan and 1 or 3, plan and math.floor(plan.say.w / plan.say.scale) or 720
+		subs.Size = plan and UDim2.fromOffset(subWide, plan.say.h / plan.say.scale) or UDim2.new(0.7, 0, 0, 140)
+		if plan then
+			for inst, at in pairs({
+				[left] = plan.third, [perks] = plan.second, [pointsBox] = plan.points, [others] = plan.beside, [downBox] = plan.low,
+				[refusal] = plan.note, [eggLine] = plan.hint, [timers] = plan.timers, [subs] = plan.say, [small] = plan.news, [big] = plan.news,
+			}) do
+				TouchHud.Put(inst, shrink[inst], at)
 			end
+			-- (The words of a round over their second line; the count as high
+			-- as a mode's own row there.)
+			small.Position = UDim2.fromOffset(plan.news.middle, plan.news.y + 66 * plan.news.scale)
+			local own = plan.own
+			local s = own.h / 110
+			for _, inst in ipairs({ round, tally }) do
+				shrink[inst].Scale = s
+				inst.AnchorPoint, inst.Position = Vector2.zero, UDim2.fromOffset(own.x, own.y)
+			end
+			if listLayout then listLayout.VerticalAlignment = Enum.VerticalAlignment.Top end
 		else
+			big.AnchorPoint, big.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.3)
+			small.Position, downBox.Position = UDim2.new(0.5, 0, 0.3, 40), UDim2.new(0.5, 0, 0.62, 0)
+			refusal.Position, eggLine.Position = UDim2.new(0.5, 0, 0.5, 76), UDim2.new(0.5, 0, 0.16, 0)
+			subs.AnchorPoint, subs.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -HUD_CLEAR - 46)
 			round.AnchorPoint, round.Position = Vector2.new(0, 1), UDim2.new(0, 24, 1, -HUD_CLEAR)
 			tally.AnchorPoint, tally.Position = Vector2.new(0, 1), UDim2.new(0, 24, 1, -HUD_CLEAR)
 			left.AnchorPoint, left.Position = Vector2.new(0, 1), UDim2.new(0, 30, 1, -HUD_CLEAR - 110)
@@ -379,7 +402,7 @@ function Client.Start(ctx)
 			pointsBox.AnchorPoint, pointsBox.Position = Vector2.new(1, 1), UDim2.new(1, -20, 1, -HUD_CLEAR)
 			others.AnchorPoint, others.Position = Vector2.new(1, 1), UDim2.new(1, -20, 1, -HUD_CLEAR - 52)
 			if listLayout then listLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom end
-			timers.Position = UDim2.new(0.5, 0, 1, -HUD_CLEAR - 10)
+			timers.AnchorPoint, timers.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -HUD_CLEAR - 10)
 			if device then
 				local r = device.Room
 				pointsBox.Position, others.Position = UDim2.new(1, -r.side, 1, -r.up), UDim2.new(1, -r.side, 1, -r.up - 52)
@@ -388,7 +411,7 @@ function Client.Start(ctx)
 	end
 	if device then device.Moved = relayout end
 	relayout()
-	plr:GetAttributeChangedSignal("GlacierTouch"):Connect(relayout)
+	TouchHud.Connect(relayout)
 
 	local running = {}   -- [id] = { label, untilT }
 	local function powerupTimer(id, name, seconds)
@@ -635,7 +658,7 @@ function Client.Start(ctx)
 		TextSize = 54, TextColor3 = RED, TextStrokeTransparency = 1, TextTransparency = 1, Text = "Round",
 	})
 	local function openRound(colour)
-		local touch = plr:GetAttribute("GlacierTouch") == true
+		local plan = TouchHud.Now()
 		local info = TweenInfo.new(1.4)
 		local mark, scale = marks[1], shrink[tally]
 		local size = scale.Scale
@@ -652,7 +675,7 @@ function Client.Start(ctx)
 		TweenService:Create(intro, TweenInfo.new(0.7), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 		task.wait(0.5)
 		-- Down to where relayout keeps it.
-		local home = touch and UDim2.fromOffset(14, 140 + 55 * size) or UDim2.new(0, 24, 1, -HUD_CLEAR - 55 * size)
+		local home = plan and UDim2.fromOffset(plan.own.x, plan.own.y + 55 * size) or UDim2.new(0, 24, 1, -HUD_CLEAR - 55 * size)
 		local go = TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
 		TweenService:Create(tally, go, { Position = home + UDim2.fromOffset(0.07 * 260 * size, 0) }):Play()
 		TweenService:Create(scale, go, { Scale = size }):Play()
@@ -909,18 +932,7 @@ function Client.Start(ctx)
 			end
 		end
 	end
-	-- ---- the four, talking (the mode's Voice): subtitles ----
-	-- Each line: who says it, in their colour, and what -- up while it takes
-	-- to read, three at most (the oldest goes). A line with a recording
-	-- plays it from the one saying it (your own, in your ears).
-	local subs = make("Frame", gui, {
-		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -HUD_CLEAR - 46),
-		Size = UDim2.new(0.7, 0, 0, 140), BackgroundTransparency = 1,
-	})
-	make("UIListLayout", subs, {
-		VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Center,
-		SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4),
-	})
+	-- What one of the four says (subs, above).
 	local subOrder = 0
 	local voiceDuck = nil   -- the engine's Sounds.Duck, found the first time a line plays
 	local function subtitle(speaker, name, hex, text, soundId, len)
@@ -930,7 +942,7 @@ function Client.Start(ctx)
 			if child:IsA("TextLabel") then table.insert(shown, child) end
 		end
 		table.sort(shown, function(x, y) return x.LayoutOrder < y.LayoutOrder end)
-		while #shown >= 3 do table.remove(shown, 1):Destroy() end
+		while #shown >= subMost do table.remove(shown, 1):Destroy() end
 		local line = label(subs, {
 			AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), TextSize = 22,
 			RichText = true, TextWrapped = true, LayoutOrder = subOrder,
@@ -938,7 +950,7 @@ function Client.Start(ctx)
 			Text = ('<font color="#%s"><b>%s:</b></font> %s'):format(
 				tostring(hex or "ffffff"), esc(name or "?"), esc(text or "")),
 		})
-		make("UISizeConstraint", line, { MaxSize = Vector2.new(720, 200) })
+		make("UISizeConstraint", line, { MaxSize = Vector2.new(subWide, 200) })
 		make("UIPadding", line, {
 			PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3),
 		})

@@ -27,6 +27,7 @@ local Modules   = ReplicatedStorage:WaitForChild("GlacierModules")
 local UiSound   = require(Modules:WaitForChild("UiSound"))
 local HudImages = require(Modules:WaitForChild("HudImages"))
 local Emblems   = require(Modules:WaitForChild("Emblems"))
+local TouchHud  = require(Modules:WaitForChild("TouchHud"))
 local Markers   = require(script.Parent:WaitForChild("Markers"))
 local Pad       = require(script.Parent:WaitForChild("Pad"))
 
@@ -156,7 +157,9 @@ function Client.Start(ctx)
 	-- ---- who killed whom --------------------------------------------------
 	local feed = make("Frame", G.HudMount(gui, -0.6, -0.8), { Name = "Feed", Position = UDim2.fromOffset(20, 66), Size = UDim2.fromOffset(460, 160), BackgroundTransparency = 1 })
 	make("UIListLayout", feed, { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) })
+	local feedFit = make("UIScale", feed, { Scale = 1 })
 	local feedRows, feedAt = {}, 0
+	local feedMost = 6
 	local function feedLine(k)
 		feedAt += 1
 		local mine = k.byId == plr.UserId or k.whoId == plr.UserId
@@ -192,7 +195,7 @@ function Client.Start(ctx)
 		if not k.by then word(how, LOOK.dim, 16, true) end
 		row.Parent = feed
 		table.insert(feedRows, row)
-		if #feedRows > 6 then table.remove(feedRows, 1):Destroy() end
+		while #feedRows > feedMost do table.remove(feedRows, 1):Destroy() end
 		task.delay(6.5, function()
 			if not row.Parent then return end
 			for _, d in ipairs(row:GetDescendants()) do
@@ -209,6 +212,7 @@ function Client.Start(ctx)
 
 	-- ---- points -----------------------------------------------------------
 	local points = make("Frame", gui, { Name = "Points", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, 46, 0.5, 34), Size = UDim2.fromOffset(240, 90), BackgroundTransparency = 1 })
+	local pointsFit = make("UIScale", points, { Scale = 1 })
 	local total = label(points, { Size = UDim2.fromOffset(200, 30), TextSize = 32, TextColor3 = LOOK.key, TextXAlignment = Enum.TextXAlignment.Left, TextTransparency = 1, TextStrokeTransparency = 1 })
 	local reason = label(points, { Position = UDim2.fromOffset(0, 30), Size = UDim2.fromOffset(240, 22), TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, TextTransparency = 1, TextStrokeTransparency = 1 })
 	local sum, sumAt = 0, -10
@@ -231,6 +235,7 @@ function Client.Start(ctx)
 	-- ---- the middle -------------------------------------------------------
 	local ahead = G.HudMount(gui, 0, -0.6)
 	local banner = make("Frame", ahead, { Name = "Banner", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.16), Size = UDim2.fromOffset(900, 220), BackgroundTransparency = 1, Visible = false })
+	local bannerFit = make("UIScale", banner, { Scale = 1 })
 	local small = label(banner, { Size = UDim2.new(1, 0, 0, 26), TextSize = 24, TextColor3 = LOOK.dim })
 	local big = label(banner, { Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 78), TextSize = 76 })
 	local under = label(banner, { Position = UDim2.fromOffset(0, 104), Size = UDim2.new(1, 0, 0, 30), TextSize = 25 })
@@ -243,6 +248,7 @@ function Client.Start(ctx)
 
 	-- What has just happened, one at a time.
 	local news = make("Frame", ahead, { Name = "News", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.27, 0), Size = UDim2.fromOffset(700, 64), BackgroundTransparency = 1, Visible = false })
+	local newsFit = make("UIScale", news, { Scale = 1 })
 	local newsTitle = label(news, { Size = UDim2.new(1, 0, 0, 38), TextSize = 36 })
 	local newsUnder = label(news, { Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, 24), TextSize = 20 })
 	local queue, telling = {}, false
@@ -269,6 +275,7 @@ function Client.Start(ctx)
 
 	-- ---- below the crosshair ----------------------------------------------
 	local low = make("Frame", gui, { Name = "Low", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.66), Size = UDim2.fromOffset(420, 80), BackgroundTransparency = 1 })
+	local lowFit = make("UIScale", low, { Scale = 1 })
 	local lowTitle = label(low, { Size = UDim2.new(1, 0, 0, 28), TextSize = 26 })
 	local lowUnder = label(low, { Position = UDim2.fromOffset(0, 28), Size = UDim2.new(1, 0, 0, 24), TextSize = 21 })
 	local lowTrack = make("Frame", low, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 34), Size = UDim2.fromOffset(240, 8), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5, BorderSizePixel = 0, Visible = false })
@@ -301,7 +308,7 @@ function Client.Start(ctx)
 		if askedFor == for_ then return wait_ > 0 and ("RESPAWNING IN %d"):format(math.ceil(wait_)) or "RESPAWNING" end
 		if wait_ > 0 then return ("RESPAWN IN %d"):format(math.ceil(wait_)) end
 		local key = "SPACE   "
-		if UserInputService:GetLastInputType() == Enum.UserInputType.Touch then
+		if TouchHud.Using() then
 			key = "TAP HERE TO "
 		elseif Input and Input.UsingPad() then
 			key = Input.KeyName("buttona") .. "   "
@@ -521,14 +528,21 @@ function Client.Start(ctx)
 	end
 
 	-- ---- on a phone -------------------------------------------------------
+	-- (Where the plan of its screen has each: GlacierModules/TouchHud.)
 	local function relayout()
-		local touch = plr:GetAttribute("GlacierTouch") == true
-		scoreScale.Scale = touch and 0.72 or 1
-		if touch then
-			-- (Health is in the top corner there, a thumb over the bottom one.)
-			score.AnchorPoint, score.Position = Vector2.zero, UDim2.fromOffset(14, 140)
-			feed.Position = UDim2.fromOffset(14, 208)
+		local plan = TouchHud.Now()
+		feedMost = plan and plan.feed.rows or 6
+		if plan then
+			TouchHud.Put(score, scoreScale, plan.own)
+			TouchHud.Put(feed, feedFit, plan.feed)
+			TouchHud.Put(banner, bannerFit, plan.banner)
+			TouchHud.Put(news, newsFit, plan.news)
+			TouchHud.Put(low, lowFit, plan.low)
+			pointsFit.Scale, points.Position = 0.62 * plan.k, UDim2.new(0.5, 26, 0.5, -30 * plan.k)
 		else
+			for _, fit in ipairs({ scoreScale, feedFit, bannerFit, newsFit, lowFit, pointsFit }) do fit.Scale = 1 end
+			banner.Position, news.Position, low.Position = UDim2.fromScale(0.5, 0.16), UDim2.fromScale(0.5, 0.27), UDim2.fromScale(0.5, 0.66)
+			points.Position = UDim2.new(0.5, 46, 0.5, 34)
 			score.AnchorPoint, score.Position = Vector2.new(0, 1), UDim2.new(0, 20, 1, -HUD_CLEAR)
 			-- (Under the minimap, when there is one: Player/Minimap says how far down it goes.)
 			local map = tonumber(plr:GetAttribute("GlacierMinimap"))
@@ -536,8 +550,7 @@ function Client.Start(ctx)
 		end
 	end
 	relayout()
-	plr:GetAttributeChangedSignal("GlacierTouch"):Connect(relayout)
-	plr:GetAttributeChangedSignal("GlacierMinimap"):Connect(relayout)
+	TouchHud.Connect(relayout)
 
 	-- ---- a match, or none -------------------------------------------------
 	local function look()

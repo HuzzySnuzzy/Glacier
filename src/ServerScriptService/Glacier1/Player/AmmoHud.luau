@@ -24,6 +24,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HudImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudImages"))
+local TouchHud = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
 
 local AmmoHud = {}
 
@@ -98,7 +99,7 @@ local plan = nil
 local live = 0          -- how many are drawn in it
 local popping = {}      -- [icon] = when it was fired
 local nameUntil = 0
-local gainLabel = nil
+local gainLabel, warnScale = nil, nil
 local gain = { n = 0, name = nil, till = 0 }
 
 local function label(parent, props)
@@ -145,6 +146,8 @@ function AmmoHud.Init(right, gui)
 		Name = "LowAmmo", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 108),
 		Size = UDim2.fromOffset(420, 32), TextSize = 26, RichText = true, Visible = false,
 	})
+	warnScale = Instance.new("UIScale")
+	warnScale.Parent = warnLabel
 
 	grenades = { frame = Instance.new("Frame"), n = -1, icons = {} }
 	grenades.frame.Name = "Grenades"
@@ -176,6 +179,15 @@ function AmmoHud.Init(right, gui)
 		AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -30, 0.5, 0), Size = UDim2.fromOffset(60, 24),
 		TextSize = 20, TextXAlignment = Enum.TextXAlignment.Right,
 	})
+end
+
+-- What it says under the crosshair, on a phone in `place` (TouchHud's); nil: its own.
+function AmmoHud.Note(place)
+	if place then
+		TouchHud.Put(warnLabel, warnScale, place)
+	else
+		warnLabel.Position, warnScale.Scale = UDim2.new(0.5, 0, 0.5, 108), 1
+	end
 end
 
 -- Where the box goes: here, unless a face has a place of its own for it.
@@ -312,7 +324,7 @@ function AmmoHud.Gained(now, n, name)
 	gain.name, gain.till = name, now + GAIN_SHOW
 	gainLabel.Text = ("+%d  %s"):format(gain.n, name)
 	-- Over the box; under it where that is at the top (a touch screen).
-	gainLabel.Position = UDim2.fromOffset(0, box.AnchorPoint.Y == 0 and 88 or -30)
+	gainLabel.Position = UDim2.fromOffset(0, box.AnchorPoint.Y == 0 and 104 or -30)
 end
 
 -- `held`: what is in your hands, or nil --

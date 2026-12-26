@@ -44,6 +44,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Emblems = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
+local TouchHud = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
 local Input = require(script.Parent.Input)
 local Chat = require(script.Parent.Chat)
 local State = require(script.Parent.State)
@@ -82,7 +83,7 @@ local DEFAULT_COLUMNS = {
 
 local LEVEL_TAGS = { [2] = "VIP", [3] = "ADMIN", [4] = "CO-HOST" }
 
-local gui, pane, list, header, headerTitle, headerMode, headerCount, columnsRow
+local gui, pane, paneScale, list, header, headerTitle, headerMode, headerCount, columnsRow
 local lastSignature = nil
 local held = false          -- the big one: Tab, or put up by a mode
 local shownBy = nil         -- what a mode put it up with: { title, under, right, color }
@@ -542,25 +543,34 @@ local function redraw(groupList, columns)
 end
 
 -- The pane's height follows its rows, up to most of the screen; past that
--- it scrolls.
+-- it scrolls. On a phone it is as large as there is room for, under the
+-- buttons at the top.
 local function fit()
 	local layout = list:FindFirstChildOfClass("UIListLayout")
 	local content = layout and layout.AbsoluteContentSize.Y or 0
 	local camera = workspace.CurrentCamera
 	local maxH = camera and camera.ViewportSize.Y * 0.72 or 600
+	local phone, room = TouchHud.On(), gui.AbsoluteSize
+	local s = phone and math.clamp((room.X - 16) / paneWidth, 0.4, math.clamp(room.Y / 440, 0.72, 1.2)) or 1
+	if phone then maxH = (room.Y - 10) / s end
+	if paneScale.Scale ~= s then paneScale.Scale = s end
+	-- (Over what a mode has of its own there; that is under it everywhere else.)
+	gui.DisplayOrder = phone and 8 or 3
+	pane.BackgroundTransparency = phone and 0.06 or 0.18
 	local top = HEAD_H + COLS_H + 4
 	local listH = math.max(math.min(content, maxH - top - 10), 0)
 	list.Size = UDim2.new(1, 0, 0, listH)
 	list.CanvasSize = UDim2.fromOffset(0, content)
-	if held then
+	if phone then
+		pane.AnchorPoint, pane.Position = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 4)
+		pane.Size = UDim2.fromOffset(paneWidth, top + listH + 8)
+	elseif held then
 		pane.AnchorPoint = Vector2.new(0.5, 0.5)
 		pane.Position = UDim2.fromScale(0.5, 0.45)
 		pane.Size = UDim2.fromOffset(paneWidth, top + listH + 8)
 	else
 		pane.AnchorPoint = Vector2.new(1, 0)
-		-- (On a phone, under the ammo, which has gone up to that corner: GlacierCorner is how
-		-- far down a device there goes, HudHolo and HudSteel.)
-		pane.Position = UDim2.new(1, -12, 0, plr:GetAttribute("GlacierTouch") == true and math.max(84, tonumber(plr:GetAttribute("GlacierCorner")) or 0) or 12)
+		pane.Position = UDim2.new(1, -12, 0, 12)
 		pane.Size = UDim2.fromOffset(paneWidth, top + listH + 8)
 	end
 end
@@ -594,6 +604,7 @@ function Leaderboard.Init()
 		BorderSizePixel = 0,
 	}, gui)
 	make("UIStroke", { Color = Color3.fromRGB(90, 96, 108), Transparency = 0.45, Thickness = 1 }, pane)
+	paneScale = make("UIScale", { Scale = 1 }, pane)
 
 	-- The map and the mode, across the top, on a lighter band.
 	header = make("Frame", {
@@ -663,8 +674,10 @@ function Leaderboard.Init()
 
 	RunService.RenderStepped:Connect(function()
 		local nowHeld = Input.IsDown("+showscores") or (shownBy ~= nil and not State.menuOpen)
-		-- The corner copy (on unless turned off) stays out of the main menu.
-		local shown = nowHeld or (Config.Values.cl_scoreboard == true and not State.menuOpen)
+		-- The corner copy (on unless turned off) stays out of the main menu,
+		-- and off a phone, which has no corner for it.
+		local shown = nowHeld or (Config.Values.cl_scoreboard == true and not State.menuOpen and not TouchHud.On())
+		State.scoresUp = nowHeld
 		if nowHeld ~= held then
 			held = nowHeld
 			if shown then refresh() end

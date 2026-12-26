@@ -61,6 +61,7 @@ local ItemList = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitFo
 local Movers = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Movers"))
 local Power = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Power"))
 local LOOK = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudImages")).Look
+local TouchHud = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
 
 -- The tag a plugin puts on anything it wants +use to reach.
 Interact.TAG = "GlacierUse"
@@ -454,6 +455,7 @@ end
 --=====================================================================
 
 local gui, panel, label, bar
+local fit                 -- its UIScale: smaller on a phone (TouchHud)
 local holdTimeFor   -- HOLDING TO USE, below: the prompt says "Hold" by it
 
 local function build()
@@ -479,6 +481,19 @@ local function build()
 	panel.BorderSizePixel = 0
 	panel.Visible = false
 	panel.Parent = gui
+	fit = Instance.new("UIScale")
+	fit.Parent = panel
+	local function place()
+		local plan = TouchHud.Now()
+		pcall(function() gui.ScreenInsets = plan and Enum.ScreenInsets.DeviceSafeInsets or Enum.ScreenInsets.None end)
+		if plan then
+			TouchHud.Put(panel, fit, plan.prompt)
+		else
+			panel.Position, fit.Scale = UDim2.new(0.5, 0, 0.5, 42), 1
+		end
+	end
+	TouchHud.Connect(place)
+	place()
 
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, 10)

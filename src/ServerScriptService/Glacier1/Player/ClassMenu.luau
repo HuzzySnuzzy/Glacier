@@ -46,6 +46,7 @@ local CardImages   = require(Modules:WaitForChild("CardImages"))
 local Cards        = require(Modules:WaitForChild("Cards"))
 local WeaponBars   = require(Modules:WaitForChild("WeaponBars"))
 local MenuScreen   = require(Modules:WaitForChild("MenuScreen"))
+local TouchHud     = require(Modules:WaitForChild("TouchHud"))
 local G            = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Goods        = require(script.Parent:WaitForChild("Goods"))
 local GunLevels    = require(script.Parent:WaitForChild("GunLevels"))
@@ -846,7 +847,7 @@ local function prompt(playerGui)
 		local on = may()
 		if gui.Enabled ~= on then gui.Enabled = on end
 		if not on then return end
-		local touch = UserInputService:GetLastInputType() == Enum.UserInputType.Touch
+		local touch = TouchHud.Using()
 		local key = touch and "" or (Input.UsingPad() and Gamepad.ButtonName("buttonx") or "E") .. "   "
 		button.Text = key .. "CHANGE CLASS"
 	end)

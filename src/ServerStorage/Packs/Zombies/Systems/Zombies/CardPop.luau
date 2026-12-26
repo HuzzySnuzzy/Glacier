@@ -18,6 +18,7 @@ local CardImages = require(Modules:WaitForChild("CardImages"))
 local Cards = require(Modules:WaitForChild("Cards"))
 local HudFont = require(Modules:WaitForChild("HudFont"))
 local HudImages = require(Modules:WaitForChild("HudImages"))
+local TouchHud = require(Modules:WaitForChild("TouchHud"))
 
 local CardPop = {}
 
@@ -65,18 +66,21 @@ end
 
 -- What burns it, in the words of what they are holding.
 local function how(G)
+	if TouchHud.Using() and TouchHud.HasDial() then return "Tap it, up on the dial, to burn it" end
 	local key = G.Input.KeyLabel("+zombies_card", true)
 	if not key then return "" end
 	return ('<font color="%s">%s</font>  burns it'):format(LOOK.keyHex, string.upper(key))
 end
 
 local function relayout()
-	local touch = plr:GetAttribute("GlacierTouch") == true
+	local plan = TouchHud.Now()
 	local cam = workspace.CurrentCamera
 	scale.Scale = math.clamp((cam and cam.ViewportSize.Y or 900) / 900, 0.6, 1.25)
-	if touch then
-		-- (Thumbs are over the bottom: up at the top instead, under the medals.)
-		root.AnchorPoint, root.Position = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0.11, 50)
+	if plan then
+		-- (Thumbs are over the bottom: up at the top instead, under the medals, between
+		-- what is at either side.)
+		TouchHud.Put(root, nil, plan.banner)
+		scale.Scale = math.min(plan.banner.room * plan.banner.scale / W, 0.75 * plan.k)
 	else
 		root.AnchorPoint, root.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -156)
 	end
@@ -118,7 +122,7 @@ function CardPop.Start(gui, G)
 	local function rekey() if showing then words.key.Text = how(G) end end
 	G.Input.DeviceChanged:Connect(rekey)
 	G.Input.BindingChanged.Event:Connect(function() task.defer(rekey) end)
-	plr:GetAttributeChangedSignal("GlacierTouch"):Connect(relayout)
+	TouchHud.Connect(relayout)
 	-- Burnt, or lost, with it still up.
 	plr:GetAttributeChangedSignal("ZombieCard"):Connect(function()
 		if showing and plr:GetAttribute("ZombieCard") ~= showing then CardPop.Hide() end

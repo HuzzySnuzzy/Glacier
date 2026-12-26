@@ -43,6 +43,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local Art = require(script.Parent:WaitForChild("MenuArt"))
 local Music = require(script.Parent:WaitForChild("MenuMusic"))
 local BeatTracker = require(script.Parent:WaitForChild("BeatTracker"))
+local TouchHud = require(script.Parent:WaitForChild("TouchHud"))
 
 local MenuBackdrop = {}
 MenuBackdrop.__index = MenuBackdrop
@@ -527,7 +528,7 @@ function MenuBackdrop:Step(dt)
 	local want = Vector2.zero
 	if moving then
 		local last = UserInputService:GetLastInputType()
-		if string.find(last.Name, "Mouse") then
+		if string.find(last.Name, "Mouse") and not TouchHud.Using() then
 			local m = UserInputService:GetMouseLocation()
 			local cam = workspace.CurrentCamera
 			local vp = cam and cam.ViewportSize or hs

@@ -12,21 +12,30 @@
 --   RIGHT THUMB  drag anywhere that is not a button to look. FIRE is the big
 --                button; drag from it and you look while you fire. Round it:
 --                AIM (a tap in, a tap out), JUMP, CROUCH (tap; hold to go
---                prone), RELOAD, GRENADE, MELEE and SWAP (the next gun).
+--                prone), RELOAD, GRENADE and MELEE.
 --                USE comes up when there is something to use (hold it).
 --   TOP          MENU, SCORES, CHAT, LIGHT, VIEW, and any a pack adds
---                (Input.DefineCommand's `touch`, or Touch.AddButton).
---   HOTBAR       tap a slot to take it up.
+--                (Input.DefineCommand's `touch`, or Touch.AddButton): in
+--                Roblox's own bar, beside its buttons. With the scoreboard
+--                up the ones round FIRE make room for it.
+--   HOTBAR       tap a gun to take it up.
+--   THE DIAL     (the ammo's, top right) a tap on one of its four keys is
+--                that way on a controller's d-pad.
 --
--- On with cl_touch 1 (auto: a touch screen, last touched), 2 (always) or
--- 0 (never). The rest is the Touch page in Settings: cl_touch_sens,
+-- Where the buttons are, and everything else on a phone's screen, is
+-- GlacierModules/TouchHud's plan.
+--
+-- On with cl_touch 1 (auto: a touch screen, until you take up a mouse, a
+-- keyboard or a controller that is really there), 2 (always) or 0 (never).
+-- The rest is the Touch page in Settings: cl_touch_sens,
 -- cl_touch_scale, cl_touch_opacity, cl_touch_aimassist,
 -- cl_touch_autosprint, cl_touch_leftfire, cl_touch_lefty.
 --
 -- Presses go through Input like any key's (Touch.Init gets its TouchDown
 -- and TouchUp), so a pack's Input.Claim and the rest see them the same.
--- While touch controls are up, State.touchUI is true and the local
--- player's GlacierTouch attribute says so, for a pack's own HUD.
+-- While you play by touch State.touchUI is true and the local player's
+-- GlacierTouch attribute says so, for a pack's own HUD -- dead and in a
+-- menu too, when the buttons are away: the HUD does not change places.
 
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
@@ -34,6 +43,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local TouchHud = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
+local Gamepad = require(script.Parent.Gamepad)
 local State = require(script.Parent.State)
 
 local Touch = {}
@@ -41,17 +52,25 @@ local Touch = {}
 Touch.Changed = Instance.new("BindableEvent")
 
 local plr = Players.LocalPlayer
-local api = nil          -- Touch.Init's: { down, up, isModal, target, slotAt }
+local api = nil          -- Touch.Init's: { down, up, isModal, target, slotAt, padKey }
 
 --=====================================================================
 -- IN USE
 --=====================================================================
 
-local lastWasTouch = UserInputService.TouchEnabled
-	and not (UserInputService.KeyboardEnabled or UserInputService.MouseEnabled or UserInputService.GamepadEnabled)
+-- Whether there is anything but the screen to play with. Roblox says
+-- (PreferredInput: Touch, on a phone with nothing connected to it).
+local function other()
+	local ok, says = pcall(function() return UserInputService.PreferredInput.Name end)
+	if ok and says then return says ~= "Touch" end
+	return UserInputService.KeyboardEnabled or UserInputService.MouseEnabled or UserInputService.GamepadEnabled
+end
 
--- Whether touch is how you are playing: on a touch screen you last
--- touched (cl_touch 1), always (2), never (0).
+local lastWasTouch = UserInputService.TouchEnabled and not other()
+local fingerAt = -10       -- when a finger was last on the screen
+
+-- Whether touch is how you are playing: on a touch screen, until you take
+-- up something else (cl_touch 1), always (2), never (0).
 function Touch.InUse()
 	local mode = tonumber(Config.Values.cl_touch) or 1
 	if mode <= 0 then return false end
@@ -59,16 +78,42 @@ function Touch.InUse()
 	return UserInputService.TouchEnabled and lastWasTouch
 end
 
-UserInputService.LastInputTypeChanged:Connect(function(kind)
-	if kind == Enum.UserInputType.Touch then
-		lastWasTouch = true
-	elseif kind == Enum.UserInputType.Keyboard then
-		-- (A phone's own keyboard, typing into chat, is not a keyboard.)
-		if not UserInputService:GetFocusedTextBox() then lastWasTouch = false end
-	elseif kind.Name:match("^Mouse") or kind.Name:match("^Gamepad") then
-		lastWasTouch = false
+-- IT MUST NOT FLIP. Roblox makes mouse events out of a finger, for what was
+-- made for a mouse; taken for a mouse, each touch turned the whole HUD into
+-- a computer's and back. So: only something that is really there, really
+-- used, and not at the same time as a finger (TouchHud.After).
+local function used(kind)
+	local now = os.clock()
+	if kind == "Touch" then fingerAt = now end
+	lastWasTouch = TouchHud.After(lastWasTouch, kind, now - fingerAt, kind ~= "Touch" and other())
+	TouchHud.Say(Touch.InUse())
+end
+
+if UserInputService.TouchEnabled then
+	local function heard(input)
+		local kind = input.UserInputType.Name
+		if kind == "Touch" then
+			used("Touch")
+		elseif not lastWasTouch then
+			return
+		elseif kind == "Keyboard" then
+			-- (A phone's own keyboard, typing into chat, is not a keyboard.)
+			if not UserInputService:GetFocusedTextBox() then used("Keyboard") end
+		elseif kind == "MouseMovement" then
+			if input.Delta.Magnitude > 2 then used("Mouse") end
+		elseif kind:sub(1, 5) == "Mouse" then
+			used("Mouse")
+		end
 	end
-end)
+	UserInputService.InputBegan:Connect(heard)
+	UserInputService.InputChanged:Connect(heard)
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then used("Touch") end
+	end)
+	-- (A stick that is really moved, a button: Player/Gamepad knows.)
+	Gamepad.Changed.Event:Connect(function(on) if on then used("Gamepad") end end)
+end
+TouchHud.Say(Touch.InUse())
 
 --=====================================================================
 -- THE STICK
@@ -87,29 +132,27 @@ end
 --=====================================================================
 -- THE BUTTONS
 --=====================================================================
--- Places are from the screen's bottom-right corner (the cluster) or its
--- top-middle (the top row), in shares of the screen's short side; `r` is
--- the radius, the same. cl_touch_lefty mirrors them left for right.
+-- Where each is, and how big: TouchHud (CLUSTER, DRIVING, LEFT, by these
+-- ids). cl_touch_lefty mirrors them left for right.
 
 local CLUSTER = {
-	{ id = "fire",    label = "FIRE",   cmd = "+attack",  kind = "hold",   x = 0.21, y = 0.21, r = 0.100, look = true, big = true },
-	{ id = "aim",     label = "AIM",    cmd = "+attack2", kind = "toggle", x = 0.45, y = 0.17, r = 0.075 },
-	{ id = "crouch",  label = "CROUCH", cmd = "+duck",    kind = "hold",   x = 0.06, y = 0.08, r = 0.060 },
-	{ id = "jump",    label = "JUMP",   cmd = "+jump",    kind = "hold",   x = 0.08, y = 0.36, r = 0.070 },
-	{ id = "reload",  label = "RELOAD", cmd = "+reload",  kind = "hold",   x = 0.39, y = 0.36, r = 0.060, gun = true },
-	{ id = "grenade", label = "NADE",   cmd = "+grenade", kind = "hold",   x = 0.23, y = 0.42, r = 0.055 },
-	{ id = "melee",   label = "MELEE",  cmd = "+melee",   kind = "hold",   x = 0.62, y = 0.12, r = 0.055 },
-	{ id = "swap",    label = "SWAP",   cmd = "nextgun",  kind = "tap",    x = 0.10, y = 0.55, r = 0.055 },
-	{ id = "use",     label = "USE",    cmd = "+use",     kind = "hold",   x = 0.42, y = 0.55, r = 0.070, needsTarget = true },
+	{ id = "fire",    label = "FIRE",   cmd = "+attack",  kind = "hold",   look = true, big = true },
+	{ id = "aim",     label = "AIM",    cmd = "+attack2", kind = "toggle" },
+	{ id = "crouch",  label = "CROUCH", cmd = "+duck",    kind = "hold" },
+	{ id = "jump",    label = "JUMP",   cmd = "+jump",    kind = "hold" },
+	{ id = "reload",  label = "RELOAD", cmd = "+reload",  kind = "hold",   gun = true },
+	{ id = "grenade", label = "NADE",   cmd = "+grenade", kind = "hold" },
+	{ id = "melee",   label = "MELEE",  cmd = "+melee",   kind = "hold" },
+	{ id = "use",     label = "USE",    cmd = "+use",     kind = "hold",   needsTarget = true },
 }
 -- In a car: the stick drives; these replace the cluster.
 local DRIVING = {
-	{ id = "handbrake", label = "BRAKE", cmd = "+handbrake", kind = "hold", x = 0.21, y = 0.21, r = 0.100, big = true },
-	{ id = "exit",      label = "EXIT",  cmd = "vexit",      kind = "tap",  x = 0.45, y = 0.17, r = 0.075 },
+	{ id = "handbrake", label = "BRAKE", cmd = "+handbrake", kind = "hold", big = true },
+	{ id = "exit",      label = "EXIT",  cmd = "vexit",      kind = "tap" },
 }
 -- A second trigger on the left, over the stick (cl_touch_leftfire).
-local LEFT_FIRE = { id = "fire2", label = "FIRE", cmd = "+attack", kind = "hold", x = 0.12, y = 0.62, r = 0.065, left = true, look = true }
--- The top row, centred.
+local LEFT_FIRE = { id = "fire2", label = "FIRE", cmd = "+attack", kind = "hold", look = true }
+-- The top row, from the left.
 local TOP = {
 	{ id = "menu",   label = "MENU",   cmd = "togglemenu",  kind = "tap" },
 	{ id = "scores", label = "SCORES", cmd = "+showscores", kind = "toggle" },
@@ -117,7 +160,6 @@ local TOP = {
 	{ id = "light",  label = "LIGHT",  cmd = "flashlight",  kind = "tap" },
 	{ id = "view",   label = "VIEW",   cmd = "thirdperson", kind = "tap" },
 }
-local TOP_R = 0.042
 
 -- A pack's own, on the top row: Touch.AddButton("inventory", "BAG", "inventory").
 -- kind: "tap" (a one-shot command), "hold" (a +command held with the
@@ -136,13 +178,20 @@ end
 -- The on-screen button a command is on, by its label ("USE"), or nil: for
 -- prompts on a touch screen.
 local ALSO = { ["+usereload"] = "USE" }
+local WAYS = { "up", "right", "down", "left" }
 function Touch.LabelFor(command)
 	for _, list in ipairs({ CLUSTER, DRIVING, TOP, extra }) do
 		for _, def in ipairs(list) do
 			if def.cmd == command then return def.label end
 		end
 	end
-	return ALSO[command]
+	if ALSO[command] then return ALSO[command] end
+	if api and api.padKey and TouchHud.HasDial() then
+		for _, way in ipairs(WAYS) do
+			if api.padKey(way) == command then return "DIAL " .. string.upper(way) end
+		end
+	end
+	return nil
 end
 
 function Touch.RemoveButton(id)
@@ -196,20 +245,36 @@ local function paint(b)
 	b.label.TextTransparency = 1 - math.min(o + 0.3, 1)
 end
 
--- Lays every button out for the safe area's size now.
+-- Whether a button is any use as things are: on foot or driving, a gun to
+-- reload, something to use. (One that is made is so from the start: with all
+-- of them there until the next frame, BRAKE lay under FIRE.)
+local alive = false
+local function wanted(def, target)
+	if def.row then return true end
+	-- (Dead: the row at the top is still there. The scoreboard is where the
+	-- rest are.)
+	if not alive or State.scoresUp then return false end
+	if def.driving then return State.inVehicle == true end
+	if State.inVehicle == true then return false end
+	if def.id == "fire2" then return Config.Values.cl_touch_leftfire ~= false end
+	if def.gun and State.currentWeaponStats == nil then return false end
+	return not def.needsTarget or target ~= nil
+end
+
+-- Lays every button out for the screen as it is now.
 local function layout()
 	if not area then return end
 	for _, b in pairs(shown) do b.frame:Destroy() end
 	table.clear(shown)
-	local size = area.AbsoluteSize
-	local W, H = size.X, size.Y
-	if W < 10 or H < 10 then return end
-	local S = math.min(W, H) * math.clamp(tonumber(Config.Values.cl_touch_scale) or 1, 0.6, 1.5)
-	local lefty = Config.Values.cl_touch_lefty == true
+	local view = TouchHud.View()
+	if not view then return end
+	local plan = TouchHud.Plan(view)
+	local S = plan.S
+	local target = api and api.target and api.target() or nil
 
 	local function add(def, x, y, r)
-		if lefty then x = W - x end
 		local f, stroke = circle(area, "Touch_" .. def.id, r)
+		f.Visible = wanted(def, target)
 		f.Position = UDim2.fromOffset(x, y)
 		-- Fitted inside the circle, however short the word or small the button.
 		local label = Instance.new("TextLabel")
@@ -232,19 +297,23 @@ local function layout()
 		return b
 	end
 
-	for _, def in ipairs(CLUSTER) do add(def, W - def.x * S, H - def.y * S, def.r * S) end
-	for _, def in ipairs(DRIVING) do add(def, W - def.x * S, H - def.y * S, def.r * S) end
-	add(LEFT_FIRE, LEFT_FIRE.x * S, H - LEFT_FIRE.y * S, LEFT_FIRE.r * S)
-	local row = {}
-	for _, def in ipairs(TOP) do table.insert(row, def) end
-	for _, def in ipairs(extra) do table.insert(row, def) end
-	local step = TOP_R * S * 2.5
-	local x0 = W / 2 - (#row - 1) * step / 2
-	for i, def in ipairs(row) do
-		-- (Mirroring a centred row would only reverse it: undone.)
-		local x = x0 + (i - 1) * step
-		add(def, lefty and W - x or x, TOP_R * S * 1.4, TOP_R * S)
+	local places = TouchHud.Buttons(view, S, Config.Values.cl_touch_lefty == true)
+	for _, list in ipairs({ CLUSTER, DRIVING, { LEFT_FIRE } }) do
+		for _, def in ipairs(list) do
+			def.driving = list == DRIVING
+			local at = places[def.id]
+			add(def, at.x, at.y, at.r)
+		end
 	end
+	local row = {}
+	for _, list in ipairs({ TOP, extra }) do
+		for _, def in ipairs(list) do
+			def.row = true
+			table.insert(row, def)
+		end
+	end
+	local along, r = TouchHud.Row(view, #row)
+	for i, def in ipairs(row) do add(def, along[i][1], along[i][2], r) end
 
 	-- The stick, drawn where your thumb goes down.
 	local R = 0.15 * S
@@ -261,11 +330,10 @@ local function build()
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 7   -- over the HUD and a pack's (a menu hides it)
 	gui.Enabled = false
-	-- Clear of the notch or Dynamic Island, the corners, the home bar and
-	-- Roblox's own buttons.
-	if not pcall(function() gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets end) then
-		gui.IgnoreGuiInset = false
-	end
+	-- Clear of the notch or Dynamic Island, the corners and the home bar.
+	-- (Of Roblox's own buttons, by the plan.)
+	gui.IgnoreGuiInset = true
+	pcall(function() gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets end)
 	area = Instance.new("Frame")
 	area.Name = "Area"
 	area.BackgroundTransparency = 1
@@ -291,11 +359,30 @@ local function build()
 
 	gui.Parent = plr:WaitForChild("PlayerGui")
 	area:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	-- (Another button of Roblox's in its bar, the screen turned.)
+	TouchHud.Connect(function() if visible then rebuild() end end)
 	layout()
 end
 
+-- (What was held or on stays so.)
+local function carried()
+	local was = {}
+	for id, b in pairs(shown) do was[id] = { b.held, b.toggled } end
+	return was
+end
 rebuild = function()
-	if area then layout() end
+	if not area then return end
+	local was = carried()
+	layout()
+	for id, b in pairs(shown) do
+		if was[id] then
+			b.held, b.toggled = was[id][1], was[id][2]
+			paint(b)
+		end
+	end
+	for _, f in pairs(Touch.fingers or {}) do
+		if f.button then f.button = shown[f.button.def.id] end
+	end
 end
 
 --=====================================================================
@@ -303,6 +390,7 @@ end
 --=====================================================================
 
 local fingers = {}   -- [InputObject] = { kind = "stick"|"look"|"button", button, last }
+Touch.fingers = fingers
 
 local function press(b, finger)
 	if not api then return end
@@ -319,20 +407,25 @@ local function press(b, finger)
 		b.held = true
 		api.down(def.cmd, "touch:" .. def.id)
 	end
-	-- Swapping guns: out of the sights first.
-	if def.id == "swap" then
-		local aim = shown.aim
-		if aim and aim.toggled then
-			aim.toggled = false
-			api.up("+attack2", "touch:aim")
-			paint(aim)
-		end
-	end
 	paint(b)
 	if finger then finger.button = b end
 end
 
+-- Taking up another gun: out of the sights first.
+local function unaim()
+	local aim = shown.aim
+	if aim and aim.toggled then
+		aim.toggled = false
+		api.up("+attack2", "touch:aim")
+		paint(aim)
+	end
+end
+
 local function release(finger)
+	if finger.cmd then
+		if api then api.up(finger.cmd, "touch:dial") end
+		finger.cmd = nil
+	end
 	local b = finger.button
 	if b and b.def.kind == "hold" and b.held then
 		b.held = false
@@ -395,7 +488,7 @@ local function stickZone(pos)
 	local x = (pos.X - base.X) / math.max(size.X, 1)
 	local y = (pos.Y - base.Y) / math.max(size.Y, 1)
 	if Config.Values.cl_touch_lefty == true then x = 1 - x end
-	return x < 0.42 and y > 0.25
+	return x < TouchHud.STICK and y > 0.36
 end
 
 local function moveStick(pos)
@@ -420,12 +513,12 @@ end
 
 local function began(input, processed)
 	if processed or not visible or not area then return end
-	lastWasTouch = true
 	local pos = Vector2.new(input.Position.X, input.Position.Y)
 	-- A hotbar slot: take it up.
-	if api and api.slotAt then
+	if alive and api and api.slotAt then
 		local index = api.slotAt(pos)
 		if index then
+			unaim()
 			api.down("slot" .. index, "touch:slot")
 			api.up("slot" .. index, "touch:slot")
 			fingers[input] = { kind = "none" }
@@ -437,6 +530,17 @@ local function began(input, processed)
 		local f = { kind = "button", last = pos }
 		fingers[input] = f
 		press(b, f)
+		return
+	end
+	if not alive then return end
+	-- One of the dial's keys: what the d-pad has there.
+	local way = not State.scoresUp and api and api.padKey and TouchHud.DialAt(pos.X, pos.Y)
+	local command = way and api.padKey(way)
+	if command then
+		local f = { kind = "key" }
+		fingers[input] = f
+		api.down(command, "touch:dial")
+		if command:sub(1, 1) == "+" then f.cmd = command else api.up(command, "touch:dial") end
 		return
 	end
 	if not stick.input and stickZone(pos) then
@@ -488,45 +592,39 @@ end
 --=====================================================================
 
 local function update()
+	local using = Touch.InUse()
+	if using ~= (State.touchUI == true) then
+		State.touchUI = using
+		plr:SetAttribute("GlacierTouch", using)
+		Touch.Changed:Fire(using)
+	end
 	local inGame = State.playerBody ~= nil and not State.dead
+	if inGame ~= alive then
+		alive = inGame
+		if not alive then releaseAll() end
+	end
 	local modal = api and api.isModal and api.isModal() or false
-	local want = Touch.InUse() and inGame and not modal and State.cutscene ~= true
+	local want = using and not modal and State.cutscene ~= true and State.menuOpen ~= true
 	if want ~= visible then
 		visible = want
 		if not want then releaseAll() end
+		if want then rebuild() end
 		if gui then gui.Enabled = want end
-		State.touchUI = want
-		plr:SetAttribute("GlacierTouch", want)
-		Touch.Changed:Fire(want)
 	end
 	if not visible then return end
 
-	local driving = State.inVehicle == true
-	local hasGun = State.currentWeaponStats ~= nil
 	local target = api and api.target and api.target() or nil
-	for _, def in ipairs(CLUSTER) do
-		local b = shown[def.id]
-		if b then
-			local on = not driving
-			if def.gun and not hasGun then on = false end
-			if def.needsTarget and not target then on = false end
-			if b.frame.Visible ~= on then
-				b.frame.Visible = on
-				if not on and (b.held or b.toggled) then
-					if b.toggled then b.toggled = false api.up(def.cmd, "touch:" .. def.id) end
-					b.held = false
-					api.up(def.cmd, "touch:" .. def.id)
-					paint(b)
-				end
+	for _, b in pairs(shown) do
+		local on = wanted(b.def, target)
+		if b.frame.Visible ~= on then
+			b.frame.Visible = on
+			if not on and (b.held or b.toggled) then
+				b.held, b.toggled = false, false
+				api.up(b.def.cmd, "touch:" .. b.def.id)
+				paint(b)
 			end
 		end
 	end
-	for _, def in ipairs(DRIVING) do
-		local b = shown[def.id]
-		if b then b.frame.Visible = driving end
-	end
-	local left = shown.fire2
-	if left then left.frame.Visible = not driving and Config.Values.cl_touch_leftfire ~= false end
 
 	-- What is lit: crouched, the sprint arrow.
 	local crouch = shown.crouch
@@ -546,7 +644,8 @@ end
 --=====================================================================
 
 -- deps: { down = Input.TouchDown, up = Input.TouchUp, isModal = Input.IsModal,
--- target = Interact.Target, slotAt = Hud.SlotAt }
+-- target = Interact.Target, slotAt = Hud.SlotAt, padKey(way): the command on
+-- that key of the d-pad }
 function Touch.Init(deps)
 	api = deps
 	build()

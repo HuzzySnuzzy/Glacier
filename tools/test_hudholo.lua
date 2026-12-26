@@ -59,6 +59,8 @@ local loaded = {
 	DialImages = { Has = function() return false end, PIECES = { body = { 0, 0, 1024, 640 } } },
 	HudImages = { Put = function(image, piece) if piece == "grenade" then image.Image = "hud" return true end return false end },
 }
+local TouchHud, onPhone = assert(loadfile(root .. "/tools/phone_standin.lua"))()(root)
+loaded.TouchHud = TouchHud
 local words = {}
 loaded.HudFont = { ICE = { colour(1, 1, 1), colour(0, 0, 1) }, HOT = { colour(1, 0, 0), colour(1, 0, 0) }, LETHAL = { "lethal" }, TACTICAL = { "tactical" },
 	New = function(_, o)
@@ -103,7 +105,7 @@ end
 -- ---- Multiplayer's ----
 local defined, laid = {}, "none"
 G.Input = {
-	UsingPad = function() return false end, KeyLabel = function(c) return ({ ["+showscores"] = "Tab", drop = "H", mp_classes = "L" })[c] end,
+	UsingPad = function() return false end, UsingTouch = function() return false end, KeyLabel = function(c) return ({ ["+showscores"] = "Tab", drop = "H", mp_classes = "L" })[c] end,
 	DefineCommand = function(name) defined[name] = true return true end, Overlay = function(m) laid = m end,
 }
 local Pad = assert(loadstring(read(MP .. "Pad.luau"), "Pad"))()

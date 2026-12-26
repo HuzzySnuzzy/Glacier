@@ -34,6 +34,7 @@ local HudDevice = require(Modules:WaitForChild("HudDevice"))
 local HudFont = require(Modules:WaitForChild("HudFont"))
 local HudImages = require(Modules:WaitForChild("HudImages"))
 local HudMotion = require(Modules:WaitForChild("HudMotion"))
+local TouchHud = require(Modules:WaitForChild("TouchHud"))
 
 local HudHolo = {}
 HudHolo.COLOUR = Color3.fromRGB(96, 226, 255)
@@ -42,7 +43,7 @@ local plr = Players.LocalPlayer
 local W = 400                               -- px across, as it is laid out below
 local K = W / HoloImages.PIECES.body[3]     -- the picture's px to those
 local H = math.floor(HoloImages.PIECES.body[4] * K + 0.5)
-local SIZE, SIZE_TOUCH = 0.66, 0.42         -- times that on a screen 900 high, and on a phone
+local SIZE = 0.66                          -- times that on a screen 900 high
 local MARGIN = 10
 local WAYS = { up = 0, right = 90, down = 180, left = 270 }
 local SEGS, TICKS = 20, 24
@@ -309,39 +310,40 @@ function HudHolo.New(G, o)
 
 	function self.Card() end
 
-	-- Bottom right; on a touch screen top right, under the top bar.
-	local corner = nil
+	-- Bottom right; on a phone where its plan has it, and there its keys can be tapped.
 	function self.Layout()
-		local touch = plr:GetAttribute("GlacierTouch") == true
+		local plan = TouchHud.Now()
 		local cam = workspace.CurrentCamera
 		local high = cam and cam.ViewportSize.Y or 900
-		local s = (touch and SIZE_TOUCH or SIZE * math.clamp(high / 900, 0.7, 1.6)) * math.clamp(tonumber(Config.Values.cl_hud_device_size) or 1, 0.6, 1.6)
+		local s = SIZE * math.clamp(high / 900, 0.7, 1.6) * math.clamp(tonumber(Config.Values.cl_hud_device_size) or 1, 0.6, 1.6)
 		scale.Scale = s
-		if touch then
-			root.AnchorPoint, root.Position = Vector2.new(1, 0), UDim2.new(1, -8, 0, 52)
-			face.anchor, face.at = Vector2.new(1, 0), UDim2.new(1, -14 - W * s, 0, 6)
-			self.Room = { side = 14, up = 52 + H * s }
+		if plan then
+			TouchHud.Put(root, scale, plan.device)
+			face.anchor, face.at = Vector2.new(1, 0), HudDevice.Under(plan.gun)
+			self.Room = { side = 14, up = plan.device.y + plan.device.h }
 		else
 			root.AnchorPoint, root.Position = Vector2.new(1, 1), UDim2.new(1, -MARGIN, 1, -MARGIN)
 			-- (What the engine still says about the gun: right over its name.)
 			face.anchor, face.at = Vector2.new(1, 1), UDim2.new(1, -MARGIN - (W - 541 * K) * s, 1, -MARGIN - (H - 122 * K) * s)
 			self.Room = { side = 20, up = MARGIN + H * s + 2 }
 		end
-		corner = touch and self.Room.up + 6 or nil
 		if self.Moved then self.Moved() end
 	end
 	self.Layout()
 	local forget = Config.OnChange("cl_hud_device_size", function() self.Layout() end)
+	local unplan = TouchHud.Connect(function() self.Layout() end)
+	local keys = make("Frame", root, {
+		Name = "Keys", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(R.x * K, R.y * K), Size = UDim2.fromOffset(2 * (R.plate + 40) * K, 2 * (R.plate + 40) * K),
+		BackgroundTransparency = 1,
+	})
+	TouchHud.Dial(self, function() return root.Visible and o.gui.Enabled and keys or nil end)
 
 	function self.On(on)
 		on = on == true
 		if on == self.on then return end
 		self.on = on
 		G.AmmoFace(on and face or nil)
-		if not on and root.Visible then
-			root.Visible = false
-			HudDevice.Corner(nil)
-		end
+		if not on then root.Visible = false end
 	end
 
 	local bootAt, turned, since = 0, 0, 0
@@ -352,10 +354,8 @@ function HudHolo.New(G, o)
 			bootAt, ripple = now, now + BOOT * 0.6
 			strength(0)
 		end
-		if root.Visible and not up then HudDevice.Corner(nil) end
 		root.Visible = up
 		if not up then return end
-		HudDevice.Corner(corner)
 		-- It comes on: there and gone again a few times, more there each time.
 		local p = math.clamp((now - bootAt) / BOOT, 0, 1)
 		if p < 1 and math.floor((now - bootAt) * 26) % 3 == 1 then p = p * 0.25 end
@@ -399,6 +399,8 @@ function HudHolo.New(G, o)
 		self.On(false)
 		loop:Disconnect()
 		if forget then forget() end
+		unplan()
+		TouchHud.Dial(self, nil)
 		mount:Destroy()
 	end
 	return self

@@ -80,8 +80,8 @@ function Pad.New(gui, G)
 	self.device = device
 
 	local function key(command)
-		-- (On a controller it is where it is.)
-		if not Input or Input.UsingPad() then return nil end
+		-- (On a controller it is where it is; on a phone it is the dial's own.)
+		if not Input or Input.UsingPad() or Input.UsingTouch() then return nil end
 		return Input.KeyLabel(command, true)
 	end
 

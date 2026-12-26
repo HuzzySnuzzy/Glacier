@@ -42,7 +42,7 @@ local plr = Players.LocalPlayer
 local gui, dial, face = nil, nil, nil
 local broken = false
 local marks, health = {}, nil
-local lookedAt, high, touch = -1, nil, nil
+local lookedAt, high = -1, nil
 
 -- It must not take the rest of the HUD with it: a fault puts the plain ammo back.
 local function fail(err)
@@ -91,8 +91,8 @@ local function pad()
 		local plate, mark = nil, "none"
 		if command then
 			local icon, on, use = what(command, own)
-			-- (On a controller the key is where it is.)
-			local label = not Input.UsingPad() and Input.KeyLabel(command, true) or nil
+			-- (On a controller the key is where it is; on a phone it is this one.)
+			local label = not (Input.UsingPad() or Input.UsingTouch()) and Input.KeyLabel(command, true) or nil
 			plate = { icon = icon, colour = use and dial.ICE or nil, strong = on, key = label }
 			mark = ("%s|%s|%s|%s"):format(icon, tostring(on), tostring(use), label or "")
 		end
@@ -106,10 +106,9 @@ end
 -- The screen, and what became of you since.
 local function look()
 	local cam = workspace.CurrentCamera
-	local h, t = cam and cam.ViewportSize.Y or 900, State.touchUI == true
-	if h ~= high or t ~= touch then
-		high, touch = h, t
-		pcall(function() gui.ScreenInsets = t and Enum.ScreenInsets.CoreUISafeInsets or Enum.ScreenInsets.DeviceSafeInsets end)
+	local h = cam and cam.ViewportSize.Y or 900
+	if h ~= high then
+		high = h
 		dial.Layout()
 	end
 	local puppet = State.playerPuppet

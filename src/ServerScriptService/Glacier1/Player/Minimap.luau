@@ -44,6 +44,7 @@ local Config = require(Modules:WaitForChild("Config"))
 local HudImages = require(Modules:WaitForChild("HudImages"))
 local HudMotion = require(Modules:WaitForChild("HudMotion"))
 local MapIcons = require(Modules:WaitForChild("MapIcons"))
+local TouchHud = require(Modules:WaitForChild("TouchHud"))
 local Regions = require(Modules:WaitForChild("Regions"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local State = require(script.Parent.State)
@@ -435,6 +436,7 @@ local function build()
 		Name = "GlacierMinimap", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 1, Enabled = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	})
+	pcall(function() gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets end)
 	local hold = HudMotion.Mount(gui, -0.8, -0.65)
 	box = make("Frame", hold, { Name = "Map", BackgroundColor3 = Color3.fromRGB(8, 10, 13), BackgroundTransparency = 0.35, BorderSizePixel = 0 })
 	make("UICorner", box, { CornerRadius = UDim.new(0, 5) })
@@ -458,33 +460,34 @@ local function build()
 end
 
 -- Where on the screen, and how big: top left, under Roblox's own buttons; on
--- a phone smaller, beside your health.
+-- a phone there too, smaller, as TouchHud's plan has it.
 local TOP = 64
 local function sized()
-	local touch = State.touchUI == true
-	local size = math.clamp(tonumber(Config.Values.cl_minimap_size) or 200, 100, 400)
-	return math.floor(touch and size * 0.6 or size), touch
+	local plan = TouchHud.Now()
+	if plan then return plan.map.w, plan end
+	return math.floor(math.clamp(tonumber(Config.Values.cl_minimap_size) or 200, 100, 400)), nil
 end
 
 -- What it takes up is said on the player (GlacierMinimap: px down to its end;
 -- none, none), for a pack's HUD to keep off -- by the settings, not by the
 -- moment, so that nothing moves as you die or open a menu.
 local function claim(on)
-	local size, touch = sized()
-	local ends = on and not touch and TOP + size + (Config.Values.cl_minimap_zone ~= false and NAME_TALL or 0) or nil
+	local size, plan = sized()
+	local ends = on and (plan and plan.map.y or TOP) + size + (Config.Values.cl_minimap_zone ~= false and NAME_TALL or 0) or nil
 	if plr:GetAttribute("GlacierMinimap") ~= ends then plr:SetAttribute("GlacierMinimap", ends) end
 end
 
 local function layout()
-	local size, touch = sized()
-	local key = size .. tostring(touch)
+	local size, plan = sized()
+	local x, y = plan and plan.map.x or 20, plan and plan.map.y or TOP
+	local key = ("%d %d %d"):format(size, x, y)
 	if key ~= sizeNow then
 		sizeNow = key
-		pcall(function() gui.ScreenInsets = touch and Enum.ScreenInsets.CoreUISafeInsets or Enum.ScreenInsets.DeviceSafeInsets end)
-		box.Position = touch and UDim2.fromOffset(250, 6) or UDim2.fromOffset(20, TOP)
+		box.Position = UDim2.fromOffset(x, y)
 		box.Size = UDim2.fromOffset(size, size)
-		zone.Position = UDim2.fromOffset(box.Position.X.Offset, box.Position.Y.Offset + size + 3)
-		zone.Size = UDim2.fromOffset(size, NAME_TALL - 3)
+		zone.Position = UDim2.fromOffset(x, plan and plan.zone.y or y + size + 3)
+		zone.Size = UDim2.fromOffset(size, plan and plan.zone.h or NAME_TALL - 3)
+		zone.TextSize = plan and plan.zone.h - 2 or 17
 		scale, across = math.clamp(size / 200, 0.75, 1.5), size
 	end
 	return size

@@ -20,6 +20,7 @@ local Config      = require(Modules:WaitForChild("Config"))
 local HudImages   = require(Modules:WaitForChild("HudImages"))
 local Medals      = require(Modules:WaitForChild("Medals"))
 local MedalImages = require(Modules:WaitForChild("MedalImages"))
+local TouchHud    = require(Modules:WaitForChild("TouchHud"))
 local UiSound     = require(Modules:WaitForChild("UiSound"))
 
 local MedalStrip = {}
@@ -55,9 +56,15 @@ local function build()
 		BackgroundTransparency = 1,
 	})
 	scale = make("UIScale", belt, { Scale = 1 })
-	-- (Smaller on a small screen: it has to stay above what a mode says.)
-	local function fit() scale.Scale = math.clamp(gui.AbsoluteSize.Y / 1080, 0.5, 1.4) end
+	-- (Smaller on a small screen: it has to stay above what a mode says; on a
+	-- phone, above the plan's banner.)
+	local function fit()
+		local plan = TouchHud.Now()
+		scale.Scale = plan and (plan.banner.y - 4) / (SIZE + 54) or math.clamp(gui.AbsoluteSize.Y / 1080, 0.5, 1.4)
+		belt.Position = UDim2.new(plan and 0 or 0.5, plan and plan.banner.middle or 0, 0, plan and 3 or TOP)
+	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	TouchHud.Connect(fit)
 	fit()
 end
 

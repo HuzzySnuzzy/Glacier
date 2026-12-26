@@ -254,6 +254,8 @@ local MODULES = {
 	HudMotion      = { vm = "client", get = sharedModule("HudMotion") },  -- it hangs in front of you (HudMount)
 	HudDevice      = { vm = "client", get = sharedModule("HudDevice") },  -- the device in the corner (Glacier.HudDevice makes one)
 
+	TouchHud       = { vm = "client", get = sharedModule("TouchHud") },   -- where everything goes on a phone, and whether touch is in use
+
 	-- client
 	State        = { vm = "client", get = clientModule("State") },
 	Physics      = { vm = "client", get = clientModule("Physics") },

@@ -28,6 +28,7 @@ local GunLevels = require(script.Parent.GunLevels)
 local MyCareer = require(script.Parent.MyCareer)
 local HudImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudImages"))
 local HudMotion = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudMotion"))
+local TouchHud = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
 local AmmoHud = require(script.Parent.AmmoHud)
 local CoreDial = require(script.Parent.CoreDial)
 
@@ -42,7 +43,9 @@ local xp = {}
 local hotbar, cells = nil, {}
 local leftBox, rightBox          -- health, and ammo: their corners swap for touch
 local under = nil                -- what the hotbar hangs in (HudMotion)
-local touchLayout = nil          -- the layout last laid out for (State.touchUI)
+local touchLayout = false        -- it is laid out for a phone
+local relaid = true              -- to be laid out again (TouchHud says when)
+local fits = {}                  -- the UIScales of the two corners
 local lastHotbar = nil   -- what the hotbar last drew, so it only redraws on change
 -- WHAT HURT YOU: the last hit, under the health bar, for a few seconds --
 -- "-24  soldier (NPC, M4A1)", "-12  fall". Damage from out of sight
@@ -79,27 +82,32 @@ local function buildHotbar()
 
 	local count = Inventory.ShownCount()
 	builtCount = count
-	-- Narrower between a phone's thumbs (and tapped to take a slot up).
-	local touch = State.touchUI == true
-	local width = touch and 66 or (count <= 5 and 120 or 78)
+	-- Between a phone's thumbs, tapped to take a gun up: narrow, a name and
+	-- its rounds, and only what you have.
+	local phone = touchLayout and TouchHud.Now() or nil
+	local room = phone and phone.guns
+	local width = room and math.clamp(math.floor((room.w + 6) / math.max(count, 1)) - 6, 24, 84) or (count <= 5 and 120 or 78)
+	local high = room and room.h or 58
 
 	hotbar = Instance.new("Frame")
 	hotbar.BackgroundTransparency = 1
 	hotbar.AnchorPoint = Vector2.new(0.5, 1)
-	hotbar.Position = UDim2.new(0.5, 0, 1, touch and -6 or -20)
-	hotbar.Size = UDim2.fromOffset(count * (width + 6) - 6, 58)
+	hotbar.Position = room and UDim2.fromOffset(room.middle, room.y + high) or UDim2.new(0.5, 0, 1, -20)
+	hotbar.Size = UDim2.fromOffset(count * (width + 6) - 6, high)
 	hotbar.Parent = under
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.Padding = UDim.new(0, 6)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.Parent = hotbar
 
 	local named = not Inventory.FreeSlots()
 	for index = 1, count do
 		local cell = Instance.new("Frame")
 		cell.LayoutOrder = index
-		cell.Size = UDim2.fromOffset(width, 58)
+		cell.Size = UDim2.fromOffset(width, high)
+		cell.Name = "Slot" .. index
 		cell.BackgroundTransparency = 1
 		cell.BorderSizePixel = 0
 		cell.Parent = hotbar
@@ -111,22 +119,22 @@ local function buildHotbar()
 			}, Color3.new(0, 0, 0)),
 			key = label(cell, {
 				Position = UDim2.fromOffset(6, 2), Size = UDim2.fromOffset(30, 16),
-				TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = LOOK.key,
+				TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = LOOK.key, Visible = not room,
 			}),
 			-- The slot's name means something only when slots have rules.
 			slot = label(cell, {
 				AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 3), Size = UDim2.fromOffset(80, 14),
 				TextSize = 14, TextXAlignment = Enum.TextXAlignment.Right,
-				TextColor3 = LOOK.dim, Text = named and Inventory.SlotName(index) or "",
+				TextColor3 = LOOK.dim, Text = named and Inventory.SlotName(index) or "", Visible = not room,
 			}),
 			name = label(cell, {
-				Position = UDim2.fromOffset(6, 18), Size = UDim2.new(1, -12, 0, 20),
-				TextSize = width > 100 and 19 or (width < 70 and 15 or 16), TextXAlignment = Enum.TextXAlignment.Left,
+				Position = UDim2.fromOffset(room and 4 or 6, room and high * 0.08 or 18), Size = UDim2.new(1, room and -8 or -12, 0, room and high * 0.46 or 20),
+				TextSize = room and high * 0.42 or (width > 100 and 19 or 16), TextXAlignment = room and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}),
 			ammo = label(cell, {
-				AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -6, 1, -3), Size = UDim2.fromOffset(100, 16),
-				TextSize = 16, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = LOOK.dim,
+				AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, room and -4 or -6, 1, room and -high * 0.06 or -3), Size = room and UDim2.new(1, -8, 0, high * 0.4) or UDim2.fromOffset(100, 16),
+				TextSize = room and high * 0.36 or 16, TextXAlignment = room and Enum.TextXAlignment.Center or Enum.TextXAlignment.Right, TextColor3 = LOOK.dim,
 			}),
 		}
 	end
@@ -228,6 +236,9 @@ function Hud.Init()
 	right.Size = UDim2.fromOffset(320, 78)
 	right.Parent = HudMotion.Mount(gui, 0.8, 0.9)
 	AmmoHud.Init(right, gui)
+	fits.left, fits.right = Instance.new("UIScale"), Instance.new("UIScale")
+	fits.left.Parent, fits.right.Parent = left, right
+	TouchHud.Connect(function() relaid = true end)
 
 	xp.bar = Instance.new("Frame")
 	xp.bar.AnchorPoint = Vector2.new(1, 0)
@@ -277,7 +288,8 @@ local function updateHotbar()
 	local dt = math.clamp(now - (bar.last or now), 0, 0.1)
 	bar.last = now
 	bar.solid = math.clamp(bar.solid + (up and dt or -dt) / BAR_FADE, 0, 1)
-	hotbar.Visible = Config.cl_hotbar ~= false and bar.solid > 0
+	-- (On a phone it is the buttons you change guns with.)
+	hotbar.Visible = (touchLayout or Config.cl_hotbar ~= false) and bar.solid > 0
 	if not hotbar.Visible then return end
 	fadeHotbar(bar.solid)
 
@@ -299,7 +311,7 @@ local function updateHotbar()
 				-- A gun of an ammo class shows its pool (shared with the
 				-- others of its class) plus what it carries itself.
 				local reserve = held and State.reserveAmmo or Inventory.Reserve(State, item)
-				row.ammo = ("%s / %s"):format(count(mag), count(reserve))
+				row.ammo = (count(mag) ~= "" or count(reserve) ~= "") and ("%s / %s"):format(count(mag), count(reserve)) or nil
 			end
 		end
 		rows[index] = row
@@ -311,6 +323,7 @@ local function updateHotbar()
 
 	for index, cell in ipairs(cells) do
 		local row = rows[index]
+		cell.frame.Visible = row.name ~= nil or not touchLayout
 		cell.key.Text = row.key
 		cell.name.Text = row.name or "empty"
 		cell.name.TextColor3 = row.name and LOOK.text or LOOK.dim
@@ -318,20 +331,23 @@ local function updateHotbar()
 	end
 end
 
--- ON A TOUCH SCREEN health and ammo go up to the top corners, below
--- Roblox's own buttons, out from under your thumbs; the hotbar narrows.
-local function applyLayout(touch)
-	touchLayout = touch
-	pcall(function()
-		gui.ScreenInsets = touch and Enum.ScreenInsets.CoreUISafeInsets or Enum.ScreenInsets.DeviceSafeInsets
-	end)
-	if leftBox then
-		leftBox.AnchorPoint = touch and Vector2.zero or Vector2.new(0, 1)
-		leftBox.Position = touch and UDim2.fromOffset(14, 6) or UDim2.new(0, 20, 1, -20)
+-- ON A PHONE health and ammo go up to the top, out from under your thumbs,
+-- and all of it smaller: where TouchHud's plan has it.
+local function applyLayout()
+	local plan = TouchHud.Now()
+	touchLayout = plan ~= nil
+	fits.left.Scale, fits.right.Scale = 1, plan and plan.gun.scale or 1
+	if plan then
+		TouchHud.Put(leftBox, fits.left, plan.health)
+		AmmoHud.Home(Vector2.new(1, 0), UDim2.fromOffset(plan.device.right - 6, plan.device.y + 6))
+	else
+		leftBox.AnchorPoint, leftBox.Position = Vector2.new(0, 1), UDim2.new(0, 20, 1, -20)
+		AmmoHud.Home(Vector2.new(1, 1), UDim2.new(1, -20, 1, -20))
 	end
-	if rightBox then
-		AmmoHud.Home(touch and Vector2.new(1, 0) or Vector2.new(1, 1), touch and UDim2.new(1, -14, 0, 6) or UDim2.new(1, -20, 1, -20))
-	end
+	-- (What hurt you: beside it there, not under it.)
+	hurtLabel.Position = plan and UDim2.fromOffset(170, 32) or UDim2.fromOffset(0, 52)
+	xp.gain.Position = plan and UDim2.new(1, 0, 0, 85) or UDim2.new(1, -158, 0, 70)
+	AmmoHud.Note(plan and plan.note)
 	buildHotbar()
 end
 
@@ -345,7 +361,7 @@ function Hud.SlotAt(pos)
 	if not (gui and gui.Enabled and hotbar and hotbar.Visible) then return nil end
 	for index, cell in pairs(cells) do
 		local at, size = cell.frame.AbsolutePosition, cell.frame.AbsoluteSize
-		if pos.X >= at.X and pos.X <= at.X + size.X and pos.Y >= at.Y and pos.Y <= at.Y + size.Y then
+		if cell.frame.Visible and pos.X >= at.X and pos.X <= at.X + size.X and pos.Y >= at.Y and pos.Y <= at.Y + size.Y then
 			return index
 		end
 	end
@@ -354,7 +370,10 @@ end
 
 function Hud.Update()
 	if not gui then return end
-	if (State.touchUI == true) ~= touchLayout then applyLayout(State.touchUI == true) end
+	if relaid then
+		relaid = false
+		applyLayout()
+	end
 	local puppet = State.playerPuppet
 	local alive = State.playerBody ~= nil and puppet ~= nil and puppet.Parent ~= nil
 		and puppet:GetAttribute("Dead") ~= true

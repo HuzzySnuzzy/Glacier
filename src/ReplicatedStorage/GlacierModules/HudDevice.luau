@@ -35,7 +35,7 @@
 --   d.Middle, d.Jolt                the other two's (HudHolo); nothing on this one
 --   d.Layout()                      again (how big: cl_hud_device_size), after the screen or the device changed
 --   d.Room                          { side, up }: px from the right edge, and from the
---                                   bottom (on a touch screen from the top), that are
+--                                   bottom (on a phone from the top), that are
 --                                   clear of it, for what else is in that corner
 --   d.Moved = function() end        called when that has changed
 --   d.Destroy()
@@ -51,12 +51,13 @@ local GameClock = require(Modules:WaitForChild("GameClock"))
 local HudFont = require(Modules:WaitForChild("HudFont"))
 local HudImages = require(Modules:WaitForChild("HudImages"))
 local HudMotion = require(Modules:WaitForChild("HudMotion"))
+local TouchHud = require(Modules:WaitForChild("TouchHud"))
 
 local HudDevice = {}
 
 local plr = Players.LocalPlayer
 local W = 400                               -- px across, as it is laid out below
-local SIZE, SIZE_TOUCH = 0.62, 0.4          -- times that on a screen 900 high, and on a phone
+local SIZE = 0.62                          -- times that on a screen 900 high
 local K = W / DialImages.PIECES.body[3]     -- the picture's px to those
 local H = math.floor(DialImages.PIECES.body[4] * K + 0.5)
 local MARGIN = 8
@@ -106,12 +107,9 @@ function HudDevice.Read(held, low)
 	}
 end
 
--- On a phone a device is up in the top corner: how far down it goes, for what is under
--- it (the player's GlacierCorner attribute; Player/Leaderboard). nil: nothing there.
-function HudDevice.Corner(up)
-	up = up and math.floor(up) or nil
-	if plr:GetAttribute("GlacierCorner") ~= up then plr:SetAttribute("GlacierCorner", up) end
-end
+-- On a phone: where the engine's box goes for what it still says of the gun (its level,
+-- its XP: the bottom of the box) to be in `place`, one of TouchHud's.
+function HudDevice.Under(place) return UDim2.fromOffset(place.right, place.y - 58 * place.scale) end
 
 function HudDevice.New(G, o)
 	if LOOKS[o.look] then return require(Modules:WaitForChild(LOOKS[o.look])).New(G, o) end
@@ -384,22 +382,23 @@ function HudDevice.New(G, o)
 		end
 	end
 
-	-- Bottom right; on a touch screen top right, under the top bar, where the engine
-	-- has its ammo.
+	-- Bottom right; on a phone where its plan has it, and there its keys can be tapped.
 	function self.Layout()
-		local touch = plr:GetAttribute("GlacierTouch") == true
+		local plan = TouchHud.Now()
 		local cam = workspace.CurrentCamera
 		local high = cam and cam.ViewportSize.Y or 900
-		local s = (touch and SIZE_TOUCH or SIZE * math.clamp(high / 900, 0.7, 1.6)) * math.clamp(tonumber(Config.Values.cl_hud_device_size) or 1, 0.6, 1.6)
+		local s = SIZE * math.clamp(high / 900, 0.7, 1.6) * math.clamp(tonumber(Config.Values.cl_hud_device_size) or 1, 0.6, 1.6)
 		scale.Scale = s
 		local iceX = (DialImages.AT.window_name[1] + DialImages.AT.window_name[3]) * K
 		local iceY = (DialImages.AT.window_name[2] - 36) * K        -- (over its plate, the gun's level between)
 		local side = pouch and (P.x - (160 - P.hide[1]) * P.scale) * K or W
-		if touch then
-			local top = 60 + LIFT * s
-			root.AnchorPoint, root.Position = Vector2.new(1, 0), UDim2.new(1, -8, 0, top)
-			face.anchor, face.at = Vector2.new(1, 0), UDim2.new(1, -14 - W * s, 0, 6)
-			self.Room = { side = 14, up = top + H * s }
+		if plan then
+			-- (Its place is for all of it, the pouch and what stands in it.)
+			local at = pouch and plan.deep or plan.device
+			TouchHud.Put(root, scale, at)
+			root.Position = UDim2.fromOffset(at.right, at.y + LIFT * at.scale)
+			face.anchor, face.at = Vector2.new(1, 0), HudDevice.Under(pouch and plan.deepgun or plan.gun)
+			self.Room = { side = 14, up = at.y + at.h }
 		else
 			root.AnchorPoint, root.Position = Vector2.new(1, 1), UDim2.new(1, -MARGIN, 1, -MARGIN)
 			-- (What the engine still says about the gun: right over its name.)
@@ -410,6 +409,16 @@ function HudDevice.New(G, o)
 	end
 	self.Layout()
 	local forget = Config.OnChange("cl_hud_device_size", function() self.Layout() end)
+	local unplan = TouchHud.Connect(function() self.Layout() end)
+	local ringX, _, ringW = at("right")
+	local reach = ringX + ringW / 2 - cx
+	local keys = make("Frame", root, {
+		Name = "Keys", AnchorPoint = MIDDLE, Position = UDim2.fromOffset(cx, cy), Size = UDim2.fromOffset(2 * reach, 2 * reach), BackgroundTransparency = 1,
+	})
+	TouchHud.Dial(self, function()
+		if not (root.Visible and o.gui.Enabled) then return nil end
+		return keys, pouch and pouch.card.Visible and pouch.card or nil
+	end)
 
 	function self.On(on)
 		on = on == true
@@ -455,6 +464,8 @@ function HudDevice.New(G, o)
 		self.On(false)
 		loop:Disconnect()
 		if forget then forget() end
+		unplan()
+		TouchHud.Dial(self, nil)
 		mount:Destroy()
 	end
 	return self

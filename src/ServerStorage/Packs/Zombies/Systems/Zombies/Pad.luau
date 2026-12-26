@@ -15,7 +15,8 @@
 -- left (ZombieMines), the shield, as full as it is (ZombieShield), the item
 -- (ZombieEggItem). DIAL draws it, the device your ammo is in; until its picture
 -- is uploaded (GlacierModules.DialImages) a plain cross beside the ammo does. On
--- a touch screen each has a button in the top row.
+-- a phone you tap the dial's keys; with the plain cross, each has a button in the
+-- top row.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,6 +30,7 @@ local Cards = require(Modules:WaitForChild("Cards"))
 local DialImages = require(Modules:WaitForChild("DialImages"))
 local HudImages = require(Modules:WaitForChild("HudImages"))
 local Inventory = require(Modules:WaitForChild("Inventory"))
+local TouchHud = require(Modules:WaitForChild("TouchHud"))
 
 local Pad = {}
 
@@ -212,12 +214,13 @@ local function plain(gui)
 
 	-- A narrow screen: smaller; a touch screen: up beside the round.
 	function self.Layout()
-		local touch = plr:GetAttribute("GlacierTouch") == true
+		local plan = TouchHud.Now()
 		local cam = workspace.CurrentCamera
 		local wide = cam and cam.ViewportSize.X or 1280
-		if touch then
-			root.AnchorPoint, root.Position = Vector2.zero, UDim2.fromOffset(150, 156)
-			scale.Scale = 0.55
+		if plan then
+			-- (Under the engine's ammo.)
+			root.AnchorPoint, root.Position = Vector2.new(1, 0), UDim2.fromOffset(plan.deepgun.right, plan.device.y + 60 * plan.k)
+			scale.Scale = 0.5 * plan.k
 		else
 			root.AnchorPoint, root.Position = Vector2.new(1, 1), UDim2.new(1, -420, 1, -14)
 			scale.Scale = math.clamp(wide / 1280, 0.65, 1)
@@ -276,7 +279,7 @@ function Pad.Start(gui, G)
 	end
 	Input.DeviceChanged:Connect(paint)
 	Input.BindingChanged.Event:Connect(function() task.defer(paint) end)
-	plr:GetAttributeChangedSignal("GlacierTouch"):Connect(relayout)
+	TouchHud.Connect(relayout)
 	relayout()
 
 	-- The d-pad is Zombies' while it runs, and the touch buttons there.
@@ -286,7 +289,7 @@ function Pad.Start(gui, G)
 		if want == laid then return end
 		laid = want
 		Input.Overlay(want and Pad.OVERLAY or nil)
-		for _, b in ipairs(TOUCH) do
+		for _, b in ipairs(face.tapped and {} or TOUCH) do
 			if want then G.Touch.AddButton(b[1], b[2], b[3], b[4]) else G.Touch.RemoveButton(b[1]) end
 		end
 		if not want then face.Over(nil) end

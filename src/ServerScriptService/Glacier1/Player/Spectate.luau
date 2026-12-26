@@ -27,6 +27,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Emblems = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
+local TouchHud = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
 local State  = require(script.Parent.State)
 local LocalHide = require(script.Parent.LocalHide)
 local Gamepad = require(script.Parent.Gamepad)
@@ -387,7 +388,7 @@ local function updateHud()
 		modeHint = name("buttona")
 		switchHint = name("buttonr1") .. "/" .. name("buttonl1")
 		speedHint = "D-pad Up/Down"
-	elseif UserInputService:GetLastInputType() == Enum.UserInputType.Touch then
+	elseif TouchHud.Using() then
 		switchHint = "Tap"
 	end
 

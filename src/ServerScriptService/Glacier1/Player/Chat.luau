@@ -35,6 +35,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local ChatText = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ChatText"))
 local Emblems = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
+local TouchHud = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
 local Input = require(script.Parent.Input)
 
 local Chat = {}
@@ -63,6 +64,8 @@ local seq = 0
 local seen, seenOrder = {}, {}
 local muted = {}            -- UserId -> true, for this session
 local isOpen, teamMode = false, false
+local place                 -- puts it where it goes (BUILDING)
+local roomFor = nil         -- px of lines there is room for, on a phone
 local openedAt = 0
 local active = false
 
@@ -188,10 +191,20 @@ local function setAlpha(label, alpha)
 	label.TextStrokeTransparency = STROKE + (1 - STROKE) * alpha
 end
 
+-- How wide a line may be; and on a phone (TouchHud's plan), where all of it is
+-- smaller, by how much.
+local function widthNow()
+	local plan = TouchHud.Now()
+	local wide = math.clamp(math.floor(tonumber(Config.Values.cl_chat_width) or 470), 200, 1200)
+	if not plan then return wide, 1, nil end
+	local s = 0.72 * plan.k
+	return math.min(wide, math.floor(plan.chat.w / s)), s, plan
+end
+
 local function addLine(pieces)
 	if not linesFrame then return nil end
 	local size = math.clamp(math.floor(tonumber(Config.Values.cl_chat_size) or 17), 10, 32)
-	local width = math.clamp(math.floor(tonumber(Config.Values.cl_chat_width) or 470), 200, 1200)
+	local width = widthNow()
 	local atoms = atomsOf(pieces, Config.Values.cl_chat_effects ~= false)
 	local height, rowH = layout(atoms, width, size)
 
@@ -280,10 +293,13 @@ local function step()
 	local now = os.clock()
 	local hold = math.max(tonumber(Config.Values.cl_chat_time) or 10, 1)
 	local shown = isOpen and OPEN_LINES or math.max(math.floor(tonumber(Config.Values.cl_chat_lines) or 6), 0)
-	local count = 0
+	local count, tall = 0, 0
 	for index = #lines, 1, -1 do
 		local line = lines[index]
 		count += 1
+		tall += line.frame.Size.Y.Offset + 1
+		-- (No room on a phone for more than so much of it: the newest, whole.)
+		if roomFor and tall > roomFor and count > 1 then shown = math.min(shown, count - 1) end
 		local alpha = 1
 		if count <= shown then
 			if isOpen then
@@ -506,6 +522,7 @@ local function setOpen(on, team)
 		inputBox.Text = ""
 		hintLabel.Visible = false
 		inputRow.Visible = true
+		place()
 		Input.SetModal("GlacierChat", true)
 		task.defer(function()
 			if isOpen then inputBox:CaptureFocus() end
@@ -515,6 +532,7 @@ local function setOpen(on, team)
 		isOpen = false
 		inputRow.Visible = false
 		hintLabel.Visible = false
+		place()
 		inputBox:ReleaseFocus()
 		Input.SetModal("GlacierChat", false)
 	end
@@ -575,26 +593,28 @@ local function build()
 	holder.AnchorPoint = Vector2.new(0, 1)
 	holder.Parent = gui
 
-	local function place()
-		local width = math.clamp(math.floor(tonumber(Config.Values.cl_chat_width) or 470), 200, 1200)
-		local up = math.max(math.floor(tonumber(Config.Values.cl_chat_height) or 250), 0)
-		-- ON A PHONE: up over the thumb that steers, and no wider than
-		-- the left of the screen.
-		if plr:GetAttribute("GlacierTouch") == true then
-			local cam = workspace.CurrentCamera
-			local view = cam and cam.ViewportSize or Vector2.new(1280, 720)
-			width = math.min(width, math.floor(view.X * 0.4))
-			up = math.max(up, math.floor(view.Y * 0.5))
-		end
-		holder.Position = UDim2.new(0, 26, 1, -up)
+	local small = Instance.new("UIScale")
+	small.Parent = holder
+	local size = math.clamp(math.floor(tonumber(Config.Values.cl_chat_size) or 17), 10, 32)
+	local rowH = math.floor(size * 1.25 + 0.5) + 6
+	function place()
+		local width, s, plan = widthNow()
+		small.Scale = s
 		holder.Size = UDim2.fromOffset(width, 600)
+		roomFor = nil
+		if not plan then
+			holder.Position = UDim2.new(0, 26, 1, -math.max(math.floor(tonumber(Config.Values.cl_chat_height) or 250), 0))
+			return
+		end
+		-- ON A PHONE: up over the thumb that steers, a few lines; while you
+		-- type, over the keyboard that comes up.
+		local at = plan.chat
+		roomFor = at.h / s
+		holder.Position = UDim2.fromOffset(at.x, isOpen and at.y or at.y + at.h + (rowH + 4) * s)
 	end
 	place()
 	for _, key in ipairs({ "cl_chat_width", "cl_chat_height" }) do Config.OnChange(key, place) end
-	plr:GetAttributeChangedSignal("GlacierTouch"):Connect(place)
-
-	local size = math.clamp(math.floor(tonumber(Config.Values.cl_chat_size) or 17), 10, 32)
-	local rowH = math.floor(size * 1.25 + 0.5) + 6
+	TouchHud.Connect(place)
 
 	-- "Say:" and what you are typing, under the lines.
 	inputRow = Instance.new("Frame")

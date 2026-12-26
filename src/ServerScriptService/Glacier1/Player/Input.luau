@@ -1524,7 +1524,7 @@ function Input.KeyLabel(command, strict)
 	-- On a touch screen: the button it is on.
 	if Touch.InUse() then
 		local onScreen = Touch.LabelFor(command)
-		if onScreen then return onScreen end
+		if onScreen or strict then return onScreen end
 	end
 	local keys = Input.GetKeysFor(command)
 	local pad = Gamepad.UsingPad()
@@ -2069,7 +2069,8 @@ function Input.Refresh()
 	-- Compared against the live properties rather than a cached copy on purpose:
 	-- the engine resets MouseBehavior to Default on window focus loss or when a
 	-- Modal GuiButton appears, and a cache would never see it.
-	local behavior = active and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
+	-- (Nor is there a mouse to lock, by touch.)
+	local behavior = (active or Touch.InUse()) and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
 	if UserInputService.MouseBehavior ~= behavior then
 		UserInputService.MouseBehavior = behavior
 	end

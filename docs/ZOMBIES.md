@@ -918,7 +918,7 @@ and how many spots the map has, and
 ### The d-pad
 
 On the pad's d-pad, or the keys Z, 4, B and N (docs/CONTROLLER.md). On a touch
-screen each has a button in the top row.
+screen the dial's own four keys are the buttons: tap them (docs/MOBILE.md).
 
 **The device in the corner** has it and your ammo in one, as Black Ops 3's: a
 block of ice with the ammo glowing in it (red as it runs low, your lethal

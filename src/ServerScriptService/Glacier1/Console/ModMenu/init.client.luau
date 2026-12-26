@@ -41,6 +41,7 @@ local Workspace         = game:GetService("Workspace")
 
 local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local TouchHud     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 local WeaponRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponRegistry"))
 local WeaponTuning = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponTuning"))
@@ -893,6 +894,16 @@ local function showHint()
 	local colour = hex(accent())
 	ui.hint.Text = ('Welcome <font color="%s">%s</font>  ·  Status: <font color="%s">%s</font>  ·  Press <font color="%s">[%s]</font> + <font color="%s">[%s]</font> for the menu')
 		:format(colour, plr.DisplayName, colour, LEVEL_NAMES[myLevel()] or "?", colour, c[3], colour, c[4])
+	-- (On a phone small, where its plan has a line of text.)
+	local plan = TouchHud.Now()
+	ui.hintFit = ui.hintFit or make("UIScale", ui.hint, { Scale = 1 })
+	if plan then
+		local inset = plan.whole
+		TouchHud.Put(ui.hint, ui.hintFit, plan.hint)
+		ui.hint.Position += UDim2.fromOffset(inset.x, inset.y)
+	else
+		ui.hint.AnchorPoint, ui.hint.Position, ui.hintFit.Scale = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -150), 1
+	end
 	ui.hint.Visible = true
 	ui.hint.TextTransparency = 0
 	local shownAt = os.clock()

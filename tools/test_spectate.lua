@@ -80,6 +80,7 @@ local State = { playerBody = {} }
 
 local mods = { Config = Config, State = State, LocalHide = { IsEffect = function() return false end, Set = function() end }, Gamepad = { UsingPad = function() return false end },
 	SlowMotionFX = { Push = function() return 0 end }, Emblems = { Name = function(name) return name end, MarkOf = function() end } }
+mods.TouchHud = { Using = function() return false end }
 local folder = { WaitForChild = function(_, k) return k end }
 game = { GetService = function(_, k) return k == "Players" and Players or k == "UserInputService" and Mouse or folder end }
 folder.WaitForChild = function(_, k) return k == "GlacierModules" and { WaitForChild = function(_, m) return m end } or k end

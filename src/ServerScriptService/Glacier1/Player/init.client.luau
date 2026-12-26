@@ -96,6 +96,7 @@ Input.Init()
 require(script.Touch).Init({
 	down = Input.TouchDown, up = Input.TouchUp, isModal = Input.IsModal,
 	target = Interact.Target, slotAt = Hud.SlotAt,
+	padKey = function(way) return (Input.CommandOn("dpad" .. way)) end,
 })
 task.spawn(SettingsSave.Init)   -- your saved settings and binds, back from the server
 TriggerFX.Init()                -- triggers' client hooks, for you

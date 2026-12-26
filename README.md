@@ -1394,7 +1394,7 @@ Glacier.SetScoreColumns({
 Each column is an attribute on every Player; rows sort by the first
 (`low = true` sorts fewest first), and `Glacier.SetScoreColumns(nil)` puts
 the engine's back. A narrow copy is docked top right the rest of the time
-(not in the main menu); `cl_scoreboard 0` (Settings: Leaderboard in the
+(not in the main menu, nor on a phone); `cl_scoreboard 0` (Settings: Leaderboard in the
 corner) turns it off. It has every column but those marked `wide = true`
 (Multiplayer's assists). Both are as wide as what is in them, so names show
 whole; on a small screen the corner's heads go to a letter (K, D) first,
@@ -1601,9 +1601,10 @@ settings and how the aim assist behaves are in
 Phones and tablets get the engine's own touch controls: a stick where your
 left thumb lands (push past its ring to sprint), drag to look, a big fire
 button you can look from, aim, crouch (hold for prone), jump, reload,
-grenade, melee, swap, and use when there is something to use. Everything
-keeps clear of a notch or Dynamic Island, and the HUD moves out from under
-your thumbs. See [docs/MOBILE.md](docs/MOBILE.md).
+grenade, melee, and use when there is something to use. Tap a gun at the
+bottom to swap, and the dial's keys for what a controller has on its d-pad.
+Everything keeps clear of a notch or Dynamic Island, and the whole HUD has a
+layout of its own there. See [docs/MOBILE.md](docs/MOBILE.md).
 
 ## Content that lives in Studio
 

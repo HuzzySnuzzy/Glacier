@@ -23,6 +23,7 @@ local Config = require(Modules:WaitForChild("Config"))
 local Inventory = require(Modules:WaitForChild("Inventory"))
 local HudImages = require(Modules:WaitForChild("HudImages"))
 local DialImages = require(Modules:WaitForChild("DialImages"))
+local TouchHud = require(Modules:WaitForChild("TouchHud"))
 
 local CraftHud = {}
 local shieldBar = nil   -- { row, fill, track } once Start has made it
@@ -73,6 +74,17 @@ function CraftHud.Start(gui, G)
 		Size = UDim2.fromOffset(230, 300), BackgroundTransparency = 1,
 	})
 	make("UIListLayout", column, { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
+	local fit = make("UIScale", column, { Scale = 1 })
+	local function place()
+		local plan = TouchHud.Now()
+		if plan then
+			TouchHud.Put(column, fit, plan.parts)
+		else
+			column.AnchorPoint, column.Position, fit.Scale = Vector2.new(0, 0.5), UDim2.new(0, 24, 0.46, 0), 1
+		end
+	end
+	TouchHud.Connect(place)
+	place()
 	local boxes = {}   -- [id] = { frame, title, cells, flash }
 
 	local function boxFor(id, entry)

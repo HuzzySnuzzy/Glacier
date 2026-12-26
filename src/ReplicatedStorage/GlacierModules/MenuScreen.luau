@@ -97,6 +97,7 @@ local TweenService      = game:GetService("TweenService")
 local MenuBackdrop = require(script.Parent:WaitForChild("MenuBackdrop"))
 local BoxNav       = require(script.Parent:WaitForChild("BoxNav"))
 local Emblems      = require(script.Parent:WaitForChild("Emblems"))
+local TouchHud     = require(script.Parent:WaitForChild("TouchHud"))
 local UiSound      = require(script.Parent:WaitForChild("UiSound"))
 
 local MenuScreen = {}
@@ -750,7 +751,7 @@ function MenuScreen:Corner(words)
 	self.corner.TextColor3 = self.accent
 end
 
-local function byTouch() return UserInputService:GetLastInputType() == Enum.UserInputType.Touch end
+local function byTouch() return TouchHud.Using() end
 
 function MenuScreen:buildBoard(fresh)
 	local bottom = 0
@@ -1142,7 +1143,7 @@ function MenuScreen:step(dt)
 	self.slow = (self.slow or 0) + dt
 	if self.slow > 0.25 then
 		self.slow = 0
-		local pad = string.find(UserInputService:GetLastInputType().Name, "Gamepad") ~= nil
+		local pad = not byTouch() and string.find(UserInputService:GetLastInputType().Name, "Gamepad") ~= nil
 		self.hints.Text = self:hintLine(pad)
 	end
 	if self:Live() then
