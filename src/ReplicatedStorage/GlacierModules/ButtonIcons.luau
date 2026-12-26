@@ -23,7 +23,7 @@
 
 local ButtonIcons = {}
 
-ButtonIcons.SHEET = 0            -- buttons.png   1024 x 640
+ButtonIcons.SHEET = 111683666280965   -- buttons.png   1024 x 640
 
 local CELL, ACROSS = 128, 8
 -- As they are on the sheet: a PlayStation pad's, then an Xbox one's.
