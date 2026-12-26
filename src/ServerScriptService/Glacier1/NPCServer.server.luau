@@ -1286,9 +1286,10 @@ end
 -- horde does rather than a heap: each is steered off the others near it,
 -- harder the closer they are, standing or walking. And none walks INTO a
 -- player: it stops at their side -- so a cornered player is held there by
--- the horde, never shoved through the wall behind them. Where the players
--- are is looked up once a frame.
-local PLAYER_RADIUS = 1   -- half a player's hull
+-- the horde, never shoved through the wall behind them. A side of their
+-- COLLISION BOX, as theirs is of its own (BodyBox, Player/BodyBoxes). Where
+-- the players are is looked up once a frame.
+API.BodyBox = require(ReplicatedStorage.GlacierModules:WaitForChild("BodyBox"))
 local crowdFrame, crowdPlayers = -1, {}
 
 local function playersNow()
@@ -1297,8 +1298,14 @@ local function playersNow()
 	table.clear(crowdPlayers)
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if targetAlive(plr) then
-			local feet = motionOf(plr)
-			if feet then table.insert(crowdPlayers, feet) end
+			local ws = weaponServer()
+			local at, tall
+			if ws and ws.BoxNow then at, tall = ws.BoxNow(plr) end
+			if at == nil then
+				local feet = motionOf(plr)
+				at, tall = feet and feet + Vector3.new(0, 2.5, 0), 5
+			end
+			if at then table.insert(crowdPlayers, { at = at, up = tall / 2 }) end
 		end
 	end
 	return crowdPlayers
@@ -1339,19 +1346,14 @@ end
 
 -- Never closer to a player than their side; one already in them backs off.
 local function keepOffPlayers(npc, delta, dt)
-	local radius = radiusOf(npc)
-	for _, feet in ipairs(playersNow()) do
-		if math.abs(feet.Y - npc.pos.Y) < 5 then
-			local to = flat(feet - npc.pos)
-			local d = to.Magnitude
-			local contact = radius + PLAYER_RADIUS + 0.15
-			if d > 1e-3 and d < contact + delta.Magnitude + 0.5 then
-				local dir = to / d
-				local allowed = d - contact
-				local into = delta:Dot(dir)
-				if into > allowed then delta -= dir * (into - math.max(allowed, 0)) end
-				if d < contact then delta -= dir * math.min(contact - d, 6 * dt) end
-			end
+	local hull = npc.hullSize
+	for _, box in ipairs(playersNow()) do
+		if npc.pos.Y < box.at.Y + box.up and npc.pos.Y + hull.Y > box.at.Y - box.up then
+			-- (A player's box is two studs wide; a little air between, but not
+			-- so much that one in a narrow corridor can't squeeze by.)
+			local x, z = API.BodyBox.Keep(npc.pos.X - box.at.X, npc.pos.Z - box.at.Z, delta.X, delta.Z,
+				hull.X / 2 + 1.15, hull.Z / 2 + 1.15, 6 * dt, 0.25)
+			delta = Vector3.new(x, 0, z)
 		end
 	end
 	return delta

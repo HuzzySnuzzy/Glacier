@@ -1911,7 +1911,7 @@ toggle("cl_serverDebug", "Server panel", "What the server thinks is happening, b
 toggle("cl_serverDebugPlayers", "Per-player rows", "Needs sv_cheats on the server; without it the server sends nothing.", { needs = "cl_serverDebug" })
 slider("cl_serverDebugScale", "Server panel size", "Times its normal size.", 0.5, 2, 0.05, times, { needs = "cl_serverDebug" })
 section("In the world")
-toggle("cl_showbody", "Movement box", "The invisible box you actually move as, drawn solid. Not your body.", { needs = DEV, keywords = "hull" })
+toggle("cl_showbody", "Movement boxes", "The invisible boxes everyone actually moves as: yours drawn solid, other players' and NPCs' in green. Not the bodies in them.", { needs = DEV, keywords = "hull" })
 toggle("cl_debugHull", "Collision hull", "The outline the movement code collides with.", { needs = DEV })
 toggle("cl_debugVectors", "Movement vectors", "Velocity, wish direction and the ground's normal.", { needs = DEV })
 toggle("cl_vehicle_debug", "Vehicle rays", "Suspension casts and tyre forces on the car you drive.", { needs = DEV })

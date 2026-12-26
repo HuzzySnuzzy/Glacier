@@ -2836,6 +2836,7 @@ function Visuals.Update(deltaTime)
 	local rest = CFrame.new(0, targetHeightOffset + forcedHeight, 0) * CFrame.Angles(State.currentPuppetPitch, 0, 0)
 	puppet.PrimaryPart.CFrame = yawCF * ownLean * rest
 	State.puppetRootCFrame = yawCF * lean * rest   -- what PuppetSync sends: the lean included
+	State.puppetBox = renderPos - State.puppetRootCFrame.Position   -- and from there to the middle of the collision box (BodyBoxes)
 	-- Recoil view punch. Already scaled by view_ratio and view_punch_extra by
 	-- Weapons.PreRender -- do NOT scale it again here, and do NOT substitute
 	-- State.recoilPunch (that one is the full punch, for bullets only).

@@ -206,12 +206,14 @@ local function pushInventory(p)
 	if Lifecycle and Lifecycle.PushInventory then Lifecycle.PushInventory(p) end
 end
 
-local function record(p, cf, crouched, grounded)
+-- (box, tall: their collision box, from the root to its middle and how tall:
+-- Player/BodyBoxes. Neither: they are in nobody's way.)
+local function record(p, cf, crouched, grounded, box, tall)
 	local h = history[p]
 	if not h then return end
 
 	local now = workspace:GetServerTimeNow()
-	table.insert(h, { t = now, cf = cf, crouched = crouched, grounded = grounded, pose = poses[p] })
+	table.insert(h, { t = now, cf = cf, crouched = crouched, grounded = grounded, pose = poses[p], box = box, tall = tall })
 
 	while #h > 1 and now - h[1].t > HISTORY_SECONDS do
 		table.remove(h, 1)
@@ -273,7 +275,9 @@ if PuppetSync then
 		if type(packet) ~= "table" then return end
 		if typeof(packet.CFRAME) ~= "CFrame" then return end
 		if type(packet.POSE) == "table" then acceptPose(p, packet.POSE) end
-		record(p, packet.CFRAME, packet.CROUCHED == true, packet.GROUNDED ~= false)
+		local box, tall = packet.BOX, packet.TALL
+		if not (typeof(box) == "Vector3" and box.Magnitude <= 4 and type(tall) == "number" and tall > 0 and tall < 20) then box, tall = nil, nil end
+		record(p, packet.CFRAME, packet.CROUCHED == true, packet.GROUNDED ~= false, box, tall)
 	end)
 else
 	warn("[WeaponServer] PuppetSync missing -- no lag compensation history.")
@@ -2056,6 +2060,16 @@ function WeaponServer.MotionNow(p)
 	-- Gone quiet: no packets lately means not moving.
 	if workspace:GetServerTimeNow() - last.t > 0.5 then speed = 0 end
 	return last.cf.Position, speed, last.crouched == true, last.grounded ~= false
+end
+
+-- A PLAYER'S COLLISION BOX as they last said it stood: its middle and how tall
+-- it is. false: they are in nobody's way (noclip, a vehicle); nil: not heard.
+function WeaponServer.BoxNow(p)
+	local h = history[p]
+	local last = h and h[#h]
+	if not last then return nil end
+	if not last.box then return false end
+	return last.cf.Position + last.box, last.tall
 end
 
 -- HOW FAST A PLAYER WAS GOING, as a vector, over the last tenth of a second

@@ -360,10 +360,12 @@ Define("mv_collisionFidelity", true, FCVAR.REPLICATED)
 -- and NPCs'); Roblox's own physics still meets them (ReplicatedStorage.GlacierModules.MoveShapes).
 Define("mv_ignoreMeshes", true, FCVAR.REPLICATED)
 Define("mv_ignoreWedges", true, FCVAR.REPLICATED)
--- NPCs in a player's way: each a column as wide as its hull, from its feet
--- to this many studs over its head -- not walked into, not stood on (slid
--- off), not jumped over; an NPC walking into you pushes you sideways, never
--- into a wall (Player/Physics). 0: walk through them.
+-- Other bodies in a player's way: each its collision box (a player's RawBody,
+-- an NPC's hull), not the body drawn in it -- not walked into, not stood on
+-- (slid off); one walking into you pushes you sideways, never into a wall
+-- (Player/BodyBoxes). An NPC's counts this many studs higher, so a horde is
+-- not hopped over. 0: walk through them.
+Define("mv_playerBlock", true, FCVAR.REPLICATED)
 Define("mv_npcBlock", true, FCVAR.REPLICATED)
 Define("mv_npcBlockAbove", 3, FCVAR.REPLICATED)
 
@@ -742,7 +744,7 @@ Define("cl_extrapolateMax", 0.25, FCVAR.CLIENT)
 
 Define("cl_noOrient", false, FCVAR.CLIENT)
 Define("cl_hidepuppet", false, FCVAR.CLIENT)
-Define("cl_showbody", false, FCVAR.CLIENT)           -- draws the invisible movement hull (debug), not your body
+Define("cl_showbody", false, FCVAR.CLIENT)           -- draws the collision boxes bodies move as (debug): yours, other players', NPCs'
 
 --=====================================================================
 -- WEAPONS

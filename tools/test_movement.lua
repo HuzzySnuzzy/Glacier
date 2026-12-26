@@ -255,6 +255,8 @@ local loaded = {
 	Flinch = { SpeedScale = one }, Regions = { GravityAt = one },
 	PlayerMods = { On = no, Scale = one }, MoveShapes = { Apply = function(p) return p end },
 	JumpPadRide = { Check = no, Step = quiet },
+	-- (Nobody else about: test_bodyboxes.lua is theirs.)
+	BodyBoxes = { Hulls = function() return {} end, Clip = function(_, v) return v end, Block = function(p, v) return p, v end },
 }
 local material = setmetatable({}, { __index = function(_, k) return k end })
 local env

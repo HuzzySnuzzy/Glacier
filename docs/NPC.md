@@ -971,19 +971,33 @@ hopped.
 
 ## In a player's way
 
-Players never meet an NPC's body as geometry. Each living NPC is a column
-to them, as wide as its hull, from its feet to `mv_npcBlockAbove` (3)
-studs over its head. You can't walk into one, you're slid off it rather
-than standing on its head, and you can't jump over it. An NPC walking into
-you pushes you sideways, swept against the world, so it never puts you
-through a wall; pinned against one, you stay put. Which side of one you're
-on is remembered while you overlap it, so being pressed past its middle
-never lets you out the far side, and nothing of your own movement goes
-into one you touch. Cornered, the way out is through them dead.
-`mv_npcBlock 0` lets players walk through NPCs.
+Players never meet a body as geometry: not its arms, its head or what it
+wears. What is in your way is the **collision box** it moves as, an NPC's
+hull or another player's `RawBody`, standing where the body is drawn and
+square to the world like your own (`Player/BodyBoxes`). You can't walk into
+one, and you're slid off it rather than standing on its head. One walking
+into you pushes you sideways, swept against the world, so it never puts
+you through a wall; pinned against one, you stay put. Which side of one
+you're on is remembered while you overlap it, so being pressed past its
+middle never lets you out the far side, and nothing of your own movement
+goes into one you touch. A corner that catches you by less than
+`mv_cornerSlide` is slipped round.
 
-The server keeps its side of it too: an NPC never steps into a player. It
-stops at their side, and one already in them backs off.
+An NPC's box counts `mv_npcBlockAbove` (3) studs higher, so a horde can't
+be hopped over: cornered, the way out is through them dead. Another
+player's is just the box, crouched and prone included, and so is a bot's
+playing as one. Dead or downed, nobody is in the way.
+
+| | |
+|---|---|
+| `mv_npcBlock 0` | players walk through NPCs |
+| `mv_playerBlock 0` | players walk through each other |
+| `cl_showbody 1` | draws the boxes: yours solid, the others' in green |
+
+The server keeps its side of it too: an NPC never steps into a player's
+box. It stops at the side of it, and one already in it backs off.
+
+Shots have nothing to do with this: they hit the body you see.
 
 ## A horde, not a heap
 

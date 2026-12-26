@@ -344,6 +344,7 @@ local function createBody(plr, cframe)
 	local body = bodyTemplate():Clone()
 	body.Name = plr.UserId .. "RawBody"
 	body.Anchored = true
+	body.CanCollide = false   -- (a Body of the place's own may not say so)
 
 	-- Dropped weapons are told not to collide with this group. The body is
 	-- anchored and moved by CFrame, so without that a rifle lying on the floor
@@ -547,6 +548,9 @@ local function createPuppet(plr, preferredModel)
 		hum.EvaluateStateMachine = false
 		hum.RequiresNeck = false
 		hum.DisplayName = plr.DisplayName
+		-- (Roblox's own name and health bar off: Player/NameTags draws ours.)
+		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	end
 
 	Health.Setup(Puppet)

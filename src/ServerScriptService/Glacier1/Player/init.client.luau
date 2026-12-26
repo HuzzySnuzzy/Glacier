@@ -32,6 +32,7 @@ local HudMotion = require(game:GetService("ReplicatedStorage"):WaitForChild("Gla
 HudMotion.setting = function() return Config.Values.cl_hud_motion end
 local LookPose = require(script.LookPose)
 local BodyPose = require(script.BodyPose)
+local BodyBoxes = require(script.BodyBoxes)
 local Leaderboard = require(script.Leaderboard)
 local Chat = require(script.Chat)
 local PacksPage = require(script.PacksPage)
@@ -644,6 +645,7 @@ RunService.Heartbeat:Connect(function()
 			pose = measurePose(State.playerPuppet)
 		end
 
+		local box, tall = BodyBoxes.Mine()
 		PuppetSync:FireServer({
 			-- Shared clock, so the receiver can order and interpolate these.
 			-- os.clock() would be each machine's own epoch and meaningless
@@ -660,6 +662,9 @@ RunService.Heartbeat:Connect(function()
 			ANIM_SPEED = Visuals.lastAnimSpeed,
 			WEAPON = weaponName,
 			POSE = pose,
+			-- Your collision box: from CFRAME to its middle, and how tall it is.
+			BOX = box,
+			TALL = tall,
 		})
 	end
 	
@@ -698,7 +703,8 @@ local function pushSnapshot(plr, packet)
 
 	-- recv is our own clock at arrival. Pairing it with the sender's stamp is
 	-- what lets the render clock below absorb latency instead of fighting it.
-	local snapshot = { t = t, recv = os.clock(), cf = packet.CFRAME, pitch = packet.LOOK_PITCH or 0 }
+	local snapshot = { t = t, recv = os.clock(), cf = packet.CFRAME, pitch = packet.LOOK_PITCH or 0,
+		box = typeof(packet.BOX) == "Vector3" and packet.BOX or nil, tall = tonumber(packet.TALL) }
 
 	-- Insert in time order rather than appending: a late packet belongs where
 	-- it was sent, not at the end.
@@ -716,6 +722,21 @@ local function puppetOf(plr)
 	end
 	local rawBody = workspace:FindFirstChild(plr.UserId .. "RawBody")
 	return rawBody and rawBody:FindFirstChild("Puppet") or nil
+end
+
+-- Their collision box at renderTime (BodyBoxes): its middle from the root,
+-- and how tall. nil: in nobody's way.
+local function boxAt(buf, renderTime)
+	local a, b
+	for i = 1, #buf do
+		b = buf[i]
+		if b.t >= renderTime then break end
+		a = b
+	end
+	if not (b and b.box and b.tall) then return nil end
+	if not (a and a ~= b and a.box and a.tall) then return b.box, b.tall end
+	local alpha = math.clamp((renderTime - a.t) / math.max(b.t - a.t, 1e-6), 0, 1)
+	return a.box:Lerp(b.box, alpha), a.tall + (b.tall - a.tall) * alpha
 end
 
 -- Position at renderTime, or nil when the buffer cannot answer.
@@ -839,6 +860,7 @@ local function drawRemote(plr, buf, interp, dt)
 				LookPose.Apply(puppet, pitch, remoteHolding[plr], since)
 			end
 			puppet.PrimaryPart.CFrame = cf
+			if plr:IsA("Player") then BodyBoxes.Place(plr, puppet, cf, boxAt(buf, renderTime)) end
 			-- An NPC's feet are heard from how it is drawn (Sounds), as far
 			-- off as any step can be.
 			if far <= Sounds.STEPS_HEARD and not plr:IsA("Player") then Sounds.NPCStep(puppet, cf.Position, dt) end
@@ -1021,6 +1043,7 @@ PuppetSync.OnClientEvent:Connect(function(plr, packet)
 			BodyPose.Apply(puppet, remoteHolding[plr], nil)
 			LookPose.Apply(puppet, packet.LOOK_PITCH, remoteHolding[plr], nil)
 			puppet.PrimaryPart.CFrame = packet.CFRAME
+			BodyBoxes.Place(plr, puppet, packet.CFRAME, packet.BOX, packet.TALL)
 		else
 			pushSnapshot(plr, packet)
 		end
@@ -1038,6 +1061,7 @@ end)
 -- updateRemotePuppets is declared below it, so it could not be called from
 -- there without a forward declaration.
 RunService.RenderStepped:Connect(function()
+	BodyBoxes.Draw()
 	if Config.cl_interpolateRemotes == false then return end
 	updateRemotePuppets()
 end)

@@ -30,6 +30,7 @@ local Water = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForCh
 local Regions = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Regions"))
 local PlayerMods = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PlayerMods"))
 local JumpPadRide = require(script.Parent:WaitForChild("JumpPadRide"))
+local BodyBoxes = require(script.Parent:WaitForChild("BodyBoxes"))
 
 -- GRAVITY WHERE YOU ARE (a region's World_Gravity: 0.16 the Moon, 0 none),
 -- looked up a few times a second rather than every tick.
@@ -181,11 +182,11 @@ local ragdollFolder = nil
 -- are props too -- once shot, their things tumble about on boxes of their
 -- own. Looked for again every second.
 local looseFolders, looseAt = {}, -math.huge
--- NPCs are not level geometry either: their bodies are moving, animated
--- limbs (and a Humanoid sets a head and torso solid on its own), so a hull
--- that met them could stand on a head, be jumped clean over, or be shoved
--- out of one into a wall. They stand in your way by a rule of their own
--- instead (blockByNPCs, below).
+-- NPCs and other players are not level geometry either: their bodies are
+-- moving, animated limbs (and a Humanoid sets a head and torso solid on its
+-- own), so a hull that met them could stand on a head, be jumped clean over,
+-- or be shoved out of one into a wall. What is in your way is the box each
+-- moves as, by a rule of its own (Player/BodyBoxes).
 local npcFolder = nil
 local function ignoreList(body, puppet)
 	if os.clock() - looseAt > 1 then
@@ -217,6 +218,7 @@ local function ignoreList(body, puppet)
 	local cam = workspace.CurrentCamera
 	if cam then table.insert(list, cam) end
 	if npcFolder then table.insert(list, npcFolder) end
+	for _, hull in ipairs(BodyBoxes.Hulls()) do table.insert(list, hull) end
 	if dropFolder then table.insert(list, dropFolder) end
 	if fxFolder then table.insert(list, fxFolder) end
 	if ragdollFolder then table.insert(list, ragdollFolder) end
@@ -794,88 +796,6 @@ local function UpdateCameraRoll(vel)
 	side = math.abs(side)
 
 	State.cameraRoll = ((side < speed) and (side * angle / speed) or angle) * sign
-end
-
---=====================================================================
--- NPCs IN THE WAY  (mv_npcBlock)
---=====================================================================
-
--- Each living NPC is a COLUMN to you: as wide as its hull, from its feet to
--- mv_npcBlockAbove studs over its head. You can't walk into it, can't stand
--- on it (you are slid off the side as you come down) and can't jump over
--- it. Only ever pushed SIDEWAYS, by a move swept against the world, so an
--- NPC walking into you never puts you inside a wall: pinned against one,
--- you just stay where you are -- and stay on YOUR side of it. Which side
--- you are on is remembered while you overlap one (npcSide), so being
--- pressed past its middle never lets you out the far side: cornered by
--- them, the only way out is through them dead.
-local npcSide = setmetatable({}, { __mode = "k" })   -- [its hull] = the way from it to you
-
--- Calls fn(dir, dist, need, offset) for each living NPC whose column you are
--- within `margin` of touching: `dir` the (remembered) way from it to you,
--- `offset` the flat way from its middle to yours.
-local function nearNPCs(pos, vel, hullSize, margin, fn)
-	if Config.mv_npcBlock == false then return end
-	local folder = npcFolder
-	if not (folder and folder.Parent) then return end
-	local above = tonumber(Config.mv_npcBlockAbove) or 3
-	local myRadius = math.max(hullSize.X, hullSize.Z) / 2
-	local myBottom, myTop = pos.Y - hullSize.Y / 2, pos.Y + hullSize.Y / 2
-	for _, hull in ipairs(folder:GetChildren()) do
-		local puppet = hull:IsA("BasePart") and hull:FindFirstChild("Puppet")
-		local root = puppet and puppet.PrimaryPart
-		if root and puppet:GetAttribute("Dead") ~= true then
-			local feet = hull.Position.Y - hull.Size.Y / 2
-			local at = root.Position
-			local flat = Vector3.new(pos.X - at.X, 0, pos.Z - at.Z)
-			local need = myRadius + math.max(hull.Size.X, hull.Size.Z) / 2
-			local dist = flat.Magnitude
-			if myTop > feet and myBottom < feet + hull.Size.Y + above and dist < need + margin then
-				local dir = npcSide[hull]
-				if dist > need * 0.4 or not dir then
-					if dist > 1e-3 then
-						dir = flat / dist
-					else
-						local v = Vector3.new(vel.X, 0, vel.Z)
-						dir = v.Magnitude > 1e-3 and -v.Unit or Vector3.new(-root.CFrame.LookVector.X, 0, -root.CFrame.LookVector.Z)
-						dir = dir.Magnitude > 1e-3 and dir.Unit or Vector3.xAxis
-					end
-					npcSide[hull] = dir
-				end
-				fn(dir, dist, need, flat)
-			elseif dist > need + 1 then
-				npcSide[hull] = nil
-			end
-		end
-	end
-end
-
--- BEFORE the move: nothing of your velocity goes into one you touch (you
--- slide along it instead).
-local function clipIntoNPCs(pos, vel, hullSize)
-	nearNPCs(pos, vel, hullSize, 0.15, function(dir)
-		local into = -Vector3.new(vel.X, 0, vel.Z):Dot(dir)
-		if into > 0 then vel = vel + dir * into end
-	end)
-	return vel
-end
-
--- AFTER it: out of any you are inside, to your side of it, by a sweep.
-local function blockByNPCs(pos, vel, hullSize, params)
-	nearNPCs(pos, vel, hullSize, 0, function(dir, dist, need, offset)
-		-- How far along `dir` (your remembered side -- not always the
-		-- straight line out) until clear of it: |offset + dir * t| = need.
-		local b = offset:Dot(dir)
-		local along = -b + math.sqrt(math.max(b * b - dist * dist + need * need, 0))
-		if along <= 1e-4 then return end
-		local push = dir * along
-		local hit = Sweep(pos, hullSize, push, params)
-		if hit then push = dir * math.max(hit.Distance - SKIN, 0) end
-		pos = pos + push
-		local into = -Vector3.new(vel.X, 0, vel.Z):Dot(dir)
-		if into > 0 then vel = vel + dir * into end
-	end)
-	return pos, vel
 end
 
 --=====================================================================
@@ -2287,7 +2207,7 @@ function Physics.Step(deltaTime)
 		State.fallSpeed = math.max(-vel.Y, 0)
 	end
 
-	vel = clipIntoNPCs(pos, vel, hullSize)
+	vel = BodyBoxes.Clip(pos, vel, hullSize)
 	State.landFlat = nil
 	do
 		local from, asked = pos, vel
@@ -2317,7 +2237,7 @@ function Physics.Step(deltaTime)
 			end
 		end
 	end
-	pos, vel = blockByNPCs(pos, vel, hullSize, params)
+	pos, vel = BodyBoxes.Block(pos, vel, hullSize, deltaTime, function(from, by) return Sweep(from, hullSize, by, params) end)
 
 	-- FinishGravity: the second half, after the move, where Source puts it.
 	-- Skipped entirely when the tick was grounded or on a ladder, since
