@@ -1118,15 +1118,39 @@ iron sight placed for you (docs/BULLETS.md, Aiming down the sights).
 
 Zombies never jump (`jumps = false`): a ledge or a box more than a step
 high keeps them off it. Runners and sprinters play the run animation;
-walkers walk. One that can't reach anyone goes where it can see you and
-waits; with nowhere to see you from it stands lost (`IdleConfused`, its
-id goes in `ANIM_IDLE_CONFUSED` at the top of the zombie kinds). Either
-way, `sv_zombies_stranded` seconds (12; 0 never) after it found it can't
-reach you it comes back from a spawn -- walking from lookout to lookout
-does not put that off. One stuck while hunting (still within 4 studs of
+walkers walk.
+
+**Who it goes for.** With more than one of you about (soldiers count), a
+zombie goes for whoever is the shortest *way* off -- on foot, round the
+walls and over the jump pads -- not whoever is nearest in a straight line.
+Somebody it has no way to comes last. Between two about as far off it stays
+with the one it is after.
+
+**Back out through the barrier.** A zombie inside with nobody to get to
+does not stand about or vanish: it goes to a window, pulls the boards off
+from inside and climbs out, one at a time.
+- *You are outside* (out of bounds, in their yard): it comes out by the
+  window that leads to you and hunts you there. Go back in, and it climbs
+  back in after you. One only just arrived that finds you in its yard leaves
+  the window be and comes for you.
+- *Nobody can be got to* (up on something, out on a ledge no route goes to):
+  it goes where it can see you and waits; with nowhere to see you from it
+  stands lost (`IdleConfused`, its id goes in `ANIM_IDLE_CONFUSED` at the top
+  of the zombie kinds). `sv_zombies_stranded` seconds (12; 0 never) after it
+  found it can't reach you, out it climbs and walks home to its spawn. It
+  waits there and comes in again as soon as somebody can be reached; after 45
+  seconds, with nobody looking, another comes from a different spawn in its
+  place.
+- *Everybody is too far off* (`sv_zombies_far`, 110 studs; twice that on foot;
+  0 never) 45 seconds or more after it spawned: home the same way, and it
+  comes again from a spawn near you.
+
+On a map with no windows, or with none it can get to, it comes back from a
+spawn on the spot. (`Gamemodes/Zombies/WindowWays` knows which window leads
+where; `Behaviors/Zombie` does the rest.) One stuck while hunting (still within 4 studs of
 where it was 6 seconds ago, no one in reach -- wedged, or jittering in a
-corner) comes back from a spawn too; not one frozen by the mod menu, nor
-one after no one.
+corner) comes back from a spawn too; not one frozen by the mod menu, one
+after no one, or one watching somebody it can't reach.
 And a last net under all of that: one that hasn't moved 3 studs in 60
 seconds with nobody within 12 -- wedged in a wall or a ceiling by a blast
 (the Gale Cannon's), thrown somewhere it can't get out of, or dead without

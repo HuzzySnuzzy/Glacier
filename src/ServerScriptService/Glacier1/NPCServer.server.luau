@@ -38,7 +38,8 @@
 --                  can come up behind one. Gunfire carries (`gunHearing`).
 --                  Being shot tells it where from.
 --
---   "omniscient"   It always knows where the closest player is, walls or
+--   "omniscient"   It always knows where the closest player is (by the way
+--                  there, on foot: NPCWays), walls or
 --                  not, and goes for them. Zombies.
 --
 -- WHERE IT GOES. It ROAMS within `roam` studs of where it spawned, and
@@ -1168,21 +1169,33 @@ local function perceiveSight(npc, now, dt)
 end
 
 -- OMNISCIENT SENSES: the closest living target -- a player, or an NPC of a
--- faction it hunts -- wherever they are.
+-- faction it hunts -- wherever they are. Closest by the way there (NPCWays),
+-- not through the walls; one it has no way to only when there is nobody else.
+-- (Under an order it is going elsewhere: whoever is nearest as it goes.)
 local function perceiveAll(npc)
 	local eye = eyeOf(npc)
-	local best, bestPoint, bestScore = nil, nil, math.huge
+	local best, bestScore = nil, math.huge
+	local list = {}
 	for _, plr in ipairs(candidates(npc)) do
 		if wants(npc, plr) and targetAlive(plr) and not friendOf(npc, plr) then
 			local point = aimPointOf(plr, false)
 			if point then
 				local dist = (point - eye).Magnitude
 				local score = (plr == npc.target) and dist * 0.8 or dist
-				if score < bestScore then best, bestPoint, bestScore = plr, point, score end
+				local one = { who = plr, point = point }
+				table.insert(list, one)
+				if score < bestScore then best, bestScore = one, score end
 			end
 		end
 	end
-	if best then return best, bestPoint, (bestPoint - eye).Magnitude end
+	if #list > 1 and not npc.order then
+		for _, one in ipairs(list) do
+			one.feet = API.FeetOf(one.who) or one.point - Vector3.new(0, 3, 0)
+			one.straight = (one.feet - npc.pos).Magnitude
+		end
+		best = API.Ways:Choose(npc, list)
+	end
+	if best then return best.who, best.point, (best.point - eye).Magnitude end
 	return nil
 end
 
@@ -1499,6 +1512,7 @@ local function chaseFeet(target)
 	end
 	return feet
 end
+API.FeetOf = chaseFeet   -- (where anyone it hunts is to be got to: a mode's too)
 
 -- THE SHORE. For a land-bound NPC, a goal in the water becomes the dry
 -- ground nearest it on the line back to where the NPC stands -- the edge it
@@ -1966,7 +1980,7 @@ end
 -- THE JUMP PADS, as ways to go (PadRoutes): which parts of the map join up
 -- on foot, and which pad leads from one to another.
 API.PadBody = { def = { agentRadius = 1.5, jumps = false }, hullSize = Vector3.new(2, 5, 2) }
-API.Pads = require(script.Parent:WaitForChild("PadRoutes")).New({
+API.PadsEnv = {
 	now = GameClock.Now,
 	spawn = task.spawn,
 	walk = function(from, to)
@@ -1986,6 +2000,47 @@ API.Pads = require(script.Parent:WaitForChild("PadRoutes")).New({
 		end
 		return out
 	end,
+}
+API.Pads = require(script.Parent:WaitForChild("PadRoutes")).New(API.PadsEnv)
+
+-- A MODE'S OWN: the same with more legs in it than the pads (extra(): its legs,
+-- as PadRoutes' pads()) -- Zombies' windows, that only climbing gets through.
+-- keep: seconds what it finds is good for, if nobody says it has changed; try:
+-- how many parts of the map a spot is looked for in, nearest first.
+function API.NewRoutes(extra, keep, try)
+	local env = table.clone(API.PadsEnv)
+	env.keep, env.try = keep, try
+	env.pads = function()
+		local out = API.PadsEnv.pads()
+		for _, leg in ipairs(extra()) do table.insert(out, leg) end
+		return out
+	end
+	return require(script.Parent:WaitForChild("PadRoutes")).New(env)
+end
+
+-- HOW FAR EACH OF THEM IS TO WALK TO, for who to go for (perceiveAll).
+function API.WayLength(npc, who, feet)
+	local path = API.Route(npc, nil, nil, feet)
+	if not (path and routed(path.Status) and npc.alive) then return nil end
+	local wps = path:GetWaypoints()
+	if routeReaches(npc, wps[#wps] and wps[#wps].Position, feet) then
+		local far = 0
+		for i = 2, #wps do far += (wps[i].Position - wps[i - 1].Position).Magnitude end
+		return far
+	end
+	-- (Not on foot: over the jump pads?)
+	local over = API.Pads:Reaches(npc, npc.pos, who, feet)
+	if over then return API.Pads:Far(npc, npc.pos, who, feet) end
+	return over
+end
+API.Ways = require(script.Parent:WaitForChild("NPCWays")).New({
+	now = GameClock.Now,
+	spawn = task.spawn,
+	-- (Leaving some for those that have somewhere to go.)
+	room = function() return API.Slots.busy < PATH_BUDGET - 2 end,
+	length = API.WayLength,
+	others = function() return live end,
+	open = function(npc, point) return walkable(npc.pos, point) end,
 })
 CollectionService:GetInstanceAddedSignal(JumpPads.TAG):Connect(function() API.Pads:Changed() end)
 CollectionService:GetInstanceRemovedSignal(JumpPads.TAG):Connect(function() API.Pads:Changed() end)
@@ -3030,6 +3085,7 @@ local function think(npc, now, dt)
 					-- Only a definite no: a route that started and fell short.
 					if reached ~= false or npc.stranded or npc.target ~= target then return end
 					local at = GameClock.Now()
+					API.Ways:Learn(npc, target, feet, false)
 					npc.stranded = { target = target, since = at, tried = {}, closest = last or r.last, nextCheck = at + 3 }
 					stop(npc)
 				end)
@@ -3750,6 +3806,23 @@ end
 -- Down in a crouch with nothing to shoot at (over a bomb), until told not to.
 function AI:Stoop(on) self.npc.stoop = on and true or nil end
 function AI:Stranded() return API.Stranded(self.model) end -- seconds since it found it can't reach them, or false
+-- Its chase from the start: whether it can reach them, found out afresh.
+function AI:TryAgain()
+	local npc = self.npc
+	npc.stranded, npc.confused, npc.pathReach = nil, nil, nil
+	npc.nextThink = 0
+end
+-- Studs left of the route it is walking (0: none).
+function AI:WayLeft()
+	local npc = self.npc
+	local wps, far, at = npc.waypoints, 0, npc.pos
+	if not (wps and npc.wp) then return 0 end
+	for i = npc.wp, #wps do
+		far += (wps[i].Position - at).Magnitude
+		at = wps[i].Position
+	end
+	return far
+end
 function AI:Despawn() return API.Despawn(self.model) end
 -- Its body's act on every screen (Player/BodyPose): "Tear", "Climb"...; nil ends it.
 function AI:SetAct(name)

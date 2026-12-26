@@ -18,6 +18,9 @@
 --   pads()          every pad that throws NPCs: { key, top, land, time }
 --   now()           seconds
 --   spawn(f)        runs f on the side
+--   keep            seconds what it knows is trusted for (60)
+--   try             isles a spot is looked for in, nearest first (all of them):
+--                   a map in many small parts (yards behind windows) needs few
 -- (No Roblox in here but Vector3s: tools/test_padroutes.lua.)
 
 local PadRoutes = {}
@@ -34,7 +37,7 @@ PadRoutes.DETOUR = 1.3     -- a walk is this much longer than the straight line 
 function PadRoutes.New(env)
 	return setmetatable({
 		env = env,
-		isles = {},      -- { at }: a spot in each
+		isles = {},      -- { at, spots }: a spot in each, and every pad's end there
 		legs = {},       -- { key, top, land, time, from, to }: each pad, isle to isle
 		on = setmetatable({}, { __mode = "k" }),      -- [NPC] = isle it is in
 		goals = setmetatable({}, { __mode = "k" }),   -- [target] = { at, isle (false: none), t }
@@ -59,13 +62,19 @@ end
 function PadRoutes:_place(isles, spot, leaving, hint)
 	local order = {}
 	for i, isle in ipairs(isles) do
-		local d = apart(isle.at, spot)
+		-- (By the nearest spot known to be in it: a short walk to ask about.)
+		local d, at = apart(isle.at, spot), isle.at
+		for _, known in ipairs(isle.spots or {}) do
+			local k = apart(known, spot)
+			if k < d then d, at = k, known end
+		end
 		if i == hint then d = -1 end
-		table.insert(order, { i = i, d = d })
+		table.insert(order, { i = i, d = d, at = at })
 	end
 	table.sort(order, function(a, b) return a.d < b.d end)
-	for _, o in ipairs(order) do
-		local at = isles[o.i].at
+	for n, o in ipairs(order) do
+		if n > (self.env.try or math.huge) then break end
+		local at = o.at
 		local yes
 		if leaving then yes = self.env.walk(spot, at) else yes = self.env.walk(at, spot) end
 		-- (No answer that way round: the other, before it is taken for a no.)
@@ -85,9 +94,10 @@ function PadRoutes:_build()
 	local function place(spot)
 		local i = self:_place(isles, spot)
 		if not i then
-			table.insert(isles, { at = spot })
+			table.insert(isles, { at = spot, spots = {} })
 			i = #isles
 		end
+		table.insert(isles[i].spots, spot)
 		return i
 	end
 	for _, pad in ipairs(self.env.pads()) do
@@ -107,7 +117,7 @@ end
 -- the map has changed. What it knew serves until it is done.
 function PadRoutes:Ready()
 	local now = self.env.now()
-	local due = self.builtAt == nil or now - self.builtAt > PadRoutes.KEEP
+	local due = self.builtAt == nil or now - self.builtAt > (self.env.keep or PadRoutes.KEEP)
 	if self.changedAt then due = now - self.changedAt >= PadRoutes.SETTLE end
 	if due and not self.building then
 		self.building = true
@@ -265,6 +275,14 @@ function PadRoutes:Reaches(npc, at, who, spot)
 	end
 	if not from or from == isle then return false end
 	return self:Chain(from, at, isle, spot) ~= nil
+end
+
+-- After a yes: how far that is, as a walk that takes as long (studs), or nil.
+function PadRoutes:Far(npc, at, who, spot)
+	local rec, from = self:_goal(who, spot), self.on[npc]
+	if not (from and rec and rec.isle) or from == rec.isle then return nil end
+	local chain, seconds = self:Chain(from, at, rec.isle, spot)
+	return chain and seconds * PadRoutes.PACE or nil
 end
 
 return PadRoutes

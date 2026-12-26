@@ -14,11 +14,19 @@
 --              through the gap at anyone right behind it
 --   in         over the sill once every board is gone, one at a time
 --   hunt       inside: the engine's own chase (it knows where you are)
--- and, now and then: growl; come back from a spawn if it is stuck, lost or
--- can't get to anyone.
+-- With nobody in here it can get to, or everybody too far off, it goes back
+-- out the way it came:
+--   leave      to a window from the inside, its boards off, over the sill
+--   out        climbing; then outside, after somebody who is out there too
+--              (hunt, with z.out) -- or in again by a window that leads to them
+--   home       nobody it can get to out there either: back to where it
+--              spawned, until there is
+-- and, now and then: growl; come back from another spawn if it is stuck or
+-- lost, or there is no window to leave by.
 --
 -- ai.data is the mode's record of this zombie (m.zombies[model]): phase,
--- window, born, and `world`, the mode's side of things (Zombies/init's run):
+-- window, born, home ({ at }: its spawn's floor), out (it is outside, hunting),
+-- and `world`, the mode's side of things (Zombies/init's run):
 --   world.Current()          still this match
 --   world.Zombies()          every zombie's record, by model
 --   world.Windows()          every window: { part, outside, inside, sill,
@@ -34,6 +42,14 @@
 --   world.Prey()             where every player and soldier is
 --   world.SendBack(model)    gone, to come again from a spawn
 --   world.StrandedGiveUp()   sv_zombies_stranded (seconds)
+--   world.TooFar()           sv_zombies_far (studs; 0: never)
+--   world.Seen(at)           a player can see that spot
+--   world.Way(ai, at)        how it gets to somebody: "walk"; "out" or "in" and
+--                            the window; "none"; nil, not known yet
+--   world.WayHome(ai, at, home)   the same, to its spawn
+--   world.Outside(w)         somebody is outside, on that window's side
+--   world.Climbed(ai, w, side)    it went "out" or "in" by that window
+--                            (all four: WindowWays)
 -- A zombie spawned by hand outside a match has no world: the engine's own
 -- mind runs it, as any zed.
 
@@ -53,9 +69,22 @@ local HUNT_TUNE = { crowd = 0.25, push = 0.5, fill = 1, slotRange = 14 }
 -- (a wiggle back and forth never gets it out of the ring) -- back it goes.
 local STUCK_TIME, STUCK_RADIUS = 6, 4
 
+-- BACK OUT: seconds with no way to anybody before it asks whether a window
+-- leads to them; seconds it may take to get out, or home, before it is taken for
+-- stuck; seconds it stands at its spawn before another is sent in its place
+-- (from a spawn that may do better).
+local ASK_AFTER, LEAVE_TIME, HOME_WAIT = 2, 45, 45
+
 -- Where it is, flat, from a window's outside.
 local function flatFrom(at, w)
 	return Vector3.new(at.X - w.outside.X, 0, at.Z - w.outside.Z).Magnitude
+end
+
+-- How far the nearest of those it hunts is, in a straight line.
+local function nearestPrey(world, at)
+	local nearest = math.huge
+	for _, pos in ipairs(world.Prey()) do nearest = math.min(nearest, (pos - at).Magnitude) end
+	return nearest
 end
 
 local function goTo(ai, w, within)
@@ -78,6 +107,134 @@ local function pullBoards(ai, z, world, now, at)
 			end)
 			return
 		end
+	end
+end
+
+-- After them again, by its own mind (the engine's chase, begun afresh).
+local function hunt(ai, z)
+	if ai:Act() == "Tear" then ai:SetAct(nil) end
+	z.phase, z.window, z.stepping, z.why = "hunt", nil, nil, nil
+	z.anchorAt, z.nextCheck = nil, nil
+	ai:Order(nil)
+	ai:TryAgain()
+end
+
+-- To a window: from outside, as the rest come in ("in"), or from inside, to
+-- leave by it ("out"). why: nil, after somebody; or going home, "lost" or "far".
+local function toWindow(ai, z, side, w, now, why)
+	if ai:Act() == "Tear" then ai:SetAct(nil) end
+	z.window, z.why = w, why
+	z.lastAt, z.stillSince, z.unsticks, z.queueWaits, z.anchorAt, z.stepping = nil, nil, 0, 0, nil, nil
+	if side == "in" then
+		z.phase, z.out, z.born = "approach", nil, now
+		goTo(ai, w)
+	else
+		z.phase, z.leaveBy = "leave", now + LEAVE_TIME
+		ai:Order(w.inside, { face = w.part.Position, within = 1.8 })
+	end
+end
+
+-- HOME, to its spawn: out by the window on the way, or straight there. False:
+-- there is no way (no windows on this map, or none it can get to).
+local function goHome(ai, z, world, now, at, why)
+	if not z.home then return false end
+	local kind, w = world.WayHome(ai, at, z.home)
+	if kind == nil then return nil end   -- (being worked out)
+	if kind == "out" or kind == "in" then
+		toWindow(ai, z, kind, w, now, why)
+		-- (In by one on its way there: it is after them again, if anybody can be.)
+		return true
+	elseif kind == "walk" then
+		if ai:Act() == "Tear" then ai:SetAct(nil) end
+		z.phase, z.window, z.why = "home", nil, why
+		z.leaveBy, z.homeAt = now + LEAVE_TIME, nil
+		ai:Order(z.home.at, { walk = true, within = 3 })
+		return true
+	end
+	return false
+end
+
+-- LEAVING: to the window from inside, its boards off one by one, over the
+-- sill. One at a time, whichever way they are going. False when it was sent
+-- back.
+local function onItsWayOut(ai, z, world, now, at)
+	if ai:Stunned() then
+		z.leaveBy = math.max(z.leaveBy or 0, now + 15)
+		return true
+	end
+	if z.phase == "out" then
+		if now >= (z.climbDoneAt or 0) then
+			local why = z.why
+			world.Climbed(ai, z.window, "out")
+			z.out = true
+			if not (why and goHome(ai, z, world, now, at, why)) then hunt(ai, z) end
+		end
+		return true
+	end
+	if now > (z.leaveBy or now) then
+		world.SendBack(ai.model)
+		return false
+	end
+	local w = z.window
+	local off = Vector3.new(at.X - w.inside.X, 0, at.Z - w.inside.Z).Magnitude
+	if off > 4.5 or math.abs(at.Y - w.inside.Y) > 8 then
+		if ai:Act() == "Tear" then ai:SetAct(nil) end
+		return true
+	end
+	if w.up > 0 then
+		if ai:Act() ~= "Tear" then ai:SetAct("Tear") end
+		if now >= w.nextTear then
+			ai:Beat("PoseActBeat")
+			w.nextTear = now + 1 + math.random() * 0.5
+			GameClock.Delay(0.3, function()
+				if world.Current() and w.up > 0 then world.TearBoard(w) end
+			end)
+		end
+		return true
+	end
+	local free = now >= (w.climbUntil or 0)
+	if off < 2.6 and free then
+		w.climbUntil = now + 1.9
+		z.phase, z.stepping = "out", nil
+		ai:Vault(w.outside, w.sill, 1.6)
+		z.climbDoneAt = now + 1.7
+	elseif not z.stepping or now - z.stepping > (free and 1 or 3) then
+		z.stepping = now
+		ai:Order(w.inside, { face = w.part.Position, within = 1.2 })
+	end
+	return true
+end
+
+-- Every second on its way out or at its spawn: still the thing to do?
+local function thinkAgain(ai, z, world, now, at)
+	if z.phase == "out" then return end
+	local far = world.TooFar()
+	local near = nearestPrey(world, at)
+	local close = far <= 0 or near < far
+	-- (Going because they were too far off: not until they are a good deal nearer.)
+	if z.why == "far" then close = near < math.min(far, z.farAt or far) * 0.7 end
+	local kind, w = world.Way(ai, at)
+	if close and kind == "walk" then
+		hunt(ai, z)
+	elseif z.phase == "leave" then
+		if kind == "out" and close and (z.why or (w ~= z.window and (at - z.window.inside).Magnitude > 12)) then
+			-- Somebody is outside, by this one.
+			toWindow(ai, z, "out", w, now)
+		elseif kind == "none" and not z.why then
+			goHome(ai, z, world, now, at, "lost")   -- (they are gone from out there)
+		end
+	elseif z.phase == "home" then
+		if ai:Arrived() then z.homeAt = z.homeAt or now end
+		if (kind == "in" or kind == "out") and close then
+			toWindow(ai, z, kind, w, now)
+			return
+		end
+		-- FROM ANOTHER SPAWN, nearer to them: straight away if they were only
+		-- too far off, else once it has stood here a while -- or if it never gets
+		-- here. Not while anybody is looking.
+		local go = now > (z.leaveBy or now) and not z.homeAt
+		if z.homeAt then go = z.why == "far" or now - z.homeAt > HOME_WAIT end
+		if go and not world.Seen(at) then world.SendBack(ai.model) end
 	end
 end
 
@@ -206,23 +363,27 @@ local function atTheWindow(ai, z, world, now, at)
 	if z.phase == "in" and now >= (z.climbDoneAt or 0) then
 		-- Over and down (the climb, 1.6 s, is done by climbDoneAt): its own
 		-- mind from here.
-		z.phase = "hunt"
+		z.phase, z.out = "hunt", nil
+		world.Climbed(ai, w, "in")
 	end
 	return true
 end
 
--- STUCK OR LOST (every 2 s): one far from everyone for long, fallen out of
--- the world, wedged, or with no way to anyone goes and comes back from a
--- spawn. One hunting outside a window comes in the way the rest do.
+-- STUCK OR LOST (every second): one far from everyone, or with no way to
+-- anyone, leaves (goHome); one fallen out of the world, wedged, or with
+-- nowhere to leave by goes and comes back from a spawn. One hunting outside a
+-- window comes in the way the rest do.
 local function checkIn(ai, z, world, now)
 	local at = ai:Position()
 	local lost = not at or at.Y < -60
-	local nearest = math.huge
-	if at then
-		for _, pos in ipairs(world.Prey()) do nearest = math.min(nearest, (pos - at).Magnitude) end
-	end
-	if not lost and now - (z.born or now) > 45 then
-		lost = nearest > 110
+	local nearest = at and nearestPrey(world, at) or math.huge
+	local why = nil   -- to go home, and what for
+	-- TOO FAR OFF (sv_zombies_far), as the crow flies or twice that on foot: it
+	-- would be a long while coming, and one from a spawn near them is not.
+	local far = world.TooFar()
+	if not lost and far > 0 and now - (z.born or now) > 45 and nearest < math.huge
+		and (nearest > far or ai:WayLeft() > far * 2) then
+		why, z.farAt = "far", nearest
 	end
 	-- (Not one mid-climb, or rising: still out there for a moment.)
 	local moving = ai:Moving()
@@ -233,26 +394,31 @@ local function checkIn(ai, z, world, now)
 	-- spot in front of it. Close by with a wall between, it is in the next
 	-- room, a yard round the corner from the window: it was sent through
 	-- that wall, and paced along it for good.)
-	if not lost and at and z.phase == "hunt" and not moving then
+	-- (Not one that went out there after somebody, while it can get to them.)
+	if not lost and at and z.phase == "hunt" and not moving and not (z.out and not ai:Stranded()) then
 		for _, w in pairs(world.Windows()) do
 			local off = at - w.outside
 			local far = Vector3.new(off.X, 0, off.Z).Magnitude
 			if far < 7 and math.abs(off.Y) < 6
 				and (at - w.part.Position):Dot(w.out) > 0.5
 				and (far < 2 or ai:CanWalk(Vector3.new(w.outside.X, at.Y, w.outside.Z))) then
-				z.window, z.phase = w, "approach"
-				z.lastAt, z.stillSince, z.unsticks, z.queueWaits, z.anchorAt = nil, nil, 0, 0, nil
-				goTo(ai, w)
+				-- (Unless who it is after is out there with it.)
+				if world.Outside(w) then
+					z.out = true
+				else
+					toWindow(ai, z, "in", w, now)
+				end
 				break
 			end
 		end
 	end
 	-- STUCK (STUCK_TIME, STUCK_RADIUS): measured from where it was, not
 	-- from one check to the next, so jittering never resets it. Not while
-	-- someone is in reach, it is frozen (stunned: the mod menu's Freeze), or
-	-- it is after no one (Zombie Blood).
+	-- someone is in reach, it is frozen (stunned: the mod menu's Freeze),
+	-- it is after no one (Zombie Blood), or it stands watching somebody it has
+	-- no way to (LOST, below).
 	if not lost and at and z.phase == "hunt" and not moving then
-		if nearest < 6 or ai:Stunned() or not ai:Target()
+		if nearest < 6 or ai:Stunned() or not ai:Target() or ai:Stranded()
 			or not z.anchorAt or (at - z.anchorAt).Magnitude > STUCK_RADIUS then
 			z.anchorAt, z.anchorSince = at, now
 		elseif now - (z.anchorSince or now) > STUCK_TIME then
@@ -260,12 +426,32 @@ local function checkIn(ai, z, world, now)
 		end
 	end
 	-- LOST: it can't get to anyone (the engine's stranded NPC, whether it
-	-- stands about confused or walks from lookout to lookout watching them)
-	-- for sv_zombies_stranded seconds -- back it goes.
+	-- stands about confused or walks from lookout to lookout watching them).
+	-- By a window, if one leads to them: they are outside, or somewhere else
+	-- only a window opens on. With no way at all for sv_zombies_stranded
+	-- seconds, home it goes.
 	local giveUp = world.StrandedGiveUp()
-	if not lost and giveUp > 0 and z.phase == "hunt" then
+	if not lost and at and z.phase == "hunt" and not moving then
 		local secs = ai:Stranded()
-		if type(secs) == "number" and secs > giveUp then lost = true end
+		if type(secs) == "number" and secs > ASK_AFTER then
+			local kind, w = world.Way(ai, at)
+			if kind == "out" or kind == "in" then
+				toWindow(ai, z, kind, w, now)
+				return true
+			end
+			if giveUp > 0 and secs > giveUp then why = why or "lost" end
+		end
+	end
+	if why and not lost and z.phase ~= "in" and not moving then
+		local going = goHome(ai, z, world, now, at, why)
+		-- (Not known yet which way that is: a moment, no more.)
+		if going == nil then
+			z.askedHome = z.askedHome or now
+			lost = now - z.askedHome > 8
+		else
+			z.askedHome = nil
+			lost = not going
+		end
 	end
 	if lost then
 		world.SendBack(ai.model)
@@ -289,8 +475,11 @@ function Zombie.Think(ai, now)
 
 	-- (Not mid-climb over the sill: it would yank at the boards it is
 	-- climbing past.)
-	if z.phase ~= "in" then pullBoards(ai, z, world, now, at) end
-	if z.window and z.phase ~= "hunt" then
+	local leaving = z.phase == "leave" or z.phase == "out"
+	if z.phase ~= "in" and z.phase ~= "out" and z.phase ~= "home" then pullBoards(ai, z, world, now, at) end
+	if leaving then
+		if not onItsWayOut(ai, z, world, now, at) then return end
+	elseif z.window and z.phase ~= "hunt" and z.phase ~= "home" then
 		if not atTheWindow(ai, z, world, now, at) then return end
 	end
 
@@ -303,7 +492,15 @@ function Zombie.Think(ai, now)
 	end
 	if now >= (z.nextCheck or 0) then
 		z.nextCheck = now + 1
-		checkIn(ai, z, world, now)
+		if z.phase == "leave" or z.phase == "out" or z.phase == "home" then
+			if at.Y < -60 then world.SendBack(ai.model) else thinkAgain(ai, z, world, now, at) end
+		elseif (z.phase == "approach" or z.phase == "tear") and z.window and world.Outside(z.window) then
+			-- Whoever it is after is out here with it: no need of the window.
+			z.out = true
+			hunt(ai, z)
+		else
+			checkIn(ai, z, world, now)
+		end
 	end
 	-- Nothing returned: the engine goes on as ever -- its order (the
 	-- window) or, hunting, its own chase.

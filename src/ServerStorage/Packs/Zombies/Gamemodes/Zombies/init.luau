@@ -125,6 +125,8 @@ Zombies.Voice = require(script:WaitForChild("Voice"))
 Zombies.Sense = require(script:WaitForChild("SoldierSense"))
 -- One of the main menu's matches, and what of a player's class goes in (THE CLASS).
 Zombies.Online = require(script:WaitForChild("Online"))
+-- Which window lets a zombie out, or in, to somebody it can't walk to.
+Zombies.WindowWays = require(script:WaitForChild("WindowWays"))
 
 --=====================================================================
 -- TUNING
@@ -145,7 +147,8 @@ Config.Define("sv_zombies_late_round", 5, FLAG)                -- the main menu 
 Config.Define("sv_zombies_break", 12, FLAG)                     -- seconds between rounds
 Config.Define("sv_zombies_max_alive", 24, FLAG)                 -- zombies on the map at once
 Config.Define("sv_zombies_hidden_spawns", true, FLAG)            -- a zombie only comes in at a spawn no player can see; 0: any of them
-Config.Define("sv_zombies_stranded", 12, FLAG)                  -- seconds one stands lost (can't reach you, can't see you) before it comes back from a spawn; 0 never
+Config.Define("sv_zombies_stranded", 12, FLAG)                  -- seconds one stands with no way to anybody before it climbs back out of its window and goes home to its spawn; 0 never
+Config.Define("sv_zombies_far", 110, FLAG)                      -- studs off everybody at which one goes home too, to come again from a spawn near them; 0 never
 Config.Define("sv_zombies_regen", true, FLAG)                   -- health comes back after a few seconds unhurt
 Config.Define("sv_zombies_laststand", true, FLAG)               -- with a teammate, a lethal hit puts you DOWN to be revived; 0: straight out
 Config.Define("sv_zombies_bleedout", 30, FLAG)                  -- seconds down before you bleed out
@@ -1134,6 +1137,43 @@ end
 function Zombies.RoutesChanged()
 	local npcs = Registry and Registry.NPC
 	if npcs and npcs.RoutesChanged then pcall(npcs.RoutesChanged) end
+	if m and m.ways then m.ways:Changed() end
+end
+
+-- The ways out by the windows and back in, for this match (WindowWays); nil
+-- without the NPC server's part of it: zombies vanish and come again, then.
+function Zombies.NewWays(mm)
+	local npcs = Registry and Registry.NPC
+	if not (npcs and npcs.NewRoutes and npcs.FeetOf) then return nil end
+	return Zombies.WindowWays.New({
+		routes = function(extra) return npcs.NewRoutes(extra, 300, 5) end,
+		windows = function() return mm.windows end,
+		floor = function(at) return Zombies.FloorBelow(at) end,
+		-- (Whoever a zombie goes for: on their feet.)
+		prey = function()
+			local out = {}
+			for _, p in ipairs(Players:GetPlayers()) do
+				if G.IsAlive(p) and p:GetAttribute("Downed") ~= true and p:GetAttribute("Invisible") ~= true then
+					local feet = npcs.FeetOf(p)
+					if feet then table.insert(out, { who = p, feet = feet }) end
+				end
+			end
+			for model, b in pairs(mm.crew) do
+				if b.npc and b.npc.alive and model:GetAttribute("Downed") ~= true then
+					table.insert(out, { who = model, feet = b.npc.pos })
+				end
+			end
+			return out
+		end,
+		now = GameClock.Now,
+		spawn = task.spawn,
+	})
+end
+
+-- One in the play space with everyone else: hunting there, or on its way to a
+-- window to leave by. (Not out in its yard, before or after.)
+function Zombies.InPlay(z)
+	return (z.phase == "hunt" and not z.out) or z.phase == "leave"
 end
 
 local function openDoor(d)
@@ -1602,6 +1642,10 @@ local function spawnZombie()
 	-- Its record, handed to its behaviour (Behaviors/Zombie: ai.data) with
 	-- the match's side of things (m.world).
 	local z = { born = GameClock.Now(), phase = "hunt", growlAt = GameClock.Now() + 1 + math.random() * 5, world = m.world }
+	-- Its spawn's floor, to go home to with nobody to get to (one table a
+	-- spawn: WindowWays knows it by that).
+	if not s.home then s.home = { at = Zombies.FloorBelow(s.part.Position) or s.part.Position } end
+	z.home = s.home
 	-- (The mod menu's Zombie Speed: m.forceKind; Freeze and Headless too.)
 	-- (A special round's: its own kind -- Specials.)
 	if m.special then z.special = m.special.id end
@@ -2245,6 +2289,7 @@ local function floorBelow(at, filter)
 	local hit = workspace:Raycast(at + Vector3.new(0, 2, 0), Vector3.new(0, -14, 0), floorParams)
 	return hit and hit.Position or nil
 end
+function Zombies.FloorBelow(at) return floorBelow(at, viewFilter()) end
 
 -- A spot on the floor `dist` from `near`, in sight of it; else `near`.
 local function spotNear(near, dist, filter)
@@ -3724,7 +3769,7 @@ function bot.think(b, now)
 	-- right round it, and where they are.
 	local close, crowd, middle = math.huge, 0, Vector3.zero
 	for zm, z in pairs(m.zombies) do
-		if z.phase == "hunt" and zm ~= last then
+		if Zombies.InPlay(z) and zm ~= last then
 			local at = zombieAt(zm)
 			if at then
 				local dd = (at - me).Magnitude
@@ -3747,7 +3792,7 @@ function bot.think(b, now)
 	if d and downAt then
 		local near, mine = 0, 0
 		for zm, z in pairs(m.zombies) do
-			local at = z.phase == "hunt" and zm ~= last and zombieAt(zm)
+			local at = Zombies.InPlay(z) and zm ~= last and zombieAt(zm)
 			if at then
 				if (at - downAt).Magnitude < 12 then near += 1 end
 				if (at - me).Magnitude < 9 then mine += 1 end
@@ -5140,8 +5185,22 @@ local function run(gen)
 				mm.spawned = math.max(mm.spawned - 1, 0)
 			end,
 			StrandedGiveUp = function() return tonumber(Config.Get("sv_zombies_stranded")) or 12 end,
+			TooFar = function() return tonumber(Config.Get("sv_zombies_far")) or 110 end,
+			Seen = function(at) return seenByAnyone(at, livingPlayers(), viewFilter()) end,
+			-- Out by a window and back in (WindowWays).
+			Way = function(ai, at)
+				if not mm.ways then return "none" end
+				return mm.ways:Way(ai, at)
+			end,
+			WayHome = function(ai, at, home)
+				if not mm.ways then return "none" end
+				return mm.ways:Home(ai, at, home)
+			end,
+			Outside = function(w) return mm.ways ~= nil and mm.ways:Outside(w) end,
+			Climbed = function(ai, w, side) if mm.ways then mm.ways:Climbed(ai, w, side) end end,
 		}
 	end
+	m.ways = Zombies.NewWays(m)
 	setupFixtures(map)
 	local okQ, quest = pcall(Quest.new, map, QUEST_ENV)
 	if okQ then
@@ -5574,7 +5633,7 @@ local function onKilled(victim, attacker, group)
 		local byPlayer = typeof(attacker) == "Instance" and attacker:IsA("Player")
 		if m.powerups and deadAt and (killer or byPlayer) then
 			local toward = nil
-			if z.phase ~= "hunt" then
+			if not Zombies.InPlay(z) then
 				local at = byPlayer and positionOf(attacker) or (killer and killer.npc.pos)
 				if at then
 					local floor = floorBelow(at + Vector3.new(0, 1, 0), viewFilter())
@@ -5589,7 +5648,7 @@ local function onKilled(victim, attacker, group)
 		local sp = m.special
 		if m.left == 0 and z.special and sp and sp.lastDrop and m.powerups and deadAt then
 			local part = m.powerups:Drop(sp.lastDrop, deadAt)
-			if part and z.phase ~= "hunt" and byPlayer then
+			if part and not Zombies.InPlay(z) and byPlayer then
 				local at = positionOf(attacker)
 				local floor = at and floorBelow(at + Vector3.new(0, 1, 0), viewFilter())
 				if floor or at then m.powerups:Glide(part, floor or (at - Vector3.new(0, 3, 0))) end
@@ -5680,7 +5739,7 @@ local function tick(gen)
 			stepDowns(now)
 			refreshLastStand()
 			for _, b in ipairs(crewList()) do bot.think(b, now) end
-			-- (A zombie stuck, lost or stranded goes back by itself:
+			-- (A zombie stuck goes back by itself, one lost or stranded climbs out:
 			-- Behaviors/Zombie.)
 			if now >= nextSlow then
 				nextSlow = now + 2
@@ -5714,7 +5773,8 @@ local function tick(gen)
 							elseif hp ~= nil and hp <= 0 then
 								z.deadSeen = z.deadSeen or now
 								if now - z.deadSeen > 5 then table.insert(back, model) end
-							elseif not z.stillAt or (at - z.stillAt).Magnitude > 3 then
+							elseif not z.stillAt or (at - z.stillAt).Magnitude > 3 or z.phase == "home" then
+								-- (Home, with nobody to get to, it stands: its behaviour minds it.)
 								z.stillAt, z.stillSince = at, now
 							else
 								local near = false
@@ -6185,7 +6245,10 @@ function Zombies.Cheat.Bring(at)
 		local okT, moved = pcall(G.TeleportNPC, model, at + off)
 		if okT and moved then n += 1 end
 		local z = m.zombies[model]
-		if type(z) == "table" then z.window, z.phase = nil, "hunt" end
+		if type(z) == "table" then
+			z.window, z.phase, z.out, z.why = nil, "hunt", nil, nil
+			pcall(G.OrderNPC, model, nil)
+		end
 	end
 	return true, ("%d zombies brought"):format(n)
 end

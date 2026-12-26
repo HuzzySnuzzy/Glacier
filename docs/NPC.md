@@ -436,7 +436,11 @@ crouch or walk up behind one and it will not know you are there.
 always tells it where from.
 
 **`senses = "omniscient"`** (zeds). It always knows where the closest living
-player is, through any wall, and goes for them.
+player is, through any wall, and goes for them. Closest by the way there: with
+more than one to go for, it weighs how far each is to walk to (or to go over
+the jump pads), and one it has no way to comes last (`Glacier1/NPCWays`; a few
+routes at a time, shared by those close together, and none with only one
+target).
 
 **See-through.** A part tagged `SeeThrough` (glass, bars, a barricade's
 window -- Zombies tags its windows) is no wall to the eye: NPCs see past
@@ -684,6 +688,7 @@ errors is warned about once and the engine's mind carries on.
 | `ai:Pace(scale)`, `ai:Health()` | its walk, run and sprint times `scale` (1: as it spawned); its health and its most (`40, 150`) |
 | `ai:Play(name)` | one of its animations, once, on every screen: a body of any shape's (its Animations folder: `"Roar"`, `"Hurt"`), or a person-shaped kind's `animations` |
 | `ai:CanWalk(point)` | whether it could walk straight there from where it is: nothing solid between, floor all the way |
+| `ai:Stranded()`, `ai:TryAgain()`, `ai:WayLeft()` | seconds since it found it has no way to its target (or false); find out afresh; studs left of the route it is walking |
 | `ai:TargetPosition()`, `ai:Sound(key)` | where its target's feet are now (nil: none); a sound key (SoundKeys, or a pack's Sounds) from its head, for everyone in earshot |
 | `ai:Tune({ crowd, push, lane, fill, slotRange })`, `ai:Tune(nil)` | how it moves among others: share of `sv_npc_crowd`'s gap, how hard it is shoved apart, share of `sv_npc_flock_spread` (0 = single file), share of the whole width of the way they spread over (`fill`, 0 to 1; none), studs from its target at which it heads for its own spot round them (12); nil = the defaults |
 
@@ -693,8 +698,8 @@ template in the kind's pack and opens it.
 
 **The Zombies pack's zombies** run `Packs/Zombies/Behaviors/Zombie`:
 walking to their window, tearing the boards, swiping through the gap,
-climbing in one at a time, then hunting, plus growls and being sent back
-when stuck or lost. The mode hands each one its record and a `world` (the
+climbing in one at a time, then hunting, climbing back out when there is
+nobody to get to, plus growls and being sent back when stuck. The mode hands each one its record and a `world` (the
 windows, who can be hit, where everyone is: see the module's header). The
 engine's own zeds, and Entropy's, keep the engine's mind.
 
@@ -944,8 +949,8 @@ Every three seconds it checks again whether they can be reached (they came
 down, a door opened) and goes back to the chase if so. A game mode can ask
 how long it has been since one found it can't reach them with
 `G.NPCStranded(model)` (seconds, or false) -- counted from then, whether it
-stands lost or walks between lookouts; Zombies sends such a zombie back to
-a spawn after `sv_zombies_stranded` seconds (12).
+stands lost or walks between lookouts; Zombies has such a zombie climb back
+out of its window and go home after `sv_zombies_stranded` seconds (12).
 
 "Can't reach" is judged by where the route ends: within about 3.5 studs of
 them (and 4 up or down) is reaching them, whatever the pathfinder calls it.
