@@ -396,6 +396,8 @@ behaviour, and hits it where it was seen. What is different:
    (`ServerStorage.RBX_ANIMSAVES.<model name>`) go into its Animations
    folder. Each row shows what it has; paste a published id into a row's box
    for the live game (`none` takes it out).
+   (One made for R15 does nothing to a person-shaped NPC: Dev Tools' **Anims**
+   tab makes an R6 one from it, see [PACKS.md](PACKS.md#r15-animations).)
 6. **Make the kind**, as for a person-shaped one. Make its animations
    *before*: the kind's body is a copy, and the editor saves under the
    model's own name.

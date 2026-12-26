@@ -24,6 +24,8 @@
 --           change how it looks (clothes, face, hair, hats, skin, or a
 --           user's avatar; Preview) and how it behaves (whom it fights,
 --           health, speeds, accuracy, strength).
+--   ANIMS   an R15 animation -- by id, or selected -- made into an R6 one, seen
+--           on both bodies side by side, and published.
 --   CHECK   what would go wrong: what the pack install would strip or skip,
 --           maps nobody can spawn in, tagged things missing what their tag
 --           needs. Click a finding to select what it is about.
@@ -83,6 +85,7 @@ local Hooks = require(script.Hooks)
 local GunsmithTab = require(script.GunsmithTab)
 local ScenePreview = require(script.ScenePreview)
 local RegionPreview = require(script.RegionPreview)
+local AnimTab = require(script.AnimTab)
 
 Maps.Init(plugin)
 PropPlacer.Init(plugin)
@@ -94,6 +97,7 @@ NPCs.Init(plugin)
 Overlay.Init(plugin)
 Editor.Init(plugin)
 Hooks.Init(plugin)
+AnimTab.Init(plugin)
 
 -- Glacier's icon: the toolbar button, the debug shortcut. (The game shows the
 -- same one on its load screen and scoreboard.)
@@ -114,7 +118,7 @@ widget.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 -- STATE
 --=====================================================================
 
-local TABS = { "Tag", "Packs", "Maps", "Props", "Regions", "NPCs", "Weapons", "Items", "Bullets", "Gunsmith", "Hooks", "Check", "Code" }
+local TABS = { "Tag", "Packs", "Maps", "Props", "Regions", "NPCs", "Weapons", "Items", "Bullets", "Gunsmith", "Anims", "Hooks", "Check", "Code" }
 local tab = "Tag"
 do
 	local ok, saved = pcall(function() return plugin:GetSetting("GlacierDevTools_tab") end)
@@ -1804,6 +1808,11 @@ local function renderGunsmith()
 	GunsmithTab.Render(body, { setStatus = setStatus, rebuild = function() build() end })
 end
 
+-- Anims: R15 animations made into R6 ones (AnimTab, R15ToR6).
+local function renderAnims()
+	AnimTab.Render(body, { setStatus = setStatus, rebuild = function() build() end })
+end
+
 local function renderProps()
 	PropPlacer.Render(body, { setStatus = setStatus, rebuild = function() build() end })
 end
@@ -1815,7 +1824,7 @@ local function renderHooks()
 	Hooks.Render(body, { setStatus = setStatus, rebuild = function() build() end })
 end
 
-local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Props = renderProps, Regions = renderRegions, NPCs = renderNPCs, Weapons = renderWeapons, Items = renderItems, Bullets = renderBullets, Gunsmith = renderGunsmith, Hooks = renderHooks, Check = renderCheck, Code = renderCode }
+local RENDER = { Tag = renderTag, Packs = renderPacks, Maps = renderMaps, Props = renderProps, Regions = renderRegions, NPCs = renderNPCs, Weapons = renderWeapons, Items = renderItems, Bullets = renderBullets, Gunsmith = renderGunsmith, Anims = renderAnims, Hooks = renderHooks, Check = renderCheck, Code = renderCode }
 
 -- WHERE EACH TAB WAS SCROLLED TO: a button redraws the tab, and the
 -- redraw comes back where it was rather than at the top. Put back once the
@@ -1868,6 +1877,7 @@ build = function()
 	if tab ~= "Weapons" and tab ~= "Items" then ScenePreview.Hide("weapons") end
 	if tab ~= "Hooks" then Hooks.Leave() end
 	if tab ~= "Gunsmith" then GunsmithTab.Leave() end
+	if tab ~= "Anims" then AnimTab.Leave() end
 	local ok, err = pcall(RENDER[tab])
 	if not ok then
 		UI.Label(body, "This tab hit an error: " .. tostring(err), { small = true, color = "ErrorText" })

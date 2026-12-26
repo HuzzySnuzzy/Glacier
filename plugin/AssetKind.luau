@@ -17,9 +17,10 @@ local AssetKind = {}
 
 -- By AssetTypeId. Only what is certainly not the other: anything else is let by.
 local WANTED = { sound = 3, animation = 24 }
+local EMOTE = 61
 local NAMES = {
 	[1] = "an image", [3] = "a sound", [4] = "a mesh", [10] = "a model", [13] = "a decal", [24] = "an animation",
-	[40] = "a mesh part", [62] = "a video",
+	[40] = "a mesh part", [EMOTE] = "an emote", [62] = "a video",
 }
 
 local known = {}      -- [number] = { kind, name }
@@ -56,6 +57,7 @@ function AssetKind.Refuse(kind, name, field, slot, slots)
 	if not wrong then return nil end
 	local said = ("That id is %s%s, not %s."):format(wrong, name and (' ("' .. name .. '")') or "", field == "sounds" and "a sound" or "an animation")
 	local other = field == "sounds" and "viewmodelAnims" or "sounds"
+	if kind == EMOTE and field ~= "sounds" then said = said .. " It is made for R15: the Anims tab makes an R6 animation from it." end
 	if kind ~= WANTED[WANTS[other]] then return said end
 	local to = FOR[other][slot]
 	if not to then

@@ -372,7 +372,7 @@ do
 	do
 		local AK = require("AssetKind")
 		local asked = 0
-		local infos = { [130364057923377] = { AssetTypeId = 24, Name = "ak47_ads" }, [111122223333] = { AssetTypeId = 3, Name = "click" }, [444455556666] = { AssetTypeId = 13, Name = "pic" }, [777788889999] = { AssetTypeId = 61, Name = "wave" } }
+		local infos = { [130364057923377] = { AssetTypeId = 24, Name = "ak47_ads" }, [111122223333] = { AssetTypeId = 3, Name = "click" }, [444455556666] = { AssetTypeId = 13, Name = "pic" }, [777788889999] = { AssetTypeId = 999, Name = "new" }, [555566667777] = { AssetTypeId = 61, Name = "wave" } }
 		local savedService, savedEnum = game.GetService, Enum
 		Enum = { InfoType = { Asset = 0 } }
 		function game:GetService(n)
@@ -391,6 +391,8 @@ do
 		check(why and field == "viewmodelAnims" and slot == nil, "AssetKind: a slot of their own has no other half")
 		why, field = refuse("444455556666", "sounds", "Fire")
 		check(why == 'That id is a decal ("pic"), not a sound.' and field == nil, "AssetKind: a picture goes nowhere: " .. tostring(why))
+		why, field = refuse("555566667777", "viewmodelAnims", "Inspect")
+		check(why == 'That id is an emote ("wave"), not an animation. It is made for R15: the Anims tab makes an R6 animation from it.' and field == nil, "AssetKind: an emote is sent to the Anims tab: " .. tostring(why))
 		check(refuse("777788889999", "viewmodelAnims", "Fire") == nil and refuse("999900001111", "sounds", "Fire") == nil and AK.Of("junk") == nil, "AssetKind: what is not known is let by")
 		game.GetService, Enum = savedService, savedEnum
 	end

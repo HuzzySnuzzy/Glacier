@@ -375,6 +375,30 @@ comes first.
 
 **Eyes** puts the camera back at the eyes; **Remove** deletes the rig.
 
+<a name="r15-animations"></a>
+**An animation made for R15** does nothing here: bodies and arms are R6. Dev
+Tools' **Anims** tab makes an R6 one from it, for a weapon, an item or an NPC:
+
+1. Paste its id or link and press **Load**, or select it in the Explorer (the
+   animation, an Animation object, or a rig whose saves are wanted) and press
+   **Take what is selected**. Roblox only hands over animations that you, your
+   group or Roblox itself own.
+2. Look at the two side by side, and change **Fit** where it is off. An R6 arm
+   or leg cannot bend: it points at where the hand or foot was. **Slide** lets
+   a bent one go back into the body so that it ends there too (legs do a
+   little by themselves, so that a crouch stays on the floor).
+3. **Make the R6 animation**. It goes into `ServerStorage.R6Animations`, a
+   KeyframeSequence the Animation Editor can open on an R6 rig.
+4. **Publish to Roblox**, and paste its id where it goes. The button needs
+   Studio's setting *Allow Local Plugins To Create Assets*; without it,
+   Studio's own upload window opens instead. Made again, it can be published
+   over the same id, so nothing that uses it has to change.
+
+Events and named keyframes come along, and so do a gun's own parts (a
+magazine, a bolt), on the arm that held them. Elbows, knees, fingers and faces
+do not: R6 has none. `plugin/R15ToR6.luau` is the maths,
+`tools/test_r15tor6.lua` its test.
+
 **Muzzle & shell eject** (step 3, guns only): the two Attachments the game
 looks for on a weapon's model.
 - **`MuzzleAttachment`:** rounds, tracers and the muzzle flash leave from
