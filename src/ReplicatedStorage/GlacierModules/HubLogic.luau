@@ -297,4 +297,25 @@ function Hub.CleanPool(raw, maps)
 	return out
 end
 
+-- A TELEPORT THAT DID NOT START: whether to try again, and in how many seconds; or
+-- not, and what to tell them. result: Enum.TeleportResult's name. tries: how many have
+-- failed, this one too. home: to the main menu, any server of it.
+-- (IsTeleporting: Roblox says one is under way. Said twice, theirs is stuck on one that
+-- failed, as it can be, and every try after it fails too until Roblox is restarted.)
+local WAITS = { 1.5, 4, 8 }
+function Hub.AfterFail(result, tries, home)
+	if result == "IsTeleporting" then
+		if tries < 2 then return 6 end
+		return nil, "Roblox is stuck on an earlier try. Close Roblox, open it again and join"
+	end
+	if not home then
+		if result == "GameFull" then return nil, "That game is full" end
+		if result == "GameEnded" or result == "GameNotFound" then return nil, "That game is over" end
+	end
+	if result == "Unauthorized" then return nil, "Roblox will not let you in there" end
+	local wait = WAITS[tries]
+	if not wait then return nil, "Could not get you there. If it goes on, close Roblox and open it again" end
+	return result == "Flooded" and 15 or wait
+end
+
 return Hub

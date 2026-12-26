@@ -73,6 +73,13 @@ end
 do
 	local yes, no = function() return true end, function() return false end
 	check(Hub.MayJoin(entry(), 5, no) == true, "anyone into an official game")
+	-- A teleport that did not start.
+	local function after(...) local wait, why = Hub.AfterFail(...) return wait or why end
+	check(after("Failure", 1) == 1.5 and after("Failure", 2) == 4 and after("Failure", 3) == 8 and type(after("Failure", 4)) == "string", "tried again a few times, longer apart, then told")
+	check(after("Flooded", 1) == 15 and type(after("Flooded", 4)) == "string", "too many at once: a good while")
+	check(after("IsTeleporting", 1) == 6 and string.find(after("IsTeleporting", 2), "Close Roblox", 1, true) ~= nil, "stuck on an earlier one: told to restart Roblox, not tried on and on")
+	check(after("GameFull", 1) == "That game is full" and after("GameEnded", 1) == "That game is over" and after("GameFull", 1, true) == 1.5, "full or over: said at once; home is another server")
+	check(type(after("Unauthorized", 1, true)) == "string", "not let in: not tried again")
 	local c = entry({ kind = "custom", hid = 9, join = "friends" })
 	check(Hub.MayJoin(c, 5, yes) == true, "a friend into a friends' game")
 	check(Hub.MayJoin(c, 5, no) == false, "not a stranger")

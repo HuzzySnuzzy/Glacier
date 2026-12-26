@@ -1,8 +1,8 @@
 -- tools/test_loadscreen.lua: the loading screen (ReplicatedFirst/LoadLook and
 -- LoadScreen, Player/TravelScreen; the real ones), outside Roblox: it is there
 -- with no pictures or with them, its bar never goes back, it goes along to the
--- next server and is carried on with there, a teleport that fails takes it off
--- the screen again, and it goes away once and for all. Run by
+-- next server and is carried on with there, a teleport that fails leaves it up
+-- while it is tried again, and it goes away once and for all. Run by
 -- tools/check_place.py; prints FAIL: lines.
 --
 --   lua5.1 tools/test_loadscreen.lua <repo root>
@@ -237,10 +237,11 @@ onTeleport:Fire(Enum.TeleportState.RequestedFromServer) onTeleport:Fire(Enum.Tel
 check(up() == gui and beat:Live() == 1, "then it is up, and moving")
 local gave = #given
 onTeleport:Fire(Enum.TeleportState.Failed)
-check(up() == nil and beat:Live() == 0 and #given == gave + 1, "it failed: down again, and Roblox given it afresh for the next try")
+check(up() == gui and beat:Live() == 1 and #given == gave + 1, "it failed: still up, and Roblox given it afresh for the next try")
+check(gui.Back.Over.Status.Text == "TRYING AGAIN", "saying so")
 onTeleport:Fire(Enum.TeleportState.InProgress)
 run(6.8)
-check(up() == gui, "the next try: up")
+check(up() == gui and beat:Live() == 1, "the next try: the same one")
 local tip, flake, where = gui.Back.Over.Tip.Text, gui.Back.Over.Snow["3"].Position, gui.Back.Over.Where.Text
 for _, t in ipairs(look.TIPS) do if t[1] == tip then check(t[2] ~= "zm", "a tip for the game it is going to") end end
 -- There: a fresh client, with what came along.
@@ -274,6 +275,8 @@ check(up() == nil, "still here after 45 seconds: it is taken down")
 server()
 travel.Going("JOINING", "X", "zm") travel.Going(nil)
 onTeleport:Fire(Enum.TeleportState.InProgress) check(up() == nil, "called off: nothing goes up")
+travel.Going("JOINING", "X", "zm") onTeleport:Fire(Enum.TeleportState.InProgress) onTeleport:Fire(Enum.TeleportState.Failed) travel.Going(nil)
+check(up() == nil and beat:Live() == 0, "given up on: down")
 travel.Going("BACK TO THE MAIN MENU") onTeleport:Fire(Enum.TeleportState.InProgress)
 check(up() ~= nil and part("Where").Text == "", "and home, later")
 server() studio = true

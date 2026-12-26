@@ -136,7 +136,9 @@ local function say(plr, op, ...)
 	if plr.Parent == Players then remote:FireClient(plr, op, ...) end
 end
 
-local failed = {}   -- [plr] = tries that came back
+local failed = {}   -- [plr] = tries that came back; math.huge: called off
+local going = {}    -- [plr] = where they are being sent: a match, or false for home
+local asking = {}   -- [plr] = a token: what they are looking for now, or on the way to
 
 local function send(list, id, data)
 	local options = Instance.new("TeleportOptions")
@@ -146,7 +148,7 @@ local function send(list, id, data)
 		options.ForcePublicServer = true
 	end
 	options:SetTeleportData(data)
-	for _, p in ipairs(list) do failed[p] = nil end
+	for _, p in ipairs(list) do failed[p], going[p] = nil, id or false end
 	local ok, why = attempt("a teleport", function()
 		return TeleportService:TeleportAsync(game.PlaceId, list, options)
 	end)
@@ -154,15 +156,23 @@ local function send(list, id, data)
 end
 
 TeleportService.TeleportInitFailed:Connect(function(plr, result, message, placeId, options)
+	if plr.Parent ~= Players or failed[plr] == math.huge then return end
 	failed[plr] = (failed[plr] or 0) + 1
-	if failed[plr] > 4 or plr.Parent ~= Players then
-		say(plr, "going", nil)
-		say(plr, "notice", "Could not get you there: " .. tostring(message), true)
-		return
+	local tries, to = failed[plr], going[plr]
+	warn(("[Hub] %s could not be sent (try %d): %s, %s"):format(plr.Name, tries, result.Name, tostring(message)))
+	local wait, why = HubLogic.AfterFail(result.Name, tries, to == false)
+	if wait then
+		task.wait(wait)
+		-- (Not if they thought better of it, or are off somewhere else by now.)
+		if plr.Parent ~= Players or failed[plr] ~= tries or going[plr] ~= to then return end
+		local ok, bad = pcall(TeleportService.TeleportAsync, TeleportService, placeId, { plr }, options)
+		if ok then return end
+		warn("[Hub] and could not be tried again: " .. tostring(bad))
+		why = "Could not get you there -- try again in a moment"
 	end
-	task.wait(result == Enum.TeleportResult.Flooded and 15 or 1.5)
-	if plr.Parent ~= Players then return end
-	pcall(TeleportService.TeleportAsync, TeleportService, placeId, { plr }, options)
+	asking[plr], going[plr] = nil, nil
+	say(plr, "going", nil)
+	say(plr, "notice", why, true)
 end)
 
 -- Home: to a public server, which is the hub.
@@ -498,7 +508,6 @@ end
 -- FINDING AND MAKING SERVERS (the hub)
 --=====================================================================
 
-local asking = {}   -- [plr] = a token: what they are looking for now
 
 local function newServer(setup, holdFor)
 	local id = HttpService:GenerateGUID(false)
@@ -942,6 +951,7 @@ remote.OnServerEvent:Connect(function(plr, op, a, b, c)
 	if op == "cancel" then
 		if asking[plr] then
 			asking[plr] = nil
+			failed[plr] = math.huge
 			say(plr, "going", nil)
 		end
 		return
@@ -1003,7 +1013,7 @@ remote.OnServerEvent:Connect(function(plr, op, a, b, c)
 end)
 
 Players.PlayerRemoving:Connect(function(plr)
-	asking[plr], lastAsk[plr], lastState[plr], failed[plr], lastWhere[plr] = nil, nil, nil, nil, nil
+	asking[plr], lastAsk[plr], lastState[plr], failed[plr], lastWhere[plr], going[plr] = nil, nil, nil, nil, nil, nil
 	invites[plr], sentTo[plr], bring[plr] = nil, nil, nil
 	local topic = topics[plr]
 	topics[plr] = nil

@@ -38,8 +38,9 @@ end
 local function onTeleport(state)
 	if not screen then return end
 	if state == Enum.TeleportState.Failed then
-		-- (The server tries again: ready for that too.)
-		hide()
+		-- (The server tries again, or says it is off: Going(nil). Up all the while, not
+		-- down and up again with each try; and given anew, for the next.)
+		if screen.gui.Parent then screen:Status("TRYING AGAIN") end
 		give()
 		return
 	end

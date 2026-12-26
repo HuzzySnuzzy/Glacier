@@ -563,7 +563,10 @@ says where to: "HARDPOINT / ICEBREAKER".
   screen from the last server into the next, and this one takes it over
   there, so nothing flashes in between.
 - **`Player/TravelScreen`** hands it to Roblox as a teleport starts, and
-  takes it down again if that fails. Studio has no teleports, so there you
+  stays up while one that failed is tried again (up to four times, further
+  apart), and comes down with why when it is given up. Roblox itself can get
+  stuck on a teleport that failed: then every try fails until the player closes
+  Roblox and opens it again, and they are told that after the second. Studio has no teleports, so there you
   only see the joining one.
 
 **Its pictures** are in `art/loading/`: `loading_screen.jpg` (a frozen
