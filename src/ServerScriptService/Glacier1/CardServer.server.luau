@@ -176,6 +176,17 @@ function API.GiveEssence(plr, n)
 	return c.essence
 end
 
+-- `fn(cards)` on them, by a developer (DataServer): CareerServer's Change.
+function API.Change(plr, fn)
+	local shown = cardsOf(plr)
+	if not shown then return nil end
+	local real = Registry.Save.Player(plr, SECTION)
+	if shown ~= real then fn(shown) end
+	local ok, said = fn(real)
+	sendAll(plr)
+	return ok, said
+end
+
 -- Whether they may have one drawn at random for Essence. Always, while
 -- Essence is only earned. Were it ever for sale (CardSettings.paid), not
 -- where Roblox says so -- nor where it will not say.

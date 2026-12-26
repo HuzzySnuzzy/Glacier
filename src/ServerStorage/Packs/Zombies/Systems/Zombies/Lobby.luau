@@ -40,6 +40,7 @@ local UserInputService  = game:GetService("UserInputService")
 local GuiService        = game:GetService("GuiService")
 local TweenService      = game:GetService("TweenService")
 local Emblems           = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
+local FriendMark        = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("FriendMark"))
 local UiSound           = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UiSound"))
 local ButtonIcons       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 
@@ -1025,7 +1026,7 @@ function Lobby.Start(ctx)
 			end
 			local on = ready[p.UserId] == true
 			if on then readyN += 1 end
-			table.insert(entries, { name = p.DisplayName, mark = Emblems.MarkOf(p), me = p == plr, tag = tag, colour = colour, ready = on })
+			table.insert(entries, { name = p.DisplayName, mark = Emblems.MarkOf(p), me = p == plr, friend = FriendMark.Is(p), tag = tag, colour = colour, ready = on })
 		end
 		-- The soldiers the mode brings in (Companion Soldiers): Soldier,
 		-- Soldier 2...
@@ -1048,7 +1049,7 @@ function Lobby.Start(ctx)
 			r.name.Text = Emblems.Name(e.name, e.mark)
 			r.name.Position, r.name.Size = UDim2.fromOffset(e.mark and 74 or 38, 0), UDim2.new(1, e.mark and -172 or -136, 1, 0)
 			Emblems.Set(r.emblem, e.mark)
-			r.name.TextColor3 = e.bot and IDLE or (e.me and TEXT or Color3.fromRGB(205, 205, 205))
+			r.name.TextColor3 = e.bot and IDLE or (e.me and TEXT or e.friend and FriendMark.COLOUR or Color3.fromRGB(205, 205, 205))
 			r.tag.Text = e.tag
 			r.tag.TextColor3 = e.colour
 			r.frame.BackgroundTransparency = e.me and 0.25 or 0.45

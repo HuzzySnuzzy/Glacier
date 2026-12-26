@@ -39,6 +39,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local UiSound = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UiSound"))
 local HudImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudImages"))
 local Emblems = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
+local FriendMark = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("FriendMark"))
 local TouchHud = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
 local CardImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("CardImages"))
 local Cards = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Cards"))
@@ -1065,7 +1066,7 @@ function Client.Start(ctx)
 		})
 		l.RichText = true
 		bb.Parent = nameFolder
-		tag = { gui = bb, label = l, emblem = emblem }
+		tag = { gui = bb, label = l, emblem = emblem, friend = FriendMark.Make(holder, { LayoutOrder = 3 }) }
 		nameTags[model] = tag
 		return tag
 	end
@@ -1076,7 +1077,7 @@ function Client.Start(ctx)
 	local function rich(text)
 		return (tostring(text):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
 	end
-	local function show(model, text, colour, seen, down, mark)
+	local function show(model, text, colour, seen, down, mark, friend)
 		local head = model:FindFirstChild("Head")
 		if not head then return end
 		local tag = tagFor(model)
@@ -1093,6 +1094,7 @@ function Client.Start(ctx)
 			tag.label.Text = rich(text)
 		end
 		tag.label.TextColor3 = colour
+		tag.friend.Visible = friend == true
 		tag.gui.Enabled = true
 		seen[model] = true
 	end
@@ -1111,7 +1113,7 @@ function Client.Start(ctx)
 					local puppet = body and body:FindFirstChild("Puppet")
 					if puppet and puppet:GetAttribute("Dead") ~= true then
 						local down = p:GetAttribute("Downed") == true or puppet:GetAttribute("Downed") == true
-						show(puppet, p.DisplayName, down and NAME_DOWN or NAME_COLOURS[(i - 1) % #NAME_COLOURS + 1], seen, down, Emblems.MarkOf(p))
+						show(puppet, p.DisplayName, down and NAME_DOWN or NAME_COLOURS[(i - 1) % #NAME_COLOURS + 1], seen, down, Emblems.MarkOf(p), FriendMark.Is(p))
 					end
 				end
 			end
@@ -1153,7 +1155,7 @@ function Client.Start(ctx)
 		nameAt += dt
 		if nameAt > 0.2 then
 			nameAt = 0
-			paintNames(on)
+			paintNames(on and not G.EspNames)
 		end
 		if not on then return end
 		local r = tonumber(ReplicatedStorage:GetAttribute("ZombiesRound")) or 0

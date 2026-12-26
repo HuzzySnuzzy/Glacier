@@ -838,10 +838,7 @@ return function(ctx)
 
 	local function typeMessage(style)
 		return action("Type Your Own...", function()
-			ui.input.Visible = true
-			ui.input.Text = ""
-			ui.input:SetAttribute("Style", style)
-			ui.input:CaptureFocus()
+			menu.ask("Type a message, Enter to send", function(text) server("message", style, text:sub(1, 140)) end)
 		end)
 	end
 
@@ -1310,12 +1307,14 @@ return function(ctx)
 		add(VERIFIED, sub("Teleport Menu", Pages.teleport))
 		add(ADMIN, sub("Lobby / Host Menu", Pages.lobby))
 		add(ADMIN, sub("Players Menu", Pages.players))
+		-- Players' saves (DataPages): the developers' alone.
+		if ctx.isDeveloper then table.insert(items, sub("DATA", Pages.data)) end
 		add(VERIFIED, sub("Menu Settings", Pages.settings))
 		add(VERIFIED, action("Close Menu", function() menu.close() end))
 		return { title = "Main Menu", items = items }
 	end
 
-
+	if ctx.isDeveloper then require(script.Parent:WaitForChild("DataPages"))(ctx, Pages) end
 
 	return Pages
 end

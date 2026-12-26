@@ -217,10 +217,15 @@ return function(ctx)
 		espMarks[model] = nil
 	end
 
+	-- Names, as over heads (Player/NameTags): emblem, clan tag, name, FRIEND; your
+	-- own side's in blue, the rest in red. Health and distance are under it.
+	local NameTags = require(ClientModules:WaitForChild("NameTags"))
+
 	local function espStep()
 		local thermal = Mods.vision == "thermal"
 		local want = (Mods.wallhack or Mods.espBoxes or Mods.espNames or thermal) and allowed()
 		local seen = {}
+		Glacier.EspNames = want and Mods.espNames == true
 		if want then
 			local cam = Workspace.CurrentCamera
 			local from = cam and cam.CFrame.Position or Vector3.zero
@@ -234,6 +239,7 @@ return function(ctx)
 				seen[model] = true
 				local m = espMarks[model] or {}
 				espMarks[model] = m
+				local ours = friendly(t)
 				local hot = thermal or Mods.wallhack
 				if hot then
 					if not m.highlight or not m.highlight.Parent then
@@ -242,7 +248,7 @@ return function(ctx)
 						m.highlight.Parent = fxFolder()
 					end
 					m.highlight.DepthMode = Mods.wallhack and Enum.HighlightDepthMode.AlwaysOnTop or Enum.HighlightDepthMode.Occluded
-					m.highlight.FillColor = thermal and Color3.fromRGB(255, 120, 40) or (t.player and Color3.fromRGB(80, 170, 255) or Color3.fromRGB(255, 60, 60))
+					m.highlight.FillColor = thermal and Color3.fromRGB(255, 120, 40) or (ours and Color3.fromRGB(80, 170, 255) or Color3.fromRGB(255, 60, 60))
 					m.highlight.FillTransparency = thermal and 0.15 or 0.55
 					m.highlight.OutlineColor = Color3.new(1, 1, 1)
 				elseif m.highlight then
@@ -266,20 +272,23 @@ return function(ctx)
 					if head and (not m.name or not m.name.Parent) then
 						local bb = Instance.new("BillboardGui")
 						bb.AlwaysOnTop = true
-						bb.Size = UDim2.fromOffset(200, 40)
+						bb.Size = UDim2.fromOffset(260, 40)
 						bb.StudsOffsetWorldSpace = Vector3.new(0, 2.6, 0)
 						bb.Adornee = head
 						bb.LightInfluence = 0
 						bb.Parent = fxFolder()
-						text(bb, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center,
-							TextSize = 16, Name = "Line", TextStrokeTransparency = 0.3 })
+						m.line = NameTags.Line(bb, 22)
+						m.line.label.TextStrokeTransparency = 0.35
+						text(bb, { Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Center,
+							TextSize = 14, Name = "Line", TextStrokeTransparency = 0.3 })
 						m.name = bb
 					end
 					if m.name then
 						local hp = tonumber(model:GetAttribute("Health"))
 						local dist = (model:GetPivot().Position - from).Magnitude
-						m.name.Line.Text = ("%s\n%s%dm"):format(t.player and t.player.DisplayName or model.Name,
-							hp and ("%d HP  ·  "):format(hp) or "", math.floor(dist * 0.28 + 0.5))
+						local who = t.player or model
+						NameTags.Fill(m.line, who, Glacier.NameOf(who), ours, model:GetAttribute("Downed") == true or who:GetAttribute("Downed") == true)
+						m.name.Line.Text = ("%s%dm"):format(hp and ("%d HP  ·  "):format(hp) or "", math.floor(dist * 0.28 + 0.5))
 					end
 				elseif m.name then
 					m.name:Destroy()

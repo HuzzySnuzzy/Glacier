@@ -136,6 +136,9 @@ controller, the keyboard, a mouse or a finger.
 | `clan_tag [ICE]` | up to four letters; nothing: none |
 | `credits_give <n>`, `rank_xp <n>`, `rank_set <rank> [prestige]`, `unbuy` | for trying it out (`sv_cheats`) |
 
+**The developers** give and take any of it, from anyone, on the mod menu's DATA
+page ([SAVES.md](SAVES.md), Changing someone's save).
+
 **Who can change it:** on the hub and on official servers nobody but the
 developers: there is no host, so nobody is an admin, and console commands and
 settings are refused by the server. A custom game's host is an admin of that

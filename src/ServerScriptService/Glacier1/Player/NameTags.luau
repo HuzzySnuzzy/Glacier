@@ -11,6 +11,12 @@
 --                   your crosshair (as far as sv_names_range). It stays a
 --                   moment after the crosshair has left them.
 --
+--   YOUR FRIENDS    (Roblox's: GlacierModules.FriendMark) have FRIEND beside
+--                   their name, and it in green when they are on your side.
+--
+-- The mod menu's ESP Names draws the same line over everybody (NameTags.Line,
+-- Fill), and these are off meanwhile: Glacier.EspNames.
+--
 -- Players, and bots playing as one (BotPlayer on the body, its name in
 -- SpectateName). Nobody dead, nobody Invisible (the mod menu), and not whoever
 -- you are spectating: the spectator's line says who that is.
@@ -26,6 +32,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Modules = ReplicatedStorage:WaitForChild("GlacierModules")
 local Config = require(Modules:WaitForChild("Config"))
 local Emblems = require(Modules:WaitForChild("Emblems"))
+local FriendMark = require(Modules:WaitForChild("FriendMark"))
 local GrenadeDefs = require(Modules:WaitForChild("GrenadeDefs"))
 local HudImages = require(Modules:WaitForChild("HudImages"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
@@ -124,6 +131,46 @@ end
 -- DRAWN
 --=====================================================================
 
+-- What colour a name is.
+function NameTags.Colour(mate, down, friend)
+	if not mate then return THEIRS end
+	return down and DOWN or friend and FriendMark.COLOUR or OURS
+end
+
+-- An emblem, a name and FRIEND in a row, in the middle of what it is put in.
+function NameTags.Line(parent, height)
+	local row = Instance.new("Frame")
+	row.BackgroundTransparency, row.Size = 1, UDim2.new(1, 0, 0, height)
+	local side = Instance.new("UIListLayout")
+	side.FillDirection, side.HorizontalAlignment, side.VerticalAlignment = Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center
+	side.SortOrder, side.Padding = Enum.SortOrder.LayoutOrder, UDim.new(0, 3)
+	side.Parent = row
+	row.Parent = parent
+	local emblem = Emblems.Make(row, nil, height - 2, { LayoutOrder = 1 })
+	local friend = FriendMark.Make(row, { LayoutOrder = 3 })
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency, label.LayoutOrder = 1, 2
+	label.Size, label.AutomaticSize = UDim2.fromScale(0, 1), Enum.AutomaticSize.X
+	label.Font, label.TextSize = HudImages.Look.font, 19
+	label.Parent = row
+	return { label = label, emblem = emblem, friend = friend }
+end
+
+-- `who`: what its rank and tag are on (a player, or a bot's body).
+function NameTags.Fill(line, who, name, mate, down)
+	local mark = Emblems.MarkOf(who)
+	local key = Emblems.Key(mark)
+	if line.mark ~= key then
+		line.mark = key
+		Emblems.Set(line.emblem, mark)
+	end
+	local text = Emblems.Name(name, mark)
+	if line.label.Text ~= text then line.label.Text = text end
+	local friend = FriendMark.Is(who)
+	line.label.TextColor3 = NameTags.Colour(mate, down, friend)
+	line.friend.Visible = friend
+end
+
 local function make()
 	if not (folder and folder.Parent) then
 		folder = Instance.new("Folder")
@@ -134,21 +181,10 @@ local function make()
 	gui.Name, gui.Enabled = "Name", false
 	gui.Size, gui.StudsOffset = UDim2.fromOffset(260, 22), Vector3.new(0, 1.9, 0)
 	gui.AlwaysOnTop, gui.LightInfluence, gui.ResetOnSpawn = true, 0, false
-	local row = Instance.new("Frame")
-	row.BackgroundTransparency, row.Size = 1, UDim2.fromScale(1, 1)
-	local side = Instance.new("UIListLayout")
-	side.FillDirection, side.HorizontalAlignment, side.VerticalAlignment = Enum.FillDirection.Horizontal, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center
-	side.SortOrder, side.Padding = Enum.SortOrder.LayoutOrder, UDim.new(0, 3)
-	side.Parent = row
-	row.Parent = gui
-	local emblem = Emblems.Make(row, nil, 20, { LayoutOrder = 1 })
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency, label.LayoutOrder = 1, 2
-	label.Size, label.AutomaticSize = UDim2.fromScale(0, 1), Enum.AutomaticSize.X
-	label.Font, label.TextSize = HudImages.Look.font, 19
-	label.Parent = row
+	local tag = NameTags.Line(gui, 22)
+	tag.gui, tag.goal, tag.alpha, tag.keep = gui, 0, 0, 0
 	gui.Parent = folder
-	return { gui = gui, label = label, emblem = emblem, goal = 0, alpha = 0, keep = 0 }
+	return tag
 end
 
 local function drop(body)
@@ -203,16 +239,7 @@ local function look(body, puppet, who, name, mate, view, now, seen)
 	tag.goal = solid
 	seen[body] = true
 	if tag.gui.Adornee ~= head then tag.gui.Adornee = head end
-	local mark = Emblems.MarkOf(who)
-	local key = Emblems.Key(mark)
-	if tag.mark ~= key then
-		tag.mark = key
-		Emblems.Set(tag.emblem, mark)
-	end
-	local text = Emblems.Name(name, mark)
-	if tag.label.Text ~= text then tag.label.Text = text end
-	local down = mate and (puppet:GetAttribute("Downed") == true or who:GetAttribute("Downed") == true)
-	tag.label.TextColor3 = mate and (down and DOWN or OURS) or THEIRS
+	NameTags.Fill(tag, who, name, mate, puppet:GetAttribute("Downed") == true or who:GetAttribute("Downed") == true)
 end
 
 local function lookRound(now, rule)
@@ -258,7 +285,7 @@ end
 function NameTags.Update(dt)
 	local rule = string.lower(tostring(Config.Values.sv_names or "off"))
 	local on = (rule == "all" or rule == "friends") and Config.Values.cl_names ~= false and Config.Values.cl_hud ~= false
-		and not State.menuOpen and not Cutscene.Active() and not Glacier.ClassesOpen()
+		and not Glacier.EspNames and not State.menuOpen and not Cutscene.Active() and not Glacier.ClassesOpen()
 	if not on then
 		if next(tags) then for body in pairs(tags) do drop(body) end end
 		return
@@ -280,6 +307,7 @@ function NameTags.Update(dt)
 			tag.gui.Enabled = a > 0
 			tag.label.TextTransparency, tag.label.TextStrokeTransparency = 1 - a, 1 - 0.65 * a
 			tag.emblem.ImageTransparency = 1 - a
+			tag.friend.TextTransparency, tag.friend.TextStrokeTransparency = 1 - a, 1 - 0.6 * a
 		end
 	end
 end

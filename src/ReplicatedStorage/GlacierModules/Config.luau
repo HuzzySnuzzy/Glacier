@@ -954,6 +954,7 @@ Define("cl_outline_team", true, FCVAR.CLIENT)    -- teammates outlined through w
 -- NAMES OVER HEADS (Player/NameTags): your own side in view; anybody else in
 -- plain sight, close or under your crosshair.
 Define("cl_names", true, FCVAR.CLIENT)
+Define("cl_names_friends", true, FCVAR.CLIENT)   -- your Roblox friends stand out: FRIEND beside the name, in green (FriendMark)
 Define("sv_names", "all", FCVAR.REPLICATED)      -- "all", "friends" (your own side alone) or "off"
 Define("sv_names_near", 30, FCVAR.REPLICATED)    -- studs: an enemy this close is named without aiming at them; 0: never
 Define("sv_names_range", 300, FCVAR.REPLICATED)  -- studs: past this, not under your crosshair either

@@ -1817,7 +1817,7 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 				direction = hit.dir,
 				at       = hit.pos,
 			})
-			hitlog(p, ("hit %s (%s) at %.0f studs: %.1f damage%s"):format(hit.model.Name, tostring(group or hit.part),
+			hitlog(p, ("hit %s (%s) at %.0f studs: %.1f damage%s"):format(require(ReplicatedStorage:WaitForChild("Glacier")).NameOf(hit.model), tostring(group or hit.part),
 				hit.distance or 0, dealt or 0, killed and ", killed" or ""))
 			if dealt > 0 then
 				-- Chain lightning (a special weapon's `chain`): on from the

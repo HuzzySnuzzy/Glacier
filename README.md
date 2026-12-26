@@ -670,7 +670,10 @@ Player/Outlines), all on each screen only:
   and either within `sv_names_near` (30 studs) or under your crosshair, up to
   `sv_names_range` (300). Bots playing as players have theirs. A mode sets
   `sv_names` to `all`, `friends` or `off`; Zombies and Entropy Station draw
-  their own.
+  their own. **Your Roblox friends** have FRIEND beside their name, and it in
+  green, here, in Zombies, on the scoreboard and in the lobby
+  (`cl_names_friends`; `GlacierModules/FriendMark`). One who is against you
+  stays red: green is never somebody to shoot.
 
 Settings > HUD and Settings > Effects have each of them.
 
@@ -1382,7 +1385,7 @@ colours only, 0 none. In chat, `/t <text>` goes to your team, `/mute` and
 **The scoreboard** (Player/Leaderboard, hold **Tab**) is one flat panel:
 the map and mode on top, a ranked row for everyone, yours in gold, players
 grouped under their team's colour band, spectators last, ping in colour.
-HOST, the mod menu's VIP / ADMIN / CO-HOST, DEAD and MUTED show beside
+HOST, the mod menu's VIP / ADMIN / CO-HOST, FRIEND, DEAD and MUTED show beside
 names. Its columns are kills and deaths unless a mode picks its own:
 
 ```lua
@@ -1509,11 +1512,12 @@ one from the console.
 | Weapons | every class straight on the page (rifles, SMGs, LMGs, shotguns, launchers...): picking one **swaps the gun in your hands** for it (with your gunsmith preset), Specials / Wonder Weapons, Upgraded Weapons (any gun, given upgraded), **Camos** and **Attachments** for the gun in your hands (each slot, None or what fits; on at once, past the mode's rules and the gun's level, only what is yours by OnlyFor), **Drop Current Weapon** (even where the mode turns dropping off), Take All, Random Weapon, Give All, Give Item, Equipment (grenades; dev nades x16), Pack-a-Punch Current Weapon, Upgrade All, Death Machine, every weapon lab mod, Refill Ammo, the Weapon Lab. The empty-hands placeholder "Non" and any module with `hidden = true` are never listed or rolled |
 | Bullets / Projectiles | what your shots do where they land: Explosive, Rocket, Nuke, Molotov (a fire that burns), Lightning (chains to four nearby), Magic (finds the nearest), Teleport Gun, Delete Gun (only what the menu spawned, and NPCs), Spawn Object Gun (any pack prop, or a basic shape), Gravity Gun, NPC Spawn Gun, **Earthquake Gun** (the ground shakes for everyone near where it lands) |
 | Aimbot | Aimbot (while you aim, snaps to the nearest enemy you can see; never a teammate, bots included), Unfair Aimbot (any enemy, anywhere, aiming or not), Aim Target (head, chest, feet), Required ADS, Auto Shoot, **Visible Check** (off: the aimbot locks through walls too), **Trickshot Aimbot** |
-| Visuals | Visions (Thermal, Night Vision, Black & White, tints, Low Visibility Fog, Rainbow, Disco Fog, Cartoon, Chrome), FOV Slider, ESP / Wallhack, ESP Boxes, ESP Names (with health and distance), **Hide HUD**, Pro Mod (no bob or sway), Text Spawner (typewriter text, a line printed to everyone, a flashing message, a scrolling ticker -- presets or your own words, filtered) |
+| Visuals | Visions (Thermal, Night Vision, Black & White, tints, Low Visibility Fog, Rainbow, Disco Fog, Cartoon, Chrome), FOV Slider, ESP / Wallhack, ESP Boxes, ESP Names (everybody's, bots and NPCs too, drawn as names over heads are: your side in blue, the rest in red; health and distance under each), **Hide HUD**, Pro Mod (no bob or sway), Text Spawner (typewriter text, a line printed to everyone, a flashing message, a scrolling ticker -- presets or your own words, filtered) |
 | Fun | Game Speed, Jetpack (hold jump), Human Torch, Disco, Earthquake, Rain Explosions, and at your crosshair: grenade rain, artillery, napalm, a kamikaze plane, a nuke, an NPC strike, fireworks, a blood fountain, **a care package** (a crate falls, a gun on it); spinning models, Stairway to Heaven, Skybase, Bunker, Sky Text, Spawn NPC, Ride a Vehicle, **AI Ignores You** for 30 seconds, the Model Menu (your look; any pack prop or a basic shape at your crosshair; delete all spawned) and the Sounds Menu (any sound key for everyone) |
 | Teleport | to your crosshair, to the sky, save and load a position, to a player, everyone to you, the map's spawn points, its middle, above it |
 | Lobby / Host | gravity, timescale, jump and speed for everyone, Anti-Join, Lock Menu for Others, Pause, Fast Restart, Restart Map, End Game, Change Map, Lighting, **Change Gamemode**, **Bots** (spawn, kick all, freeze, to your crosshair, AI ignores all players, show AI routes), clear drops and spawned models, respawn everyone |
 | Players | **All Players** first (god, infinite ammo, verify / VIP / unverify everyone, kill, freeze, everyone to you or the sky, heal, respawn, blow up, take weapons, AI ignores all players, kick all), then everyone, **you first**: verification, give god / demi-god / infinite ammo / unlimited reserve / aimbot / all weapons / a weapon (swapped into their hands), teleport to me / to them, freeze, blind, send to sky, heal, respawn, kill, blow up, **drop their weapon**, take weapons, make invisible, **AI ignores them** (no NPC targets them, even one already chasing them), spawn an NPC on them, print their info, kick, make host |
+| DATA | **the experience's developers only** (`OnlyFor.DEVELOPERS`; nobody else is shown it, and the server refuses anybody else): what is saved for a player, changed for good. You, everyone here, or anyone by name or user id, wherever they are: rank, prestige, XP, credits, Essence, cards, weapons, camos, weapon levels, clan tag ([docs/SAVES.md](docs/SAVES.md), Changing someone's save) |
 | Menu Settings | theme, scrollbar / background / title / text colour, position (left, center, right), see-through, animations, **Scroll Speed**, Toggle Instructions, **Freeze Controls When Open** (you stand where you are; you still look, aim and fire), Sound On/Off, Default Binds (the combo), reset |
 
 What the mods are is a set of player attributes only the server sets
@@ -1528,8 +1532,7 @@ is in hand, waits while another gun is out, and does not stop when the
 options go off. On again, one shot, and off stops it; so does losing or
 upgrading the gun, or going down. The rules: `GlacierModules/RapidFire`.
 Everything spawned goes in `workspace.ModMenuBuilds`.
-Left out, as Glacier has no such thing: prestige, clan tags, killstreaks
-and Forge Mode.
+Left out, as Glacier has no such thing: killstreaks and Forge Mode.
 
 ## Admins
 

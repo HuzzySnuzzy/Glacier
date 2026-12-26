@@ -482,6 +482,55 @@ function API.WipeWorld(keep)
 	return true
 end
 
+-- SOMEBODY'S WHO IS NOT HERE (DataServer: a developer's), by UserId.
+-- Which server has it open: its JobId, or nil for none that is running.
+local function holder(record)
+	local lock = type(record) == "table" and record.lock
+	if type(lock) == "table" and lock.job ~= JOB and os.time() - (tonumber(lock.at) or 0) < LOCK_STALE then return lock.job end
+	return nil
+end
+
+API.Job = JOB
+
+-- Read, as it was last written: its data (a copy), the server that has it
+-- open, when it was written. nil and why: "none" (they have never played),
+-- "store".
+function API.Peek(userId)
+	local got = nil
+	if not update(PLAYER_STORE, "p_" .. userId, function(old)
+		got = type(old) == "table" and deepCopy(old) or false
+		return nil
+	end) then return nil, "store" end
+	if not got then return nil, "none" end
+	return type(got.data) == "table" and got.data or {}, holder(got), got.savedAt
+end
+
+-- `fn(data)` on it and written, unless a server has it open, which would write
+-- over that with its own. True; or false and why: "busy" and that server's
+-- JobId, "none", "store". (fn may run again if the store asks for it to.)
+function API.Edit(userId, fn)
+	local why, job = nil, nil
+	local reached = update(PLAYER_STORE, "p_" .. userId, function(old)
+		why, job = nil, nil
+		if type(old) ~= "table" then
+			why = "none"
+			return nil
+		end
+		job = holder(old)
+		if job then
+			why = "busy"
+			return nil
+		end
+		old.data = type(old.data) == "table" and old.data or {}
+		fn(old.data)
+		old.data = clean(old.data, "p_" .. userId) or {}
+		old.savedAt = os.time()
+		return old
+	end)
+	if not reached then return false, "store" end
+	return why == nil, why, job
+end
+
 function API.Status()
 	return {
 		mode = (Config.Values.sv_save == false and "off") or (memoryMode and "memory") or "datastore",

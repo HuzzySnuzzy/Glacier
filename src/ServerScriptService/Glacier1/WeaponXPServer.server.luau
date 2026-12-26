@@ -130,6 +130,17 @@ function API.Set(plr, gun, xp)
 	return API.Give(plr, gun, (tonumber(xp) or 0) - before, "set")
 end
 
+-- `fn(section)` on it, by a developer (DataServer): CareerServer's Change.
+function API.Change(plr, fn)
+	local shown = section(plr)
+	if not shown then return nil end
+	local real = Registry.Save.Player(plr, SECTION)
+	if shown ~= real then fn(shown) end
+	local ok, said = fn(real)
+	Remote:FireClient(plr, "all", API.All(plr))
+	return ok, said
+end
+
 -- Whether `gun` (as this player has it) takes the attachment (kind
 -- "attachment") or camo (kind "camo") `name` yet. ok, the level it needs. A
 -- camo with a price is not the gun's to unlock: it is bought, once, for all

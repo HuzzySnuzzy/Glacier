@@ -52,6 +52,9 @@ local Glacier = {}
 Glacier.IsServer = IS_SERVER
 Glacier.IsClient = IS_CLIENT
 Glacier.Version  = "1.1.0"
+-- True while the mod menu's ESP Names draws everybody's name on this screen: a
+-- pack that draws its own over heads leaves them out meanwhile.
+Glacier.EspNames = false
 
 --=====================================================================
 -- PATH RESOLUTION
@@ -1543,6 +1546,24 @@ function Glacier.Identify(x)
 
 	-- Not resolvable to a Player but still an Instance: treat as a bot.
 	return x, "bot"
+end
+
+-- WHAT IT IS CALLED, whatever it is: a player by their display name, a bot
+-- playing as one by its own, any other NPC by its kind's. Takes a Player, a
+-- body or its puppet (whose Name is only ever "Puppet").
+function Glacier.NameOf(x)
+	local who, kind = Glacier.Identify(x)
+	if not who then return "?" end
+	if kind == "player" then return who.DisplayName end
+	local puppet = who:FindFirstChild("Puppet") or who
+	for _, attribute in ipairs({ "SpectateName", "ZombiesName" }) do
+		local name = puppet:GetAttribute(attribute)
+		if type(name) == "string" and name ~= "" then return name end
+	end
+	local hum = puppet:FindFirstChildOfClass("Humanoid")
+	if hum and hum.DisplayName ~= "" then return hum.DisplayName end
+	local npc = puppet:GetAttribute("NPC")
+	return type(npc) == "string" and npc or who.Name
 end
 
 function Glacier.RawBody(plr)

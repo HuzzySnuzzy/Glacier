@@ -1,6 +1,7 @@
--- tools/test_modaim.lua: THE MOD MENU'S AIMBOT and who it will not aim at: the
--- real Glacier.Friendly and the real aimbot (Console/ModMenu/Effects), outside
--- Roblox. Run by tools/check_place.py; prints FAIL: lines.
+-- tools/test_modaim.lua: THE MOD MENU'S AIMBOT and who it will not aim at, and
+-- its ESP and what it calls everybody: the real Glacier.Friendly and NameOf and
+-- the real aimbot and ESP (Console/ModMenu/Effects), outside Roblox. Run by
+-- tools/check_place.py; prints FAIL: lines.
 --
 --   lua5.1 tools/test_modaim.lua <repo root>
 
@@ -107,6 +108,58 @@ at[mate], at[foe] = Vector3.new(1, 0, 0), Vector3.new(8, 0, 0)
 env.Registry = { NPC = { List = function() return { { model = bot("CT", 0, 0), pos = Vector3.new(2, 0, 0) }, { model = bot("T", 0, 0), pos = Vector3.new(6, 0, 0) } } end } }
 local found = seek(Vector3.new(0, 0, 0), 60, plr)
 check(#found == 2 and found[1].d == 6 and found[2].d == 8, "magic and lightning: enemies only, nearest first, " .. #found)
+
+-- ---- the ESP: names, not "Puppet"
+run(cut(facade, "function Glacier.Identify(", "function Glacier.RawBody("), "NameOf")
+env.Players.GetPlayerByUserId = function(_, id) for _, p in ipairs(others) do if p.UserId == id then return p end end end
+env.Players.GetPlayerFromCharacter = function() return nil end
+Vector3.zero = Vector3.new(0, 0, 0)
+Color3 = { fromRGB = function(r, g, b) return ("%d,%d,%d"):format(r, g, b) end, new = function() return "white" end }
+UDim2 = { new = function() end, fromOffset = function() end, fromScale = function() end }
+Enum = setmetatable({}, { __index = function() return setmetatable({}, { __index = function(_, k) return k end }) end })
+Instance = { new = function(class) local o = inst(class) o.Destroy = function(self) self.Parent = nil end return o end }
+env.typeof = typeof
+env.fxFolder = function() return {} end
+env.accent = function() return "accent" end
+env.text = function(parent, props) parent[props.Name] = props return props end
+env.ClientModules = { WaitForChild = function(_, k) return k end }
+local filled = {}
+env.require = function(k)
+	assert(k == "NameTags", k)
+	return { Line = function() return { label = {} } end, Fill = function(line, who, name, mate, down) line.who = who filled[#filled + 1] = { name = name, mate = mate, down = down } end }
+end
+env.Mods.espNames, env.Mods.wallhack = true, true
+Glacier.EspNames = false
+local esp = run(cut(read("src/ServerScriptService/Glacier1/Console/ModMenu/Effects.luau"), "	local function aimTargets()", "	local function ownIgnore()")
+	.. cut(read("src/ServerScriptService/Glacier1/Console/ModMenu/Effects.luau"), "	local espMarks = {}", "	-- ---- other players the menu made invisible") .. "\nreturn function() espStep() return espMarks end", "esp")
+local function human(name) local h = inst("Humanoid") h.DisplayName = name return h end
+local function stand(m, x, z)
+	m.Name, m.GetPivot = "Puppet", function() return { Position = Vector3.new(x, 0, z) } end
+	m.FindFirstChildOfClass = function(self, c) return self.kids[c] end
+	return m
+end
+clear()
+local pal = player(2, "CT", 0, -10) pal.DisplayName = "Pride"
+stand(bodies["2RawBody"].kids.Puppet, 0, -10).attrs.Health = 80
+stand(bot("T", 0, -20), 0, -20).attrs.SpectateName = "Kestrel"
+stand(bot("CT", 0, -30), 0, -30).attrs.ZombiesName = "Reznik"
+stand(bot(nil, 0, -40), 0, -40).kids.Humanoid = human("Frozen Dead")
+stand(bot(nil, 0, -50), 0, -50).attrs.NPC = "Zombie"
+npcs[2].attrs.Downed = true
+bodies["2RawBody"].Name = "2RawBody"
+local marks = esp()
+local said = {}
+for i, f in ipairs(filled) do said[i] = f.name end
+check(table.concat(said, "|") == "Pride|Kestrel|Reznik|Frozen Dead|Zombie", "esp: everybody by name: " .. table.concat(said, "|"))
+check(filled[1].mate == true and filled[2].mate == false and filled[3].mate == true and filled[4].mate == false, "esp: whose side each is on")
+check(filled[3].down == true and filled[1].down == false, "esp: who is down")
+local mine, theirs = marks[bodies["2RawBody"].kids.Puppet], marks[npcs[1]]
+check(mine.highlight.FillColor == "80,170,255" and theirs.highlight.FillColor == "255,60,60", "esp: through walls in the same colours")
+check(mine.name.Line.Text == "80 HP  ·  2m" or mine.name.Line.Text == "80 HP  ·  3m", "esp: health and distance under it: " .. mine.name.Line.Text)
+check(Glacier.EspNames == true, "esp: the names over heads step aside")
+env.Mods.espNames = false esp()
+check(Glacier.EspNames == false and mine.name == nil, "esp: and come back")
+check(Glacier.NameOf(nil) == "?" and Glacier.NameOf(bodies["2RawBody"]) == "Pride", "a body has its player's name")
 
 print(("modaim: %d checks, %d bad"):format(n, bad))
 if bad > 0 then os.exit(1) end

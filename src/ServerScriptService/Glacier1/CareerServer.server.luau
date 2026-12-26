@@ -158,6 +158,20 @@ function API.Get(plr)
 	return c and copy(c) or nil
 end
 
+-- `fn(career)` on it, by a developer (DataServer), and everyone shown: on the
+-- one that is kept, and the copy played with where there is one. What fn said;
+-- nil until their save is in.
+function API.Change(plr, fn)
+	local shown = careerOf(plr)
+	if not shown then return nil end
+	local real = Registry.Save.Player(plr, SECTION)
+	if shown ~= real then fn(shown) end
+	local ok, said = fn(real)
+	show(plr)
+	sendAll(plr)
+	return ok, said
+end
+
 -- Two players on one side, in a mode with sides.
 local function mates(a, b)
 	return not a.Neutral and not b.Neutral and a.Team ~= nil and a.Team == b.Team and a.Team.Name ~= "FFA"

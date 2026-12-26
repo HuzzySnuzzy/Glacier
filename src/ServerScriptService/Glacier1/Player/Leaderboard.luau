@@ -44,6 +44,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Emblems = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
+local FriendMark = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("FriendMark"))
 local TouchHud = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
 local Input = require(script.Parent.Input)
 local Chat = require(script.Parent.Chat)
@@ -211,6 +212,7 @@ local function tagsOf(p)
 		local level = tonumber(p:GetAttribute("MenuAccess")) or 0
 		if LEVEL_TAGS[level] then table.insert(tags, { LEVEL_TAGS[level], Color3.fromRGB(120, 200, 255) }) end
 	end
+	if FriendMark.Is(p) then table.insert(tags, { FriendMark.WORD, FriendMark.COLOUR }) end
 	local state = stateOf(p)
 	if state == "dead" then table.insert(tags, { "DEAD", Color3.fromRGB(230, 110, 100) }) end
 	if p ~= plr and Chat.IsMuted(p.UserId) then table.insert(tags, { "MUTED", DIM }) end
@@ -457,6 +459,7 @@ local function playerRow(p, rank, tint, m, order, stripe)
 	local botColour = isBot(p) and p:GetAttribute("NameColor")
 	local nameColour = isMe and GOLD
 		or (typeof(botColour) == "Color3" and not faded and botColour)
+		or (not faded and FriendMark.Is(p) and FriendMark.COLOUR)
 		or textColour
 	label(row, shownName(p), {
 		Position = UDim2.fromOffset(nameX, 0), Size = UDim2.new(0, nameW, 1, 0),

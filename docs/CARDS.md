@@ -134,7 +134,8 @@ top of the device your ammo is in ([ZOMBIES.md](ZOMBIES.md), The d-pad).
 | Helium | given by the developers |
 
 `card_award <player> <card> [n]` in the console gives one for good. Only the
-experience's developers can use it, on any server, official ones too. The
+experience's developers can use it, on any server, official ones too; the mod
+menu's DATA page does the same, and takes them away ([SAVES.md](SAVES.md)). The
 cheats `card_give` and `essence_give` are for trying things out: a live server
 with cheats on saves nobody's cards.
 

@@ -279,12 +279,12 @@ ui.hint = text(gui, {
 	TextXAlignment = Enum.TextXAlignment.Center, TextSize = 20, Visible = false, TextStrokeTransparency = 0.35,
 })
 
--- Typing a message of your own (Message Menu): Enter sends it, Escape or
--- clicking away drops it.
+-- Typing something of your own (menu.ask): Enter sends it, Escape or clicking
+-- away drops it.
 ui.input = make("TextBox", gui, {
 	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromOffset(560, 44),
 	BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.2, BorderSizePixel = 0,
-	Font = TEXT_FONT, TextSize = 22, TextColor3 = Color3.new(1, 1, 1), PlaceholderText = "Type a message, Enter to send",
+	Font = TEXT_FONT, TextSize = 22, TextColor3 = Color3.new(1, 1, 1), PlaceholderText = "",
 	ClearTextOnFocus = true, Visible = false, Text = "", ZIndex = 20,
 })
 make("UIStroke", ui.input, { Thickness = 2, Color = Color3.fromRGB(0, 190, 255) })
@@ -539,7 +539,7 @@ local Pages = require(script:WaitForChild("Pages"))({
 	action = action, choice = choice, cvarNumber = cvarNumber, defaultOf = defaultOf, exec = exec, feed = feed,
 	givables = givables, heldClass = heldClass, levelOf = levelOf, list = list, myLevel = myLevel, myPuppet = myPuppet,
 	paintPanel = paintPanel, plr = plr, positionOf = positionOf, say = say, server = server, setProMod = setProMod,
-	setUfo = setUfo, Input = Input,
+	setUfo = setUfo, Input = Input, isDeveloper = isDeveloper,
 	setpos = setpos, splitAttribute = splitAttribute, sub = sub, toggle = toggle, ui = ui, menu = menu,
 })
 
@@ -691,6 +691,17 @@ local function push(builder)
 	render()
 end
 
+menu.push = push
+
+-- Something typed in: `done(text)` when Enter is pressed on anything at all.
+function menu.ask(hint, done)
+	menu.asked = done
+	ui.input.PlaceholderText = hint
+	ui.input.Text = ""
+	ui.input.Visible = true
+	ui.input:CaptureFocus()
+end
+
 local function back()
 	if #menu.stack <= 1 then
 		menu.close()
@@ -821,10 +832,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
 end)
 
 ui.input.FocusLost:Connect(function(enter)
-	local message = ui.input.Text
-	local style = ui.input:GetAttribute("Style") or "print"
+	local text, done = ui.input.Text, menu.asked
+	menu.asked = nil
 	ui.input.Visible = false
-	if enter and message:match("%S") then server("message", style, message:sub(1, 140)) end
+	if enter and done and text:match("%S") then done(text) end
 end)
 
 UserInputService.InputEnded:Connect(function(input)

@@ -87,6 +87,32 @@ play unsaved and are told; their real save is not overwritten.
 pack's section with it, writes that at once and sends them out. What anything
 still puts in their sections until they have left is thrown away.
 
+## Changing someone's save
+
+The mod menu's **DATA** page (DataServer, `GlacierModules/DataEdit`), for the
+experience's developers alone: the ids in `OnlyFor.DEVELOPERS`. The server
+looks at who is asking on every message, whatever level of the mod menu they
+have; being host or an admin does not do it.
+
+`DATA > player >` Rank, Prestige, XP, Credits, Essence, Cards, Weapons, Camos,
+Weapon Levels, Clan Tag. The player is you, anyone here, or anyone by user name
+or user id (**Someone Else...**).
+
+| Where they are | What happens |
+|---|---|
+| on this server | changed at once, on their screen too, and written 2 seconds after the last change |
+| on another server | that server is told (MessagingService) and does the same; no answer in 8 seconds: the page says so, and nothing has changed |
+| not playing | their save is changed where it lies |
+| never played | refused: there is no save to change |
+
+A value stays within what the game allows (no rank past the last, no negative
+credits, no card nobody made). Each change is printed in the server's log with
+who made it. On a live server with cheats on, where a career is a copy
+that is not kept, it goes on both the copy and the save.
+
+In Studio this is the real store only with API access on (below); without it,
+it is the session's own.
+
 ## The world's key
 
 `sv_save_world`:

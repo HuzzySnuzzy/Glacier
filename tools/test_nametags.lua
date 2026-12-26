@@ -23,7 +23,7 @@ V.__mul = function(a, k) return Vector3.new(a.X * k, a.Y * k, a.Z * k) end
 V.__div = function(a, k) return a * (1 / k) end
 function V.Dot(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
 UDim = { new = function(...) return { ... } end }
-UDim2 = { fromOffset = UDim.new, fromScale = UDim.new }
+UDim2 = { new = UDim.new, fromOffset = UDim.new, fromScale = UDim.new }
 Color3 = { fromRGB = function(r, g, b) return ("%d,%d,%d"):format(r, g, b) end }
 Enum = setmetatable({}, { __index = function() return setmetatable({}, { __index = function(_, k) return k end }) end })
 RaycastParams = { new = function() return {} end }
@@ -82,6 +82,7 @@ local mods = {
 		Name = function(name, m) return m and m.tag and ("[%s] %s"):format(m.tag, name) or name end,
 		Make = function() return { ImageTransparency = 1 } end, Set = function(l, m) l.mark = m end,
 	},
+	FriendMark = { COLOUR = "green", Is = function(p) return p.friend == true end, Make = function() return { Visible = false } end },
 	Glacier = { SameSide = function(a, b) return sideOf(a) ~= nil and sideOf(a) == sideOf(b) end, ClassesOpen = function() return up.classes end },
 }
 mods.GrenadeDefs = (function()
@@ -232,12 +233,23 @@ cvars.mp_coop = true
 run(0.5)
 check(solid(mate) == 1 and label(mate).TextColor3 == "150,208,255", "co-op: everybody is")
 cvars.mp_coop, me.side = false, "CT"
+-- On your friends list.
+mate.friend, foe.friend = true, true
+run(0.5)
+check(label(mate).TextColor3 == "green" and label(foe).TextColor3 == "232,78,58", "a friend: green on your side, still red against you")
+check(Names.Colour(true, true, true) == "255,170,70" and Names.Colour(true, false, false) == "150,208,255", "down before friend")
+local line = Names.Line({}, 22)
+Names.Fill(line, foe, "Foe", false, false)
+check(line.friend.Visible == true and line.label.Text == "Foe", "and FRIEND beside either")
+mate.friend, foe.friend = nil, nil
+Names.Fill(line, foe, "Foe", false, false)
+check(line.friend.Visible == false, "or not")
 run(0.5)
 local function count() local c = 0 for _ in pairs(guis) do c = c + 1 end return c end
 check(count() == 3, "one label a body: " .. count())
 for _, off in ipairs({
 	{ "the menu open", State, "menuOpen", true }, { "classes open", up, "classes", true }, { "a cutscene", up, "scene", true },
-	{ "cl_names 0", cvars, "cl_names", false }, { "the HUD hidden", cvars, "cl_hud", false }, { "sv_names off", cvars, "sv_names", "off" },
+	{ "the mod menu's own names", mods.Glacier, "EspNames", true }, { "cl_names 0", cvars, "cl_names", false }, { "the HUD hidden", cvars, "cl_hud", false }, { "sv_names off", cvars, "sv_names", "off" },
 }) do
 	local was = off[2][off[3]]
 	off[2][off[3]] = off[4]
