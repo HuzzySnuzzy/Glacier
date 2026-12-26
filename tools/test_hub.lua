@@ -84,8 +84,12 @@ do
 	c.join = "all"
 	check(Hub.MayJoin(c, 5, no) and Hub.Listed(c, 7, NOW), "an open one is, and takes anyone")
 	check(Hub.MayJoin(nil, 5, yes) == false, "nor into one that is over")
+	check(Hub.MayJoin({ kind = "custom", join = "none", hid = 9, pass = "abc" }, 5, no, "abc") and not Hub.MayJoin({ kind = "custom", join = "none", hid = 9, pass = "abc" }, 5, no, "abd")
+		and not Hub.MayJoin({ kind = "custom", join = "none", hid = 9 }, 5, no, nil) and not Hub.MayJoin({ kind = "custom", join = "none", hid = 9, pass = "abc", shut = true }, 5, no, "abc"), "its host's invite opens a closed one, while it goes on")
 	check(not Hub.Listed(entry({ v = 6 }), 7, NOW), "an older version is not listed")
-	check(not Hub.Live(entry({ v = 6 }), 7, NOW) and not Hub.Live(entry({ shut = true }), 7, NOW) and not Hub.Live(nil, 7, NOW), "nor gone to by a friend; nor one shut, or none")
+	check(Hub.Listed(entry({ v = 6, kind = "custom", join = "all" }), 7, NOW) and Hub.Live(entry({ v = 6 }), nil, NOW), "but somebody's own game is, and any can be gone to")
+	check(Hub.Row("t", { kind = "custom", pass = "abc", n = 1, x = 4 }, NOW).pass == nil, "the word is never in a row")
+	check(not Hub.Live(entry({ v = 6 }), 7, NOW) and not Hub.Live(entry({ shut = true }), 7, NOW) and not Hub.Live(nil, 7, NOW), "nor sent to by a search; nor one shut, or none")
 	local row = Hub.Row("12", entry({ n = 11, holds = { ["4"] = NOW + 9 } }), NOW)
 	check(row.id == "12" and row.n == 12 and row.full == true, "a row counts those on their way")
 	check(row.holds == nil and row.v == nil and row.hid == nil, "and keeps the server's business to itself")

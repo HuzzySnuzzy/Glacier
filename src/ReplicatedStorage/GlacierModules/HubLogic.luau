@@ -19,6 +19,7 @@
 --   v      the version of the place it runs
 --   host, hid   a custom game's host: name and UserId
 --   join   a custom game's door: "all", "friends", "none"
+--   pass   a word that opens it whatever the door: in its host's invites
 --   packs  the packs a custom game has on, by name
 --   holds  seats kept for players on their way: { [UserId] = until }
 --   at     when it last said so (os.time)
@@ -139,11 +140,13 @@ function Hub.Pick(list, want, now)
 end
 
 -- Whether `userId` may come into it. friend: whether the host is a friend
--- of theirs (a function: only asked when it matters).
-function Hub.MayJoin(entry, userId, friend)
+-- of theirs (a function: only asked when it matters). pass: what the host's
+-- invite gave them, if they have one.
+function Hub.MayJoin(entry, userId, friend, pass)
 	if type(entry) ~= "table" then return false, "That game is over." end
 	if entry.shut then return false, "That game is ending." end
 	if entry.kind ~= "custom" or entry.hid == userId then return true end
+	if pass ~= nil and pass == entry.pass then return true end
 	if entry.join == "none" then return false, "That game is closed to others." end
 	if entry.join == "friends" and not friend() then return false, "That game is for the host's friends." end
 	return true
@@ -164,16 +167,21 @@ function Hub.Row(ticket, entry, now)
 	}
 end
 
--- Whether it is still going, and one this version of the game can go to.
+-- Whether it is still going; and, where that matters, no older than `version`.
+-- (A server goes on with the version it began with, and can be joined from any:
+-- only finding a game for somebody keeps to the newest.)
 function Hub.Live(entry, version, now)
 	if type(entry) ~= "table" or entry.shut then return false end
 	if version and entry.v and entry.v < version then return false end
 	return now - (tonumber(entry.at) or 0) <= Hub.LIFE
 end
 
--- Whether the browser lists it at all.
+-- Whether the browser lists it at all: official ones of this version, and every
+-- game of somebody's own.
 function Hub.Listed(entry, version, now)
-	return Hub.Live(entry, version, now) and not (entry.kind == "custom" and entry.join == "none")
+	if type(entry) ~= "table" then return false end
+	local custom = entry.kind == "custom"
+	return Hub.Live(entry, not custom and version or nil, now) and not (custom and entry.join == "none")
 end
 
 --=====================================================================

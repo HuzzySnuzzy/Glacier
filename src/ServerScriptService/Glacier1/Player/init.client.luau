@@ -116,6 +116,7 @@ MyCards.Init()
 require(script.MedalStrip).Init()    -- the medals you win, across the top
 require(script.CardHand).Init()    -- a card burnt, in your hand and in others'
 require(script.FrontMenu).Init()   -- the main menu, and the class editor over it
+require(script.InvitePop).Init()   -- a friend has asked you in: up on the screen
 require(script.PauseSay).Init()    -- tells the server when the pause menu is up
 Bullets.onRecoilSync     = Weapons.ApplyRecoilSync
 Bullets.onShot           = Minimap.Shot

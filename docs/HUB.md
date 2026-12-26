@@ -80,7 +80,8 @@ save; official ones have none. If cheats are switched on (`sv_cheats`),
 weapon XP earned from then on in that server is not saved.
 
 It is all kept in MemoryStores (`GlacierHubSetups`, `GlacierHub_<list>`,
-`GlacierHubLocks`), which need nothing set up. `HubLogic` has the rules
+`GlacierHubLocks`, and for friends `GlacierHubWho` and
+`GlacierHubInvites`), which need nothing set up. `HubLogic` has the rules
 (who is sent where, who has a seat) in plain Lua, tested by
 `tools/test_hub.lua`; `HubServer` does the talking.
 
@@ -94,16 +95,48 @@ many are online beside it.
   they are doing: the mode and map they are in, "At the main menu", or what
   else they are playing. SHOW OFFLINE adds the rest.
 - **Pick one who is in a match** and you go in with them, a seat kept on the
-  way. From a match of your own it asks first. A full game, or a custom one
-  closed to others, says so.
+  way. From a match of your own you choose: ASK THEM HERE, or leave for
+  theirs. A full game, or a custom one closed to others, says so.
+- **Pick one who is in this game** but not in a match, or whose match you
+  cannot join, and they are asked in: it comes up on their screen, whatever
+  they are doing. They hold **F** (Triangle, Y) or press JOIN, and they are on
+  their way. NOT NOW, or twenty seconds, puts it away; it stays first in their
+  friends list for two minutes. Asked from the main menu, before you are in a
+  match, they are told you want them along, and the invite goes as soon as you
+  are in one.
 - **Pick anybody else**, or INVITE FRIENDS, for Roblox's own invite window.
-  A friend who takes it goes straight in to the match you are in.
+  A friend who takes it goes straight in to the match you are in; if you are
+  not in one yet they wait at the main menu, and are asked in when you are.
+- **WHO CAN JOIN**, in a custom game: EVERYONE, FRIENDS or NOBODY, changed by
+  the host while it goes on. The host's own invites open it whatever it is at.
 
-Only a friend is ever told where you are, or let in after you. Who is in
-which match is kept in the memory store `GlacierHubWho` for five minutes at a
-time. A pack's own menu opens the list with `Glacier.OpenFriends(theme)`. In
-Studio there is one server, so nobody can be joined or invited there; that
-needs the published game.
+### Roblox's own Join button
+
+The Join button on a friend's Roblox profile, or in Roblox's friends list, is
+not ours, and Roblox does not let it through to a match (a *reserved server*)
+unless the place allows it: the friend gets an error about permission. Roblox
+has had a setting for this since December 2026, a beta called **Let Players
+Join Friends in Reserved Servers**
+([announcement](https://devforum.roblox.com/t/beta-let-players-join-friends-in-reserved-servers/5025081)).
+Turn it on for the place, on the Creator Dashboard. The match then looks at the
+door itself: one who comes to a full game, or to a custom one closed to them, is
+sent to the main menu and told why. A friend whose Roblox privacy lets nobody
+join them cannot be joined with that button, but can from this list. Whoever
+pressed Join and only got as far as the main menu is taken on to the match.
+
+### How it is done
+
+Only a friend is ever told where you are, let in after you, or asked in. Who is
+in which match, or at the menu, is kept in the memory store `GlacierHubWho` for
+five minutes at a time. An invite goes to the server the friend is on by
+MessagingService (a topic a player, `GlacierFriend<user id>`), and is kept in
+`GlacierHubInvites` for one who is between two servers. A server goes on with
+the version of the game it began with, and friends can come in to it whatever
+version they have; only FIND A MATCH keeps to the newest.
+
+A pack's own menu opens the list with `Glacier.OpenFriends(theme)`; the invite on
+the screen (`Player/InvitePop`) needs nothing from a pack. In Studio there is one
+server, so nobody can be joined or invited there; that needs the published game.
 
 **Bots are your friends too**: a bot takes the name and avatar of a friend of
 somebody in the server who is **not** online ([Bots](#bots), and

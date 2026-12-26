@@ -100,6 +100,14 @@ Registry.Friends = {
 		local mine = theirs[plr]
 		return mine ~= nil and mine.isFriend[id] == true
 	end,
+	-- What a friend of theirs is called, if that is known here.
+	Name = function(plr, id)
+		local mine = theirs[plr]
+		for _, f in ipairs(mine and mine.friends or {}) do
+			if f.id == id then return f.name end
+		end
+		return nil
+	end,
 	-- Whether every player here has had theirs looked up; waits up to so many
 	-- seconds for it.
 	Wait = function(seconds)

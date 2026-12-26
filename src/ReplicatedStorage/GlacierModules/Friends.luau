@@ -1,7 +1,8 @@
 -- ModuleScript: ReplicatedStorage/GlacierModules/Friends
 --
 -- FRIENDS, AS RULES: which offline friend a bot stands in for (FriendsServer),
--- and the order and words of the friends list (Player/FriendsMenu).
+-- the order and words of the friends list (Player/FriendsMenu), and who is asked
+-- in to what (HubServer).
 -- docs/HUB.md, Friends.
 --
 -- Plain Lua, no requires (tools/test_friends.lua).
@@ -57,7 +58,7 @@ end
 -- What a friend is up to, best first:
 --   here     in this very server
 --   match    in a match of this game: `where` says which (HubServer)
---   menu     in this game, no match
+--   menu     in this game, no match (`where.menu`, or only Roblox says so)
 --   playing  in some other game
 --   online   on the website or in Studio
 --   offline
@@ -70,7 +71,7 @@ for i, what in ipairs(Friends.ORDER) do RANK[what] = i end
 -- the match they are in.
 function Friends.State(id, o, here, where, placeId)
 	if here[id] then return "here" end
-	if where then return "match" end
+	if where then return where.menu and "menu" or "match" end
 	if not o then return "offline" end
 	if o.PlaceId and o.PlaceId == placeId then return "menu" end
 	-- (LocationType: 1 mobile game, 4 game, 5 Xbox, 7 and over other in-game
@@ -84,7 +85,7 @@ end
 function Friends.Words(state, o, where)
 	if state == "here" then return "WITH YOU" end
 	if state == "match" then return where.text or "IN A MATCH" end
-	if state == "menu" then return "AT THE MAIN MENU" end
+	if state == "menu" then return where and (where.text or "AT THE MAIN MENU") or "IN THIS GAME" end
 	if state == "playing" then
 		local at = o and type(o.LastLocation) == "string" and o.LastLocation:gsub("^%s*[Pp]laying%s+", "") or ""
 		return at ~= "" and "PLAYING " .. string.upper(at) or "PLAYING SOMETHING ELSE"
@@ -129,11 +130,48 @@ function Friends.Count(rows)
 	return online, inGame
 end
 
--- WHO ASKED THEM IN: what an invite carries, and who that is.
-function Friends.Invite(id) return "with:" .. string.format("%d", id) end
+-- WHOM TO ASK THE SERVER ABOUT, so many at a time: what match they are in. Roblox
+-- is slow to say who is online, and does not say where somebody is who lets nobody
+-- join them. So: those last seen in this game, those Roblox says are in it, those
+-- online it says no more of, the rest who are online; and in what room is left, the
+-- next few of all the others, from `turn` on. The ids, and the turn after.
+function Friends.Ask(all, online, where, placeId, turn, most)
+	local out, seen = {}, {}
+	local function add(id)
+		if type(id) ~= "number" or id <= 0 or seen[id] or #out >= most then return end
+		seen[id] = true
+		table.insert(out, id)
+	end
+	local known = {}
+	for id in pairs(where or {}) do table.insert(known, id) end
+	table.sort(known)
+	for _, id in ipairs(known) do add(id) end
+	for pass = 1, 3 do
+		for _, o in ipairs(online or {}) do
+			if pass == 3 or pass == 1 and o.PlaceId ~= nil and o.PlaceId == placeId or pass == 2 and o.PlaceId == nil then add(o.VisitorId) end
+		end
+	end
+	local n = #(all or {})
+	turn = n > 0 and ((turn or 1) - 1) % n + 1 or 1
+	if turn and n > 0 then
+		for _ = 1, n do
+			if #out >= most then break end
+			add(all[turn].id)
+			turn = turn % n + 1
+		end
+	end
+	return out, turn
+end
+
+-- WHO ASKED THEM IN: what Roblox's invite carries, and who that is. `pass`: the word
+-- that opens a closed game, which only its host has to give.
+function Friends.Invite(id, pass) return "with:" .. string.format("%d", id) .. (pass and ":" .. pass or "") end
 function Friends.InvitedBy(data)
-	local id = type(data) == "string" and tonumber(string.match(data, "^with:(%d+)$")) or nil
-	return id and id > 0 and id or nil
+	if type(data) ~= "string" then return nil end
+	local who, pass = string.match(data, "^with:(%d+):?(%w*)$")
+	local id = tonumber(who)
+	if not id or id <= 0 then return nil end
+	return id, pass ~= "" and pass or nil
 end
 
 return Friends
