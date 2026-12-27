@@ -11,8 +11,10 @@
 --
 -- THE PLAYER'S OWN ANIMATIONS (roblox_avataranims 1): standing, walking, running, a
 -- jump, a fall, a ladder, swimming -- as their avatar does it anywhere on Roblox. With
--- something in their hands, or their hands busy, only the legs: the rest is the
--- engine's, or a gun would point wherever an idle has the arm. What Roblox has no
+-- something in their hands, what it does there -- held, aimed, fired, reloaded, swung --
+-- is its own R6 animations laid over the avatar's: the arms and the head are those, the
+-- legs the avatar's, and the chest goes HELD of the way with the legs (its hands stay on
+-- the gun all the same, its elbows give). Hands busy: only the legs. What Roblox has no
 -- animation for (crouched, lying, downed, sitting) is the engine's as well. How fast
 -- they play, and whether it is the walk or the run: Stride, by how long a step each of
 -- them turns out to have.
@@ -62,6 +64,7 @@ local DOES = { Idle = "Idle", Walk = "Go", Sprint = "Go", Jump = "Jump", Fall = 
 local GAITS = { Walk = true, Run = true }
 local FALLS = 0.14           -- seconds off the ground before it is a fall (a jump: at once)
 local STOPS = 0.1            -- ...and stood still before it stands
+local HELD = 0.6             -- of the avatar's own chest shows with something in the hands
 local STAYS = 0.25           -- a walk or a run is kept at least this long
 local LOOPS = { Idle = true, Walk = true, Run = true, Fall = true, Climb = true, Swim = true, SwimIdle = true }
 
@@ -292,6 +295,7 @@ local function step(rec, dt)
 	local eyes = puppet == State.playerPuppet and not State.isThirdPerson and State.inVehicle ~= true and State.menuShot ~= true
 	rec.legs = toward(rec.legs, does and 1 or 0, ease)
 	rec.arms = eyes and 0 or toward(rec.arms, whole and 1 or 0, ease)
+	rec.chest = eyes and 0 or toward(rec.chest, whole and 1 or (does and holding and not BodyPose.Busy(puppet)) and HELD or 0, ease)
 	rec.grip = toward(rec.grip, holding and 1 or 0, ease)
 
 	-- A leg coming forward is picked up. (Going backward, one coming back.)
@@ -310,9 +314,9 @@ local function step(rec, dt)
 	end
 
 	local opts, own = rec.opts, rec.own
-	own.legs, own.waist, own.arms = rec.legs, rec.arms, rec.arms
+	own.legs, own.waist, own.arms = rec.legs, rec.chest, rec.arms
 	opts.grip, opts.turn = rec.grip, rec.turn
-	opts.own = (rec.legs > 0 or rec.arms > 0) and own or nil
+	opts.own = (rec.legs > 0 or rec.arms > 0 or rec.chest > 0) and own or nil
 	R15Skin.Pose(rig, opts)
 end
 
@@ -328,7 +332,7 @@ local function add(skin)
 	bodies[skin] = {
 		skin = skin, puppet = puppet, npc = not (body and string.match(body.Name, "^%-?%d+RawBody$")),
 		owed = {}, tracks = {}, ids = {}, step = {}, aloneFor = 0, gaitFor = 0, changing = 0, lift = { Left = 0, Right = 0 }, ahead = {}, own = {}, opts = {}, show = {},
-		vx = 0, vz = 0, rise = 0, speed = 0, way = 1, turn = 0, legs = 0, arms = 0, grip = 0,
+		vx = 0, vz = 0, rise = 0, speed = 0, way = 1, turn = 0, legs = 0, arms = 0, chest = 0, grip = 0,
 	}
 	bodies[skin].opts.lift = bodies[skin].lift
 end

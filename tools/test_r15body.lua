@@ -363,6 +363,21 @@ do
 	state[m] = "Walk"
 	run(1)
 	check(tracks.Walk.IsPlaying and tracks.Walk.speed < 0, "backward, played backward")
+	-- THE GUN'S ANIMATIONS OVER THE AVATAR'S: an avatar that runs leaning and twisting, and
+	-- the hand is where the R6 one has the gun, whatever that does with it.
+	local waistAt, worstHand, moved = jointOf(skin, "UpperTorso"), 0, 0
+	for i = 1, 180 do
+		waistAt.Transform = CFrame.Angles(-0.35, 0.3 * math.sin(i / 6), 0)
+		-- (Held out; from half way on, a reload: down and across.)
+		local raise = i < 90 and 90 or 90 - 35 * math.sin(i / 15)
+		arm.Transform = arm.C0.Rotation:Inverse() * (CFrame.new(vec(0, 0, 0.6)) * rot(X, raise)) * arm.C0.Rotation
+		run(1 / 60)
+		if i > 60 then worstHand = math.max(worstHand, handOff()) end
+		moved = math.max(moved, (waistAt.Transform.LookVector - vec(0, 0, -1)).Magnitude)
+	end
+	check(worstHand < 0.06, ("its hand on the gun through a run and a reload: %.3f off at worst"):format(worstHand))
+	check(moved > 0.1, "and the chest goes with the avatar's run")
+	arm.Transform = arm.C0.Rotation:Inverse() * (CFrame.new(vec(0, 0, 0.6)) * rot(X, 90)) * arm.C0.Rotation
 	-- HOW FAST ITS LEGS GO: a pack whose run covers 19 studs a second, not Roblox's 12.8.
 	-- It is measured off the feet of the first one seen running, and known from then on.
 	state[m] = "Sprint"
