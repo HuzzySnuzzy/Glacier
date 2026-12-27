@@ -1,8 +1,8 @@
 -- ModuleScript: Tycoon/Look -- how it all looks: the colours, and the pack's own pictures
 -- for the engine's menu and the instrument in the corner.
 --
--- TWO PICTURES to upload (tools/art/tycoon.py draws them; assets/tycoon/): put their ids
--- in DIAL.sheet and MENU.sheet below. With 0 the engine's own are used, in these colours.
+-- TWO PICTURES (tools/art/tycoon.py draws them; assets/tycoon/), uploaded: their ids are
+-- DIAL.sheet and MENU.sheet below. With 0 the engine's own are used, in these colours.
 --
 --   DIAL   the instrument (Glacier.DPad's `look`): laid out as steel.png is, so only what
 --          it has besides is listed: a chunk for the slot, and the icons of the four ways
@@ -18,7 +18,7 @@ local Look = {
 }
 
 Look.DIAL = {
-	sheet = 0,
+	sheet = 81083107645418,
 	pieces = {
 		chunk = { 624, 722, 64, 64 },
 		icon_home = { 536, 794, 96, 96 },
@@ -28,7 +28,7 @@ Look.DIAL = {
 }
 
 Look.MENU = {
-	sheet = 0,
+	sheet = 97552455736926,
 	pieces = {
 		logo = { 0, 0, 765, 183 },
 		row = { 0, 220, 480, 80 },

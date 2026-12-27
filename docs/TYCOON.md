@@ -93,10 +93,10 @@ you haul instead of rounds, each piece in its slot in the colour of its ice. FRI
 OPTIONS and QUIT are as they were.
 
 **Its pictures** are `assets/tycoon/dial.png` (the instrument) and `menu.png` (the planks,
-the card's frame, the name in ice, the icons). Upload both (Studio: View > Asset Manager >
-Bulk Import) and put their ids in `Systems/Tycoon/Look.luau`, `DIAL.sheet` and `MENU.sheet`.
-Until then it is the engine's own menu and instrument, in the pack's colours.
-`tools/art/tycoon.py` draws them.
+the card's frame, the name in ice, the icons), uploaded; their ids are `DIAL.sheet` and
+`MENU.sheet` in `Systems/Tycoon/Look.luau`. `tools/art/tycoon.py` draws them: drawn anew,
+upload them again (Studio: View > Asset Manager > Bulk Import) and change the ids. With an
+id at 0 it is the engine's own menu or instrument, in the pack's colours.
 
 ## A map of your own: Dev Tools > Hooks > Tycoon
 
