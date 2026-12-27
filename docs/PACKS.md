@@ -217,6 +217,11 @@ is rolled from the shot's seed, so your screen and the server agree.
 Flying (ballistic) pellets each fly. One hitmarker for the shot, however
 many pellets hit.
 
+**Crosshair** (optional): anything that shoots or is thrown has one; a
+`slot = "melee"` weapon, or one with a `range` under 20, has none, nor has an
+item that is not a weapon. `crosshair = true` or `crosshair = false` in the
+module decides it for that weapon.
+
 **Reloads** (all optional; `ReplicatedStorage.GlacierModules.Reload` holds the rules):
 
 ```lua

@@ -970,6 +970,10 @@ and bottom.
 - A crosshair code (console commands) can be copied to share and pasted to
   apply; only crosshair cvars in it are used. The crosshair is white by
   default.
+- **The crosshair is for things you aim**: a gun, a wand, a grenade in the
+  hand or being thrown. Empty hands, a blade, fists, a shield, a bandage: it
+  fades out (hit markers still show). A weapon's module can say otherwise
+  with `crosshair = true` or `false`.
 - **Hit markers** move: each hit snaps an X in round the crosshair from
   further out and fades -- bigger the more the hit did and for hits in a
   run, tilted a touch, white for a hit, gold a headshot, red (bigger,

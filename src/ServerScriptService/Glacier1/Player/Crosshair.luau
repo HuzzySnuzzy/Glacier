@@ -13,6 +13,7 @@
 
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Recoil = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Recoil"))
+local CrosshairFor = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("CrosshairFor"))
 local State  = require(script.Parent.State)
 local Input  = require(script.Parent.Input)
 
@@ -30,7 +31,8 @@ local adsDot, adsTicks = nil, {}   -- the aimed-down-the-sights reticle
 local hideAds                      -- (below)
 local adsSpread = 0                -- its ticks' gap, smoothed
 local smoothedGap = 0
-local sprintFade = 0
+local awayFade = 1     -- 0: all there, 1: gone (sprinting, or nothing in your hands to aim)
+local fresh = true     -- just back from being hidden: no fade, straight to how it should be
 local thirdAt = nil   -- the third-person crosshair's smoothed screen position
 local thirdScale = nil   -- and its smoothed size (cl_crosshair_thirdperson_dist)
 
@@ -145,7 +147,7 @@ local function thirdScaleFor(depth)
 	return math.clamp(ref / depth, lo, hi)
 end
 
--- WHEN THERE IS NO CROSSHAIR: dead or spectating, a menu or panel open
+-- WHEN THERE IS NOTHING ON SCREEN AT ALL: dead or spectating, a menu or panel open
 -- (the console, the pause menu, a backpack), driving unless asked for, and
 -- third person when cl_crosshair_thirdperson is off.
 local function hiddenNow()
@@ -506,6 +508,7 @@ function Crosshair.Update(deltaTime)
 	if not visible then
 		thirdAt, thirdScale = nil, nil
 		State.thirdAimHidden = false
+		fresh = true
 		return
 	end
 
@@ -560,10 +563,16 @@ function Crosshair.Update(deltaTime)
 		State.thirdAimHidden = false
 	end
 
-	-- SPRINTING with no firing from a sprint (wp_noFireWhileSprinting): the
-	-- crosshair fades, because there is nothing to aim.
-	local sprintHides = State.isSprinting and Config.wp_noFireWhileSprinting ~= false
-	sprintFade += ((sprintHides and 1 or 0) - sprintFade) * (1 - math.exp(-12 * deltaTime))
+	-- NOTHING TO AIM: empty hands, a blade, a bandage (GlacierModules/
+	-- CrosshairFor), or SPRINTING with no firing from a sprint
+	-- (wp_noFireWhileSprinting). The crosshair fades out, and back in with a
+	-- gun in your hands. Only the crosshair: the charge and stealth bars
+	-- (a rogue's, who carries a blade) stay.
+	local aims = CrosshairFor.Held(State.currentWeaponStats, State.throwBusy)
+	local away = (not aims or (State.isSprinting and Config.wp_noFireWhileSprinting ~= false)) and 1 or 0
+	awayFade = fresh and away or awayFade + (away - awayFade) * (1 - math.exp(-12 * deltaTime))
+	fresh = false
+	if not aims then State.thirdAimHidden = false end   -- (your body need not fade to show it)
 
 	-- Scaled in third person (thirdScaleFor). Not the spread: that part of
 	-- the gap is already measured on screen at the point's distance.
@@ -571,7 +580,7 @@ function Crosshair.Update(deltaTime)
 	local length    = (Config.cl_crosshairsize or 7) * scale
 	local baseGap   = (Config.cl_crosshairgap or 4) * scale
 	local colour    = Config.cl_crosshaircolor or Color3.new(1, 1, 1)
-	local alpha     = 1 - (Config.cl_crosshairalpha or 1) * (1 - sprintFade) * (1 - scopeFade)
+	local alpha     = 1 - (Config.cl_crosshairalpha or 1) * (1 - awayFade) * (1 - scopeFade)
 
 	-- ---- gap ----
 	local gap = baseGap
@@ -610,8 +619,8 @@ function Crosshair.Update(deltaTime)
 		bar.BackgroundColor3 = colour
 		bar.BackgroundTransparency = alpha
 		bar.Outline.Thickness = outlineThickness
-		bar.Outline.Transparency = 1 - (1 - sprintFade) * (1 - scopeFade)
-		bar.Visible = true
+		bar.Outline.Transparency = 1 - (1 - awayFade) * (1 - scopeFade)
+		bar.Visible = awayFade < 0.995
 	end
 
 	local bars = { top = top, bottom = bottom, left = left, right = right, dot = dot }

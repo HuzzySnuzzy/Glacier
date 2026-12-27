@@ -1589,7 +1589,7 @@ do
 	redraw()
 end
 section("Shape")
-toggle("cl_crosshair", "Crosshair", "Hidden while you are dead, spectating or in a menu, and faded while you sprint.")
+toggle("cl_crosshair", "Crosshair", "Shows with a gun or a grenade in your hands. Not with a blade, an item or nothing at all, and not while you sprint.")
 toggle("cl_dynamiccrosshair", "Opens while moving", "The gap widens with your weapon's spread as you move and fire.", { needs = "cl_crosshair" })
 slider("cl_crosshairsize", "Length", "Pixels each line reaches out from the gap.", 0, 20, 1, int, { needs = "cl_crosshair", keywords = "size" })
 slider("cl_crosshairgap", "Gap", "Pixels from the centre to where each line starts, at rest.", 0, 20, 1, int, { needs = "cl_crosshair" })
