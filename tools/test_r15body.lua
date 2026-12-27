@@ -35,7 +35,7 @@ local function signal()
 end
 local IS = {
 	Part = { BasePart = 1 }, MeshPart = { BasePart = 1 }, Motor6D = { JointInstance = 1 }, Weld = { JointInstance = 1 }, Script = { LuaSourceContainer = 1 },
-	LocalScript = { LuaSourceContainer = 1 }, Texture = { Decal = 1 }, AnimationConstraint = { Constraint = 1 }, BallSocketConstraint = { Constraint = 1 },
+	LocalScript = { LuaSourceContainer = 1 }, Texture = { Decal = 1 }, AnimationConstraint = { Constraint = 1 }, RigidConstraint = { Constraint = 1 }, BallSocketConstraint = { Constraint = 1 },
 }
 local tagged = {}                  -- [instance] = { [tag] = true }
 local sent = { added = {}, removed = {} }
@@ -91,7 +91,7 @@ function M:Clone()
 		return c
 	end
 	local out = copy(self)
-	for _, c in pairs(twin) do for _, k in ipairs({ "Part0", "Part1", "PrimaryPart" }) do c.p[k] = twin[c.p[k]] or c.p[k] end end
+	for _, c in pairs(twin) do for _, k in ipairs({ "Part0", "Part1", "PrimaryPart", "Attachment0", "Attachment1" }) do c.p[k] = twin[c.p[k]] or c.p[k] end end
 	return out
 end
 typeof = function(x) return getmetatable(x) == meta and "Instance" or type(x) end
@@ -154,6 +154,14 @@ local function accessory(name, parent, head, kind, at, from)
 	local a = new("Accessory", name, parent, { AccessoryType = KINDS[kind or "Hat"] })
 	local h = new("Part", "Handle", a, { Size = vec(0.6, 1.8, 0.8), LocalTransparencyModifier = 0, Position = vec(0, 2, 1) })
 	new("Weld", "AccessoryWeld", h, { Part0 = h, Part1 = head, C0 = from or CFrame.new(), C1 = at or CFrame.new() })
+	return h
+end
+-- ...or as Roblox does it now: an attachment on each, and a constraint.
+local function constrained(name, parent, limb, kind, at, from)
+	local a = new("Accessory", name, parent, { AccessoryType = KINDS[kind] })
+	local h = new("Part", "Handle", a, { Size = vec(0.6, 1.8, 3), LocalTransparencyModifier = 0, Position = vec(0, 2, 1) })
+	local own, on = new("Attachment", kind .. "BackAttachment", h, { CFrame = from }), new("Attachment", kind .. "BackAttachment", limb, { CFrame = at })
+	new("RigidConstraint", "AccessoryRigidConstraint", h, { Attachment0 = on, Attachment1 = own, Enabled = true })
 	return h
 end
 local later = {}
@@ -712,6 +720,63 @@ do
 	run(0.2, 20)
 	m.Parent:Destroy()
 	two.Parent:Destroy()
+	run(0.2, 20)
+	check(#warned == 1, "gone, and nothing said: " .. tostring(warned[2]))
+
+	-- HELD BY A CONSTRAINT (AccessoryRigidConstraint), nothing on it to turn: its own
+	-- attachment behind it and turned round, as a real one's was.
+	m, parts = puppet("23RawBody")
+	catalog[13] = "Big Fluffy Tail"
+	wears = description("constrained")
+	wears.wears = function(on, limbs, back, hip)
+		local h = constrained("Accessory (MeshPartAccessory)", on, limbs[hip], "Waist", CFrame.new(vec(0, -0.1, 0.5)), CFrame.new(vec(0, 0.627, 1.479)) * rot(vec(0, 1, 0), 180))
+		new("AccessoryDescription", nil, new("HumanoidDescription", nil, on:FindFirstChildOfClass("Humanoid")), { AssetId = 13, AccessoryType = h.Parent.AccessoryType }).p.GetAppliedInstance = function() return h.Parent end
+	end
+	check(Skins.Wear(m, wears) == true, "dressed")
+	skin = T.M.Of(m)
+	local tail = handles(skin)[1]
+	check(tail ~= nil and #handles(skin) == 1, "its tail is marked")
+	-- (What holds it, Roblox puts on as it comes into the world.)
+	local own, on = tail:FindFirstChild("WaistBackAttachment"), skin:FindFirstChild("LowerTorso"):FindFirstChild("WaistBackAttachment")
+	check(T.M.HeldBy(tail) == skin:FindFirstChild("LowerTorso"), "held by neither yet: the limb is known by the attachment")
+	run(0.2, 0)
+	check(tail:FindFirstChild("TailWeld") == nil, "nothing to swing by yet")
+	local function hold() return new("RigidConstraint", "AccessoryRigidConstraint", tail, { Attachment0 = on, Attachment1 = own, Enabled = true }) end
+	local held = hold()
+	check(T.M.HeldBy(tail) == skin:FindFirstChild("LowerTorso"), "and by the constraint")
+	run(1, 0)
+	local weld = tail:FindFirstChild("TailWeld")
+	check(weld ~= nil and weld.Part0 == tail and weld.Part1 == skin:FindFirstChild("LowerTorso") and held.Enabled == false, "a weld in the constraint's place")
+	rest = on.CFrame
+	local function apart() local _, a = (rest:Inverse() * weld.C1):ToAxisAngle() return math.deg(a) end
+	check((weld.C0.Position - own.CFrame.Position).Magnitude < 1e-6 and apart() < 14, "where the constraint had it")
+	-- (It stands out behind already, so running swings it from side to side.)
+	run(1, 20)
+	local most, left, right = 0, 0, 0
+	for _ = 1, 60 do
+		run(1 / 60, 20)
+		most = math.max(most, apart())
+		local x = (weld.C1 * weld.C0:Inverse()).Position.X
+		left, right = math.min(left, x), math.max(right, x)
+	end
+	check(most > 9 and most < 60 and left < -0.1 and right > 0.1, ("it sways too: %.0f degrees, %.2f to %.2f studs"):format(most, left, right))
+	local where = skin:FindFirstChild("LowerTorso").CFrame * weld.C1 * weld.C0:Inverse()
+	check(where.Position.Z > skin:FindFirstChild("LowerTorso").CFrame.Position.Z + 0.5, "behind the body")
+	-- Another put on by Roblox, or the same one on again: not both.
+	local more = hold()
+	held.Enabled = true
+	run(0.7, 20)
+	check(more.Enabled == false and held.Enabled == false, "whatever is put on again is let go")
+	local count = 0
+	for _, w in ipairs(tail:GetChildren()) do if w:IsA("Weld") then count = count + 1 end end
+	check(count == 1, "one weld")
+	V.cl_tail_sway = 0
+	run(0.1, 20)
+	check(apart() < 1e-3, "turned off: where the constraint had it")
+	V.cl_tail_sway = 1
+	T.M.HideLimbs(skin, { "Torso" })
+	check(tail.Transparency == 1, "gone from sight with its limb")
+	m.Parent:Destroy()
 	run(0.2, 20)
 	check(#warned == 1, "gone, and nothing said: " .. tostring(warned[2]))
 end

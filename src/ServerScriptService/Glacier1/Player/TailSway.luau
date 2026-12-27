@@ -6,6 +6,10 @@
 -- by GlacierModules/Tails, on this screen alone: the joint each hangs by is turned about
 -- where the tail is held, from how it was made. cl_tail_sway: how much (0 still).
 --
+-- Roblox holds an accessory by a weld (AccessoryWeld) or, now, by a constraint between two
+-- attachments (AccessoryRigidConstraint), which has nothing to turn: a weld of our own
+-- takes its place on this screen, and the constraint is off here.
+--
 -- One nobody can see (off the screen, far off, hidden: your own in first person, an R6
 -- body's under its R15 one) is left as it is and costs next to nothing.
 
@@ -26,6 +30,22 @@ local LONGEST = 0.25         -- seconds in one go
 
 local worn = {}              -- [accessory] = its record
 
+-- The constraints on it off: the first one's attachments, its own and the limb's.
+local function letGo(handle)
+	local own, limb
+	for _, c in ipairs(handle:GetChildren()) do
+		if c:IsA("RigidConstraint") then
+			local a, b = c.Attachment0, c.Attachment1
+			if b and b.Parent == handle then a, b = b, a end
+			if a and b and a.Parent == handle and b.Parent and b.Parent:IsA("BasePart") then
+				if not own then own, limb = a, b end
+				if c.Enabled then c.Enabled = false end
+			end
+		end
+	end
+	return own, limb
+end
+
 -- Its handle, the joint it hangs by, and the limb it hangs on.
 local function hangsBy(acc)
 	local handle = acc:FindFirstChild("Handle")
@@ -36,7 +56,14 @@ local function hangsBy(acc)
 			if j.Part1 == handle then return handle, j, j.Part0, "C0" end
 		end
 	end
-	return nil
+	local own, limb = letGo(handle)
+	if not own then return nil end
+	local w = Instance.new("Weld")
+	w.Name = "TailWeld"
+	w.Part0, w.Part1 = handle, limb.Parent
+	w.C0, w.C1 = own.CFrame, limb.CFrame
+	w.Parent = handle
+	return handle, w, limb.Parent, "C1"
 end
 
 local function find(acc, rec, now)
@@ -76,6 +103,10 @@ function TailSway.Update(realDt)
 		local joint = rec.joint
 		if joint and not (joint.Parent and joint.Part0 and joint.Part1) then
 			rec.joint, joint = nil, nil              -- (dressed again)
+		end
+		if joint and now >= rec.look then
+			rec.look = now + TRY
+			letGo(rec.handle)              -- (Roblox put one on since, or on again)
 		end
 		if joint or find(acc, rec, now) then
 			joint = rec.joint

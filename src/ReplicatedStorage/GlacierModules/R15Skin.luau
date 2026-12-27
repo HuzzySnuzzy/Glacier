@@ -19,6 +19,7 @@
 --   R15Skin.Of(puppet)            the R15 body over it, or nil
 --   R15Skin.Inside(inst)          whether it is part of one
 --   R15Skin.HideLimbs(skin, names)  R6 names: those limbs gone from sight
+--   R15Skin.HeldBy(handle)        the limb an accessory's Handle hangs on (either body's), or nil
 --   R15Skin.Rig(puppet, skin)     the two, ready to pose; or nil, what is missing
 --   R15Skin.Pose(rig, opts)       this frame's pose, written on the R15 joints
 --   R15Skin.Feet(rig)             where its animation has its feet, before it is posed
@@ -72,6 +73,32 @@ function R15Skin.Inside(inst)
 	return inst:FindFirstAncestor(R15Skin.NAME) ~= nil
 end
 
+-- The limb a worn piece's Handle hangs on, whichever way Roblox holds it there: a weld
+-- (AccessoryWeld), or two attachments and a constraint (AccessoryRigidConstraint, its
+-- newer one). With neither yet, as on a body not in the world: by the attachment both
+-- have. Nil: on none.
+function R15Skin.HeldBy(handle)
+	for _, j in ipairs(handle:GetChildren()) do
+		local a, b
+		if j:IsA("JointInstance") then
+			a, b = j.Part0, j.Part1
+		elseif j:IsA("RigidConstraint") then
+			a, b = j.Attachment0 and j.Attachment0.Parent, j.Attachment1 and j.Attachment1.Parent
+		end
+		if a and b and (a == handle or b == handle) then return a == handle and b or a end
+	end
+	local body = handle.Parent and handle.Parent.Parent
+	for _, a in ipairs(body and handle:GetChildren() or {}) do
+		if a:IsA("Attachment") then
+			for _, limb in ipairs(body:GetChildren()) do
+				local on = limb:IsA("BasePart") and limb:FindFirstChild(a.Name)
+				if on and on:IsA("Attachment") then return limb end
+			end
+		end
+	end
+	return nil
+end
+
 -- Those limbs (R6 names) of an R15 body gone from sight, with what is worn on them:
 -- legs shot off, a head that is not to be seen.
 function R15Skin.HideLimbs(skin, names)
@@ -91,8 +118,7 @@ function R15Skin.HideLimbs(skin, names)
 	end
 	for _, acc in ipairs(skin:GetChildren()) do
 		local handle = acc:IsA("Accessory") and acc:FindFirstChild("Handle")
-		local weld = handle and handle:FindFirstChildWhichIsA("JointInstance")
-		if weld and (gone[weld.Part0] or gone[weld.Part1]) then
+		if handle and gone[R15Skin.HeldBy(handle) or false] then
 			handle.Transparency = 1
 			handle:SetAttribute(R15Skin.HID, 1)
 		end

@@ -121,10 +121,11 @@ local PROPS = {
 	HingeConstraint = { LimitsEnabled = false, LowerAngle = 0, UpperAngle = 0, Restitution = 0, Attachment0 = false, Attachment1 = false },
 	BallSocketConstraint = { LimitsEnabled = false, UpperAngle = 0, TwistLimitsEnabled = false, TwistLowerAngle = 0, TwistUpperAngle = 0, Restitution = 0,
 		MaxFrictionTorque = 0, Attachment0 = false, Attachment1 = false },
+	RigidConstraint = { Attachment0 = false, Attachment1 = false, Enabled = true },
 	NoCollisionConstraint = { Part0 = false, Part1 = false }, VectorForce = { Attachment0 = false, Attachment1 = false, RelativeTo = 0, ApplyAtCenterOfMass = false, Force = v3() },
 }
 local IS = { Part = { BasePart = 1 }, Motor6D = { JointInstance = 1 }, Weld = { JointInstance = 1 }, Script = { LuaSourceContainer = 1 },
-	HingeConstraint = { Constraint = 1 }, BallSocketConstraint = { Constraint = 1 }, NoCollisionConstraint = { Constraint = 1 }, VectorForce = { Constraint = 1 } }
+	HingeConstraint = { Constraint = 1 }, BallSocketConstraint = { Constraint = 1 }, RigidConstraint = { Constraint = 1 }, NoCollisionConstraint = { Constraint = 1 }, VectorForce = { Constraint = 1 } }
 local I, meta = {}, {}
 local function signal()
 	local s = { fns = {} }
@@ -197,7 +198,7 @@ function I:Clone()       -- (what it points at: the copy of it, or, not copied, 
 		return c
 	end
 	local out = copy(self)
-	for _, c in pairs(twin) do for _, k in ipairs({ "Part0", "Part1", "PrimaryPart" }) do if twin[c.p[k]] then c.p[k] = twin[c.p[k]] end end end
+	for _, c in pairs(twin) do for _, k in ipairs({ "Part0", "Part1", "PrimaryPart", "Attachment0", "Attachment1" }) do if twin[c.p[k]] then c.p[k] = twin[c.p[k]] end end end
 	return out
 end
 typeof = function(x)
@@ -383,7 +384,7 @@ do
 		for _, d in ipairs(r:GetDescendants()) do
 			local a, b
 			if d:IsA("JointInstance") or d.ClassName == "WeldConstraint" then a, b = d.Part0, d.Part1
-			elseif d.ClassName == "BallSocketConstraint" or d.ClassName == "HingeConstraint" then a, b = d.Attachment0 and d.Attachment0.Parent, d.Attachment1 and d.Attachment1.Parent end
+			elseif d.ClassName == "BallSocketConstraint" or d.ClassName == "HingeConstraint" or d.ClassName == "RigidConstraint" and d.Enabled then a, b = d.Attachment0 and d.Attachment0.Parent, d.Attachment1 and d.Attachment1.Parent end
 			if a and b and of[a] and of[b] then of[top(a)] = top(b) end
 		end
 		local n = 0
@@ -424,6 +425,27 @@ do
 		end
 		check(own == 1, "the arm still whole")
 	end
+
+	-- What it wears held by a constraint (Roblox's newer way) instead of a weld: on it
+	-- still, on the arm shot off too; and a tail's, off, whose weld holds it, not twice.
+	m, parts, kit, limbs, hat = skinned(15)
+	local function worn(limb, name, on)
+		local acc = make("Accessory", name, limb.Parent)
+		local h = make("Part", "Handle", acc, { CFrame = limb.CFrame * CFrame.new(0, 0.3, 0.6) })
+		local a0, a1 = make("Attachment", name .. "Attachment", limb), make("Attachment", name .. "Attachment", h)
+		make("RigidConstraint", "AccessoryRigidConstraint", h, { Attachment0 = a0, Attachment1 = a1, Enabled = on })
+		return h
+	end
+	local cuff = worn(limbs.RightLowerArm, "Cuff", true)
+	local tail = worn(limbs.LowerTorso, "Tail", false)
+	make("Weld", "TailWeld", tail, { Part0 = tail, Part1 = limbs.LowerTorso })
+	r = Ragdoll.Become(m, { dir = v3(0, 0, 1), part = "Left Leg", damage = 40 }).model
+	check(near(r:FindFirstChild("Cuff"):FindFirstChild("Handle").CFrame, cuff.CFrame) and near(r:FindFirstChild("Tail"):FindFirstChild("Handle").CFrame, tail.CFrame), "what it wears, where it was")
+	check(pieces(r) == 1 and count(r, "RigidConstraint") == 1, "all one body: " .. pieces(r))
+	m, parts, kit, limbs = skinned(17)
+	cuff = worn(limbs.RightLowerArm, "Cuff", true)
+	r = Ragdoll.Become(m, { dir = v3(0, 0, 1), part = "Right Arm", damage = 90, gore = { "Right Arm" } }).model
+	check(count(r, "RigidConstraint") == 1 and r:FindFirstChild("Cuff"):FindFirstChild("Handle"):FindFirstChild("AccessoryRigidConstraint").Enabled, "an arm shot off keeps what is on it")
 
 	-- One with a face of its own, gone limp with a gun in its hands.
 	m, parts, kit, limbs = skinned(20, true)

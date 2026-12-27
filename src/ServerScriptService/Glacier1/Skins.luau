@@ -255,6 +255,7 @@ local function match(puppet, skin)
 end
 
 local hideLimbs = R15Skin.HideLimbs
+Skins.HeldBy = R15Skin.HeldBy
 
 function Skins.HideLimbs(puppet, names)
 	local skin = R15Skin.Of(puppet)

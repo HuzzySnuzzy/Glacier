@@ -4265,8 +4265,7 @@ function API.Crawl(model, on, speed, legless)
 		-- Anything worn on them (an accessory welded to a leg) goes too.
 		for _, acc in ipairs(model:GetChildren()) do
 			local handle = acc:IsA("Accessory") and acc:FindFirstChild("Handle")
-			local weld = handle and handle:FindFirstChildWhichIsA("JointInstance")
-			if weld and (legs[weld.Part0] or legs[weld.Part1]) then handle.Transparency = 1 end
+			if handle and legs[API.Skins.HeldBy(handle) or false] then handle.Transparency = 1 end
 		end
 		API.Skins.HideLimbs(model, { "Left Leg", "Right Leg" })
 	end

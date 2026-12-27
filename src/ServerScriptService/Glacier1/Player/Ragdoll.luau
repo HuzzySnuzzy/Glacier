@@ -299,6 +299,7 @@ local function kindOf(inst)
 	if kind == nil then
 		kind = inst:IsA("BasePart") and "part" or inst:IsA("Decal") and "decal"
 			or class == "Motor6D" and "motor" or inst:IsA("JointInstance") and "joint" or class == "WeldConstraint" and "weld"
+			or class == "RigidConstraint" and "rigid"
 			or (inst:IsA("LuaSourceContainer") or inst:IsA("Animator") or class == "AnimationController" or class == "Highlight") and "out"
 			or LocalHide.IsEffect(inst) and "effect" or false
 		kinds[class] = kind
@@ -586,6 +587,20 @@ function Ragdoll.Become(original, info, opts)
 			end
 			if p0 and known(p0) and known(p1) and p0 ~= root and p1 ~= root then table.insert(rigid, { Part0 = p0, Part1 = p1 }) end
 			d:Destroy()
+		elseif kind == "rigid" then
+			-- (What an avatar wears, now: an attachment on it held to one on the limb. One
+			-- that is off holds nothing: a tail's, TailSway.)
+			local a0, a1 = d.Attachment0, d.Attachment1
+			local p0, p1 = a0 and a0.Parent, a1 and a1.Parent
+			if not (d.Enabled and p0 and p1 and known(p0) and known(p1)) or p0 == root or p1 == root then
+				d:Destroy()
+			elseif stands and (stands[p0] or stands[p1]) then
+				if not (stands[p0] and stands[p1]) then table.insert(rigid, { Part0 = stands[p0] or p0, Part1 = stands[p1] or p1 }) end
+				d:Destroy()
+			else
+				d.Enabled = false
+				table.insert(rigid, { Part0 = p0, Part1 = p1, weld = d })
+			end
 		end
 	end
 	if root then root:Destroy() end
@@ -1014,7 +1029,7 @@ dismember = function(rec, info)
 			else
 				-- Torn free: its joint gone, thrown out from the body.
 				for _, d in ipairs(model:GetDescendants()) do
-					if d:IsA("Constraint") and not d:IsA("NoCollisionConstraint") then
+					if d:IsA("Constraint") and not d:IsA("NoCollisionConstraint") and not d:IsA("RigidConstraint") then
 						local a0, a1 = d.Attachment0, d.Attachment1
 						local on0, on1 = a0 and limb[a0.Parent] or false, a1 and limb[a1.Parent] or false
 						if on0 ~= on1 then d:Destroy() end
