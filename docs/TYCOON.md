@@ -101,7 +101,7 @@ Tycoon does; Multiplayer and Zombies leave it off, so the wheel changes weapon t
   and rises, for a look at the whole plot. A wall in the way brings it in, as in third
   person always.
 - **All the way in** is first person, gun in hand. One notch out is third.
-- **Aiming down a scope** is from your eye, then back out to where you were.
+- **Aiming a gun** (sights or scope) is from your eye, then back out to where you were.
 - **Weapons** are on their number keys and Q while the wheel zooms. A wheel bound to
   something else (jump, say) stays bound to that.
 - **On a controller** the third-person button steps out: close, middle, far, then your

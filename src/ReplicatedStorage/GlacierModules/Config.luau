@@ -534,7 +534,7 @@ Define("sv_cards", true, FCVAR.REPLICATED)                             -- player
 Define("sv_bot_friends", true, FCVAR.REPLICATED)                       -- bots (Multiplayer's, Zombies' soldiers) take the name and avatar of an offline friend of somebody playing (docs/HUB.md, Friends); 0: all of them made up
 Define("sv_party_max", 6, FCVAR.REPLICATED)                            -- the most friends in a party, who go from game to game together (docs/HUB.md, Parties); 0 or 1: no parties
 Define("sv_camos", true, FCVAR.REPLICATED)                             -- players change their guns' camos (the gunsmith); 0: only a game mode does
-Define("sv_ads", false, FCVAR.REPLICATED)                               -- every gun with no scope of its own aims down its sights with alt fire (Zombies turns it on)
+Define("sv_ads", true, FCVAR.REPLICATED)                                -- every gun with no scope of its own aims down its sights with alt fire (0: only guns whose module has `ads`)
 -- Under the health bar, what last hurt you and how much (Player/Hud).
 Define("cl_hurtinfo", true, FCVAR.CLIENT)
 Define("sv_aimassist_range", 300, FCVAR.REPLICATED) -- studs

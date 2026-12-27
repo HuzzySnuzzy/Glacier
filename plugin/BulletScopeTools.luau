@@ -1323,12 +1323,12 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 	local scopeBefore = snapshot(sec)
 	local r3 = UI.Row(sec)
 	UI.Label(r3, "Alt fire", { width = UDim.new(0, 130), small = true })
-	-- Each press the next: the mode's say, down the sights (ads), a scope,
+	-- Each press the next: the engine's way (sv_ads), down the sights (ads), a scope,
 	-- never (ads = false). A scope wins over ads (WeaponScope.Of).
 	local ads = WeaponSource.Get(text, "ads")
 	local aims = not hasScope and ads ~= nil and ads ~= "false" and ads ~= "nil"
 	local never = not hasScope and ads == "false"
-	UI.Button(r3, hasScope and "zooms (scope)" or aims and "aims down sights" or never and "never aims" or "up to the mode", function()
+	UI.Button(r3, hasScope and "zooms (scope)" or aims and "aims down sights" or never and "never aims" or "aims (default)", function()
 		local ok, err, said
 		if hasScope then
 			ok, err = deps.removeField("scope")
@@ -1340,16 +1340,16 @@ function BulletScopeTools.Section(body, ctx, deps, module)
 			said = "A scope: alt fire zooms in"
 		elseif never then
 			ok, err = deps.removeField("ads")
-			said = "Up to the mode: aims down its sights where sv_ads is on (Zombies)"
+			said = "The engine's way: aims down its sights, unless a mode turns sv_ads off"
 		else
 			ok, err = deps.setField("ads", "{ zoom = 60, time = 0.2, sensitivity = 0.8 }")
-			said = "Alt fire aims down its sights, in every mode"
+			said = "Alt fire aims down its sights in every mode, with its own numbers"
 		end
 		ctx.setStatus(ok and said or tostring(err), not ok)
 		ctx.rebuild()
 	end, { width = 180, active = hasScope or aims })
 	if not hasScope then
-		UI.Label(sec, "Press to change: up to the mode (aims in Zombies), aims down sights, a scope (a sniper's picture, or a plain zoom), never.",
+		UI.Label(sec, "Press to change: aims by default (sv_ads), aims down sights with its own numbers, a scope (a sniper's picture, or a plain zoom), never.",
 			{ dim = true, small = true })
 		if aims then
 			numberRow(sec, text, "ads.zoom", "0.85 of yours", "field of view aimed (lower: closer)", deps, ctx)

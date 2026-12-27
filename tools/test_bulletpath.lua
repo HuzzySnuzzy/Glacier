@@ -457,6 +457,9 @@ do
 	check(aimed and aimed.ads == true and aimed.spread < 1, "sv_ads on: every gun aims, tighter")
 	check(WeaponScope.Of({ fireRate = 1, slot = "melee" }) == nil, "a knife does not aim")
 	check(WeaponScope.Of({ fireRate = 1, throwable = {} }) == nil, "a grenade does not aim")
+	check(WeaponScope.Of({ fireRate = 100, slot = "any", range = 5 }) == nil, "nor do fists")
+	check(WeaponScope.Of({ fireRate = 60, slot = "any", shield = {} }) == nil, "nor a shield")
+	check(WeaponScope.Of({ fireRate = 70, range = 120 }) ~= nil, "a shotgun does")
 	check(WeaponScope.Of({ fireRate = 600, ads = false }) == nil, "ads = false: never")
 	check(WeaponScope.Of({ fireRate = 600, scope = { zoom = 30, overlay = true } }).ads == nil,
 		"a gun with a scope keeps its scope")

@@ -12,6 +12,7 @@ return {
 	slot = "secondary",
 	class = "rogue",
 	holdLike = Knife,
+	ads = false,   -- thrown, not sighted
 
 	isAuto = false,
 	fireRate = 110,

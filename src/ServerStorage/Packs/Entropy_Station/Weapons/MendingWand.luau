@@ -12,6 +12,7 @@ return {
 	slot = "secondary",
 	class = "healer",
 	holdLike = Knife,
+	ads = false,   -- a wand has no sights
 
 	isAuto = true,
 	fireRate = 150,

@@ -414,10 +414,10 @@ takes you out of the scope.
 
 ## Aiming down the sights
 
-A gun with no scope of its own aims down its sights with alt fire when its
-module has `ads`, or when the game mode turns it on for every gun
-(`sv_ads 1`; Zombies does). Knives and grenades never aim, and `ads =
-false` keeps a gun from it. It works like a scope with no picture: held
+Every gun with no scope of its own aims down its sights with alt fire, in
+every mode. `ads` in its module says how; `ads = false` keeps a gun from it.
+With `sv_ads 0` only the guns that have `ads` aim. Blades, fists, shields and
+grenades never do. It works like a scope with no picture: held
 while alt fire is (`cl_ads_hold`; Settings > Controls has *Aim down
 sights: Hold / Toggle*), the view narrows a little, the mouse slows, the
 crosshair gives way to a small dot of its own (`cl_ads_crosshair`: `dot`,

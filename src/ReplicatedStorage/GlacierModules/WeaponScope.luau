@@ -9,7 +9,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local WeaponScope = {}
 
 -- AIMING DOWN THE SIGHTS: a gun with no scope of its own aims with alt fire
--- when its module says so --
+-- (sv_ads, on as shipped), and its module may say how --
 --
 --   ads = {
 --       zoom = 56,            -- field of view aimed (default: 0.85 of yours)
@@ -30,14 +30,15 @@ local WeaponScope = {}
 --                             -- optic's eyeRelief, 1.1 if it has none)
 --   }
 --
--- -- or the game mode turns it on for every gun (sv_ads: Zombies). ads =
--- false never. An Aim animation on the viewmodel (viewmodelAnims.Aim) plays
+-- With sv_ads 0 only the guns that have `ads` do. ads = false: never, in any
+-- mode. An Aim animation on the viewmodel (viewmodelAnims.Aim) plays
 -- once going in and holds its last frame, and runs backwards coming out;
 -- with none, the gun is brought to the middle of the view by its sight
 -- (Player/Visuals). It is a scope without a picture: Player/Scope zooms,
 -- slows the mouse and hides the crosshair the same way.
 local function isGun(stats)
-	if type(stats.throwable) == "table" or stats.slot == "melee" then return false end
+	if type(stats.throwable) == "table" or stats.shield ~= nil or stats.slot == "melee" then return false end
+	if (tonumber(stats.range) or 500) < 20 then return false end   -- fists: they reach, not aim (CrosshairFor)
 	return stats.kind == "weapon" or type(stats.fireRate) == "number"
 end
 
