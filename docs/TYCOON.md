@@ -30,6 +30,7 @@ to its plots (six on Ice Works).
 | **The first minutes** | a line low on the screen says what to do next, until you have bought a thing or two |
 | **Dying** | three seconds, then back on your plot, whatever brought you back; what you carried is gone. **Respawn** in Roblox's own menu (Esc) works here too (`roblox_allowrespawn`) |
 | **Everybody's look** | their own R15 avatar, moving with its own animations (`roblox_r15`, `roblox_avataranims`: [R15.md](R15.md)). For Roblox Plus spawn effects as well, set `roblox_spawneffects 1` |
+| **Blood** | none (`sv_blood 0`), whoever falls off what |
 | **Leaving** | the plot is empty again for the next player. Money and everything bought are saved, for each map, and are back on whichever plot you get next time |
 | **Every plot taken** | you are in all the same, on the street, and the next to be free is yours |
 | **The scoreboard** | money, and what comes in a second |

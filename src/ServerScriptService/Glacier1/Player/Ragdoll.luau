@@ -1149,7 +1149,7 @@ end
 local LIMB_NAMES = { ["Left Arm"] = true, ["Right Arm"] = true, ["Left Leg"] = true, ["Right Leg"] = true }
 local function goreAllowed(rec)
 	local V = Config.Values
-	if V.sv_gore == false or rec.limp or rec.fading then return false end
+	if V.sv_gore == false or V.sv_blood == false or V.cl_blood == false or rec.limp or rec.fading then return false end
 	local parent = rec.original and rec.original.Parent
 	if parent and string.match(parent.Name, "^%d+RawBody$") and V.sv_gore_players ~= true then return false end
 	return true

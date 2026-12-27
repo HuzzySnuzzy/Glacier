@@ -332,7 +332,9 @@ function ImpactFX.Play(pos, normal, material, stats, isBody, folder)
 	if typeof(normal) ~= "Vector3" or normal.Magnitude < 1e-3 then normal = Vector3.yAxis end
 	normal = normal.Unit
 	local surface = ImpactEffects.SurfaceOf(material, isBody)
-	if surface == "flesh" and Config.cl_impactBlood == false then surface = "default" end
+	if surface == "flesh" and (Config.cl_impactBlood == false or Config.cl_blood == false or Config.sv_blood == false) then
+		surface = "default"
+	end
 	local def = ImpactEffects.Surfaces[surface] or ImpactEffects.Surfaces.default
 	particles(surface, pos, normal, stats, folder)
 	if not isBody then hole(def, pos, normal, stats, folder) end

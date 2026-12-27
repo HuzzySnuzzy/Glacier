@@ -961,6 +961,8 @@ made (an upgraded special) keeps both sets of changes.
 | `cl_impactFX` | 1 | particles where shots land |
 | `cl_impactParticles` | 8 | how many: 8 as each surface says, 16 twice, 0 none |
 | `cl_impactBlood` | 1 | blood on hits to bodies (off: a plain puff) |
+| `cl_blood` | 1 | 0: no blood at all on your screen, and bodies come down whole |
+| `sv_blood` | 1 | 0: the same for everybody in the game, whatever their setting (the Tycoon) |
 | `cl_bullet_impact_sounds` | 1 | a sound where rounds land, by what they hit |
 | `cl_bullet_whiz` | 1 | others' rounds slower than sound going by close whiz past now and then |
 | `cl_bullet_crack` | 1 | others' rounds faster than sound crack as they go by (0: they whiz) |

@@ -618,7 +618,7 @@ for _, cvar in ipairs({
 	"cl_crosshairdot", "cl_crosshaircolor", "cl_crosshairHitMarker",
 	"cl_hud", "cl_hud_motion", "cl_hud_dial", "cl_hud_device_size", "cl_hotbar", "cl_medals", "cl_scoreboard", "cl_minimap", "cl_names", "cl_names_friends", "cl_lowhealth", "cl_chat", "cl_chat_size",
 	-- Effects
-	"cl_tracers", "cl_camo_motion", "cl_shells", "cl_impactFX", "cl_impactBlood", "cl_muzzleflash", "cl_weaponfx", "cl_muzzledust",
+	"cl_tracers", "cl_camo_motion", "cl_shells", "cl_impactFX", "cl_blood", "cl_impactBlood", "cl_muzzleflash", "cl_weaponfx", "cl_muzzledust",
 	"cl_bulletHoles", "cl_explosion_shake", "cl_gore", "cl_ragdolls", "r_glare", "r_flare",
 	"r_sun_flare", "r_lensdirt",
 	-- Audio, saving
@@ -1720,7 +1720,8 @@ toggle("cl_bullet_trails", "Bullet trails", "A faint streak behind every round i
 slider("cl_bullet_size", "Round size", "Rounds in flight drawn this many times their size.", 0.5, 3, 0.1, function(v) return ("%.1fx"):format(v) end, { keywords = "bullet" })
 toggle("cl_impactFX", "Impact effects", "What each surface throws up where a shot lands: dust and chips off stone, sparks off metal, splinters off wood, shards off glass, a splash off water.")
 slider("cl_impactParticles", "Particles per impact", "8 is as many as each surface is made with; 16 twice, 0 none.", 0, 24, 1, int, { needs = "cl_impactFX" })
-toggle("cl_impactBlood", "Blood", "Hits on bodies show blood; off, a plain puff.", { needs = "cl_impactFX", keywords = "gore" })
+toggle("cl_blood", "Blood", "Off: no blood anywhere, no matter the game -- on hits, on walls, under bodies -- and nobody loses a limb. (Some games have it off for everyone.)", { keywords = "gore violence family friendly kids limbs" })
+toggle("cl_impactBlood", "Blood on hits", "Hits on bodies show blood; off, a plain puff.", { needs = "cl_blood", keywords = "gore" })
 toggle("cl_bullet_impact_sounds", "Impact sounds", "A sound where rounds land: concrete, glass, metal, wood, sand, dirt or flesh, by what they hit.", { keywords = "bullet hit ricochet audio" })
 toggle("cl_bullet_whiz", "Bullet whizzes", "Rounds slower than sound that go by close to your head whiz past, now and then.", { keywords = "near miss whiz audio" })
 toggle("cl_bullet_crack", "Supersonic cracks", "Rounds faster than sound crack as they go by, from further off than a whiz -- heard before the shot that fired them. Off: they whiz.", { keywords = "near miss crack snap sonic audio sniper" })
@@ -1735,7 +1736,7 @@ toggle("cl_explosion_deafen", "Deafened by blasts", "A blast close by muffles ev
 toggle("cl_explosion_scorch", "Blast marks", "Scorch marks where explosions went off, fading after half a minute.", { keywords = "explosion grenade decal scorch" })
 slider("cl_slowmo", "Slow motion look", "What goes with the big moments in slow motion -- the last kill, the bomb, game over: the drained picture, the black bars, the low hit. 0 is none of it.", 0, 2, 0.1, times, { keywords = "slow motion final kill bars cinematic" })
 slider("cl_suppression", "Under fire", "How much rounds passing close shake your view and drain the colour from the screen. 0 is off.", 0, 2, 0.1, times, { keywords = "suppression shake blur near miss" })
-toggle("cl_gore", "Blood on surfaces", "Hits spray blood on the wall or floor behind, and bodies leave a pool where they fall.", { keywords = "gore blood splatter pool decals" })
+toggle("cl_gore", "Blood on surfaces", "Hits spray blood on the wall or floor behind, and bodies leave a pool where they fall.", { needs = "cl_blood", keywords = "gore blood splatter pool decals" })
 slider("cl_blood_time", "Blood stays", "Seconds before blood fades.", 10, 300, 10, int, { needs = "cl_gore", keywords = "gore" })
 slider("cl_blood_max", "Most blood at once", "Past this many splashes and pools, the oldest goes first.", 10, 200, 10, int, { needs = "cl_gore", keywords = "gore" })
 toggle("cl_barrel_smoke", "Barrel smoke", "Smoke trails from a gun's muzzle after a long burst.", { keywords = "heat smoke gun" })

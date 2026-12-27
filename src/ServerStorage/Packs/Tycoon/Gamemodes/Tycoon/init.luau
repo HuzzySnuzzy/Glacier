@@ -57,6 +57,7 @@ local SETTINGS = {
 	sv_falldamage_safe = 70,       -- off your own roof, and no harm done
 	sv_falldamage_fatal = 200,
 	sv_melee = false,              -- (the pick is for the ice)
+	sv_blood = false,              -- no blood, whoever falls off what
 	sv_career = false,             -- no ranks, no credits, no armoury: a tycoon has its own
 	mp_slotrules = "free",
 	mp_slots = 4, mp_slots_shown = 0,

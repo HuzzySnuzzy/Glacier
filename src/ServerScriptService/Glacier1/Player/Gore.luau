@@ -65,7 +65,8 @@ local sinceCheck = 0
 local lastSplashAt, splashesThisFrame = 0, 0
 
 local function on()
-	return Config.Values.cl_gore ~= false
+	local V = Config.Values
+	return V.cl_gore ~= false and V.cl_blood ~= false and V.sv_blood ~= false
 end
 
 local function ensureFolder()

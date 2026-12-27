@@ -203,7 +203,7 @@ local LIMBS = { "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
 local function goreOf(model, hit)
 	if not Config then friendlyFire() end   -- (loads Config)
 	local V = Config and Config.Values or {}
-	if V.sv_gore == false or not hit then return nil end
+	if V.sv_gore == false or V.sv_blood == false or not hit then return nil end
 	if ownerOf(model) and V.sv_gore_players ~= true then return nil end
 	if model:GetAttribute("NoBlood") == true then return nil end
 	-- A body of any shape has no limbs to lose (its parts are its own); one

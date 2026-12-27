@@ -987,6 +987,7 @@ it stops; the console and Dev Tools can too. All take effect at once.
 | `roblox_avataranims` | 0 | 1: on R15, players stand, walk, run, jump and swim with their own avatar's animations. Tycoon turns it on |
 | `roblox_animspeed` | 1 | how fast those play: 0.8 slower legs, 1.2 quicker ones |
 | `roblox_spawneffects` | 0 | 1: a player's own spawn effect (Roblox Plus) plays as they come in and come back; the place needs it on in Avatar Settings too |
+| `sv_blood` | 1 | 0: no blood in the game, on hits, walls or under bodies, and nobody loses a limb. Tycoon turns it off |
 
 **What you carry**, along the bottom (README, The HUD), is a mode's to shape too:
 

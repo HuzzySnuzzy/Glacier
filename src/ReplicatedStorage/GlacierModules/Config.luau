@@ -987,6 +987,7 @@ Define("r_lensdirt_scale", 0.1, FCVAR.CLIENT)      -- how strongly it lights up
 Define("cl_lowhealth", 1, FCVAR.CLIENT)          -- 0..2: red edges, heartbeat, colour drain, muffling (0 off)
 Define("cl_lowhealth_at", 0.4, FCVAR.CLIENT)     -- the share of your health it starts below
 Define("cl_lowhealth_sound", true, FCVAR.CLIENT) -- the heartbeat (SoundKeys heartbeat) and muffled hearing
+Define("cl_blood", true, FCVAR.CLIENT)           -- 0: no blood at all on your screen -- on hits, on walls, under bodies -- and bodies come down whole
 Define("cl_gore", true, FCVAR.CLIENT)            -- blood on walls behind hits and pools under bodies
 Define("cl_blood_time", 90, FCVAR.CLIENT)        -- seconds blood stays before it fades
 Define("cl_blood_max", 60, FCVAR.CLIENT)         -- the most splashes and pools at once; the oldest go first
@@ -1080,6 +1081,7 @@ Define("r_rainlens_bulge", 0.6, FCVAR.CLIENT)       -- how far they bulge: more 
 -- sometimes the head), a kill to an arm or leg that limb, a heavy kill to
 -- the body a limb. And on CORPSES, each screen its own (its ragdolls are
 -- its own): a shot to one's head or limb, or a blast near it, the same.
+Define("sv_blood", true, FCVAR.REPLICATED)             -- 0: no blood in this game, on anybody's screen, and bodies come down whole (a pack for all ages: the Tycoon)
 Define("sv_gore", true, FCVAR.REPLICATED)              -- 0: bodies come down whole
 Define("sv_gore_head", 0.75, FCVAR.REPLICATED)         -- the chance a killing headshot (or a shot to a corpse's head) takes it
 Define("sv_gore_limbs", 0.5, FCVAR.REPLICATED)         -- the chance a limb goes: hit by a killing shot, or in a blast

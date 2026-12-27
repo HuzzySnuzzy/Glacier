@@ -663,7 +663,9 @@ Player/Outlines), all on each screen only:
   screen sees the same body. **Corpses** too: a shot to a corpse's head or
   limb can take it the same way, and a blast near corpses throws them and
   tears limbs off, likelier the nearer (each screen its own: its ragdolls
-  are its own). `cl_gore 0` shows none of it. NPCs only, unless
+  are its own). `cl_gore 0` shows none of it. **No blood at all**: `sv_blood 0`
+  for a whole game (a pack's mode can set it: the Tycoon does), or the player's
+  own setting, "Blood" (`cl_blood`). NPCs only, unless
   `sv_gore_players`. Corpses, NPCs and dropped things are never a ceiling
   to the camera, nor in a third-person camera's way.
 - **Hot guns**: smoke from the muzzle after a long burst, and the barrel
