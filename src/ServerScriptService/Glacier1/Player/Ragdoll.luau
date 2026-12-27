@@ -56,6 +56,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local LookPose = require(script.Parent.LookPose)
 local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local BodyFun = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BodyFun"))
+local R15Skin = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("R15Skin"))
 local Gore = require(script.Parent.Gore)
 local LocalHide = require(script.Parent.LocalHide)
 local TweenService = game:GetService("TweenService")
@@ -424,6 +425,22 @@ local buckle
 local dismember
 local funny
 
+-- WITH AN R15 BODY OVER IT (roblox_r15): that is what falls. The copy's R6 limbs go,
+-- the R15 body's parts take their place in it, and what hung on an R6 limb -- the gun in
+-- its hand, a holster, a vest, a face of its own -- hangs on the part that stands for
+-- it. Returns { [what went or moved] = the R15 part }, or nil with none.
+local FACE = "OwnFaceHead"         -- an R6 head still the one seen (a zombie's), on the R15 neck
+local function outOfR6(clone)
+	local skin = R15Skin.Of(clone)
+	if not skin or not skin:FindFirstChild("UpperTorso") then return nil end
+	local stands = {}
+	for r6, name in pairs(R15Skin.CARRIES) do
+		local part, to = clone:FindFirstChild(r6), skin:FindFirstChild(name)
+		if part and to then stands[part] = to end
+	end
+	return stands, skin
+end
+
 -- The body it stands for, as a ragdoll this client simulates. info (from
 -- the server, all optional): dir, at, part, damage, blast, vel. opts: limp
 -- (not dead: the `ragdoll` command), keepHeld (what is in the hand stays
@@ -494,12 +511,36 @@ function Ragdoll.Become(original, info, opts)
 	-- once each part is where it was.
 	-- (One to something not copied -- the arm's grip on the gun -- just goes.)
 	local root = clone:FindFirstChild("HumanoidRootPart")
+	local stands, skin = outOfR6(clone)
+	local skinRoot = skin and skin:FindFirstChild("HumanoidRootPart")
+	local face = nil            -- the R6 head, if it is the one seen
 	local parts, decals, motors, rigid = {}, {}, {}, {}
 	local copied = {}
 	for _, d in ipairs(all) do copied[d] = true end
+	local function known(p)
+		return copied[p] and p ~= skinRoot
+	end
+	if stands then
+		for part in pairs(stands) do
+			if part.Name == "Head" and part.Transparency < 1 then face = part end
+		end
+		-- What the R6 body wears is on the R15 one too.
+		for _, d in ipairs(clone:GetChildren()) do
+			if d:IsA("Accessory") or d:IsA("Humanoid") or d:IsA("CharacterMesh") or d:IsA("BodyColors") or d:IsA("Clothing") or d:IsA("ShirtGraphic") then
+				for _, x in ipairs(d:GetDescendants()) do copied[x] = nil end
+				d:Destroy()
+			end
+		end
+	end
 	for _, d in ipairs(all) do
 		local kind = kindOf(d)
-		if kind == "out" or d.Name == "GlacierEyes" then
+		if not d.Parent then
+			-- (went with what it was on)
+		elseif stands and stands[d] and d ~= face then
+			-- (its joints are looked at below, whoever's they are; then it goes)
+		elseif d == skinRoot then
+			-- (nor this)
+		elseif kind == "out" or d.Name == "GlacierEyes" then
 			d:Destroy()
 		elseif kind == "part" then
 			if d ~= root then table.insert(parts, d) end
@@ -507,8 +548,14 @@ function Ragdoll.Become(original, info, opts)
 			table.insert(decals, d)
 		elseif kind == "motor" or kind == "joint" then
 			local p0, p1 = d.Part0, d.Part1
-			if not (copied[p0] and copied[p1]) then p0 = nil end
-			if p0 and kind == "joint" and d.ClassName == "Weld" and p0 ~= root and p1 ~= root then
+			if not (known(p0) and known(p1)) then p0 = nil end
+			if p0 and stands and (stands[p0] or stands[p1]) then
+				-- Between two R6 limbs: gone with them. On one: on what stands for it.
+				if not (stands[p0] and stands[p1]) and p0 ~= root and p1 ~= root then
+					table.insert(rigid, { Part0 = stands[p0] or p0, Part1 = stands[p1] or p1 })
+				end
+				d:Destroy()
+			elseif p0 and kind == "joint" and d.ClassName == "Weld" and p0 ~= root and p1 ~= root then
 				-- Rigid as it is: let go of while things are placed, no more.
 				d.Enabled = false
 				table.insert(rigid, { Part0 = p0, Part1 = p1, weld = d })
@@ -533,11 +580,27 @@ function Ragdoll.Become(original, info, opts)
 			end
 		elseif kind == "weld" then
 			local p0, p1 = d.Part0, d.Part1
-			if copied[p0] and copied[p1] and p0 ~= root and p1 ~= root then table.insert(rigid, { Part0 = p0, Part1 = p1 }) end
+			if stands and p0 and p1 then
+				if stands[p0] and stands[p1] then p0 = nil end
+				p0, p1 = stands[p0] or p0, stands[p1] or p1
+			end
+			if p0 and known(p0) and known(p1) and p0 ~= root and p1 ~= root then table.insert(rigid, { Part0 = p0, Part1 = p1 }) end
 			d:Destroy()
 		end
 	end
 	if root then root:Destroy() end
+	if stands then
+		if face then
+			face.Name = FACE
+			table.insert(rigid, { Part0 = stands[face], Part1 = face })
+		end
+		if skinRoot then skinRoot:Destroy() end
+		for part in pairs(stands) do
+			if part ~= face then part:Destroy() end
+		end
+		for _, d in ipairs(skin:GetChildren()) do d.Parent = clone end
+		skin:Destroy()
+	end
 	-- (What hung under something taken off has gone with it.)
 	for i = #parts, 1, -1 do
 		if not parts[i].Parent then table.remove(parts, i) end
@@ -927,13 +990,22 @@ dismember = function(rec, info)
 	if not colour then return end   -- (a dummy, a turret: nothing to bleed)
 	local push = typeof(info.dir) == "Vector3" and info.dir or Vector3.zero
 	for _, name in ipairs(info.gore) do
-		local part = model:FindFirstChild(name)
+		-- (An R15 arm or leg is three parts: it goes at the shoulder or hip, whole.)
+		local part, limb = model:FindFirstChild(name), {}
+		if not part and R15Skin.LIMBS[name] then part = model:FindFirstChild(R15Skin.LIMBS[name][1]) end
+		if part then limb[part] = true end
+		for _, other in ipairs(part and part.Name ~= name and R15Skin.LIMBS[name] or {}) do
+			local p = model:FindFirstChild(other)
+			if p then limb[p] = true end
+		end
 		if part and part:IsA("BasePart") and part:GetAttribute("GoreOff") ~= true then
 			part:SetAttribute("GoreOff", true)
 			if name == "Head" then
 				-- Gone in a burst: its wear too, and the neck spurts.
 				local at = part.Position
 				for _, acc in ipairs(headWear(model, part)) do acc:Destroy() end
+				local own = model:FindFirstChild(FACE)
+				if own then own:Destroy() end
 				part:Destroy()
 				gibs(at, push * 0.6 + Vector3.new(0, 0.6, 0), 9, rec.group, colour)
 				spurt(torso, Vector3.new(0, torso.Size.Y / 2, 0), torso.CFrame.UpVector, colour)
@@ -944,8 +1016,9 @@ dismember = function(rec, info)
 				for _, d in ipairs(model:GetDescendants()) do
 					if d:IsA("Constraint") and not d:IsA("NoCollisionConstraint") then
 						local a0, a1 = d.Attachment0, d.Attachment1
-						if (a0 and a0.Parent == part) or (a1 and a1.Parent == part) then d:Destroy() end
-					elseif d:IsA("JointInstance") and (d.Part0 == part or d.Part1 == part) and isLimb(d.Part0) and isLimb(d.Part1) then
+						local on0, on1 = a0 and limb[a0.Parent] or false, a1 and limb[a1.Parent] or false
+						if on0 ~= on1 then d:Destroy() end
+					elseif d:IsA("JointInstance") and (limb[d.Part0] or false) ~= (limb[d.Part1] or false) and isLimb(d.Part0) and isLimb(d.Part1) then
 						d:Destroy()       -- (what is worn on it goes with it)
 					end
 				end
@@ -1039,7 +1112,8 @@ function Ragdoll.Strike(rec, info)
 		end
 		return
 	end
-	local part = (type(info.part) == "string" and rec.model:FindFirstChild(info.part)) or rec.torso
+	local part = (type(info.part) == "string" and (rec.model:FindFirstChild(info.part)
+		or R15Skin.STRUCK[info.part] and rec.model:FindFirstChild(R15Skin.STRUCK[info.part]))) or rec.torso
 	if not (part and part:IsA("BasePart")) then return end
 	-- Where it struck, on this client's copy: the server's point is from
 	-- its own rewound boxes, so it is used only if it is on the part.
@@ -1083,13 +1157,14 @@ end
 local function corpseGore(rec, part, dir, damage)
 	if not goreAllowed(rec) or part:GetAttribute("GoreOff") == true then return end
 	local V = Config.Values
-	if part.Name == "Head" then
+	local name = R15Skin.R6OF[part.Name] or part.Name
+	if name == "Head" then
 		if math.random() < math.clamp(tonumber(V.sv_gore_head) or 0.75, 0, 1) then
 			dismember(rec, { gore = { "Head" }, dir = dir })
 		end
-	elseif LIMB_NAMES[part.Name] and (tonumber(damage) or 0) >= (tonumber(V.sv_gore_limb_damage) or 25) then
+	elseif LIMB_NAMES[name] and (tonumber(damage) or 0) >= (tonumber(V.sv_gore_limb_damage) or 25) then
 		if math.random() < math.clamp(tonumber(V.sv_gore_limbs) or 0.5, 0, 1) then
-			dismember(rec, { gore = { part.Name }, dir = dir })
+			dismember(rec, { gore = { name }, dir = dir })
 		end
 	end
 end

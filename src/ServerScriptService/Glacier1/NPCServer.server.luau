@@ -708,6 +708,7 @@ end
 -- dressed: putting a look on has every screen build the body again, and with a
 -- match of them dying and coming back that never stopped.
 local avatars = {}       -- [userId] = HumanoidDescription | false
+API.Skins = require(script.Parent:WaitForChild("Skins"))   -- the R15 body over it (roblox_r15)
 API.dressAt = 0          -- when the next may start: a few that come together, frames apart
 local warnedLook = {}
 
@@ -773,6 +774,7 @@ local function dress(npc, look)
 			attachWeapon(puppet, npc.weapon)
 		end
 	end
+	npc.wearing = desc
 	return whole       -- (false: not as it should be; another time, perhaps)
 end
 
@@ -4076,11 +4078,14 @@ function API.Spawn(name, where, opts)
 			-- Its own face and its eyes over that: an avatar's puts its own on.
 			if not (npc.alive and puppet.Parent) then return end
 			NPCLook.Face(puppet, def.look)
+			API.Skins.Wear(puppet, npc.wearing, true)      -- its R15 body, with R15 on
 			if born and whole and not wardrobe.dressed then
 				local ok, made = pcall(API.Pattern, puppet, born)
 				if ok then wardrobe.dressed = made else warn("[NPC] " .. def.name .. ": " .. tostring(made)) end
 			end
 		end)
+	elseif not rig then
+		task.spawn(API.Skins.Worn, puppet, true)
 	end
 	return puppet, npc
 end
@@ -4260,6 +4265,7 @@ function API.Crawl(model, on, speed, legless)
 			local weld = handle and handle:FindFirstChildWhichIsA("JointInstance")
 			if weld and (legs[weld.Part0] or legs[weld.Part1]) then handle.Transparency = 1 end
 		end
+		API.Skins.HideLimbs(model, { "Left Leg", "Right Leg" })
 	end
 	return true
 end

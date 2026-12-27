@@ -1,0 +1,424 @@
+-- tools/test_r15body.lua: R15 mode from end to end, outside Roblox, on stand-ins: the
+-- server puts the R15 body on (Glacier1/Skins, the real one) and a screen poses it
+-- (Player/R15Drive, the real one, with GlacierModules/R15Skin). Dressed, dressed again
+-- while it builds, turned on and off in the middle of a game, an NPC with a face of its
+-- own, a crawler, one that cannot be built; hands on the gun, the avatar's own
+-- animations and when they give way. Run by tools/check_place.py; prints FAIL: lines.
+--
+--   lua5.1 tools/test_r15body.lua <repo root>
+
+local root = arg[1] or "."
+local bad, n = 0, 0
+local function check(ok, what) n = n + 1 if not ok then bad = bad + 1 print("FAIL: " .. what) end end
+
+arg = { [1] = root, [2] = "dump" }
+local T = assert(loadfile(root .. "/tools/test_r15skin.lua"))(root, "dump")
+local vec, rot, X = T.vec, T.rot, T.X
+local Std = dofile(root .. "/plugin/R15ToR6.luau")
+table.clone = table.clone or function(t) local o = {} for k, v in pairs(t) do o[k] = v end return o end
+table.find = table.find or function(t, x) for i, v in ipairs(t) do if v == x then return i end end end
+math.clamp = math.clamp or function(x, a, b) return math.max(a, math.min(b, x)) end
+Enum = setmetatable({}, { __index = function(t, k)
+	local e = setmetatable({}, { __index = function(_, v) return k .. "." .. v end })
+	rawset(t, k, e)
+	return e
+end })
+
+--=====================================================================
+-- INSTANCES
+--=====================================================================
+local function signal()
+	local s = { fns = {} }
+	function s:Connect(f) table.insert(s.fns, f) return {} end
+	function s:Fire(...) for _, f in ipairs(s.fns) do f(...) end end
+	return s
+end
+local IS = {
+	Part = { BasePart = 1 }, MeshPart = { BasePart = 1 }, Motor6D = { JointInstance = 1 }, Weld = { JointInstance = 1 }, Script = { LuaSourceContainer = 1 },
+	LocalScript = { LuaSourceContainer = 1 }, Texture = { Decal = 1 }, AnimationConstraint = { Constraint = 1 }, BallSocketConstraint = { Constraint = 1 },
+}
+local tagged, added, removed = {}, signal(), signal()
+local M, meta = {}, {}
+workspace = nil
+local function new(class, name, parent, props)
+	local o = setmetatable({ p = { ClassName = class, Name = name or class, Transparency = 0 }, kids = {}, attrs = {} }, meta)
+	for k, v in pairs(props or {}) do o.p[k] = v end
+	if class == "Animator" then o.p.LoadAnimation = nil end
+	if parent then o.Parent = parent end
+	return o
+end
+meta.__index = function(o, k)
+	if M[k] then return M[k] end
+	return o.p[k]
+end
+local function each(o, f) f(o) for _, k in ipairs(o.kids) do each(k, f) end end
+meta.__newindex = function(o, k, v)
+	if k ~= "Parent" then o.p[k] = v return end
+	assert(not (v and o.gone), "a destroyed " .. o.p.Name .. " put somewhere")
+	local was = o:IsDescendantOf(workspace)
+	if o.p.Parent then table.remove(o.p.Parent.kids, table.find(o.p.Parent.kids, o)) end
+	o.p.Parent = v
+	if v then table.insert(v.kids, o) end
+	local is = o:IsDescendantOf(workspace)
+	if was ~= is then each(o, function(d) if tagged[d] then (is and added or removed):Fire(d) end end) end
+end
+function M:IsA(c) return self.p.ClassName == c or (IS[self.p.ClassName] or {})[c] ~= nil end
+function M:GetChildren() return { unpack(self.kids) } end
+function M:GetDescendants() local t = {} for _, k in ipairs(self.kids) do each(k, function(d) t[#t + 1] = d end) end return t end
+function M:FindFirstChild(name) for _, k in ipairs(self.kids) do if k.p.Name == name then return k end end end
+function M:FindFirstChildOfClass(c) for _, k in ipairs(self.kids) do if k.p.ClassName == c then return k end end end
+function M:FindFirstChildWhichIsA(c) for _, k in ipairs(self.kids) do if k:IsA(c) then return k end end end
+function M:FindFirstAncestor(name) local a = self.p.Parent while a do if a.p.Name == name then return a end a = a.p.Parent end end
+function M:IsDescendantOf(x) local a = self.p.Parent while a do if a == x then return true end a = a.p.Parent end return false end
+function M:GetAttribute(k) return self.attrs[k] end
+function M:SetAttribute(k, v) self.attrs[k] = v end
+function M:Destroy() self.Parent = nil each(self, function(d) rawset(d, "gone", true) end) end
+function M:PivotTo(cf) self.p.pivot = cf end
+function M:Clone()
+	local twin = {}
+	local function copy(o)
+		local c = new(o.p.ClassName, o.p.Name)
+		twin[o] = c
+		for k, v in pairs(o.p) do if k ~= "Parent" then c.p[k] = v end end
+		for k, v in pairs(o.attrs) do c.attrs[k] = v end
+		tagged[c] = tagged[o]
+		for _, k in ipairs(o.kids) do local d = copy(k) table.insert(c.kids, d) d.p.Parent = c end
+		return c
+	end
+	local out = copy(self)
+	for _, c in pairs(twin) do for _, k in ipairs({ "Part0", "Part1", "PrimaryPart" }) do c.p[k] = twin[c.p[k]] or c.p[k] end end
+	return out
+end
+typeof = function(x) return getmetatable(x) == meta and "Instance" or type(x) end
+workspace = new("Folder", "Workspace")
+Instance = { new = function(class) return new(class) end }
+
+local tracks = {}
+function M:LoadAnimation(anim)
+	local t = { anim = anim.Name, IsPlaying = false, Looped = false, weight = 0, speed = 0, plays = 0 }
+	function t:Play(_, w, s) t.IsPlaying, t.weight, t.speed, t.plays = true, w, s, t.plays + 1 end
+	function t:Stop() t.IsPlaying = false end
+	function t:AdjustWeight(w) t.weight = w end
+	function t:AdjustSpeed(s) t.speed = s end
+	tracks[anim.Name] = t
+	return t
+end
+
+--=====================================================================
+-- THE GAME ROUND IT
+--=====================================================================
+local V, heard = { roblox_r15 = true, roblox_r15_npcs = true, roblox_avataranims = false }, {}
+local Config = { Values = V, OnChange = function(k, f) heard[k] = f end }
+local function set(k, v) V[k] = v if heard[k] then heard[k](v) end end
+local state, seen, scale, busy = {}, { on = true, far = 5 }, 1, false
+local LookPose = {}
+local mods = { Config = Config, R15Skin = T.M, GameClock = { Scale = function() return scale end },
+	BodyDetail = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/BodyDetail.luau"))(),
+	InView = { Look = function() end, Of = function() return seen.on, seen.far, seen.far end }, LookPose = LookPose,
+	BodyPose = { StateOf = function(p) return state[p] end, Busy = function() return busy end } }
+local outer = nil
+task = { spawn = function(f, ...)
+	outer = coroutine.create(f)
+	assert(coroutine.resume(outer, ...))
+	outer = nil
+end }
+-- (One that can be yielded through, as Roblox's: Lua 5.1's own can not.)
+pcall = function(f, ...)
+	local co = coroutine.create(f)
+	local function step(ok, ...)
+		if coroutine.status(co) == "suspended" then return step(coroutine.resume(co, coroutine.yield(...))) end
+		return ok, ...
+	end
+	return step(coroutine.resume(co, ...))
+end
+local warned = {}
+warn = function(m) table.insert(warned, m) end
+
+-- An R15 body as Roblox builds one, from a description. (Yields: it is on the web.)
+local builds, held, fails, constraints = 0, nil, false, false
+local function description(shirt)
+	local d = { Shirt = shirt, on = { { AssetId = 5, Order = 1 } } }
+	function d:Clone() local c = {} for k, v in pairs(d) do c[k] = v end return c end
+	function d:GetAccessories() return d.on end
+	return d
+end
+local function accessory(name, parent, head)
+	local a = new("Accessory", name, parent)
+	local h = new("Part", "Handle", a)
+	new("Weld", "AccessoryWeld", h, { Part0 = h, Part1 = head })
+	return h
+end
+local Players = {}
+function Players:CreateHumanoidModelFromDescription(desc, rigType)
+	builds = builds + 1
+	check(rigType == "HumanoidRigType.R15", "asked for an R15 one")
+	check(desc.HeightScale == 1 and desc.BodyTypeScale == 0, "of the size the engine's bodies are")
+	if held then table.insert(held, outer) coroutine.yield() end
+	if fails then error("HTTP 500") end
+	local r15 = Std.StandardR15()
+	local m = new("Model", "Ann")
+	local parts = { HumanoidRootPart = new("Part", "HumanoidRootPart", m, { Size = vec(2, 2, 1), CanQuery = true }) }
+	for _, name in ipairs(T.M.PARTS) do parts[name] = new("MeshPart", name, m, { Size = r15.sizes[name], Anchored = true, CanQuery = true, CanCollide = true, Color = "skin", Material = "Material.Plastic" }) end
+	for _, j in ipairs(r15.joints) do
+		if constraints then
+			local a0, a1 = new("Attachment", "a", parts[j[2]], { CFrame = j[3] }), new("Attachment", "b", parts[j[1]], { CFrame = j[4] })
+			new("AnimationConstraint", j[1], parts[j[1]], { Attachment0 = a0, Attachment1 = a1 })
+		else
+			new("Motor6D", j[1], parts[j[1]], { Part0 = parts[j[2]], Part1 = parts[j[1]], C0 = j[3], C1 = j[4], Transform = CFrame.new() })
+		end
+	end
+	new("Decal", "face", parts.Head)
+	new("Animator", nil, new("Humanoid", nil, m))
+	new("Shirt", "Shirt", m, { ShirtTemplate = desc.Shirt })
+	new("BodyColors", nil, m)
+	new("Sound", "Running", parts.HumanoidRootPart)
+	accessory("Hat", m, parts.Head)
+	local animate = new("LocalScript", "Animate", m)
+	local idle = new("StringValue", "idle", animate)
+	new("NumberValue", "Weight", new("Animation", "Look", idle, { AnimationId = "id://rare" }), { Value = 1 })
+	new("NumberValue", "Weight", new("Animation", "Stand", idle, { AnimationId = "id://idle" }), { Value = 9 })
+	for _, k in ipairs({ "walk", "run", "jump", "fall", "climb", "swim" }) do new("Animation", "A", new("StringValue", k, animate), { AnimationId = "id://" .. k }) end
+	return m
+end
+local CollectionService = {
+	AddTag = function(_, o, t) tagged[o] = t end, GetTagged = function() local t = {} for o in pairs(tagged) do if o:IsDescendantOf(workspace) then t[#t + 1] = o end end return t end,
+	GetInstanceAddedSignal = function() return added end, GetInstanceRemovedSignal = function() return removed end,
+}
+local any
+any = setmetatable({}, { __index = function(_, k) if k == "WaitForChild" then return function(_, name) return name == "GlacierModules" and any or name end end return k end })
+game = { GetService = function(_, s) return s == "Players" and Players or s == "CollectionService" and CollectionService or any end }
+script = { Parent = any }
+require = function(name) return assert(mods[name], name) end
+local Skins = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Skins.luau"))()
+local Drive = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/R15Drive.luau"))()
+Drive.Start()
+
+-- The engine's own body.
+local function puppet(name)
+	local r6 = Std.StandardR6()
+	local raw = new("Part", name, workspace)
+	local m = new("Model", "Puppet")
+	local parts = { HumanoidRootPart = new("Part", "HumanoidRootPart", m, { CFrame = CFrame.new(), Position = vec(0, 3, 0), Size = vec(2, 2, 1) }) }
+	m.PrimaryPart = parts.HumanoidRootPart
+	for _, p in ipairs(T.M.R6_PARTS) do parts[p] = new("Part", p, m, { Size = r6.sizes[p], Color = "skin", Material = "Material.Plastic", LocalTransparencyModifier = 0 }) end
+	for _, j in ipairs(r6.joints) do new("Motor6D", j[1], parts[j[2]], { Part0 = parts[j[2]], Part1 = parts[j[1]], C0 = j[3], C1 = j[4], Transform = CFrame.new() }) end
+	new("Decal", "face", parts.Head)
+	new("Humanoid", nil, m).p.GetAppliedDescription = function() return description("applied") end
+	new("Shirt", "Shirt", m, { ShirtTemplate = "worn" })
+	new("BodyColors", nil, m)
+	local hat = accessory("Hat", m, parts.Head)
+	local own = accessory("Helmet of the pack", m, parts.Head)
+	new("Part", "Holster", new("Model", "Gear", m))
+	m.Parent = raw
+	return m, parts, hat, own
+end
+local function jointOf(model, part) for _, d in ipairs(model:GetDescendants()) do if d.ClassName == "Motor6D" and d.Part1 and d.Part1.Name == part and d.Part1.Parent == model then return d end end end
+local function loudest() local m for _, d in ipairs(workspace:GetDescendants()) do if d.Name == T.M.NAME then m = d end end return m end
+
+--=====================================================================
+-- PUT ON
+--=====================================================================
+do
+	local m, parts, hat, own = puppet("7RawBody")
+	check(Skins.Wear(m, description("s1")) == true, "it is put on")
+	local skin = T.M.Of(m)
+	check(skin and skin.Parent == m and tagged[skin], "in the body, and known")
+	check(parts.Torso.Transparency == 1 and parts.Head:FindFirstChild("face").Transparency == 1 and hat.Transparency == 1, "what it is over is out of sight")
+	check(own.Transparency == 0 and m:FindFirstChild("Gear"):FindFirstChild("Holster").Transparency == 0, "but not its gear, nor a helmet the R15 one has not got")
+	check(skin:FindFirstChild("Shirt").ShirtTemplate == "worn", "dressed as the body is")
+	check(skin:FindFirstChild("Animate") == nil and skin:FindFirstChild("HumanoidRootPart"):FindFirstChild("Running") == nil, "no scripts, no sounds")
+	check(skin:FindFirstChild(T.M.ANIMS):FindFirstChild("Idle").AnimationId == "id://idle", "the usual idle kept, not the rare one")
+	check(skin:FindFirstChild(T.M.ANIMS):FindFirstChild("SwimIdle") ~= nil, "Roblox's own for one it came without")
+	for _, name in ipairs(T.M.PARTS) do
+		local p = skin:FindFirstChild(name)
+		check(not p.Anchored and not p.CanQuery and not p.CanCollide and p.Massless, name .. " is only to be seen")
+	end
+	local weld = skin.PrimaryPart:FindFirstChild("SkinWeld")
+	check(weld.Part0 == m.PrimaryPart and weld.Part1 == skin.PrimaryPart and skin.PrimaryPart.Transparency == 1, "root to root")
+
+	-- The same again: a copy, no second build. Dressed otherwise: built, and the old one gone.
+	local two = puppet("8RawBody")
+	Skins.Wear(two, description("s1"))
+	check(builds == 1 and T.M.Of(two) and T.M.Of(two) ~= skin, "two dressed the same are built once")
+	Skins.Wear(m, description("s2"))
+	local count = 0
+	for _, k in ipairs(m:GetChildren()) do if k.Name == T.M.NAME then count = count + 1 end end
+	check(builds == 2 and count == 1 and skin.gone, "dressed again: one, the new one")
+	check(parts.Torso:GetAttribute("SkinHid") == 0, "and what the R6 one looked like is not forgotten")
+
+	-- Dressed twice while the web is slow: the last word counts, whichever comes first.
+	held = {}
+	task.spawn(Skins.Wear, m, description("slow"))
+	task.spawn(Skins.Wear, m, description("last"))
+	local first, second = held[1], held[2]
+	held = nil
+	assert(coroutine.resume(second))
+	local last = T.M.Of(m)
+	assert(coroutine.resume(first))
+	check(T.M.Of(m) == last and not last.gone, "a slow one does not replace a newer one")
+	-- Dead before it came.
+	held = {}
+	task.spawn(Skins.Wear, two, description("late"))
+	two:SetAttribute("Dead", true)
+	local was = T.M.Of(two)
+	first, held = held[1], nil
+	assert(coroutine.resume(first))
+	check(T.M.Of(two) == was, "nor is a dead one dressed")
+	two.Parent:Destroy()
+
+	-- OFF and ON in the middle of a game.
+	set("roblox_r15", false)
+	check(T.M.Of(m) == nil and parts.Torso.Transparency == 0 and parts.Head:FindFirstChild("face").Transparency == 0 and hat.Transparency == 0, "off: the R6 body as it was")
+	check(parts.Torso:GetAttribute("SkinHid") == nil, "with nothing left on it")
+	set("roblox_r15", true)
+	check(T.M.Of(m) ~= nil and parts.Torso.Transparency == 1, "on again")
+	-- One that cannot be built.
+	set("roblox_r15", false)
+	fails = true
+	V.roblox_r15 = true
+	check(Skins.Wear(m, description("s9")) == false and #warned == 1 and parts.Torso.Transparency == 0, "one that cannot be built stays R6, and says so")
+	Skins.Wear(m, description("s10"))
+	check(#warned == 1, "once")
+	fails = false
+	-- Roblox's newer joints.
+	constraints = true
+	check(Skins.Wear(m, description("s11")) == true, "one with the newer joints")
+	check(T.M.Rig(m, T.M.Of(m)) ~= nil, "can be posed too")
+	constraints = false
+	m.Parent:Destroy()
+end
+
+--=====================================================================
+-- NPCS
+--=====================================================================
+do
+	local m, parts = puppet("NPC1")
+	parts.Head:SetAttribute("OwnFace", true)
+	parts.Torso.Material, parts.Torso.Color = "Material.Ice", "blue"
+	m:SetAttribute("Legless", true)
+	parts["Left Leg"].Transparency = 1
+	check(Skins.Wear(m, nil, true), "an NPC, dressed as it is")
+	local skin = T.M.Of(m)
+	check(parts.Head.Transparency == 0 and skin:FindFirstChild("Head").Transparency == 1, "a face of its own is the one seen")
+	check(skin:FindFirstChild("UpperTorso").Material == "Material.Ice" and skin:FindFirstChild("UpperTorso").Color == "blue", "ice is ice")
+	check(skin:FindFirstChild("LeftFoot").Transparency == 1 and skin:FindFirstChild("LeftHand").Transparency == 0, "a crawler has no legs")
+	Skins.HideLimbs(m, { "Right Leg", "Right Arm" })
+	set("roblox_r15_npcs", false)
+	check(T.M.Of(m) == nil and parts["Left Leg"].Transparency == 1 and parts["Right Arm"].Transparency == 1 and parts["Left Arm"].Transparency == 0, "players only: R6 again, what it lost still lost")
+	-- One copied with its skin on, spawned while NPCs are R6.
+	set("roblox_r15_npcs", true)
+	local copy = m:Clone()
+	local raw = new("Part", "NPC2", workspace)
+	copy.Parent = raw
+	check(T.M.Of(copy) and Skins.Worn(copy, true), "a copy has its own")
+	V.roblox_r15_npcs = false
+	check(Skins.Worn(copy, true) == false and T.M.Of(copy) == nil and copy:FindFirstChild("Torso").Transparency == 0, "or loses it")
+	V.roblox_r15_npcs = true
+	m.Parent:Destroy()
+	raw:Destroy()
+end
+
+--=====================================================================
+-- POSED, ON A SCREEN
+--=====================================================================
+do
+	local m, parts = puppet("7RawBody")
+	Skins.Wear(m, description("s1"))
+	local skin = T.M.Of(m)
+	for _, d in ipairs(skin:GetDescendants()) do if d:IsA("BasePart") then d.LocalTransparencyModifier = 0 end end
+	local rootPart = m.PrimaryPart
+	local at = vec(0, 3, 0)
+	local go = vec(0, 0, 0)
+	local function run(s) for _ = 1, math.ceil(s * 60) do at = at + go * (1 / 60) rootPart.Position = at LookPose.After(1 / 60) end end
+	local function where(model, names)
+		local cf = { HumanoidRootPart = CFrame.new() }
+		for _, name in ipairs(names) do local j = jointOf(model, name) cf[name] = cf[j.Part0.Name] * j.C0 * j.Transform * j.C1:Inverse() end
+		return cf
+	end
+	local function handOff()
+		local six, own = where(m, T.M.R6_PARTS), where(skin, T.M.PARTS)
+		return (six["Right Arm"] * vec(0, -0.85, 0) - own.RightHand.Position).Magnitude
+	end
+	-- Aiming a gun.
+	local arm = jointOf(m, "Right Arm")
+	arm.Transform = arm.C0.Rotation:Inverse() * (CFrame.new(vec(0, 0, 0.6)) * rot(X, 90)) * arm.C0.Rotation
+	new("Model", "Holding", m)
+	state[m] = "Idle"
+	run(1.5)
+	check(#warned == 1, "posed with nothing going wrong: " .. tostring(warned[2]))
+	check(handOff() < 0.05, ("its hand is on the gun: %.3f off"):format(handOff()))
+	check(next(tracks) == nil, "none of the avatar's animations with that setting off")
+
+	-- Its own animations: legs only, with a gun.
+	V.roblox_avataranims = true
+	run(1)
+	check(tracks.Idle and tracks.Idle.IsPlaying and tracks.Idle.Looped, "its own idle")
+	check(handOff() < 0.05, "and the hand still on the gun")
+	go = vec(0, 0, -16)
+	state[m] = "Sprint"
+	run(1)
+	check(tracks.Run.IsPlaying and not tracks.Idle.IsPlaying and math.abs(tracks.Run.speed - 1.25) < 0.05, "running at the speed it goes: " .. tracks.Run.speed)
+	go = vec(0, 0, 6)
+	state[m] = "Walk"
+	run(1)
+	check(tracks.Walk.IsPlaying and tracks.Walk.speed < 0, "backward, played backward")
+	-- Empty handed: all of it its own.
+	m:FindFirstChild("Holding"):Destroy()
+	go = vec(0, 0, 0)
+	state[m] = "Idle"
+	local elbow = jointOf(skin, "LeftLowerArm")
+	for _ = 1, 120 do elbow.Transform = CFrame.Angles(1.4, 0, 0) run(1 / 60) end
+	check((elbow.Transform.LookVector - CFrame.Angles(1.4, 0, 0).LookVector).Magnitude < 1e-3, "empty handed the arms are its own too")
+	-- Hands busy (a pose of the engine's): the engine's again.
+	busy = true
+	for _ = 1, 120 do elbow.Transform = CFrame.Angles(1.4, 0, 0) run(1 / 60) end
+	check((elbow.Transform.LookVector - CFrame.Angles(1.4, 0, 0).LookVector).Magnitude > 0.1, "not while they are busy")
+	busy = false
+	-- A jump plays once.
+	state[m] = "Jump"
+	run(0.2)
+	check(tracks.Jump.plays == 1 and not tracks.Jump.Looped, "a jump")
+	tracks.Jump.IsPlaying = false        -- (it ends)
+	run(0.5)
+	check(tracks.Jump.plays == 1, "once")
+	state[m] = "Crouch"
+	run(0.5)
+	local playing = 0
+	for _, t in pairs(tracks) do if t.IsPlaying then playing = playing + 1 end end
+	check(playing == 0, "crouched is the engine's own")
+	-- Not seen, not posed.
+	arm.Transform = CFrame.new()
+	run(1)
+	local before = jointOf(skin, "RightHand").Transform
+	arm.Transform = arm.C0.Rotation:Inverse() * rot(X, 90) * arm.C0.Rotation
+	seen.on = false
+	run(1)
+	check(jointOf(skin, "RightHand").Transform == before, "off the screen it costs nothing")
+	seen.on = true
+	for _, d in ipairs(skin:GetDescendants()) do if d:IsA("BasePart") then d.LocalTransparencyModifier = 1 end end
+	run(1)
+	check(jointOf(skin, "RightHand").Transform == before, "nor hidden (your own eyes, or it lies there)")
+	for _, d in ipairs(skin:GetDescendants()) do if d:IsA("BasePart") then d.LocalTransparencyModifier = 0 end end
+	run(0.1)
+	check(jointOf(skin, "RightHand").Transform ~= before, "and at once when it is seen again")
+	-- A step is picked up.
+	V.roblox_avataranims = false
+	state[m] = "Sprint"
+	go = vec(0, 0, -16)
+	run(1)
+	local leg, top = jointOf(m, "Left Leg"), 0
+	for i = 1, 60 do
+		local a = 40 * math.sin(i / 60 * 4 * math.pi)
+		leg.Transform = leg.C0.Rotation:Inverse() * rot(X, a) * leg.C0.Rotation
+		run(1 / 60)
+		local straight = where(m, T.M.R6_PARTS)["Left Leg"] * vec(0, -1, 0)
+		top = math.max(top, (where(skin, T.M.PARTS).LeftFoot * vec(0, -0.15, 0)).Y - straight.Y)
+	end
+	check(top > 0.3 and top < 0.8, ("running, a foot comes up %.2f"):format(top))
+	m.Parent:Destroy()
+	LookPose.After(1 / 60)
+	check(#warned == 1, "gone, and nothing said: " .. tostring(warned[2]))
+end
+
+print(("r15 body: %d checks, %d failed"):format(n, bad))
+if bad > 0 then os.exit(1) end

@@ -1,0 +1,397 @@
+-- ModuleScript: R15Skin
+-- Parent: ReplicatedStorage.GlacierModules
+--
+-- AN R15 BODY DRAWN OVER AN R6 ONE (roblox_r15 1, docs/R15.md). Every body in the
+-- engine is an R6 one: its animations, how it aims, what it holds and where a
+-- round hits it. With R15 on, that body is still there, unseen, and the R15 one
+-- (a model named R15Skin inside it, welded root to root) is laid over it every
+-- frame: Glacier's R6 animations played live on an R15 body.
+--
+--   HIPS, CHEST  as the R6 torso is.          HEAD  turned as the R6 head is.
+--   HANDS, FEET  where the R6 arm or leg ends, turned as it is. The elbow and the
+--                knee between are worked out: an R6 arm slid back into the shoulder
+--                to reach a gun is an R15 arm bent at the elbow, and an R6 crouch,
+--                its legs pushed up into the body, is knees bent.
+--
+-- With `own` it is the player's own avatar animation instead, joint by joint, as
+-- far as it is given (roblox_avataranims).
+--
+--   R15Skin.Of(puppet)            the R15 body over it, or nil
+--   R15Skin.Inside(inst)          whether it is part of one
+--   R15Skin.HideLimbs(skin, names)  R6 names: those limbs gone from sight
+--   R15Skin.Rig(puppet, skin)     the two, ready to pose; or nil, what is missing
+--   R15Skin.Pose(rig, opts)       this frame's pose, written on the R15 joints
+--   R15Skin.Cycle(speed)          the share of the walk and the run, and their rate
+--   R15Skin.Way(x, z)             how far the hips turn the way it goes, and 1 or -1
+--
+-- Who does what: the server puts them on (Skins), each screen poses the ones it
+-- can see (Player/R15Drive). Plain Lua 5.1 (tools/test_r15skin.lua).
+
+local R15Skin = {}
+
+R15Skin.NAME = "R15Skin"
+R15Skin.TAG = "GlacierR15Skin"
+R15Skin.ANIMS = "AvatarAnims"      -- the folder of the player's own animations, in it
+R15Skin.HID = "SkinHid"            -- on what it covers: how see-through that was
+
+local ROOT = "HumanoidRootPart"
+local V3 = Vector3.new
+
+-- Which of its parts stand for each R6 one, from the body outward.
+R15Skin.LIMBS = {
+	Torso = { "LowerTorso", "UpperTorso" },
+	Head = { "Head" },
+	["Left Arm"] = { "LeftUpperArm", "LeftLowerArm", "LeftHand" },
+	["Right Arm"] = { "RightUpperArm", "RightLowerArm", "RightHand" },
+	["Left Leg"] = { "LeftUpperLeg", "LeftLowerLeg", "LeftFoot" },
+	["Right Leg"] = { "RightUpperLeg", "RightLowerLeg", "RightFoot" },
+}
+-- ...the other way round...
+R15Skin.R6OF = {}
+for r6, list in pairs(R15Skin.LIMBS) do
+	for _, name in ipairs(list) do R15Skin.R6OF[name] = r6 end
+end
+-- ...and the one that carries what hung on the R6 one (a gun, a holster, a vest),
+-- or takes a round that struck it.
+R15Skin.CARRIES = {
+	Torso = "UpperTorso", Head = "Head",
+	["Left Arm"] = "LeftHand", ["Right Arm"] = "RightHand",
+	["Left Leg"] = "LeftUpperLeg", ["Right Leg"] = "RightUpperLeg",
+}
+R15Skin.STRUCK = {
+	Torso = "UpperTorso", Head = "Head",
+	["Left Arm"] = "LeftLowerArm", ["Right Arm"] = "RightLowerArm",
+	["Left Leg"] = "LeftLowerLeg", ["Right Leg"] = "RightLowerLeg",
+}
+
+function R15Skin.Of(puppet)
+	return puppet and puppet:FindFirstChild(R15Skin.NAME) or nil
+end
+
+function R15Skin.Inside(inst)
+	return inst:FindFirstAncestor(R15Skin.NAME) ~= nil
+end
+
+-- Those limbs (R6 names) of an R15 body gone from sight, with what is worn on them:
+-- legs shot off, a head that is not to be seen.
+function R15Skin.HideLimbs(skin, names)
+	local gone = {}
+	for _, r6 in ipairs(names) do
+		for _, name in ipairs(R15Skin.LIMBS[r6] or {}) do
+			local part = skin:FindFirstChild(name)
+			if part then
+				gone[part] = true
+				part.Transparency = 1
+				part:SetAttribute(R15Skin.HID, 1)
+				for _, d in ipairs(part:GetChildren()) do
+					if d:IsA("Decal") then d.Transparency = 1 end
+				end
+			end
+		end
+	end
+	for _, acc in ipairs(skin:GetChildren()) do
+		local handle = acc:IsA("Accessory") and acc:FindFirstChild("Handle")
+		local weld = handle and handle:FindFirstChildWhichIsA("JointInstance")
+		if weld and (gone[weld.Part0] or gone[weld.Part1]) then
+			handle.Transparency = 1
+			handle:SetAttribute(R15Skin.HID, 1)
+		end
+	end
+end
+
+--=====================================================================
+-- THE TWO BODIES
+--=====================================================================
+
+local ORDER = {
+	"LowerTorso", "UpperTorso", "Head",
+	"LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand",
+	"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot",
+}
+R15Skin.PARTS = ORDER
+local R6_PARTS = { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
+R15Skin.R6_PARTS = R6_PARTS
+
+local function placed(joint) return joint.C0 * joint.Transform * joint.C1:Inverse() end
+local function atRest(joint) return joint.C0 * joint.C1:Inverse() end
+
+-- A limb of the R15 body as three bones: how long each is, and where they are on
+-- their parts.
+local function bones(joints, sizes, upper, lower, last)
+	local j1, j2, j3 = joints[upper], joints[lower], joints[last]
+	local su, eu, el, wl, wh = j1.C1.Position, j2.C0.Position, j2.C1.Position, j3.C0.Position, j3.C1.Position
+	return {
+		upper = upper, lower = lower, last = last, j1 = j1, j2 = j2, j3 = j3,
+		eu = eu, wl = wl, wh = wh,
+		ox = eu.X - su.X,                    -- the bone is this far beside the joint it turns on
+		a = math.max(math.abs(su.Y - eu.Y), 0.05),
+		b = math.max(math.abs(el.Y - wl.Y), 0.05),
+		half = sizes[last].Y / 2,
+	}
+end
+
+-- `joints` of each: { [the part it moves] = its Motor6D } (anything with C0, C1 and
+-- a Transform); `sizes`: { [part] = Vector3 }.
+function R15Skin.RigOf(joints6, sizes6, joints15, sizes15)
+	local rig = { j6 = joints6, j15 = joints15, limbs = {} }
+	local waist, neck = joints15.UpperTorso, joints15.Head
+	rig.lower = atRest(joints15.LowerTorso)
+	local chest = rig.lower * atRest(waist)
+	rig.waist1, rig.neck1 = waist.C1.Position * -1, neck.C1.Position * -1
+
+	-- Its feet on the R6 body's floor.
+	local feet15, feet6 = 0, 0
+	for _, side in ipairs({ "Left", "Right" }) do
+		local leg = rig.lower * atRest(joints15[side .. "UpperLeg"]) * atRest(joints15[side .. "LowerLeg"]) * atRest(joints15[side .. "Foot"])
+		feet15 = feet15 + (leg.Position.Y - sizes15[side .. "Foot"].Y / 2) / 2
+		local leg6 = atRest(joints6.Torso) * atRest(joints6[side .. " Leg"])
+		feet6 = feet6 + (leg6.Position.Y - sizes6[side .. " Leg"].Y / 2) / 2
+	end
+	rig.rise = math.max(-1, math.min(1, feet6 - feet15))
+
+	for _, side in ipairs({ "Left", "Right" }) do
+		for _, kind in ipairs({ "Arm", "Leg" }) do
+			local r6 = side .. " " .. kind
+			local g = bones(joints15, sizes15, side .. "Upper" .. kind, side .. "Lower" .. kind, side .. (kind == "Arm" and "Hand" or "Foot"))
+			g.arm, g.side, g.r6 = kind == "Arm", side, joints6[r6]
+			g.bottom = V3(0, -sizes6[r6].Y / 2, 0)
+			-- Where the hand (foot) hangs, next to where the R6 one's does: arms
+			-- closer in on a slim body, and not pulled out to an R6 one's width.
+			local from = g.arm and chest or rig.lower
+			local rest = from * atRest(g.j1) * atRest(g.j2) * atRest(g.j3) * V3(0, -g.half, 0)
+			local rest6 = atRest(joints6.Torso) * atRest(g.r6) * g.bottom
+			g.off = V3(rest.X - rest6.X, g.arm and rest.Y - rest6.Y or 0, rest.Z - rest6.Z)
+			table.insert(rig.limbs, g)
+		end
+	end
+	return rig
+end
+
+function R15Skin.Rig(puppet, skin)
+	local joints6, sizes6, joints15, sizes15 = {}, {}, {}, {}
+	local root, torso = puppet:FindFirstChild(ROOT), puppet:FindFirstChild("Torso")
+	for _, from in ipairs({ root or false, torso or false }) do
+		for _, j in ipairs(from and from:GetChildren() or {}) do
+			if j:IsA("Motor6D") and j.Part1 and j.Part1.Parent == puppet then joints6[j.Part1.Name] = j end
+		end
+	end
+	for _, name in ipairs(R6_PARTS) do
+		if not joints6[name] then return nil, "the R6 body has no joint to its " .. name end
+		sizes6[name] = joints6[name].Part1.Size
+	end
+	for _, j in ipairs(skin:GetDescendants()) do
+		if j:IsA("Motor6D") and j.Part1 and j.Part1.Parent == skin then joints15[j.Part1.Name] = j end
+	end
+	for _, name in ipairs(ORDER) do
+		if not joints15[name] then return nil, "the R15 body has no joint to its " .. name end
+		sizes15[name] = joints15[name].Part1.Size
+	end
+	local rig = R15Skin.RigOf(joints6, sizes6, joints15, sizes15)
+	rig.puppet, rig.skin = puppet, skin
+	return rig
+end
+
+-- Whether its joints are still the ones on the bodies (dressing one makes them anew).
+function R15Skin.Sound(rig)
+	for _, set in ipairs({ rig.j6, rig.j15 }) do
+		for _, j in pairs(set) do
+			if not (j.Parent and j.Part1 and j.Part1.Parent) then return false end
+		end
+	end
+	return true
+end
+
+--=====================================================================
+-- A LIMB
+--=====================================================================
+
+local REACH = 0.9999
+local SLIDE = 0.45           -- studs a shoulder gives, for a hand on a gun it cannot quite reach
+
+-- A limb from `parent` (the chest's or the hips' CFrame) to `last`, where its hand or
+-- foot should be: the CFrames of its three parts. `pole` 1: bends backward (an
+-- elbow); -1: forward (a knee). ease: how much shorter than it could be, so that a
+-- hanging arm is never quite straight.
+local function reach(g, parent, last, pole, slide, ease)
+	local P = parent * g.j1.C0.Position
+	local W = last * g.wh
+	local X = last.RightVector
+	local Y, S
+	for _ = 1, 3 do
+		S = P + X * g.ox
+		local d = S - W
+		if d.Magnitude < 1e-4 then d = last.UpVector end
+		Y = d.Unit
+		local x = X - Y * X:Dot(Y)
+		if x.Magnitude < 1e-3 then x = parent.RightVector - Y * parent.RightVector:Dot(Y) end
+		X = x.Unit
+	end
+	S = P + X * g.ox
+	local far = (S - W).Magnitude
+	local most = (g.a + g.b) * REACH
+	if far > most and slide > 0 then
+		local by = math.min(far - most, slide)
+		S = S - Y * by
+		far = far - by
+	end
+	far = math.max(math.min(far - ease * (g.a + g.b), most), math.abs(g.a - g.b) + 0.05)
+	local Z = X:Cross(Y)
+	local along = (g.a * g.a + far * far - g.b * g.b) / (2 * far)
+	local out = math.sqrt(math.max(g.a * g.a - along * along, 0))
+	local elbow = S - Y * along + Z * (out * pole)
+	local wrist = S - Y * far
+
+	local up1 = (S - elbow).Unit
+	local r1 = CFrame.fromMatrix(V3(0, 0, 0), X, up1, X:Cross(up1))
+	local up2 = (elbow - wrist).Unit
+	local r2 = CFrame.fromMatrix(V3(0, 0, 0), X, up2, X:Cross(up2))
+	local upper = CFrame.new(elbow - r1 * g.eu) * r1
+	local lower = CFrame.new(wrist - r2 * g.wl) * r2
+	local turn = last - last.Position
+	return upper, lower, CFrame.new(wrist - turn * g.wh) * turn
+end
+
+local function turnOf(cf) return cf - cf.Position end
+
+--=====================================================================
+-- THE POSE
+--=====================================================================
+
+local FLAT = 0.55           -- of the way a foot lies flat again, on a leg that swings
+local ARM_EASE, LEG_EASE = 0.02, 0.002
+
+-- opts, each may be left out:
+--   grip     0..1: both hands exactly where the R6 ones are (they hold something)
+--   lift     { Left = studs, Right = studs }: a foot picked up, mid-step
+--   own      { legs =, waist =, arms = } 0..1: how much of the avatar animation that is on
+--            the joints now (its Animator has just written them) shows
+--   turn     radians the hips are turned, the way it is going (own legs only)
+function R15Skin.Pose(rig, opts)
+	opts = opts or {}
+	local j6, j15 = rig.j6, rig.j15
+	local own = opts.own
+	local legs, waist, arms = own and own.legs or 0, own and own.waist or 0, own and own.arms or 0
+	local grip = opts.grip or 0
+
+	-- What the avatar's animation has put on them, before any is written over.
+	local mine = nil
+	if legs > 0 or waist > 0 or arms > 0 then
+		mine = {}
+		for _, name in ipairs(ORDER) do mine[name] = j15[name].Transform end
+	end
+	local function put(name, from, cf, w)
+		local j = j15[name]
+		local t = (from * j.C0):Inverse() * cf * j.C1
+		if w and w > 0 then t = w >= 1 and mine[name] or t:Lerp(mine[name], w) end
+		j.Transform = t
+		return from * j.C0 * t * j.C1:Inverse()
+	end
+
+	local torso = placed(j6.Torso)
+	local rise = CFrame.new(0, rig.rise, 0)
+
+	-- HIPS
+	local hips = rise * torso * rig.lower
+	local mineChest = nil
+	if mine then
+		local j = j15.LowerTorso
+		local straight = rise * (j.C0 * mine.LowerTorso * j.C1:Inverse())
+		if waist > 0 then
+			local w = j15.UpperTorso
+			mineChest = turnOf(straight * w.C0 * mine.UpperTorso * w.C1:Inverse())
+		end
+		if legs > 0 then
+			local turn = opts.turn or 0
+			local turned = turn ~= 0 and CFrame.Angles(0, turn, 0) * straight or straight
+			hips = legs >= 1 and turned or hips:Lerp(turned, legs)
+		end
+	end
+	hips = put("LowerTorso", CFrame.new(), hips)
+
+	-- CHEST, on them; HEAD, on it
+	local facing = turnOf(torso)
+	if mineChest then facing = waist >= 1 and mineChest or facing:Lerp(mineChest, waist) end
+	local chest = put("UpperTorso", hips,
+		CFrame.new(hips * j15.UpperTorso.C0.Position) * facing * CFrame.new(rig.waist1))
+	put("Head", chest, CFrame.new(chest * j15.Head.C0.Position) * turnOf(torso * placed(j6.Head)) * CFrame.new(rig.neck1))
+
+	local turned = turnOf(torso)
+	local standing = torso.UpVector.Y
+	for _, g in ipairs(rig.limbs) do
+		local limb = torso * placed(g.r6)
+		local turn = turnOf(limb)
+		local from = g.arm and chest or hips
+		local w = g.arm and arms or legs
+		local upper, lower, last
+		if w >= 1 then
+			upper, lower, last = from, from, from       -- (all its own: nothing to work out)
+		elseif g.arm then
+			local tip = limb * g.bottom + turned * (g.off * (1 - grip))
+			last = CFrame.new(tip) * turn * CFrame.new(0, g.half, 0)
+			upper, lower, last = reach(g, from, last, 1, SLIDE * grip, ARM_EASE * (1 - grip))
+			-- A wrist follows its forearm half way, but for one with a gun in it.
+			local loose = g.side == "Left" and 0.5 or 0.5 * (1 - grip)
+			if loose > 0 then
+				local wrist = last * g.wh
+				local eased = turnOf(last):Lerp(turnOf(lower), loose)
+				last = CFrame.new(wrist - eased * g.wh) * eased
+			end
+		else
+			local tip = limb * g.bottom + turned * g.off
+			local lift = opts.lift and opts.lift[g.side] or 0
+			if lift > 0 then tip = tip + V3(0, lift, 0) end
+			last = CFrame.new(tip) * turn * CFrame.new(0, g.half, 0)
+			upper, lower, last = reach(g, from, last, -1, 0, LEG_EASE)
+			-- A foot flat again under a leg that swings, while it stands.
+			local swing = limb.UpVector.Y
+			local flat = FLAT * math.max(0, math.min(1, (standing - 0.7) / 0.2)) * math.max(0, math.min(1, (swing - 0.5) / 0.3))
+			if flat > 0 or lift > 0 then
+				local ankle = last * g.wh
+				local x = V3(turn.RightVector.X, 0, turn.RightVector.Z)
+				local eased = turn
+				if flat > 0 and x.Magnitude > 0.1 then
+					x = x.Unit
+					eased = turn:Lerp(CFrame.fromMatrix(V3(0, 0, 0), x, V3(0, 1, 0), x:Cross(V3(0, 1, 0))), flat)
+				end
+				if lift > 0 then eased = eased * CFrame.Angles(-math.min(lift * 0.9, 0.7), 0, 0) end
+				last = CFrame.new(ankle - eased * g.wh) * eased
+			end
+		end
+		local u = put(g.upper, from, upper, w)
+		local l = put(g.lower, u, lower, w)
+		put(g.last, l, last, w)
+	end
+end
+
+--=====================================================================
+-- THE AVATAR'S OWN ANIMATIONS
+--=====================================================================
+
+-- As Roblox's own Animate script has it, for `speed` studs a second: the share of
+-- the walk, the share of the run, and how fast they play.
+function R15Skin.Cycle(speed)
+	local n = math.max(speed, 0) * 1.25 / 16
+	if n <= 0.5 then return 1, 0, n / 0.5 end
+	if n < 1 then
+		local run = (n - 0.5) / 0.5
+		return 1 - run, run, 1
+	end
+	return 0, 1, n
+end
+
+-- Those only run forward; here one also steps sideways and back with its eyes on
+-- something else. `x`, `z`: how it moves in its own space (-z forward). The hips
+-- turned that way (radians, left positive), and -1 where it is played backward.
+local MOST = math.rad(60)
+function R15Skin.Way(x, z)
+	if x * x + z * z < 0.25 then return 0, 1 end
+	local angle = math.atan2(-x, -z)
+	local way = 1
+	if math.abs(angle) > math.rad(100) then
+		angle = angle - (angle > 0 and math.pi or -math.pi)
+		way = -1
+	end
+	return math.max(-MOST, math.min(MOST, angle)), way
+end
+
+return R15Skin

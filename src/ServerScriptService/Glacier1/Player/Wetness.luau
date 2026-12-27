@@ -57,6 +57,7 @@ local Workspace = game:GetService("Workspace")
 local Modules = ReplicatedStorage:WaitForChild("GlacierModules")
 local Config = require(Modules:WaitForChild("Config"))
 local Gunsmith = require(Modules:WaitForChild("Gunsmith"))
+local R15Skin = require(Modules:WaitForChild("R15Skin"))
 local State = require(script.Parent.State)
 local Rain = require(script.Parent:WaitForChild("Rain"))
 local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
@@ -252,6 +253,9 @@ local function firstOf(model, a, b)
 	return model:FindFirstChild(a) or model:FindFirstChild(b)
 end
 
+-- The body that is seen: the R15 one over it, where there is one (R15Skin).
+local function seenOf(model) return R15Skin.Of(model) or model end
+
 local function lookOver(model, rec)
 	rec.lookAt = os.clock()
 	rec.gun = model:FindFirstChild("LocalWeapon") or model:FindFirstChild("Holding")
@@ -262,6 +266,8 @@ local function lookOver(model, rec)
 			-- (One already wet stays so: a barrel glowing hot looks like glass.)
 			if (kind == "part" and Gunsmith.IsGlass(d)) or (kind == "mesh" and d.TextureId == "") then kind = nil end
 		end
+		-- (Nor what an R15 body is over: beads would hang in the air beside it.)
+		if (kind == "part" and d or d.Parent):GetAttribute(R15Skin.HID) ~= nil then kind = nil end
 		if kind then
 			local holder = d.Parent
 			if not item or item.on ~= holder then
@@ -273,9 +279,9 @@ local function lookOver(model, rec)
 				elseif kind ~= "cloth" then
 					item.from = holder
 				elseif d:IsA("Pants") then
-					item.from = firstOf(model, "Left Leg", "LeftLowerLeg")
+					item.from = firstOf(holder, "Left Leg", "LeftLowerLeg")
 				else
-					item.from = firstOf(model, "Torso", "UpperTorso")
+					item.from = firstOf(holder, "Torso", "UpperTorso")
 				end
 				more = true
 			end
@@ -288,7 +294,8 @@ local function lookOver(model, rec)
 	for part in pairs(rec.beads or {}) do
 		if not part.Parent then rec.beads[part] = nil end   -- the last gun's
 	end
-	local head = model:FindFirstChild("Head")
+	local head = seenOf(model):FindFirstChild("Head")
+	if not items[head] then head = model:FindFirstChild("Head") end      -- (a face of its own, over that)
 	rec.round = head and items[head] and roundHead(head) and head or nil
 	for part in pairs(rec.dips) do
 		if not items[part] then rec.dips[part] = nil end
@@ -812,9 +819,10 @@ end
 -- The parts things come off.
 local function limbsOf(model, rec)
 	local l = rec.limbs
-	if l and (not l.torso or l.torso.Parent == model) then return l end
+	local seen = seenOf(model)
+	if l and (not l.torso or l.torso.Parent == seen) then return l end
 	local function limb(a, b)
-		local part = firstOf(model, a, b)
+		local part = firstOf(seen, a, b)
 		return part and part:IsA("BasePart") and part or nil
 	end
 	l = { head = limb("Head", "Head"), torso = limb("Torso", "UpperTorso"),

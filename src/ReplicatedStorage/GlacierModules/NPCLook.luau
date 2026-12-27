@@ -201,6 +201,7 @@ function NPCLook.Face(body, look)
 		end
 		face.Texture = ("rbxassetid://%.0f"):format(picture)
 		face.Color3 = Color3.new(1, 1, 1)
+		head:SetAttribute("OwnFace", true)     -- (with R15 on, this head is still the one seen: Skins)
 	end
 	local colour = pickColour(look.eyes)
 	if colour then NPCLook.Eyes(head, colour) end

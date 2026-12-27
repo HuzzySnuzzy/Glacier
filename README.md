@@ -1377,6 +1377,14 @@ wheel is up. The controller's shoulders used to
 cycle weapons; a profile still on that layout moves to R1 grenade, L1
 wheel, with drop on the d-pad's down.
 
+## R15 bodies
+
+Everything is R6. `roblox_r15 1` puts an R15 body over everybody's in the world, playing the
+same R6 animations live; your own arms, and what a round hits, stay R6.
+`roblox_avataranims 1` lets players walk, run and jump as their own avatar does, and
+`roblox_spawneffects 1` plays their Roblox Plus spawn effect. All off by themselves, for a pack
+to turn on: [docs/R15.md](docs/R15.md).
+
 ## Chat and scoreboard
 
 **Chat** (Player/Chat) replaces Roblox's chat window: lines of white text

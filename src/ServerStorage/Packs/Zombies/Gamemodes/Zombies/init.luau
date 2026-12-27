@@ -6275,6 +6275,10 @@ function Zombies.HideHead(model)
 	for _, a in ipairs(model:GetChildren()) do
 		if a:IsA("Accessory") then a:Destroy() end
 	end
+	-- (And the R15 body's over it, now or when it comes.)
+	model:SetAttribute("Headless", true)
+	local skin = model:FindFirstChild("R15Skin")
+	if skin then require(game:GetService("ReplicatedStorage").GlacierModules.R15Skin).HideLimbs(skin, { "Head" }) end
 end
 function Zombies.Cheat.Headless(on)
 	local ok, why = running()

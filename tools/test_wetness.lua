@@ -166,6 +166,7 @@ end }
 script = { Parent = finder() }
 require = function(n) return assert(stubs[n], "no stand-in for " .. tostring(n)) end
 
+stubs.R15Skin = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/R15Skin.luau"))()
 local Wet = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/Wetness.luau"))()
 local function run(s) for _ = 1, math.ceil(s / 0.1) do clock = clock + 0.1 Wet.Update(0.1, cold) end end
 
@@ -236,6 +237,26 @@ check(shell:GetDescendants() and (function() for _, d in ipairs(shell:GetDescend
 head.LocalTransparencyModifier = 0
 run(20)
 check(look(p) == soaked, "soaked is as wet as it gets: nothing builds up")
+
+-- With an R15 body over one (roblox_r15): that one is wet, what is under it is left be.
+do
+	local m, over = body(vec(9, 5, 0))
+	for _, d in ipairs(m:GetChildren()) do
+		if d:IsA("BasePart") then d.Transparency = 1 d:SetAttribute("SkinHid", 0) end
+	end
+	local skin = make("Model", "R15Skin", m)
+	local chest = make("Part", "UpperTorso", skin, { Color = Color3.new(0.31, 0.42, 0.17), Reflectance = 0.05 })
+	make("Part", "LeftLowerLeg", skin)
+	make("Part", "Head", skin, { Position = vec(9, 5, 0), Color = Color3.new(0.8, 0.6, 0.5) })
+	make("Shirt", "Shirt", skin, { Color3 = Color3.new(1, 0.9, 0.8) })
+	run(10)
+	check(chest.Color.G < 0.36 and chest.Reflectance > 0.12 and skin:FindFirstChild("Shirt").Color3.R < 0.7, "an R15 body over one gets wet")
+	check(count(skin, "GlacierWet") > 0 and chest:FindFirstChild("GlacierWetDrip").Rate > 1, "beads and drips on it")
+	for _, name in ipairs({ "Torso", "Left Arm", "Head" }) do check(count(m:FindFirstChild(name), "GlacierWet") == 0, "none on the hidden " .. name) end
+	check(m:FindFirstChild("Torso").Reflectance == 0.05, "which is left as it was")
+	over:Destroy()
+	run(1)
+end
 
 -- A corpse is a copy of it, wet: it dries to the look of the living, dry.
 local corpse = p:Clone()

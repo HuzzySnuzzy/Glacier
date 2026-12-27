@@ -24,6 +24,7 @@ local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
 
 local Config   = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local AnimDefs = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("AnimDefs"))
+local R15Skin = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("R15Skin"))
 local AssetId = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("AssetId"))
 local State    = require(script.Parent.State)
 local Sounds   = require(script.Parent.Sounds)
@@ -2481,7 +2482,7 @@ local function feetBelowRoot(puppet)
 		legs = {}
 		for _, part in ipairs(puppet:GetDescendants()) do
 			if part:IsA("BasePart") and part ~= root and not part:FindFirstAncestorOfClass("Accessory")
-				and (part.Name:find("Leg") or part.Name:find("Foot")) then
+				and (part.Name:find("Leg") or part.Name:find("Foot")) and not R15Skin.Inside(part) then
 				table.insert(legs, part)
 			end
 		end

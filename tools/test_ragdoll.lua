@@ -96,7 +96,8 @@ end
 PhysicalProperties = { new = function(...) return { ... } end }
 NumberSequence = { new = function(...) return { ... } end }
 NumberSequenceKeypoint, NumberRange, ColorSequence, TweenInfo = NumberSequence, NumberSequence, NumberSequence, NumberSequence
-Color3 = { fromRGB = function() return {} end, fromHSV = function() return {} end }
+local shade = { Lerp = function(a) return a end }
+Color3 = { fromRGB = function() return shade end, fromHSV = function() return shade end }
 RaycastParams = NumberSequence
 Enum = setmetatable({}, { __index = function(t, k)
 	local e = setmetatable({}, { __index = function(_, n) return k .. "." .. n end })
@@ -114,12 +115,13 @@ local PROPS = {
 	Part = PART, Model = { PrimaryPart = false }, Folder = {}, Accessory = {}, Motor6D = JOINT, Weld = JOINT, WeldConstraint = { Part0 = false, Part1 = false },
 	Attachment = { CFrame = CFrame.new(), Position = v3(), Axis = v3() }, Decal = { Transparency = 0, LocalTransparencyModifier = 0 },
 	Humanoid = { EvaluateStateMachine = true, PlatformStand = false, RequiresNeck = true, BreakJointsOnDeath = true, DisplayDistanceType = 0, HealthDisplayType = 0 },
-	Animator = {}, Script = {}, Highlight = {}, Beam = { Enabled = true, Transparency = 0 }, ParticleEmitter = { Enabled = true, Transparency = 0 },
+	Animator = {}, Script = {}, Highlight = {}, Beam = { Enabled = true, Transparency = 0 }, ParticleEmitter = { Enabled = true, Transparency = 0, Color = 0, LightEmission = 0, LightInfluence = 0, Size = 0, Lifetime = 0, Speed = 0, SpreadAngle = 0,
+		Acceleration = 0, Drag = 0, EmissionDirection = 0, Rate = 0, Texture = "" },
 	SpecialMesh = { MeshType = "MeshType.Head", Scale = v3(1.25, 1.25, 1.25) }, Animation = { AnimationId = "" },
 	HingeConstraint = { LimitsEnabled = false, LowerAngle = 0, UpperAngle = 0, Restitution = 0, Attachment0 = false, Attachment1 = false },
 	BallSocketConstraint = { LimitsEnabled = false, UpperAngle = 0, TwistLimitsEnabled = false, TwistLowerAngle = 0, TwistUpperAngle = 0, Restitution = 0,
 		MaxFrictionTorque = 0, Attachment0 = false, Attachment1 = false },
-	NoCollisionConstraint = { Part0 = false, Part1 = false }, VectorForce = { Attachment0 = false, RelativeTo = 0, ApplyAtCenterOfMass = false, Force = v3() },
+	NoCollisionConstraint = { Part0 = false, Part1 = false }, VectorForce = { Attachment0 = false, Attachment1 = false, RelativeTo = 0, ApplyAtCenterOfMass = false, Force = v3() },
 }
 local IS = { Part = { BasePart = 1 }, Motor6D = { JointInstance = 1 }, Weld = { JointInstance = 1 }, Script = { LuaSourceContainer = 1 },
 	HingeConstraint = { Constraint = 1 }, BallSocketConstraint = { Constraint = 1 }, NoCollisionConstraint = { Constraint = 1 }, VectorForce = { Constraint = 1 } }
@@ -181,6 +183,7 @@ function I:GetAttributeChangedSignal(k) self.told[k] = self.told[k] or signal() 
 function I:Destroy() for _, k in ipairs(self:GetChildren()) do k:Destroy() end self.Parent = nil end
 function I:GetMass() return 2 end
 function I:ApplyImpulse() end
+function I:Emit() end
 I.ApplyImpulseAtPosition = I.ApplyImpulse
 function I:Clone()       -- (what it points at: the copy of it, or, not copied, the thing itself)
 	local twin = {}
@@ -211,7 +214,7 @@ local Config = { Values = {} }
 local built = {}           -- [motor] = where the rig has it (LookPose)
 local mods = {
 	Config = Config, GameClock = { Scale = function() return 1 end, Paused = function() return false end }, BodyFun = { For = function() end },
-	LookPose = { BaseC0 = function(m) return built[m] end }, Gore = { On = function() return true end, ColourOf = function() return {} end, Image = function() end, BodyHit = function() end },
+	LookPose = { BaseC0 = function(m) return built[m] end }, Gore = { On = function() return true end, ColourOf = function() return shade end, Image = function() end, BodyHit = function() end },
 	LocalHide = { IsEffect = function(d) local c = d.ClassName return c == "Beam" or c == "ParticleEmitter" end, Set = function(d, on) d.Enabled = not on end },
 }
 local later, asked = {}, {}
@@ -232,6 +235,8 @@ local function load(name, path)
 	s = s:gsub("\n(%s*)([%w_%.]+) ([%+%-%*/])= ([^\n]*)", "\n%1%2 = %2 %3 (%4)"):gsub("([%w_%.]+) ([%+%-%*/])= ", "%1 = %1 %2 ")
 	return assert(loadstring(s, "@" .. name))()
 end
+local R15Skin = dofile(root .. "/src/ReplicatedStorage/GlacierModules/R15Skin.luau")
+mods.R15Skin = R15Skin
 local Ragdoll = load("Ragdoll")
 
 -- ---- a body: six limbs, a hat, two things on its belt, a gun in its hand ----
@@ -331,6 +336,112 @@ do
 	check(shades >= 5 and shades <= 11, "faded in a few steps: " .. shades)
 	check(parts.Torso.LocalTransparencyModifier == 1, "its body still hidden")
 	print(("ragdoll: %d calls to lay one down"):format(spent))
+end
+
+-- WITH AN R15 BODY OVER IT: that one falls, whole, with the gear still on it.
+do
+	local AT = { LowerTorso = { 0, -0.8, 2, 0.4 }, UpperTorso = { 0, 0.2, 2, 1.6 }, Head = { 0, 1.5, 1.2, 1.2 } }
+	local FROM = { LowerTorso = "HumanoidRootPart", UpperTorso = "LowerTorso", Head = "UpperTorso" }
+	for _, s in ipairs({ { "Left", -1 }, { "Right", 1 } }) do
+		local n, x = s[1], s[2]
+		AT[n .. "UpperArm"], AT[n .. "LowerArm"], AT[n .. "Hand"] = { 1.5 * x, 0.4, 1, 1.2 }, { 1.5 * x, -0.3, 1, 1 }, { 1.5 * x, -0.85, 1, 0.3 }
+		AT[n .. "UpperLeg"], AT[n .. "LowerLeg"], AT[n .. "Foot"] = { 0.5 * x, -1.6, 1, 1.2 }, { 0.5 * x, -2.3, 1, 1.2 }, { 0.5 * x, -2.85, 1, 0.3 }
+		FROM[n .. "UpperArm"], FROM[n .. "LowerArm"], FROM[n .. "Hand"] = "UpperTorso", n .. "UpperArm", n .. "LowerArm"
+		FROM[n .. "UpperLeg"], FROM[n .. "LowerLeg"], FROM[n .. "Foot"] = "LowerTorso", n .. "UpperLeg", n .. "LowerLeg"
+	end
+	local function skinned(x, face)
+		local m, parts, kit = body(x)
+		local rootCF = m.PrimaryPart.CFrame
+		for name, p in pairs(parts) do if not (face and name == "Head") then p.Transparency = 1 p:SetAttribute("SkinHid", 0) end end
+		m:FindFirstChild("Hat"):FindFirstChild("Handle").Transparency = 1
+		local skin = make("Model", "R15Skin", m)
+		make("Animator", nil, make("Humanoid", nil, skin))
+		local anims = make("Folder", "AvatarAnims", skin)
+		make("Animation", "Idle", anims)
+		local limbs = { HumanoidRootPart = make("Part", "HumanoidRootPart", skin, { CFrame = rootCF, Size = v3(2, 2, 1), Transparency = 1 }) }
+		skin.PrimaryPart = limbs.HumanoidRootPart
+		for _, name in ipairs(R15Skin.PARTS) do
+			local a = AT[name]
+			limbs[name] = make("Part", name, skin, { CFrame = rootCF * CFrame.new(a[1], a[2], 0), Size = v3(a[3], a[4], 1) })
+		end
+		for _, name in ipairs(R15Skin.PARTS) do
+			local a, b = AT[name], AT[FROM[name]] or { 0, 0 }
+			make("Motor6D", name .. "Joint", limbs[name], { Part0 = limbs[FROM[name]], Part1 = limbs[name], C0 = CFrame.new(a[1] - b[1], (a[2] - b[2]) / 2, 0), C1 = CFrame.new(0, -(a[2] - b[2]) / 2, 0) })
+		end
+		make("Weld", "SkinWeld", limbs.HumanoidRootPart, { Part0 = m.PrimaryPart, Part1 = limbs.HumanoidRootPart })
+		local hat = make("Accessory", "Hat", skin)
+		local handle = make("Part", "Handle", hat, { CFrame = limbs.Head.CFrame * CFrame.new(0, 0.7, 0) })
+		make("Weld", "AccessoryWeld", handle, { Part0 = handle, Part1 = limbs.Head })
+		return m, parts, kit, limbs, handle
+	end
+	-- Every part of it hangs together: how many separate pieces.
+	local function pieces(r)
+		local of = {}
+		local function top(p) while of[p] ~= p do p = of[p] end return p end
+		local all = {}
+		for _, d in ipairs(r:GetDescendants()) do if d:IsA("BasePart") then of[d] = d all[#all + 1] = d end end
+		for _, d in ipairs(r:GetDescendants()) do
+			local a, b
+			if d:IsA("JointInstance") or d.ClassName == "WeldConstraint" then a, b = d.Part0, d.Part1
+			elseif d.ClassName == "BallSocketConstraint" or d.ClassName == "HingeConstraint" then a, b = d.Attachment0 and d.Attachment0.Parent, d.Attachment1 and d.Attachment1.Parent end
+			if a and b and of[a] and of[b] then of[top(a)] = top(b) end
+		end
+		local n = 0
+		for _, p in ipairs(all) do if of[p] == p then n = n + 1 end end
+		return n, #all
+	end
+	Config.Values.cl_ragdoll_max = nil
+	clock = 50
+	local m, parts, kit, limbs, hat = skinned(0)
+	local rec = Ragdoll.Become(m, { vel = v3(), dir = v3(0, 0, 1), part = "Left Leg", damage = 40 })
+	check(rec ~= nil, "an R15 one falls")
+	local r = rec.model
+	for _, name in ipairs(R15Skin.R6_PARTS) do
+		if name ~= "Head" then check(r:FindFirstChild(name) == nil, "no R6 " .. name .. " in it") end
+	end
+	check(r:FindFirstChild("R15Skin") == nil and r:FindFirstChild("HumanoidRootPart") == nil, "nor the model it came in, nor a root")
+	for _, name in ipairs(R15Skin.PARTS) do
+		local part = r:FindFirstChild(name)
+		check(part and near(part.CFrame, limbs[name].CFrame) and part.Transparency == 0, name .. " where it was drawn")
+	end
+	check(near(r:FindFirstChild("Hat"):FindFirstChild("Handle").CFrame, hat.CFrame) and count(r, "Accessory") == 1, "one hat, its own")
+	check(count(r, "BallSocketConstraint") == 10 and count(r, "HingeConstraint") == 4, "its fourteen joints: " .. count(r, "BallSocketConstraint") .. ", " .. count(r, "HingeConstraint"))
+	check(count(r, "Humanoid") == 1 and count(r, "Animator") + count(r, "Motor6D") == 0, "one Humanoid (its clothes), nothing that animates")
+	check(rec.torso == r:FindFirstChild("UpperTorso"), "pushed by its chest")
+	local n, all = pieces(r)
+	check(n == 1, "all of it one body, gear and all: " .. n .. " pieces of " .. all)
+	for i = 1, 2 do check(near(r:FindFirstChild("Gear_kit"):GetChildren()[i].CFrame, kit:GetChildren()[i].CFrame), "its pouch " .. i .. " where it was") end
+	-- One that loses an arm and its head as it dies.
+	r = Ragdoll.Become(skinned(10), { dir = v3(0, 0, 1), part = "Head", damage = 90, gore = { "Right Arm", "Head" } }).model
+	check(r:FindFirstChild("RightUpperArm"):GetAttribute("GoreOff") == true, "an arm shot off goes at the shoulder")
+	n = pieces(r)
+	check(n >= 2 and r:FindFirstChild("Head") == nil, "and its head")
+	do
+		local own = 0
+		for _, d in ipairs(r:GetDescendants()) do
+			if d.ClassName == "HingeConstraint" and d.Attachment0.Parent.Name == "RightUpperArm" and d.Attachment1.Parent.Name == "RightLowerArm" then own = own + 1 end
+			if d.ClassName == "BallSocketConstraint" then check(d.Attachment1.Parent.Name ~= "RightUpperArm", "its shoulder gone") end
+		end
+		check(own == 1, "the arm still whole")
+	end
+
+	-- One with a face of its own, gone limp with a gun in its hands.
+	m, parts, kit, limbs = skinned(20, true)
+	limbs.Head.Transparency = 1
+	rec = Ragdoll.Become(m, {}, { limp = true, keepHeld = true })
+	r = rec.model
+	check(r:FindFirstChild("Holding") and near(r:FindFirstChild("Holding"):FindFirstChild("Handle").CFrame, m:FindFirstChild("Holding"):FindFirstChild("Handle").CFrame), "its gun still in its hand")
+	local faces = 0
+	for _, d in ipairs(r:GetChildren()) do
+		if d:IsA("BasePart") and d:FindFirstChild("face") then
+			faces = faces + 1
+			check(d.Transparency == 0 and near(d.CFrame, parts.Head.CFrame), "its own face, where it was")
+		end
+	end
+	check(faces == 1, "one face")
+	check(pieces(r) == 1, "and all one body: " .. pieces(r))
+	Ragdoll.Clear()
+	for _, d in ipairs(Ragdoll.Folder():GetChildren()) do d:Destroy() end      -- (what flew off)
 end
 
 -- SEVERAL AT ONCE: the first now, the rest a frame each, in order; your own at once.

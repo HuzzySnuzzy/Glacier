@@ -27,6 +27,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local R15Skin = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("R15Skin"))
 
 local LookPose = {}
 
@@ -84,7 +85,11 @@ end
 
 local done = {}
 
-RunService.Stepped:Connect(function()
+-- Called once every joint is written, each frame, with the seconds since the last:
+-- what follows the finished pose (Player/R15Drive).
+LookPose.After = nil
+
+RunService.Stepped:Connect(function(_, dt)
 	local now = os.clock()
 	table.clear(done)
 	for joint in pairs(holds) do
@@ -97,6 +102,7 @@ RunService.Stepped:Connect(function()
 	for joint in pairs(wrote) do
 		if not done[joint] and not turns[joint] then writeJoint(joint, now) end
 	end
+	if LookPose.After then LookPose.After(tonumber(dt) or 1 / 60) end
 end)
 
 -- The joints that aim, found by the part they move. R6 names, and R15's
@@ -136,7 +142,7 @@ local function rigOf(puppet)
 
 	rig = { joints = {}, arm = 0, head = 0 }
 	for _, joint in ipairs(puppet:GetDescendants()) do
-		if joint:IsA("Motor6D") and joint.Part1 and joint.Name ~= "WeaponGrip" then
+		if joint:IsA("Motor6D") and joint.Part1 and joint.Name ~= "WeaponGrip" and not R15Skin.Inside(joint) then
 			local name = joint.Part1.Name
 			local kind = (name == "Head" and "head") or (ARM_PARTS[name] and "arm") or nil
 			if kind then

@@ -43,6 +43,8 @@ end
 Instance = { new = function(class) return setmetatable({ class = class, Name = class, kids = {} }, I) end }
 function I:IsA(c) return self.class == c or (c == "BasePart" and self.class == "Part") end
 function I:Destroy() self.Parent = nil end
+function I:SetAttribute(k, v) rawset(self, "attr_" .. k, v) end
+function I:GetAttribute(k) return rawget(self, "attr_" .. k) end
 function I:FindFirstChild(n) for _, c in ipairs(self.kids) do if c.Name == n then return c end end end
 function I:FindFirstChildOfClass(n) for _, c in ipairs(self.kids) do if c.class == n then return c end end end
 I.FindFirstChildWhichIsA = I.FindFirstChildOfClass
@@ -99,6 +101,7 @@ do
 	local face = head:FindFirstChild("face")
 	check(face.Texture == "rbxassetid://123456789012345", "its picture on its face: " .. tostring(face.Texture))
 	check(eyes(b) == 4, "two lights an eye: " .. eyes(b))
+	check(head:GetAttribute("OwnFace") == true, "marked as a face of its own, for R15 bodies")
 	for _, d in ipairs(b:GetDescendants()) do
 		if d.class == "Beam" then
 			check(d.LightInfluence == 0 and d.LightEmission == 1, "they shine by themselves")
@@ -115,6 +118,7 @@ do   -- no picture uploaded yet; no eyes; a bare head; no head
 	local b, head = body()
 	Look.Face(b, { picture = { 0 } })
 	check(head:FindFirstChild("face").Texture == "smile" and eyes(b) == 0, "no id yet: its usual face")
+	check(head:GetAttribute("OwnFace") == nil, "and no mark")
 	local c, bare = body(true)
 	Look.Face(c, { picture = { 55555 } })
 	check(bare:FindFirstChild("face") and bare:FindFirstChild("face").Face == "NormalId.Front", "a bare head is given a face")

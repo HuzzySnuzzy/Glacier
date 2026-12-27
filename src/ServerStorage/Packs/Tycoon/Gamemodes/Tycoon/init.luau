@@ -53,6 +53,8 @@ local SETTINGS = {
 	sv_camera_zoom = true,         -- the wheel: out of your eyes and up over the plot
 	sv_camera_zoom_max = 60,
 	roblox_allowrespawn = true,    -- Esc > Respawn, as in any tycoon: back on your plot
+	roblox_r15 = true,             -- everybody as the R15 avatar they know
+	roblox_avataranims = true,     -- ...moving as it does
 }
 
 local game_ = nil          -- the one that is running

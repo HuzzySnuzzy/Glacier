@@ -930,6 +930,16 @@ Define("cl_chat_sound", true, FCVAR.CLIENT)          -- a tick for each message
 -- Respawn button in Roblox's Esc menu works (Player/RobloxMenu); 0, it is greyed out.
 Define("roblox_chat", false, FCVAR.REPLICATED)
 Define("roblox_allowrespawn", false, FCVAR.REPLICATED)
+-- R15 (docs/R15.md). roblox_r15 1: every body in the world is seen as an R15 one, at once
+-- and for everyone; the arms and guns you see of your own stay R6, and so does what a round
+-- hits. roblox_r15_npcs 0: players only. roblox_avataranims 1: on an R15 body, a player
+-- stands, walks, runs, jumps, falls, climbs and swims as their own avatar does.
+Define("roblox_r15", false, FCVAR.REPLICATED)
+Define("roblox_r15_npcs", true, FCVAR.REPLICATED)
+Define("roblox_avataranims", false, FCVAR.REPLICATED)
+-- roblox_spawneffects 1: a player's own spawn effect (Roblox Plus) plays as they come in and
+-- come back. The place needs it on too: Studio, File > Avatar Settings (docs/R15.md).
+Define("roblox_spawneffects", false, FCVAR.REPLICATED)
 -- What ^ codes may do, for everyone: 2 colours and effects, 1 colours
 -- only, 0 none (they are taken out and the text shown plain).
 Define("sv_chat_codes", 2, FCVAR.REPLICATED)

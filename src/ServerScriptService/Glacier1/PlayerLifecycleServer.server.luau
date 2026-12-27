@@ -25,6 +25,8 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Health = require(script.Parent:WaitForChild("Health"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
+local Skins = require(script.Parent:WaitForChild("Skins"))   -- the R15 body over it (roblox_r15)
+local SpawnEffects = require(script.Parent:WaitForChild("SpawnEffects"))   -- roblox_spawneffects
 local Inventory = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 
 -- Cheat commands. Same list as the console gate in Glacier1 -- worth hoisting
@@ -563,6 +565,7 @@ local function createPuppet(plr, preferredModel)
 	if animateScript then animateScript:Destroy() end   -- default R6 idle/walk would override yours
 
 	if not preferredModel then
+		local wearing = nil
 		if config.useplravi then
 			-- Yields on a web call. Respawning everyone at once therefore makes
 			-- one request per player -- see the note on `respawn all`.
@@ -571,6 +574,7 @@ local function createPuppet(plr, preferredModel)
 			end)
 			if success and desc then
 				Puppet.Humanoid:ApplyDescription(desc)
+				wearing = desc
 
 				-- Deferred because ApplyDescription parents accessories over
 				-- several frames, and a part that arrives after this loop
@@ -587,6 +591,7 @@ local function createPuppet(plr, preferredModel)
 			end
 		end
 		Puppet.HumanoidRootPart.Transparency = 1
+		task.spawn(Skins.Wear, Puppet, wearing)
 	end
 
 	-- No SetNetworkOwner here: anchored parts can't have one, and the puppet
@@ -982,6 +987,7 @@ function Lifecycle_API.Spawn(plr, cframe)
 	footing(body, cframe)
 	Lifecycle_API.GiveLoadout(plr)
 	PlayerSpawned:Fire(plr, cframe)
+	task.spawn(SpawnEffects.Play, plr, body)
 
 	-- The client's State.playerBody is nil right now: it didn't do this spawn,
 	-- so nothing on its side knows the body exists. Without this it sits in
@@ -1271,6 +1277,7 @@ CreatePuppet.OnServerEvent:Connect(function(plr, preferredModel)
 	createPuppet(plr, preferredModel)
 	Lifecycle_API.GiveLoadout(plr)
 	PlayerSpawned:Fire(plr)
+	task.spawn(SpawnEffects.Play, plr, findRawBody(plr))
 end)
 
 local busy = {}

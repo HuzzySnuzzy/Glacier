@@ -23,6 +23,7 @@ to its plots (six on Ice Works).
 | **Money** | droppers drop blocks on the belts; what they are worth waits at the collector until you step on the gold pad. One thing on sale collects for you from then on |
 | **Around the map** | ice crystals pay when they are shot to pieces, and grow back. The gun cases you can buy have guns in them (a gun the place has not got says so) |
 | **Dying** | three seconds, then back on your plot, whatever brought you back. **Respawn** in Roblox's own menu (Esc) works here too (`roblox_allowrespawn`) |
+| **Everybody's look** | their own R15 avatar, moving with its own animations (`roblox_r15`, `roblox_avataranims`: [R15.md](R15.md)). For Roblox Plus spawn effects as well, set `roblox_spawneffects 1` |
 | **Leaving** | the plot is empty again for the next player. Money and everything bought are saved, for each map, and are back on whichever plot you get next time |
 | **Every plot taken** | you are in all the same, in the street, and the next to be free is yours |
 | **The scoreboard** | money, and what comes in a second |
