@@ -24,7 +24,9 @@ BotRules.MOST = { teams = 12, alone = 8 }
 --   o.fill     how many to make it up to (nil or below 0: the mode's own)
 --   o.most     more players than this, and there are none (4)
 -- -> { CT = n, T = n } or { FFA = n }. Nobody playing: none. On sides, both
--- end up with as many: a player who joins one takes a bot's place on it.
+-- end up with as many: a player who joins one takes a bot's place on it. (More
+-- than `most` and still uneven, as a party on one side leaves them: only as many
+-- as the other side is short of.)
 function BotRules.Want(o)
 	local kind = o.teams and "teams" or "alone"
 	local fill = tonumber(o.fill)
@@ -38,7 +40,11 @@ function BotRules.Want(o)
 		return { FFA = math.max(fill - n, 0) }
 	end
 	local ct, t = h.CT or 0, h.T or 0
-	if ct + t == 0 or ct + t > most or fill <= 0 then return { CT = 0, T = 0 } end
+	if ct + t == 0 or fill <= 0 then return { CT = 0, T = 0 } end
+	if ct + t > most then
+		if most <= 0 or math.abs(ct - t) < 2 then return { CT = 0, T = 0 } end
+		return { CT = math.max(t - ct, 0), T = math.max(ct - t, 0) }
+	end
 	local each = math.min(math.max(math.floor(fill / 2), ct, t), math.floor(BotRules.MOST.teams / 2))
 	return { CT = math.max(each - ct, 0), T = math.max(each - t, 0) }
 end

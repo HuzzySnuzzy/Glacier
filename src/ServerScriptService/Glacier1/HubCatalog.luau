@@ -16,6 +16,8 @@
 --             Needs = { "spawn_CT", "spawn_T" },  -- tags a map must have;
 --                                       -- a list inside it: any of those
 --             Official = true,          -- official servers play it
+--             Alone = true,             -- everyone for themselves: a party is not
+--                                       -- sent to it by QUICK PLAY
 --             Rules = { { Key = "sv_mp_score", Label = "Score limit",
 --                 Desc = "...", Choices = { 50, 75 }, Names = nil } } },
 --                 (Names: a name for every choice, in their order; or for some
@@ -107,7 +109,7 @@ local function cleanMode(raw, packName)
 	return {
 		name = raw.Mode, label = tostring(raw.Name or raw.Mode), desc = tostring(raw.Desc or ""), pack = packName,
 		max = math.clamp(math.floor(tonumber(raw.Max) or 12), 1, 100), min = math.clamp(math.floor(tonumber(raw.Min) or 1), 1, 100),
-		needs = type(raw.Needs) == "table" and raw.Needs or {}, official = raw.Official ~= false, rules = rules,
+		needs = type(raw.Needs) == "table" and raw.Needs or {}, official = raw.Official ~= false, alone = raw.Alone == true or nil, rules = rules,
 	}
 end
 

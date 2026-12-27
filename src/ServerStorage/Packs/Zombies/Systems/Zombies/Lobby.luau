@@ -585,9 +585,10 @@ function Lobby.Start(ctx)
 						press = toggle })
 				end
 			end
-			add({ text = "MAP", value = string.upper(mapText), map = mapName,
-				desc = can and "Choose the map." or official() and "The map this match is on." or "The map the host picked.",
-				press = function() open("maps") end })
+			-- (An official match was found on its map: there is no picking another.)
+			add({ text = "MAP", value = string.upper(mapText), map = mapName, disabled = official(),
+				desc = can and "Choose the map." or official() and "The map this match is on. For another, leave, and pick it under FIND A MATCH." or "The map the host picked.",
+				press = not official() and function() open("maps") end or nil })
 			add({ text = official() and "RULES" or "CUSTOM RULES",
 				desc = can and "Starting round, points, zombie health, the power, the companions, the Mystery Crate and more."
 					or official() and "The usual rules: every official match plays by them." or "The rules the host set for this game.",
@@ -732,12 +733,17 @@ function Lobby.Start(ctx)
 				return out
 			end
 			if state.match then
-				add({ text = "TO THE MAIN MENU", desc = "Leave this match, and back to the main menu.",
-					press = function()
-						leaving = true
-						G.Remote("GlacierHub"):FireServer("leave")
-						rebuild()
-					end })
+				local function leave(with)
+					leaving = true
+					G.Remote("GlacierHub"):FireServer("leave", with)
+					rebuild()
+				end
+				local leads = G.LeadsParty(plr) and #G.PartyHere(plr) > 0
+				if leads then
+					add({ text = "LEAVE WITH YOUR PARTY", desc = "All of you, back to the main menu, for the next game.", press = function() leave("party") end })
+				end
+				add({ text = leads and "LEAVE ALONE" or "TO THE MAIN MENU", desc = leads and "Your party plays on without you." or "Leave this match, and back to the main menu.",
+					press = function() leave() end })
 			else
 				add({ text = "LEAVE THE GAME", desc = "You will be taken out of this server.",
 					press = function() plr:Kick("You left the game.") end })

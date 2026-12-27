@@ -22,13 +22,15 @@ end
 check(teams(0, 0) == "0+0", "nobody playing: no bots")
 check(teams(1, 0) == "5+6", "one player: six a side, was " .. teams(1, 0))
 check(teams(1, 1) == "5+5" and teams(2, 1) == "4+5" and teams(2, 2) == "4+4", "a player takes a bot's place")
-check(teams(3, 2) == "0+0" and teams(5, 0) == "0+0" and teams(6, 6) == "0+0", "more than four players: none")
+check(teams(3, 2) == "0+0" and teams(6, 6) == "0+0", "more than four players: none")
 check(teams(4, 0) == "2+6", "four on one side: two with them, six against")
 check(teams(4, 0, 8) == "0+4", "made up to eight: four against them")
 check(teams(1, 0, 0) == "0+0" and teams(1, 0, -1) == "5+6", "0 is none, -1 the mode's own")
 check(teams(1, 0, 4) == "1+2" and teams(3, 0, 4) == "0+3", "sides come out even: " .. teams(3, 0, 4))
 check(teams(1, 1, 40) == "5+5", "never more than the mode holds")
 check(teams(3, 3, 12, 8) == "3+3", "mp_bots_most says when")
+-- (A party on one side leaves the other short: only that is made up.)
+check(teams(5, 0) == "0+5" and teams(2, 5) == "3+0" and teams(3, 4) == "0+0" and teams(6, 1, 0) == "0+0", "more than four, and one side short: as many as the other has")
 local function alone(n, fill, most) return R.Want({ teams = false, humans = { FFA = n }, fill = fill, most = most }).FFA end
 check(alone(0) == 0 and alone(1) == 7 and alone(4) == 4 and alone(5) == 0, "free for all: eight in all")
 check(alone(1, 6) == 5 and alone(3, 4) == 1 and alone(4, 4) == 0 and alone(1, 0) == 0, "or as many as asked")
@@ -37,7 +39,7 @@ for ct = 0, 6 do
 		for _, fill in ipairs({ -1, 0, 4, 6, 8, 10, 12 }) do
 			local w = R.Want({ teams = true, humans = { CT = ct, T = t }, fill = fill })
 			if w.CT + w.T > 0 then
-				check(ct + t <= 4 and w.CT + ct == w.T + t and w.CT + ct <= 6, ("even with %d and %d, made up to %d"):format(ct, t, fill))
+				check((ct + t <= 4 or math.abs(ct - t) > 1) and w.CT + ct == w.T + t and w.CT + ct <= 6, ("even with %d and %d, made up to %d"):format(ct, t, fill))
 			end
 		end
 	end

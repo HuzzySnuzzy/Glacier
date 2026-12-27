@@ -216,6 +216,24 @@ function Hub.MapsFor(mode, maps, pool)
 	return #picked > 0 and picked or all
 end
 
+-- THE MODES A PARTY OF `n` CAN PLAY TOGETHER, of `modes` ({ name, max, alone }), where
+-- a server takes `most` players: those with a seat for each of them. `any`: they
+-- asked for no mode in particular, so none where they would be against each other
+-- (alone) while there is another. And the most any of the modes takes.
+function Hub.ModesFor(modes, n, most, any)
+	local out, sides, seats = {}, {}, 0
+	for _, mode in ipairs(modes) do
+		local x = math.min(tonumber(mode.max) or 12, most or math.huge)
+		seats = math.max(seats, x)
+		if x >= n then
+			table.insert(out, mode)
+			if not mode.alone then table.insert(sides, mode) end
+		end
+	end
+	if any and n > 1 and #sides > 0 then out = sides end
+	return out, seats
+end
+
 -- The next map of a rotation: any but the last one, unless it is alone.
 function Hub.NextMap(names, last, roll)
 	local out = {}

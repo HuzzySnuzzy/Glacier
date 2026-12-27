@@ -21,7 +21,8 @@
 -- deaths (ScoreServer keeps them); a mode or pack names its own with
 -- Glacier.SetScoreColumns (Zombies: points, kills, downs). Rows are sorted
 -- by the first column, then the next. Ping is always last. The corner has
--- them all but those marked `wide` (Multiplayer's assists).
+-- them all but those marked `wide` (Multiplayer's assists). The one called KD
+-- is no attribute but worked out: the kills for each death.
 --
 -- Before a name: their rank's emblem and their clan tag (GlacierModules
 -- .Emblems). Beside it: HOST for the host, ADMIN for an admin with their powers
@@ -42,6 +43,7 @@ local StarterGui = game:GetService("StarterGui")
 local TextService = game:GetService("TextService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Career = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Career"))
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Emblems = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
 local FriendMark = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("FriendMark"))
@@ -80,6 +82,7 @@ local NO_TEAM = Color3.fromRGB(150, 156, 166)
 local DEFAULT_COLUMNS = {
 	{ attr = "Kills", label = "KILLS" },
 	{ attr = "Deaths", label = "DEATHS", low = true },
+	{ attr = "KD", label = "K/D", wide = true },
 }
 
 local LEVEL_TAGS = { [2] = "VIP", [3] = "ADMIN", [4] = "CO-HOST" }
@@ -152,6 +155,17 @@ local function stat(p, key)
 	local v = p:GetAttribute(key)
 	if type(v) == "number" then return math.floor(v) end
 	return tonumber(v) and math.floor(tonumber(v)) or 0
+end
+
+-- What stands in a column, for some of them together.
+local function figure(rows, col)
+	local function sum(key)
+		local n = 0
+		for _, p in ipairs(rows) do n += stat(p, key) end
+		return n
+	end
+	if col.attr == "KD" then return Career.Ratio(sum("Kills"), sum("Deaths")) end
+	return tostring(sum(col.attr))
 end
 
 -- "ZombiePoints:POINTS;MpAssists:ASSISTS:wide;Deaths:DOWNS:low" -> columns.
@@ -343,13 +357,8 @@ local function measure(groupList, columns)
 			local head = short and i > 1 and col.label:sub(1, 1) or col.label
 			local w = widthOf(head, HEAD_SIZE, BOLD)
 			for _, group in ipairs(groupList) do
-				local sum = 0
-				for _, p in ipairs(group.players) do
-					local v = stat(p, col.attr)
-					sum += v
-					w = math.max(w, widthOf(tostring(v), ROW_SIZE, BOLD))
-				end
-				if group.team then w = math.max(w, widthOf(tostring(sum), ROW_SIZE - 1, BOLD)) end
+				for _, p in ipairs(group.players) do w = math.max(w, widthOf(figure({ p }, col), ROW_SIZE, BOLD)) end
+				if group.team then w = math.max(w, widthOf(figure(group.players, col), ROW_SIZE - 1, BOLD)) end
 			end
 			m.heads[i], m.widths[i] = head, math.max(w + 14, held and COL_W or 0)
 			m.numbers += m.widths[i]
@@ -409,11 +418,7 @@ local function teamBand(group, m, order)
 		Font = FONT, TextSize = sizeFor(text, 16, FONT, room),
 	})
 	local totals = {}
-	for i, col in ipairs(m.columns) do
-		local sum = 0
-		for _, p in ipairs(group.players) do sum += stat(p, col.attr) end
-		totals[i] = tostring(sum)
-	end
+	for i, col in ipairs(m.columns) do totals[i] = figure(group.players, col) end
 	numbers(band, m, totals, { text = "", colour = DIM }, { TextSize = 13, TextColor3 = TEXT })
 end
 
@@ -482,7 +487,7 @@ local function playerRow(p, rank, tint, m, order, stripe)
 	end
 
 	local values = {}
-	for i, col in ipairs(m.columns) do values[i] = tostring(stat(p, col.attr)) end
+	for i, col in ipairs(m.columns) do values[i] = figure({ p }, col) end
 	numbers(row, m, values, pingCell(p), { TextColor3 = textColour })
 end
 

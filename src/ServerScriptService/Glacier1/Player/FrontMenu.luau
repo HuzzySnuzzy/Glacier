@@ -7,12 +7,15 @@
 --
 --   IN THE HUB     MULTIPLAYER   find a match (quick play, or one of the
 --                                modes), the server browser, a game of your own
---                  ZOMBIES       its own main menu: find a game on the maps
---                                you tick, the browser, a game of your own
+--                  ZOMBIES       its own main menu: find a match on the map you
+--                                pick, the browser, a game of your own
 --                  CLASSES, GUNSMITH, OPTIONS, QUIT
 --   IN A MATCH     DEPLOY as a class (or RESUME), CLASSES, LEAVE MATCH
 --   ANYWHERE ELSE  as in the hub, with JOIN GAME over it for the map that is
 --                  up (Studio, a private server), and PACKS for admins
+--
+-- YOUR PARTY (Player/PartyPanel) is up in its corner. What it plays is its
+-- leader's to pick; the others can go in to where it is (JOIN YOUR PARTY).
 --
 -- What can be played, and every server in the browser, come from HubServer;
 -- this only asks (the GlacierHub remote). Packs' own buttons
@@ -38,6 +41,9 @@ local CareerMenu = require(script.Parent:WaitForChild("CareerMenu"))
 local CardMenu   = require(script.Parent:WaitForChild("CardMenu"))
 local FriendsMenu = require(script.Parent:WaitForChild("FriendsMenu"))
 local MyFriends  = require(script.Parent:WaitForChild("MyFriends"))
+local MyParty    = require(script.Parent:WaitForChild("MyParty"))
+local PartyPanel = require(script.Parent:WaitForChild("PartyPanel"))
+local Standing   = require(script.Parent:WaitForChild("Standing"))
 local MyCards    = require(script.Parent:WaitForChild("MyCards"))
 local MyCareer   = require(script.Parent:WaitForChild("MyCareer"))
 local TravelScreen = require(script.Parent:WaitForChild("TravelScreen"))
@@ -57,7 +63,6 @@ local remote = nil
 local hub = nil            -- the server's word: role, offered, here, match, max, catalog
 local going = nil          -- { text, map, mode } while being sent somewhere
 local lists = {}           -- [game] = { rows, at } (the browser)
-local pools = {}           -- [game] = { [map] = false } the maps left out of a search
 local customs = {}         -- [game] = the custom game being set up
 local playingSong = false
 
@@ -227,6 +232,10 @@ pages.main = function(page)
 			page:Add(alive() and { text = "RESUME", desc = resumed, press = resume }
 				or { text = "JOIN GAME", desc = "Into this server, on the map that is up.", press = resume })
 		end
+		local where = MyParty.Elsewhere()
+		if where then
+			page:Add({ text = "JOIN YOUR PARTY", value = where, valueColor = MenuScreen.GOOD, desc = "In to the match they are in.", press = function() ask("party", "join") end })
+		end
 		if hub and hub.offered then
 			for _, id in ipairs({ "mp", "zm" }) do
 				local g = gameOf(id)
@@ -273,11 +282,17 @@ end
 
 pages.leave = function(page)
 	page.heading = "LEAVE MATCH"
-	page:Add({ text = "LEAVE", desc = "Back to the main menu. What you have unlocked is kept.", press = function()
+	local function leave(with)
 		going = { text = "BACK TO THE MAIN MENU" }
 		screen:Swap("going")
-		ask("leave")
-	end })
+		ask("leave", with)
+	end
+	if G.LeadsParty(plr) and #G.PartyHere(plr) > 0 then
+		page:Add({ text = "LEAVE WITH YOUR PARTY", desc = "All of you, back to the main menu, for the next game.", press = function() leave("party") end })
+		page:Add({ text = "LEAVE ALONE", desc = "Your party plays on without you.", press = function() leave() end })
+	else
+		page:Add({ text = "LEAVE", desc = "Back to the main menu. What you have unlocked is kept.", press = function() leave() end })
+	end
 	page:Add({ text = "QUIT THE GAME", desc = "Out of the game altogether, back to Roblox.", press = function() plr:Kick("You left the game.") end })
 	page:Back("STAY")
 end
@@ -316,20 +331,21 @@ local function frontOf(id)
 		page.title, page.backdrop, page.accent = info.title, page.backdrop == "world" and "world" or info.look, MenuScreen.Accent(info.look)
 		page.subtitle = "OFFICIAL SERVERS AND CUSTOM GAMES"
 		page.heading = "MAIN MENU"
-		if id == "mp" then
-			page:Add({ text = "FIND A MATCH", desc = "Quick play, or the mode you want.", press = function() screen:Open("match", id) end })
-		else
-			page:Add({ text = "FIND A GAME", desc = "Pick the maps you would play, then be sent to a game on one of them.",
-				press = function() screen:Open("pool", id) end })
-		end
+		-- What a party plays is its leader's to pick.
+		local led = not MyParty.Leads()
+		local why = "Your party's leader picks what you play. Leave the party (FRIENDS) to go on your own."
+		page:Add({ text = "FIND A MATCH", disabled = led, why = "Your party's leader picks",
+			desc = led and why or (id == "mp" and "Quick play, or the mode you want." or "Pick a map, and be sent to a match on it.") .. (MyParty.Now() and " Your party comes too." or ""),
+			press = function() screen:Open(id == "mp" and "match" or "map", id) end })
 		if hub and not hub.here then
-			page:Add({ text = "SERVER BROWSER", gap = true, desc = "Every game being played: official servers, and those players have made.",
+			page:Add({ text = "SERVER BROWSER", gap = true, disabled = led, why = "Your party's leader picks",
+				desc = led and why or "Every game being played: official servers, and those players have made.",
 				press = function()
 					screen:Open("browser", id)
 					ask("list", id)
 				end })
 		end
-		page:Add({ text = "CUSTOM GAME", desc = (id == "mp" and "A game of your own: the mode, the map, the packs, and who can join."
+		page:Add({ text = "CUSTOM GAME", disabled = led, why = "Your party's leader picks", desc = led and why or (id == "mp" and "A game of your own: the mode, the map, the packs, and who can join."
 				or "A game of your own: the map, more packs with maps and guns, and who can join. The rules are set in its lobby.") .. pays(),
 			press = function() screen:Open("custom", id) end })
 		page:Add({ text = "CREATE A CLASS", desc = id == "mp" and "What you go in with: guns with their attachments and camos, a blade, a grenade and an ability."
@@ -348,6 +364,7 @@ pages.zm = frontOf("zm")
 pages.match = function(page)
 	local id = page.arg
 	page.heading = "FIND A MATCH"
+	page.subtitle = "FIND A MATCH"
 	page:Add({ text = "QUICK PLAY", desc = "Into whatever is being played: the fullest game with room, or a new one.",
 		press = function() search(id, nil, nil) end })
 	local first = true
@@ -360,31 +377,26 @@ pages.match = function(page)
 	page:Back()
 end
 
--- THE MAP POOL: tick the maps to be sent to.
-pages.pool = function(page)
+-- ZOMBIES' FIND A MATCH: on which map. A match on it that has not got far is
+-- joined (sv_zombies_late_round), or else a new one is made, whose lobby others
+-- are sent to; the map is not changed in there.
+pages.map = function(page)
 	local id = page.arg
-	local pool = pools[id] or {}
-	pools[id] = pool
-	page.heading = "FIND A GAME"
-	local maps, on = {}, {}
+	page.heading = "SELECT A MAP"
+	page.subtitle = "FIND A MATCH"
+	local maps = {}
 	for _, map in ipairs(gameOf(id).maps) do
-		if map.official then
-			table.insert(maps, map)
-			if pool[map.name] ~= false then table.insert(on, map.name) end
-		end
+		if map.official then table.insert(maps, map) end
 	end
-	page:Add({ text = "SEARCH", value = #on == #maps and "ANY MAP" or ("%d OF %d MAPS"):format(#on, #maps), disabled = #on == 0,
-		desc = #on == 0 and "Tick at least one map." or "The fullest game with room on one of these maps, or a new one.",
-		press = function() search(id, nil, on) end })
-	for i, map in ipairs(maps) do
-		local ticked = pool[map.name] ~= false
-		page:Add({ text = upper(map.label), value = ticked and "IN" or "OUT", valueColor = ticked and MenuScreen.GOOD or nil, gap = i == 1, small = true,
-			card = { title = upper(map.label), image = map.image or "" },
-			desc = ticked and ("You can be sent to %s."):format(map.label) or ("Not %s."):format(map.label),
-			step = function()
-				if ticked then pool[map.name] = false else pool[map.name] = nil end
-				screen:Refresh()
-			end })
+	for _, map in ipairs(maps) do
+		page:Add({ text = upper(map.label), card = { title = upper(map.label), image = map.image or "" },
+			desc = ("A match on %s still in its first rounds, or a new lobby for one."):format(map.label),
+			press = function() search(id, nil, { map.name }) end })
+	end
+	if #maps > 1 then
+		page:Add({ text = "ANY MAP", gap = true, small = true, desc = "Whichever has a match with room, the fullest first.", press = function() search(id, nil, nil) end })
+	elseif #maps == 0 then
+		page:Add({ text = "NO MAP TO PLAY ON", disabled = true, desc = "No official Zombies map is installed." })
 	end
 	page:Back()
 end
@@ -579,8 +591,11 @@ local function covered()
 	return false
 end
 
+local panel = nil          -- your party, in the corner
 local function refresh()
-	if screen and screen.showing then screen:Refresh() end
+	if not (screen and screen.showing) then return end
+	screen:Refresh()
+	panel:Draw()
 end
 
 local function song()
@@ -599,6 +614,7 @@ local function sync()
 	local want = menuGui.Enabled and menuGui:GetAttribute("Covered") ~= true
 	if want and not screen.showing then
 		screen:Show("main")
+		panel:Draw()
 		ask("state")
 		-- Back from a match: the page they went in by.
 		if FrontMenu.page then
@@ -615,6 +631,8 @@ end
 local wasAlive, wasAdmin = nil, nil
 local function step()
 	song()
+	local page = screen.page
+	panel:Show(page ~= nil and not page.board and not page.columns and not covered())
 	local over = covered()
 	local bare = false
 	if over then
@@ -639,6 +657,7 @@ function FrontMenu.Init()
 			if alive() then resume() end
 		end,
 	})
+	panel = PartyPanel.new(screen)
 	menuGui:SetAttribute("Front", true)
 	ClassMenu.Init()
 	ClassMenu.Changed.Event:Connect(refresh)
@@ -650,6 +669,11 @@ function FrontMenu.Init()
 	MyFriends.Changed.Event:Connect(function()
 		if screen:Current() == "main" then refresh() end
 	end)
+
+	MyParty.Changed.Event:Connect(refresh)
+	Standing.Changed.Event:Connect(function() if screen.showing then panel:Draw() end end)
+	Players.PlayerAdded:Connect(function() if screen.showing then panel:Draw() end end)
+	Players.PlayerRemoving:Connect(function() task.defer(function() if screen.showing then panel:Draw() end end) end)
 
 	-- Where a teleport here came from, and what went wrong, if anything did.
 	local ok, data = pcall(function() return TeleportService:GetLocalPlayerTeleportData() end)

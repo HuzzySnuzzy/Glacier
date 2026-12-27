@@ -881,8 +881,9 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
     menu's freeze both use it, and neither undoes the other.
 - **`Glacier.SetScoreColumns(list)`**: the scoreboard's columns while your
   mode runs, each `{ attr, label, low, wide }` read from an attribute on
-  every Player (`wide`: only on the big one, not in the corner); nil when
-  you stop puts the engine's kills and deaths back. Zombies shows points,
+  every Player (`wide`: only on the big one, not in the corner), or `KD`,
+  worked out from `Kills` and `Deaths`; nil when you stop puts the engine's
+  kills, deaths and K/D back. Zombies shows points,
   kills and downs this way.
 - **`Glacier.ShowScoreboard(info)`** (client): the big scoreboard up without
   Tab, for the end of a match, until it is called with nil. `info`: `title`

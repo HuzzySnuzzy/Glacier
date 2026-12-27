@@ -48,6 +48,14 @@ check(same == raw, "the same table, put right")
 check(same.xp == 0 and same.prestige == 10 and same.credits == 0 and same.part == 0, "numbers in range")
 check(same.guns.ak47 == true and same.guns[1] == nil and same.guns.x == nil and next(same.camos) == nil, "only names that are true")
 check(same.tag == "" and same.count.kill == 3 and same.count.hax == nil, "no such tag, no such count")
+check(same.vs.k == 0 and same.vs.d == 0 and Career.Clean({ vs = { k = 4.5, d = "x", z = 1 } }).vs.k == 4 and Career.Clean({ vs = { k = 1, z = 1 } }).vs.z == nil, "kills and deaths, put right")
+do
+	local v = Career.Clean(nil)
+	for _ = 1, 5 do Career.Versus(v, "k") end
+	check(Career.Ratio(v.vs.k, v.vs.d) == "5.00", "no deaths: the kills")
+	for _ = 1, 4 do Career.Versus(v, "d") end
+	check(Career.Ratio(v.vs.k, v.vs.d) == "1.25" and Career.Ratio(0, 0) == "-" and Career.Ratio(nil, nil) == "-" and Career.Ratio(0, 3) == "0.00", "kills for each death")
+end
 local nan = Career.Clean({ xp = 0 / 0, credits = 0 / 0 })
 check(nan.xp == 0 and nan.credits == 0, "not a number is none")
 

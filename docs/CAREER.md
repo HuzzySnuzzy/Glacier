@@ -113,7 +113,7 @@ controller, the keyboard, a mouse or a finger.
 
 - **Store:** every sort of weapon, and the camos, each with its price or YOURS.
   Picking one shows what you would have left before you buy it.
-- **Barracks:** your emblem, rank and record; **PRESTIGE**, **CLAN TAG** (up
+- **Barracks:** your emblem, rank, record and K/D; **PRESTIGE**, **CLAN TAG** (up
   to four letters, through Roblox's text filter), **EMBLEMS** (all 121) and
   **ACCOUNT RESET**.
 - **Create a Class** and the gunsmith show the price on what isn't yours, and
@@ -122,6 +122,14 @@ controller, the keyboard, a mouse or a finger.
   bought, weapon levels, classes, gunsmith presets, settings, and every pack's
   own progress. It is asked twice, with five seconds before the second answer
   counts, then the player is sent out and comes back new. It can't be undone.
+
+## K/D
+
+Kills for each death, against players and a match's bots, in Multiplayer. Any
+death in one of its matches counts, a fall too; Zombies counts for neither.
+It is in the Barracks, in the friends list for each of your friends beside
+their rank, and on the big scoreboard (Tab), where it is that match's own.
+Deaths were not kept before, so it starts at a dash for everybody.
 
 ## Settings and console
 

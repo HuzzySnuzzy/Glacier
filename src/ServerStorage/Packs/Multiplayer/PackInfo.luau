@@ -63,7 +63,7 @@ return {
 			{ Mode = "SearchAndDestroy", Name = "Search and Destroy", Desc = "One life a round. Plant the bomb, or stop it.", Max = 12, Min = 2, Needs = { SIDES, "mp_bombsite" },
 				Rules = with(rules("Rounds to win", { 2, 3, 4, 5, 6, 8 }, 4, { 1.5, 2, 2.5, 3, 5 }, 2.5),
 					{ Key = "mp_bombtimer", Label = "Bomb timer", Desc = "Seconds from planted to the explosion", Choices = { 30, 40, 45, 60 }, Fmt = "%g s" }, bots(12, 12), LEVEL, FRIENDLY, TRICKS) },
-			{ Mode = "FreeForAll", Name = "Free for All", Desc = "Everyone for themselves. Most kills wins.", Max = 8, Min = 2, Needs = { { "spawn_FFA", "spawn_any", "spawn_CT" } },
+			{ Mode = "FreeForAll", Name = "Free for All", Desc = "Everyone for themselves. Most kills wins.", Max = 8, Min = 2, Alone = true, Needs = { { "spawn_FFA", "spawn_any", "spawn_CT" } },
 				Rules = with(rules(SCORE, { 10, 15, 20, 30, 50 }, 30, { 5, 10, 15, 0 }, 10), respawn(2), bots(8, 8), LEVEL, TRICKS) },
 		},
 	},

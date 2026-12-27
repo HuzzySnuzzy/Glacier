@@ -52,6 +52,7 @@ local Registry = require(script.Parent:WaitForChild("Registry"))
 local F = Config.FCVAR   -- sv_save, sv_save_interval, sv_save_world: Config
 
 local VERSION = 1
+local SPARE_READS = 30          -- reads a minute left alone, for the saves of those who are here (API.Read)
 local LOCK_STALE = 15 * 60      -- seconds since its holder last saved before a lock is taken over
 local LOAD_TRIES = 6            -- player: tries while another server holds the save...
 local LOAD_WAIT = 5             -- ...this many seconds apart, then it is taken over
@@ -503,6 +504,19 @@ function API.Peek(userId)
 	end) then return nil, "store" end
 	if not got then return nil, "none" end
 	return type(got.data) == "table" and got.data or {}, holder(got), got.savedAt
+end
+
+-- The same, only to look (CareerServer: a friend's rank): never a write, and
+-- never what the saves of those who are here may need ("busy").
+function API.Read(userId)
+	local store = storeFor(PLAYER_STORE)
+	if not store then return (API.Peek(userId)) end
+	local ok, spare = pcall(function() return DataStoreService:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.GetAsync) end)
+	if ok and spare < SPARE_READS then return nil, "busy" end
+	local okGet, got = pcall(function() return (store:GetAsync("p_" .. userId)) end)
+	if not okGet then return nil, "store" end
+	if type(got) ~= "table" then return nil, "none" end
+	return type(got.data) == "table" and got.data or {}
 end
 
 -- `fn(data)` on it and written, unless a server has it open, which would write

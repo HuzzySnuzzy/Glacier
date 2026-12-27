@@ -190,19 +190,81 @@ function Rules.PickTeam(names, counts, scores, roll)
 	return ties[math.min(math.floor((roll or 0) * #ties) + 1, #ties)]
 end
 
--- MAKING THEM EVEN: { { id, team, at (when they came) }, ... } -> { [id] =
--- the side to move to }: the last to come go first, no more than one apart
--- after.
-function Rules.Balance(list, a, b)
-	local on = { [a] = {}, [b] = {} }
-	for _, p in ipairs(list) do
-		if on[p.team] then table.insert(on[p.team], p) end
+-- A PARTY'S SIDE, for one of it who comes in: where the others of it are. mates:
+-- { [side] = how many of them }, counts: everyone, room: the most a side holds.
+-- nil: there are none, or there is no room; as anybody else, then.
+function Rules.PartySide(names, mates, counts, room)
+	local best = nil
+	for _, name in ipairs(names) do
+		if (mates[name] or 0) > (best and mates[best] or 0) and (counts[name] or 0) < room then best = name end
 	end
-	local big, small = a, b
-	if #on[b] > #on[a] then big, small = b, a end
-	table.sort(on[big], function(x, y) return (x.at or 0) > (y.at or 0) end)
-	local moves, extra = {}, math.floor((#on[big] - #on[small]) / 2)
-	for i = 1, extra do moves[on[big][i].id] = small end
+	return best
+end
+
+-- MAKING THEM EVEN: { { id, team, at (when they came), party }, ... } -> { [id] =
+-- the side to move to }: those of one party (the same `party`) on one side first,
+-- `room` on a side allowing; then the last to come go over, those by themselves
+-- before a whole party. No more than one apart after, unless a party makes it so.
+function Rules.Balance(list, a, b, room)
+	room = room or math.huge
+	local on, side, n, parties, order = { [a] = 0, [b] = 0 }, {}, 0, {}, {}
+	local units = {}      -- those who go together: { at, side, ids }
+	for _, p in ipairs(list) do
+		if on[p.team] then
+			on[p.team], side[p.id], n = on[p.team] + 1, p.team, n + 1
+			local unit = p.party and parties[p.party]
+			if not unit then
+				unit = { at = p.at or 0, ids = {}, n = n, [a] = 0, [b] = 0 }
+				table.insert(units, unit)
+				if p.party then parties[p.party] = unit end
+			end
+			table.insert(unit.ids, p.id)
+			unit.at = math.max(unit.at, p.at or 0)
+			unit[p.team] = unit[p.team] + 1
+		end
+	end
+	local moves = {}
+	local function move(unit, to)
+		for _, id in ipairs(unit.ids) do
+			if side[id] ~= to then
+				on[side[id]], on[to] = on[side[id]] - 1, on[to] + 1
+				side[id], moves[id] = to, to
+			end
+		end
+		unit.side = to
+	end
+	for _, unit in ipairs(units) do
+		if unit[a] > 0 and unit[b] > 0 then
+			local to = (unit[a] > unit[b] or unit[a] == unit[b] and on[a] <= on[b]) and a or b
+			local other = to == a and b or a
+			if on[to] + unit[other] <= room then move(unit, to) end      -- (else apart, and left as they are)
+		else
+			unit.side = unit[a] > 0 and a or b
+		end
+	end
+	table.sort(units, function(x, y)
+		if #x.ids ~= #y.ids then return #x.ids < #y.ids end
+		if x.at ~= y.at then return x.at > y.at end
+		return x.n < y.n
+	end)
+	while math.abs(on[a] - on[b]) > 1 do
+		local big, small = a, b
+		if on[b] > on[a] then big, small = b, a end
+		local apart, best, left = on[big] - on[small], nil, nil
+		for _, unit in ipairs(units) do
+			local after = math.abs(apart - 2 * #unit.ids)
+			if unit.side == big and after < (left or apart) and on[small] + #unit.ids <= room then
+				best, left = unit, after
+				-- (A party only when nobody by themselves is left to go.)
+				if #unit.ids == 1 then break end
+			end
+		end
+		if not best then break end
+		move(best, small)
+	end
+	for id, to in pairs(moves) do
+		for _, p in ipairs(list) do if p.id == id and p.team == to then moves[id] = nil end end
+	end
 	return moves
 end
 

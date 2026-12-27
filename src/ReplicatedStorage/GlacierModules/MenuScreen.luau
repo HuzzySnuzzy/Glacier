@@ -40,6 +40,7 @@
 --                emblem (Emblems), bar = 0 to 1, whole = the picture
 --                is not cropped to fill it }
 --       disabled, small, gap    (gap: a little room above it)
+--       mark                    a rank's emblem (Emblems) before it
 --   })
 --   page:Back("BACK")           the line that goes back
 --
@@ -893,8 +894,14 @@ function MenuScreen:build(fresh)
 				end
 			end
 		else
+			local from = 16
+			if item.mark then
+				local size = small and 30 or 36
+				Emblems.Make(button, item.mark, size, { Name = "Mark", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0) })
+				from = size + 22
+			end
 			row.labels[1] = text(button, {
-				Position = UDim2.fromOffset(16, 0), Size = UDim2.new(1, -24, 1, 0), Text = tostring(item.text or ""), TextSize = small and 26 or 32,
+				Position = UDim2.fromOffset(from, 0), Size = UDim2.new(1, -from - 8, 1, 0), Text = tostring(item.text or ""), TextSize = small and 26 or 32,
 			}, true)
 			if item.value ~= nil then
 				row.value = text(button, {

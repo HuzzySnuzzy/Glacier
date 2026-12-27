@@ -335,6 +335,24 @@ function Match:people()
 	return { CT = #self:players("CT"), T = #self:players("T") }
 end
 
+-- Those of this one's party who are in it, on each side; and how many players a
+-- side can have.
+function Match:mates(plr)
+	local out, party = { CT = 0, T = 0 }, G.PartyOf(plr)
+	if party then
+		for _, side in ipairs(SIDES) do
+			for _, other in ipairs(self:players(side)) do
+				if other ~= plr and G.PartyOf(other) == party then out[side] += 1 end
+			end
+		end
+	end
+	return out
+end
+function Match:seats()
+	local m = G.Match()
+	return math.max(math.ceil((m and tonumber(m.x) or Players.MaxPlayers) / 2), 1)
+end
+
 function Match:assign(plr)
 	if isBot(plr) then return end   -- (Bots has put it where it is wanted.)
 	if not self.def.teams then
@@ -342,11 +360,14 @@ function Match:assign(plr)
 	else
 		local side = self.side[plr]
 		if side ~= "CT" and side ~= "T" then
-			self.side[plr] = Rules.PickTeam(SIDES, self:people(), self.score, math.random())
+			-- (With their party, if any of it is in already.)
+			self.side[plr] = Rules.PartySide(SIDES, self:mates(plr), self:people(), self:seats())
+				or Rules.PickTeam(SIDES, self:people(), self.score, math.random())
 		elseif Config.Get("mp_autoteambalance") ~= false and not self.def.rounds and self.at == "live" then
 			-- Two more on this side than on that: they go over.
+			-- (Not away from their party: the bots make up the other side.)
 			local n = self:people()
-			if n[side] - n[self:other(side)] >= 2 then
+			if n[side] - n[self:other(side)] >= 2 and self:mates(plr)[side] == 0 then
 				self.side[plr] = self:other(side)
 				self:tellEvent(plr, "say", "TEAMS BALANCED", "You are now with " .. self:teamLabel(self.side[plr]))
 			end
@@ -950,9 +971,9 @@ function Match:reset()
 	if self.def.teams and Config.Get("mp_autoteambalance") ~= false then
 		local list = {}
 		for _, plr in ipairs(self:players()) do
-			table.insert(list, { id = plr, team = self.side[plr], at = self.inside[plr] })
+			table.insert(list, { id = plr, team = self.side[plr], at = self.inside[plr], party = G.PartyOf(plr) })
 		end
-		for plr, side in pairs(Rules.Balance(list, "CT", "T")) do
+		for plr, side in pairs(Rules.Balance(list, "CT", "T", self:seats())) do
 			self.side[plr] = side
 			plr.Team = self.team[side]
 		end
@@ -1240,6 +1261,7 @@ function Core.Mode(id, hooks)
 		pcall(G.SetScoreColumns, {
 			{ attr = "MpScore", label = "SCORE" }, { attr = "Kills", label = "KILLS" },
 			{ attr = "MpAssists", label = "ASSISTS", wide = true }, { attr = "Deaths", label = "DEATHS", low = true },
+			{ attr = "KD", label = "K/D", wide = true },
 		})
 
 		local function track(c) table.insert(conns, c) end

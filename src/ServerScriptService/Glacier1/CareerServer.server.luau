@@ -59,6 +59,7 @@ local pending = {}     -- [plr] = { { what, times }, ... } earned before their s
 local unkept = {}      -- [plr] = their career, on a live server with cheats on (below)
 local saveSoon = {}    -- [plr] = true: bought something a moment ago
 local sure = {}        -- [plr] = { code, at }: a reset asked for once
+local cards, cardsKept = {}, 0      -- [user id] = { at, card }: of those who are not here (HOW FAR A FRIEND IS)
 
 local function on() return Config.Values.sv_career ~= false end
 
@@ -176,6 +177,33 @@ end
 local function mates(a, b)
 	return not a.Neutral and not b.Neutral and a.Team ~= nil and a.Team == b.Team and a.Team.Name ~= "FFA"
 end
+
+-- KILLS AND DEATHS (Career.Ratio): a player's or a match's bot's, by another of
+-- them; and in a multiplayer match, dying is dying, whatever of.
+local function versus(plr, what)
+	local c = on() and careerOf(plr)
+	if not c then return end
+	Career.Versus(c, what)
+	Remote:FireClient(plr, "vs", c.vs.k, c.vs.d)
+end
+local function isBot(x) return typeof(x) == "Instance" and not x:IsA("Player") and x:GetAttribute("CareerPay") == "bot" end
+local function inMatch()
+	local m = Registry.Hub and Registry.Hub.Match and Registry.Hub.Match()
+	return m ~= nil and m.game == "mp"
+end
+
+Health.Killed.Event:Connect(function(model, attacker, group)
+	if typeof(model) ~= "Instance" or model:GetAttribute("NoXP") then return end
+	local who, kind = Glacier.Identify(model)
+	local by = typeof(attacker) == "Instance" and attacker:IsA("Player") and attacker or nil
+	if kind == "player" then
+		local fair = by ~= nil and by ~= who and not mates(who, by)
+		if fair or isBot(attacker) or inMatch() then versus(who, "d") end
+		if fair then versus(by, "k") end
+	elseif by and isBot(model) then
+		versus(by, "k")
+	end
+end)
 
 Health.Killed.Event:Connect(function(model, attacker, group)
 	if not (typeof(attacker) == "Instance" and attacker:IsA("Player")) then return end
@@ -307,6 +335,54 @@ function API.Reset(plr)
 	return true
 end
 
+--=====================================================================
+-- HOW FAR A FRIEND IS
+--=====================================================================
+
+-- For the friends list and the party (Player/Standing): { id, r = rank, p =
+-- prestige, k, d } of those here, of this player's friends and of their party;
+-- { id } alone for one who has never played, or who cannot be looked up now. Of
+-- somebody who is not here, as their save was last written; kept a while.
+local CARD_FOR, CARD_AGAIN, CARDS_ASKED, CARDS_KEPT = 600, 30, 20, 500
+
+local function cardOf(id, c)
+	return { id = id, r = (Career.Rank(c.xp, c.prestige)), p = c.prestige, k = c.vs.k, d = c.vs.d }
+end
+
+local function mayKnow(plr, id)
+	return Players:GetPlayerByUserId(id) ~= nil or Registry.Friends ~= nil and Registry.Friends.Is(plr, id)
+		or Registry.Hub ~= nil and Registry.Hub.Together ~= nil and Registry.Hub.Together(plr, id)
+end
+
+function API.Cards(plr, ids)
+	local out, seen = {}, {}
+	for i, id in ipairs(type(ids) == "table" and ids or {}) do
+		if i > CARDS_ASKED then break end
+		if type(id) == "number" and id > 0 and id % 1 == 0 and not seen[id] and mayKnow(plr, id) then
+			seen[id] = true
+			local here, have = Players:GetPlayerByUserId(id), cards[id]
+			local c = here and careerOf(here)
+			if c then
+				table.insert(out, cardOf(id, c))
+			elseif have and os.clock() < have.till then
+				table.insert(out, have.card)
+			elseif Registry.Save and Registry.Save.Read then
+				local data, why = Registry.Save.Read(id)
+				local card = { id = id }
+				if data and type(data[SECTION]) == "table" then card = cardOf(id, Career.Clean(copy(data[SECTION]))) end
+				cardsKept += 1
+				if cardsKept > CARDS_KEPT then
+					table.clear(cards)
+					cardsKept = 1
+				end
+				cards[id] = { card = card, till = os.clock() + ((data or why == "none") and CARD_FOR or CARD_AGAIN) }
+				table.insert(out, card)
+			end
+		end
+	end
+	return out
+end
+
 Registry.Career = API
 
 --=====================================================================
@@ -327,11 +403,20 @@ local function spare(plr)
 	return true
 end
 
+local looking = {}      -- [plr] = true: an answer about their friends is on its way
+
 Remote.OnServerEvent:Connect(function(plr, op, a, b)
 	if not spare(plr) then return Remote:FireClient(plr, "no", "one thing at a time") end
 	local ok, why = true, nil
 	if op == "get" then
 		sendAll(plr)
+	elseif op == "cards" then
+		-- (One answer at a time: some of it may have to be read.)
+		if looking[plr] then return end
+		looking[plr] = true
+		local okC, list = pcall(API.Cards, plr, a)
+		looking[plr] = nil
+		if okC and plr.Parent then Remote:FireClient(plr, "cards", list) end
 	elseif op == "buy" then
 		ok, why = API.Buy(plr, a, b)
 	elseif op == "prestige" then
@@ -371,7 +456,8 @@ Players.PlayerAdded:Connect(welcome)
 for _, plr in ipairs(Players:GetPlayers()) do task.spawn(welcome, plr) end
 
 Players.PlayerRemoving:Connect(function(plr)
-	pending[plr], unkept[plr], saveSoon[plr], sure[plr] = nil, nil, nil, nil
+	pending[plr], unkept[plr], saveSoon[plr], sure[plr], looking[plr] = nil, nil, nil, nil, nil
+	cards[plr.UserId] = nil
 end)
 
 local function everyone()

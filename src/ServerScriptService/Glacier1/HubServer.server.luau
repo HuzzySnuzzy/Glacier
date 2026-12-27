@@ -32,9 +32,14 @@
 --                        (WITH A FRIEND, below)
 --   GlacierHubInvites    [user id] = the last invite to them (ASKING A FRIEND
 --                        IN), for one who is between two servers
+--   (and parties: HubParty)
 --
 -- Invites go to whatever server a friend is on by MessagingService: a topic
 -- a player, "GlacierFriend<user id>".
+--
+-- A PARTY (HubParty) goes wherever its leader does: seats are kept for all of
+-- them together, those on this server are sent in one go, and those on another
+-- are told where to come.
 --
 -- For game modes: Glacier.Match() says what is being played (nil: not one of
 -- the hub's matches), Glacier.MatchStatus({ text, late, shut }) puts it in
@@ -57,6 +62,8 @@ local G        = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 local HubRole  = require(script.Parent:WaitForChild("HubRole"))
 local HubCatalog = require(script.Parent:WaitForChild("HubCatalog"))
+local HubParty = require(script.Parent:WaitForChild("HubParty"))
+local Party    = require(Modules:WaitForChild("Party"))
 
 local ROLE    = HubRole.Get()
 local OFFERED = HubRole.On()                 -- whether this place has the hub at all
@@ -74,6 +81,7 @@ local match = nil        -- what this server plays: the setup, and `began`, `mad
 local status = {}        -- the mode's word: text, late, shut
 local ready = false      -- the match is up
 local cvars = {}         -- in Studio: what was set for a match, as it was
+local party              -- HubParty's (ASKING A FRIEND IN, below)
 
 --=====================================================================
 -- MEMORY STORES
@@ -205,6 +213,7 @@ end
 local function publishMatch()
 	local pub = publicMatch()
 	ReplicatedStorage:SetAttribute("GlacierMatch", pub and HttpService:JSONEncode(pub) or nil)
+	party.Moved()
 end
 
 local function hosts(plr) return match ~= nil and match.kind == "custom" and match.hid == plr.UserId end
@@ -214,6 +223,7 @@ local function sendState(plr)
 		role = ROLE, offered = OFFERED, here = HERE, match = publicMatch(),
 		-- (Only the host's invites open a closed game.)
 		pass = hosts(plr) and match.pass or nil,
+		parties = LIVE and party.On() or nil,
 		max = Players.MaxPlayers, catalog = HubCatalog.For(plr),
 	})
 end
@@ -392,7 +402,7 @@ local function joinData(plr)
 	return ok and type(data) == "table" and data or {}
 end
 
-local isFriend, inviteTo   -- (below)
+local isFriend, inviteTo, nameOf, start   -- (below)
 
 -- STRAIGHT IN FROM ROBLOX, by its own Join button on a friend (a place can let
 -- that through to servers like this one: docs/HUB.md). Nobody at the hub looked at
@@ -413,7 +423,9 @@ end
 -- Those they asked along at the menu, now that there is something to ask them to.
 local function bringAlong(plr)
 	local data = joinData(plr).TeleportData
-	local ids = Friends.Ids(type(data) == "table" and data.glacierBring or nil, 12)
+	-- (Not for each of a party that came together: only whoever asked them.)
+	if type(data) ~= "table" or data.glacierBy ~= plr.UserId then return end
+	local ids = Friends.Ids(data.glacierBring, 12)
 	if #ids == 0 then return end
 	task.wait(3)
 	for _, id in ipairs(ids) do
@@ -528,17 +540,38 @@ local function newServer(setup, holdFor)
 end
 
 local bring = {}    -- [plr] = { user ids }: friends asked along before there was a match
+local LED = "Your party's leader picks the game. Leave the party to go by yourself"
 
-local function travel(plr, token, id, setup)
+-- To that server, and with a party's leader the rest of it: their seats are kept
+-- already. to: { text, game, map, mode }, and for those of them on other servers
+-- { list, pass, kind }.
+local function travel(plr, token, id, to)
 	if asking[plr] ~= token then return end
-	say(plr, "going", setup.text or "JOINING", setup.map, setup.mode)
-	local ok, why = send({ plr }, id, { glacierGame = setup.game, glacierBring = bring[plr] })
-	if not ok and asking[plr] == token then
-		asking[plr] = nil
-		say(plr, "going", nil)
-		say(plr, "notice", "Could not get you there: " .. tostring(why), true)
+	local list = { plr }
+	for _, p in ipairs((party.Others(plr))) do
+		asking[p] = token
+		table.insert(list, p)
+	end
+	for _, p in ipairs(list) do say(p, "going", p == plr and to.text or "WITH YOUR PARTY", to.map, to.mode) end
+	if to.list then
+		party.Call(plr, {
+			call = id, list = to.list, from = plr.UserId, name = plr.DisplayName, pass = to.pass, kind = to.kind, game = to.game, map = to.map, mode = to.mode,
+			till = os.time() + 60,
+		})
+	end
+	local ok, why = send(list, id, { glacierGame = to.game, glacierBring = bring[plr], glacierBy = plr.UserId })
+	if ok then return end
+	for _, p in ipairs(list) do
+		if asking[p] == token then
+			asking[p] = nil
+			say(p, "going", nil)
+			say(p, "notice", "Could not get you there: " .. tostring(why), true)
+		end
 	end
 end
+
+-- Why there is no room, for one or for a party of `n`.
+local function noRoom(n) return n > 1 and "There is no room for all of your party in that game" or "That game is full" end
 
 local function official(catalog, gameId, modeName)
 	local out = {}
@@ -558,11 +591,15 @@ local function setupFor(mode, gameId, catalog, pool, plr)
 	}
 end
 
--- FIND A GAME: the fullest official server with a seat; none, a new one.
+-- FIND A MATCH: the fullest official server with a seat; none, a new one.
 local function find(plr, token, gameId, modeName, rawPool)
 	local catalog = HubCatalog.Read()
 	local modes = official(catalog, gameId, modeName)
 	if #modes == 0 then return "There is nothing to play there yet: no map suits it" end
+	if not party.MayPick(plr) then return LED end
+	local ids, most = party.Going(plr), 0
+	modes, most = HubLogic.ModesFor(modes, #ids, Players.MaxPlayers, modeName == nil)
+	if #modes == 0 then return ("Your party is %d, and that takes %d at most"):format(#ids, most) end
 	local pool = HubLogic.CleanPool(rawPool, HubCatalog.OfficialMaps(catalog, gameId))
 	if HERE then
 		local setup = setupFor(modes[1], gameId, catalog, pool)
@@ -572,7 +609,7 @@ local function find(plr, token, gameId, modeName, rawPool)
 		return not ok and why or nil
 	end
 
-	local want = { version = game.PlaceVersion, maps = pool, seats = 1 }
+	local want = { version = game.PlaceVersion, maps = pool, seats = #ids }
 	for round = 1, 4 do
 		if asking[plr] ~= token then return end
 		local found, reached = {}, false
@@ -584,9 +621,9 @@ local function find(plr, token, gameId, modeName, rawPool)
 		if not reached then return "The server list cannot be reached -- try again in a moment" end
 		for i, item in ipairs(HubLogic.Pick(found, want, os.time())) do
 			if i > 5 or asking[plr] ~= token then break end
-			local entry = hold(item.list, item.key, { plr.UserId })
+			local entry = hold(item.list, item.key, ids)
 			if entry then
-				travel(plr, token, item.key, { text = "JOINING", game = gameId, map = entry.map, mode = entry.mode })
+				travel(plr, token, item.key, { text = "JOINING", game = gameId, map = entry.map, mode = entry.mode, list = item.list, kind = entry.kind })
 				return
 			end
 		end
@@ -606,10 +643,10 @@ local function find(plr, token, gameId, modeName, rawPool)
 			if asking[plr] ~= token then return end
 			say(plr, "going", "STARTING A SERVER")
 			local setup = setupFor(mode, gameId, catalog, pool)
-			local id = newServer(setup, { plr.UserId })
+			local id = newServer(setup, ids)
 			pcall(function() locks():RemoveAsync(list) end)
 			if not id then return "A server could not be made -- try again in a moment" end
-			setup.text = "STARTING A SERVER"
+			setup.text, setup.list = "STARTING A SERVER", listName(setup)
 			travel(plr, token, id, setup)
 			return
 		end
@@ -622,6 +659,9 @@ local function create(plr, token, raw)
 	local catalog = HubCatalog.For(plr)
 	local setup, why = HubLogic.CleanCustom(raw, catalog)
 	if not setup then return why end
+	if not party.MayPick(plr) then return LED end
+	local ids = party.Going(plr)
+	if #ids > math.min(setup.x, Players.MaxPlayers) then return ("Your party is %d: make room for all of them (PLAYERS)"):format(#ids) end
 	setup.host, setup.hid = plr.DisplayName, plr.UserId
 	setup.pass = string.sub(string.gsub(HttpService:GenerateGUID(false), "%W", ""), 1, 10)
 	setup.x = math.min(setup.x, Players.MaxPlayers)
@@ -632,9 +672,9 @@ local function create(plr, token, raw)
 		return not ok and whyNot or nil
 	end
 	say(plr, "going", "STARTING YOUR GAME", setup.map, setup.mode)
-	local id = newServer(setup, { plr.UserId })
+	local id = newServer(setup, ids)
 	if not id then return "A server could not be made -- try again in a moment" end
-	setup.text = "STARTING YOUR GAME"
+	setup.text, setup.list = "STARTING YOUR GAME", listName(setup)
 	travel(plr, token, id, setup)
 end
 
@@ -701,6 +741,8 @@ end
 local function join(plr, token, ticket)
 	local t = tickets[tostring(ticket)]
 	if not t then return "That game is over" end
+	if not party.MayPick(plr) then return LED end
+	local ids = party.Going(plr)
 	local ok, entry = attempt("a server's listing", function() return listOf(t.list):GetAsync(t.id) end)
 	if not ok then return "The server list cannot be reached -- try again in a moment" end
 	local may, why = HubLogic.MayJoin(entry, plr.UserId, function()
@@ -708,11 +750,11 @@ local function join(plr, token, ticket)
 		return okF and friends == true
 	end)
 	if not may then return why end
-	local held, whyNot = hold(t.list, t.id, { plr.UserId })
+	local held, whyNot = hold(t.list, t.id, ids)
 	if not held then
-		return whyNot == "full" and "That game is full" or "That game is over"
+		return whyNot == "full" and noRoom(#ids) or "That game is over"
 	end
-	travel(plr, token, t.id, { text = "JOINING", game = held.game, map = held.map, mode = held.mode })
+	travel(plr, token, t.id, { text = "JOINING", game = held.game, map = held.map, mode = held.mode, list = t.list, pass = held.pass, kind = held.kind })
 end
 
 --=====================================================================
@@ -755,7 +797,7 @@ local function mayFollow(plr, entry, pass)
 end
 
 -- "HARDPOINT  /  ICEBREAKER"
-local function nameOf(entry)
+function nameOf(entry)
 	local g = HubCatalog.Read()[entry.game] or { modes = {}, maps = {} }
 	local mode, map = HubLogic.Find(g.modes, entry.mode), HubLogic.Find(g.maps, entry.map)
 	return string.upper((mode and mode.label or tostring(entry.mode)) .. "  /  " .. (map and map.label or tostring(entry.map)))
@@ -795,11 +837,12 @@ local function goIn(plr, token, list, id, entry, pass)
 	if id == game.PrivateServerId and ROLE == "match" then return "They are right here" end
 	local may, why = mayFollow(plr, entry, pass)
 	if not may then return why end
-	local held, whyNot = hold(list, id, { plr.UserId })
+	local ids = party.Going(plr)
+	local held, whyNot = hold(list, id, ids)
 	if not held then
-		return whyNot == "full" and "That game is full" or whyNot == "store" and "The server list cannot be reached -- try again in a moment" or "That game is over"
+		return whyNot == "full" and noRoom(#ids) or whyNot == "store" and "The server list cannot be reached -- try again in a moment" or "That game is over"
 	end
-	travel(plr, token, id, { text = "JOINING", game = held.game, map = held.map, mode = held.mode })
+	travel(plr, token, id, { text = "JOINING", game = held.game, map = held.map, mode = held.mode, list = list, pass = held.pass, kind = held.kind })
 end
 
 local function with(plr, token, id, pass)
@@ -821,6 +864,7 @@ end
 local INVITE_FOR = 120               -- seconds an invite is good for
 local ASK_AGAIN = 8                  -- seconds before the same friend can be asked again
 local invites = {}                   -- [plr] = { [from] = the letter }
+local partyAsks = {}                 -- [plr] = { [from] = the letter }: into a party
 local sentTo = {}                    -- [plr] = { [user id] = when }
 local topics = {}                    -- [plr] = what listens for theirs
 
@@ -831,10 +875,38 @@ local function letterFor(from, name, list, id, entry, pass)
 	}
 end
 
+-- Off with their party, whose leader is on another server: the seat is kept.
+local function follow(plr, token, letter)
+	local held, whyNot = hold(letter.list, letter.call, { plr.UserId })
+	if not held then return whyNot == "full" and "Your party has gone to a game that is full" or "Your party has gone to a game that is over" end
+	travel(plr, token, letter.call, { text = "WITH YOUR PARTY", game = letter.game, map = letter.map, mode = letter.mode })
+end
+
 -- It has come to them.
 local function deliver(plr, letter)
-	if type(letter) ~= "table" or type(letter.from) ~= "number" or plr.Parent ~= Players then return end
+	if type(letter) ~= "table" or plr.Parent ~= Players then return end
+	if letter.party then return party.Heard(plr, letter) end
+	if type(letter.from) ~= "number" then return end
 	local name = string.sub(tostring(letter.name or "A friend"), 1, 40)
+	if letter.inparty then
+		local left = (tonumber(letter.till) or 0) - os.time()
+		if left <= 3 or not party.On() or not isFriend(plr, letter.from) or party.Together(plr, letter.from) or plr.Parent ~= Players then return end
+		partyAsks[plr] = partyAsks[plr] or {}
+		partyAsks[plr][letter.from] = letter
+		say(plr, "partyinvite", { from = letter.from, name = name, n = letter.n, x = letter.x, left = left })
+		return
+	end
+	if letter.call then
+		-- WHERE THE PARTY IS GOING. At a menu they are off with it; in the middle of
+		-- another match they are asked, as by an invite.
+		if party.Leader(plr) ~= letter.from or letter.call == game.PrivateServerId or type(letter.list) ~= "string" then return end
+		if ROLE ~= "match" then return start(plr, follow, letter) end
+		letter.id, letter.text = letter.call, nameOf(letter)
+		invites[plr] = invites[plr] or {}
+		invites[plr][letter.from] = letter
+		say(plr, "invite", { from = letter.from, name = name, text = letter.text, kind = letter.kind, game = letter.game, map = letter.map, left = letter.till - os.time(), party = true })
+		return
+	end
 	if letter.soon then
 		if isFriend(plr, letter.from) then say(plr, "invitesoon", letter.from, name) end
 		return
@@ -862,7 +934,7 @@ local function post(id, letter)
 		task.spawn(deliver, here, letter)
 		return true
 	end
-	if not letter.soon then
+	if not (letter.soon or letter.party or letter.call) then
 		task.spawn(function() pcall(function() letters():SetAsync(tostring(id), letter, INVITE_FOR) end) end)
 	end
 	return (attempt("an invite", function() MessagingService:PublishAsync("GlacierFriend" .. id, letter) end))
@@ -908,6 +980,79 @@ local function accept(plr, token, from)
 	return goIn(plr, token, letter.list, letter.id, entry, letter.pass)
 end
 
+--=====================================================================
+-- PARTIES
+--=====================================================================
+
+party = HubParty.new({
+	attempt = attempt, say = say, post = post, isFriend = isFriend,
+	match = function()
+		if ROLE ~= "match" or not (match and match.game) then return nil end
+		local map = Config.Values.mp_map
+		return nameOf({ game = match.game, mode = match.mode, map = map ~= "" and map or match.map })
+	end,
+})
+
+-- To where their party's leader is: in to that match; or, for one who has just
+-- `joined` in the middle of another, back to the menu.
+local function toLeader(plr, token, joined)
+	local lead = party.Leader(plr)
+	local at = lead and lead ~= plr.UserId and not Players:GetPlayerByUserId(lead) and whereabouts(lead, true)
+	if at and at.entry then
+		-- (Whatever its door: their leader is in there. Nobody's closed game, though, unless
+		-- it is one of theirs.)
+		local e = at.entry
+		return goIn(plr, token, at.list, at.id, e, (e.join ~= "none" or party.Together(plr, e.hid)) and e.pass or nil)
+	end
+	if asking[plr] == token then asking[plr] = nil end
+	if not at then
+		if not joined then return "They are not in a match any more" end
+	elseif joined and ROLE == "match" then
+		sendHome({ plr })
+	end
+end
+
+local function acceptParty(plr, token, from)
+	local letter = partyAsks[plr] and partyAsks[plr][from]
+	if not letter or letter.till <= os.time() then return "That invite has run out" end
+	partyAsks[plr][from] = nil
+	task.spawn(function() pcall(function() letters():RemoveAsync(tostring(plr.UserId)) end) end)
+	local p, why = party.Join(plr, letter)
+	if not p then return why end
+	return toLeader(plr, token, true)
+end
+
+-- What they ask of theirs: "invite", "accept", "refuse", "kick", "lead" and whom;
+-- "leave"; "join", in to the match it is in; "open", before asking somebody by
+-- Roblox's own invite.
+local function onParty(plr, what, id)
+	if not party.On() then return say(plr, "notice", "There are no parties here", true) end
+	if what == "invite" and id then
+		local mine = sentTo[plr] or {}
+		sentTo[plr] = mine
+		if mine[id] and os.clock() - mine[id] < ASK_AGAIN then return say(plr, "invited", id, "party") end
+		mine[id] = os.clock()
+		local sent, why = party.Invite(plr, id)
+		if not sent then mine[id] = nil end
+		say(plr, "invited", id, sent, why)
+	elseif what == "accept" and id then
+		start(plr, acceptParty, id)
+	elseif what == "refuse" and id then
+		if partyAsks[plr] then partyAsks[plr][id] = nil end
+		pcall(function() letters():RemoveAsync(tostring(plr.UserId)) end)
+	elseif what == "join" then
+		start(plr, toLeader)
+	elseif what == "open" then
+		party.Open(plr)
+	else
+		local why = nil
+		if what == "leave" then why = party.Leave(plr) end
+		if what == "kick" and id then why = party.Kick(plr, id) end
+		if what == "lead" and id then why = party.Lead(plr, id) end
+		if why then say(plr, "notice", why, true) end
+	end
+end
+
 -- WHO CAN JOIN, changed by the host while it goes on.
 local function door(plr, join)
 	if ROLE ~= "match" or not hosts(plr) or not table.find(HubLogic.JOIN, join) or match.join == join then return end
@@ -926,7 +1071,7 @@ local lastAsk = {}
 local lastState = {}
 
 -- One thing at a time each: a new one replaces what they were looking for.
-local function start(plr, fn, ...)
+function start(plr, fn, ...)
 	local token = {}
 	asking[plr] = token
 	local args = table.pack(...)
@@ -946,13 +1091,21 @@ remote.OnServerEvent:Connect(function(plr, op, a, b, c)
 		if lastState[plr] and now - lastState[plr] < 1 then return end
 		lastState[plr] = now
 		sendState(plr)
+		if LIVE then party.Show(plr) end
 		return
 	end
 	if op == "cancel" then
-		if asking[plr] then
-			asking[plr] = nil
-			failed[plr] = math.huge
-			say(plr, "going", nil)
+		local token = asking[plr]
+		if token then
+			-- (A party's leader calls it off for everyone who was going with them.)
+			local leads = party.Leader(plr) == plr.UserId
+			for p, theirs in pairs(table.clone(asking)) do
+				if theirs == token and (p == plr or leads) then
+					asking[p] = nil
+					failed[p] = math.huge
+					say(p, "going", nil)
+				end
+			end
 		end
 		return
 	end
@@ -967,7 +1120,19 @@ remote.OnServerEvent:Connect(function(plr, op, a, b, c)
 
 	if op == "leave" then
 		if HERE then return leaveHere() end
-		if ROLE == "match" then sendHome({ plr }) end
+		if ROLE == "match" then
+			-- (`a`: "party", and its leader takes the rest of it along.)
+			local list = a == "party" and party.Others(plr) or {}
+			table.insert(list, 1, plr)
+			sendHome(list)
+		end
+		return
+	end
+	if op == "party" and LIVE and type(a) == "string" then
+		task.spawn(function()
+			local ok, why = pcall(onParty, plr, a, Party.Id(b))
+			if not ok then warn("[Hub] a party: " .. tostring(why)) end
+		end)
 		return
 	end
 	-- In with a friend: from a match too, which it takes them out of.
@@ -1013,8 +1178,9 @@ remote.OnServerEvent:Connect(function(plr, op, a, b, c)
 end)
 
 Players.PlayerRemoving:Connect(function(plr)
+	party.Gone(plr, going[plr] ~= nil and failed[plr] ~= math.huge)
 	asking[plr], lastAsk[plr], lastState[plr], failed[plr], lastWhere[plr], going[plr] = nil, nil, nil, nil, nil, nil
-	invites[plr], sentTo[plr], bring[plr] = nil, nil, nil
+	invites[plr], partyAsks[plr], sentTo[plr], bring[plr] = nil, nil, nil, nil
 	local topic = topics[plr]
 	topics[plr] = nil
 	if topic then pcall(function() topic:Disconnect() end) end
@@ -1054,6 +1220,9 @@ local function afterFriend(plr)
 		if i < 3 then task.wait(2) end
 	end
 	local name = Registry.Friends and Registry.Friends.Name and Registry.Friends.Name(plr, by) or "Your friend"
+	-- At the menu, with a party: into that.
+	local letter = party.LetterFrom(by, name)
+	if letter then return deliver(plr, letter) end
 	say(plr, "invitesoon", by, name)
 	local till = os.clock() + WAIT_FOR
 	while os.clock() < till do
@@ -1068,6 +1237,7 @@ end
 if LIVE then
 	local function came(plr)
 		if plr.UserId <= 0 then return end
+		task.spawn(party.Came, plr)
 		if ROLE ~= "match" then task.spawn(sayWho, plr) end
 		if ROLE == "hub" then task.spawn(afterFriend, plr) end
 		-- Invites to them: one that went while they were on their way here, and
@@ -1088,6 +1258,7 @@ if LIVE then
 	end
 	Players.PlayerAdded:Connect(came)
 	for _, p in ipairs(Players:GetPlayers()) do task.spawn(came, p) end
+	task.spawn(party.Run)
 	if ROLE ~= "match" then
 		Players.PlayerRemoving:Connect(function(p) sayWho(p, true) end)
 		task.spawn(sayEveryone)
@@ -1101,6 +1272,8 @@ end
 Registry.Hub = {
 	Role = function() return ROLE end,
 	Match = function() return match end,
+	-- Whether that user is in a party with this player.
+	Together = function(plr, id) return party.Together(plr, id) end,
 	-- HOW MUCH OF ITS XP AND CREDITS a game here pays (CareerServer,
 	-- WeaponXPServer): all of it on a public or an official server,
 	-- sv_custom_pay of it in a game somebody runs for themselves -- a custom

@@ -227,6 +227,10 @@ function OPS.earn(what, _, credits, now)
 	promoted(was, MyCareer.Rank())
 end
 
+function OPS.vs(k, d)
+	if mine then mine.vs.k, mine.vs.d = tonumber(k) or 0, tonumber(d) or 0 end
+end
+
 function OPS.bought(_, _, label) answered("buy", true, label) end
 function OPS.prestige(n) answered("prestige", true, n) end
 function OPS.tag() answered("tag", true) end
@@ -244,7 +248,7 @@ function MyCareer.Init()
 		remote.OnClientEvent:Connect(function(op, ...)
 			if not OPS[op] then return end
 			OPS[op](...)
-			if op == "all" or op == "earn" then changed() end
+			if op == "all" or op == "earn" or op == "vs" then changed() end
 		end)
 		remote:FireServer("get")
 	end)

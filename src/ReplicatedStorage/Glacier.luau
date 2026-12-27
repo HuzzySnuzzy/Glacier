@@ -491,8 +491,9 @@ end
 --
 -- The board is sorted by the first column, most first (low = true on a
 -- column sorts it fewest first). Ping is always the last column. wide = true
--- leaves a column off the narrow copy in the corner. nil puts back the
--- engine's own: kills and deaths.
+-- leaves a column off the narrow copy in the corner. attr = "KD" is not read
+-- but worked out: Kills for each of Deaths. nil puts back the engine's own:
+-- kills, deaths and that.
 function Glacier.SetScoreColumns(columns)
 	requireServer("SetScoreColumns")
 	if columns == nil then
@@ -2069,6 +2070,27 @@ end
 --   CardMission(plr, what, n)  they have done something CardSettings.missions
 --                            may be about ("headshot", 1): the ids of the
 --                            Exotics that earned them, if any
+-- PARTIES (docs/HUB.md, Parties): friends who go from game to game together.
+--   PartyOf(plr)           server and client: a number, the same for everybody in
+--                          this server who is in one party; nil for no party. For a
+--                          mode with sides to keep them on one
+function Glacier.PartyOf(plr)
+	return typeof(plr) == "Instance" and plr:GetAttribute("Party") or nil
+end
+--   LeadsParty(plr)        whether they lead theirs: the one who picks what the
+--                          party plays, and can take it out of a match
+--   PartyHere(plr)         the others of it in this server
+function Glacier.LeadsParty(plr)
+	return typeof(plr) == "Instance" and plr:GetAttribute("PartyLead") == true
+end
+function Glacier.PartyHere(plr)
+	local out, party = {}, Glacier.PartyOf(plr)
+	for _, other in ipairs(party and Players:GetPlayers() or {}) do
+		if other ~= plr and Glacier.PartyOf(other) == party then table.insert(out, other) end
+	end
+	return out
+end
+
 -- FRIENDS WHO ARE NOT PLAYING (server; docs/HUB.md, Friends): for a mode's bots
 -- to be, each with a friend's name and `look = { avatar = { id } }`.
 --   OfflineFriend(taken)   { id, name } of an offline friend of somebody here,

@@ -159,6 +159,18 @@ function Career.Earn(c, what, times, scale)
 	return xp, c.credits - was, new
 end
 
+-- KILLS FOR EACH DEATH, against players and a match's bots, in any mode
+-- (CareerServer counts them): `what` is "k" or "d".
+function Career.Versus(c, what)
+	c.vs[what] = whole(c.vs[what] + 1, 0, MAX)
+end
+-- As it is shown, "1.25"; "-" for one who has neither. (No deaths: the kills.)
+function Career.Ratio(k, d)
+	k, d = tonumber(k) or 0, tonumber(d) or 0
+	if k <= 0 and d <= 0 then return "-" end
+	return string.format("%.2f", k / math.max(d, 1))
+end
+
 --=====================================================================
 -- PRICES AND WHAT IS OWNED
 --=====================================================================
@@ -272,6 +284,8 @@ function Career.Clean(raw)
 		if type(k) == "string" and Career.Settings().pay[k] then count[k] = whole(v, 0, MAX) end
 	end
 	c.count = count
+	local vs = type(c.vs) == "table" and c.vs or {}
+	c.vs = { k = whole(vs.k, 0, MAX), d = whole(vs.d, 0, MAX) }
 	return c
 end
 

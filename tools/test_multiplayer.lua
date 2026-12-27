@@ -132,6 +132,58 @@ do
 	check(moves[5] == "T" and moves[4] == "T" and moves[3] == nil and moves[1] == nil, "five and one: the last two to come move")
 	check(next(Rules.Balance({ list[1], list[2], list[6] }, "CT", "T")) == nil, "two and one is even enough")
 	check(next(Rules.Balance({}, "CT", "T")) == nil, "nobody to move")
+	-- PARTIES
+	check(Rules.PartySide(names, { CT = 0, T = 2 }, { CT = 1, T = 4 }, 6) == "T", "one of a party: where the others are")
+	check(Rules.PartySide(names, { CT = 0, T = 2 }, { CT = 1, T = 6 }, 6) == nil and Rules.PartySide(names, { CT = 0, T = 0 }, {}, 6) == nil, "no room there, or none of them: as anybody")
+	check(Rules.PartySide(names, { CT = 1, T = 3 }, { CT = 1, T = 3 }, 6) == "T", "apart: where most of them are")
+	local function play(text, room)
+		-- "CT:a1 a2 x,T:y": a1 and a2 are of party a; the later named came later
+		local who, sides, n = {}, {}, 0
+		for side, them in text:gmatch("(%a+):([^,]*)") do
+			for id in them:gmatch("%S+") do
+				n = n + 1
+				local party = id:match("^(%a)%d$")
+				table.insert(who, { id = id, team = side, at = n, party = party })
+				sides[id] = side
+			end
+		end
+		for id, to in pairs(Rules.Balance(who, "CT", "T", room)) do
+			check(sides[id] ~= to, "moved to where they were: " .. id)
+			sides[id] = to
+		end
+		local out = { CT = {}, T = {} }
+		for _, p in ipairs(who) do table.insert(out[sides[p.id]], p.id) end
+		return table.concat(out.CT, " ") .. " | " .. table.concat(out.T, " ")
+	end
+	check(play("CT:a1 a2 x y,T:z") == "a1 a2 x | y z", "the last by themselves goes, not one of a party")
+	check(play("CT:a1 a2 a3 x,T:") == "a1 a2 a3 | x", "two over, and nobody left but the party: it stays together")
+	check(play("CT:a1 a2 b1 b2,T:") == "a1 a2 | b1 b2", "two parties on one side: one of them goes, whole")
+	check(play("CT:a1 a2 a3 a4 a5,T:") == "a1 a2 a3 a4 a5 | ", "a party alone is not broken up")
+	check(play("CT:a1 x y,T:a2 a3 z") == "x y | a1 a2 a3 z" or play("CT:a1 x y,T:a2 a3 z") == "x y z | a1 a2 a3", "one apart from the rest goes to them: " .. play("CT:a1 x y,T:a2 a3 z"))
+	check(play("CT:a1 a2 x,T:a3 y z", 3) == "a1 a2 x | a3 y z", "no room for all of them on one side: left as they are")
+	-- However they are dealt out: never less even than a party makes it, and no party broken up.
+	math.randomseed(7)
+	for _ = 1, 400 do
+		local who, sides = {}, { CT = 0, T = 0 }
+		for i = 1, math.random(2, 12) do
+			local party = math.random() < 0.5 and math.random(1, 3) or nil
+			who[i] = { id = i, at = i, team = party and (party == 2 and "T" or "CT") or names[math.random(2)], party = party }
+		end
+		local moves, where = Rules.Balance(who, "CT", "T", 12), {}
+		for _, p in ipairs(who) do
+			local side = moves[p.id] or p.team
+			sides[side] = sides[side] + 1
+			if p.party then
+				check(where[p.party] == nil or where[p.party] == side, "a party apart")
+				where[p.party] = side
+			end
+		end
+		local apart, lone = math.abs(sides.CT - sides.T), false
+		for _, p in ipairs(who) do
+			if not p.party and (moves[p.id] or p.team) == (sides.CT > sides.T and "CT" or "T") then lone = true end
+		end
+		check(apart < 2 or not lone, "two apart with somebody by themselves left to go")
+	end
 end
 
 -- Spawns.

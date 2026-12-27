@@ -60,6 +60,7 @@ function CareerMenu.Card()
 		lines = {
 			{ "Rank", r.name }, { "Prestige", r.prestige > 0 and tostring(r.prestige) or "None" },
 			{ "XP", r.full and "Full" or ("%s / %s"):format(words(r.into), words(r.need)) },
+			{ "K/D", Career.Ratio(MyCareer.Get().vs.k, MyCareer.Get().vs.d) },
 			{ "Credits", words(MyCareer.Credits()) },
 		},
 	}
@@ -241,12 +242,13 @@ pages.barracks = function(page)
 
 	local x1 = x + w + 28
 	page:Box({ id = "record", still = true, plain = true, x = x1, y = 0, w = page.w - x1, h = 42, size = 20, text = "SERVICE RECORD", note = words(c.total) .. " XP IN ALL", noteSize = 17 })
-	for n, l in ipairs(RECORD) do
-		page:Box({ id = "record" .. n, still = true, plain = true, x = x1, y = 50 + (n - 1) * 42, w = page.w - x1, h = 36, size = 19, text = l[1], noteSize = 20,
-			note = words((c.count[l[2]] or 0) + (l[3] and c.count[l[3]] or 0)) })
-	end
-	for n, l in ipairs({ { "WEAPONS BOUGHT", c.guns }, { "CAMOS BOUGHT", c.camos } }) do
-		page:Box({ id = "bought" .. n, still = true, plain = true, x = x1, y = 50 + (#RECORD + n - 1) * 42, w = page.w - x1, h = 36, size = 19, text = l[1], noteSize = 20, note = words(count(l[2])) })
+	-- (K/D: against players and a match's bots, counted by CareerServer.)
+	local record = { { "K/D RATIO", Career.Ratio(c.vs.k, c.vs.d) }, { "KILLS / DEATHS", ("%s / %s"):format(words(c.vs.k), words(c.vs.d)) } }
+	for _, l in ipairs(RECORD) do table.insert(record, { l[1], words((c.count[l[2]] or 0) + (l[3] and c.count[l[3]] or 0)) }) end
+	table.insert(record, { "WEAPONS BOUGHT", words(count(c.guns)) })
+	table.insert(record, { "CAMOS BOUGHT", words(count(c.camos)) })
+	for n, l in ipairs(record) do
+		page:Box({ id = "record" .. n, still = true, plain = true, x = x1, y = 48 + (n - 1) * 39, w = page.w - x1, h = 34, size = 19, text = l[1], noteSize = 20, note = l[2] })
 	end
 end
 

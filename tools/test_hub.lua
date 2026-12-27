@@ -121,6 +121,23 @@ do
 	check(Hub.NextMap({ "A", "B" }, nil, 0.999) == "B" and Hub.NextMap({ "A", "B" }, nil, 0) == "A", "any of them, first")
 end
 
+-- What a party can play together.
+do
+	local modes = { { name = "TDM", max = 12 }, { name = "FFA", max = 8, alone = true }, { name = "Duel", max = 2 } }
+	local function names(...)
+		local list, seats = Hub.ModesFor(modes, ...)
+		local out = {}
+		for _, m in ipairs(list) do table.insert(out, m.name) end
+		return table.concat(out, " "), seats
+	end
+	check(names(1, 20, true) == "TDM FFA Duel", "one by themselves: any of them")
+	check(names(3, 20, true) == "TDM", "a party, whatever is going: on one side, and room for them all")
+	check(names(3, 20, false) == "TDM FFA", "asked for by name: against each other too")
+	local none, seats = names(5, 4, false)
+	check(none == "" and seats == 4, "more than the server takes: nothing, and how many it does")
+	check(#Hub.ModesFor({ modes[2] }, 3, 20, true) == 1, "with nothing else going, everyone for themselves")
+end
+
 -- A custom game a player made up.
 do
 	local catalog = {

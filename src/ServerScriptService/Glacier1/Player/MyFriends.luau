@@ -13,7 +13,8 @@
 --   MyFriends.Asked(id)       ...they were, a moment ago
 --   MyFriends.Invite(id?)     Roblox's own invite window, for one or any
 --   MyFriends.Invites()       the ones to you: { { from, name, text, kind, game,
---                             map, till } }, newest first (till: os.clock)
+--                             map, till, party } }, newest first (till: os.clock;
+--                             party: it is where your party is going)
 --   MyFriends.Accept(from)    ...and MyFriends.Refuse(from)
 --   MyFriends.Came            a BindableEvent: "invite", or "soon", and the invite;
 --                             "answer", what the server said of one of yours
@@ -184,7 +185,7 @@ function MyFriends.Start()
 				elseif op == "state" and type(a) == "table" then
 					pass = type(a.pass) == "string" and a.pass or nil
 				elseif op == "invite" and type(a) == "table" and type(a.from) == "number" then
-					local one = { from = a.from, name = tostring(a.name), text = tostring(a.text or ""), kind = a.kind, game = a.game, map = a.map,
+					local one = { from = a.from, name = tostring(a.name), text = tostring(a.text or ""), kind = a.kind, game = a.game, map = a.map, party = a.party == true,
 						till = os.clock() + (tonumber(a.left) or 60) }
 					invites[a.from] = one
 					changed()

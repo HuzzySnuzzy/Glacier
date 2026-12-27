@@ -8,13 +8,13 @@ own, and leaving a match brings you back.
 MAIN MENU ─┬─ MULTIPLAYER ─┬─ FIND A MATCH  quick play, or a mode     official
            │               ├─ SERVER BROWSER                         both
            │               └─ CUSTOM GAME   mode, map, packs, rules  yours
-           ├─ ZOMBIES ─────┬─ FIND A GAME   tick the maps first      official
+           ├─ ZOMBIES ─────┬─ FIND A MATCH  pick the map             official
            │  (its own     ├─ SERVER BROWSER                         both
            │   main menu)  └─ CUSTOM GAME   map, add-on packs        yours
            ├─ CLASSES      five of your own, the same in both
            ├─ STORE        weapons and camos, for credits
            ├─ BARRACKS     rank, prestige, clan tag, account reset
-           ├─ FRIENDS      who is online, join or invite them (F)
+           ├─ FRIENDS      who is online, join or invite them, your party (F)
            └─ GUNSMITH, OPTIONS, QUIT
 ```
 
@@ -51,9 +51,12 @@ A custom game pays half the XP and credits of an official one, weapon XP too
 
 ## Finding, or making, a server
 
-Pick a mode and you are sent to the fullest official server of it that has
-a seat, on a map you ticked, and is not too far on. If there is none, a new
-one is made, on one of those maps, and the next person looking finds it.
+Pick a mode (in Zombies, a map) and you are sent to the fullest official
+server of it that has a seat for you and your party and is not too far on: in
+Zombies that is one still under round 6 (`sv_zombies_late_round`, 5, is the
+last that is joined). If there is none, a new one is made, and the next person
+looking finds it. The map of an official Zombies match cannot be changed in
+its lobby.
 Two people looking at the same moment do not make two: one hub at a time
 makes a server for a list. A seat is kept for you while you are on your way
 (40 seconds), a friend's too.
@@ -94,21 +97,51 @@ many are online beside it.
 - Those **online** are listed, the ones in this game first, each with what
   they are doing: the mode and map they are in, "At the main menu", or what
   else they are playing. SHOW OFFLINE adds the rest.
-- **Pick one who is in a match** and you go in with them, a seat kept on the
-  way. From a match of your own you choose: ASK THEM HERE, or leave for
-  theirs. A full game, or a custom one closed to others, says so.
-- **Pick one who is in this game** but not in a match, or whose match you
-  cannot join, and they are asked in: it comes up on their screen, whatever
-  they are doing. They hold **F** (Triangle, Y) or press JOIN, and they are on
-  their way. NOT NOW, or twenty seconds, puts it away; it stays first in their
-  friends list for two minutes. Asked from the main menu, before you are in a
-  match, they are told you want them along, and the invite goes as soon as you
-  are in one.
-- **Pick anybody else**, or INVITE FRIENDS, for Roblox's own invite window.
+- Each has the emblem of their **rank** before their name, and beside the list
+  their rank, prestige and K/D ([CAREER.md](CAREER.md)).
+- **Pick one** for what can be done with them:
+  - JOIN, if they are in a match: you go in with them, a seat kept on the way.
+    A full game, or a custom one closed to others, says so.
+  - INVITE TO PARTY ([Parties](#parties)).
+  - INVITE TO THIS MATCH, if you are in one: it comes up on their screen,
+    whatever they are doing. They hold **F** (Triangle, Y) or press JOIN, and
+    they are on their way. NOT NOW, or twenty seconds, puts it away; it stays
+    first in their friends list for two minutes.
+  - INVITE TO THE GAME, for one who is playing something else. This and INVITE
+    FRIENDS, for anybody, open Roblox's own invite window.
   A friend who takes it goes straight in to the match you are in; if you are
   not in one yet they wait at the main menu, and are asked in when you are.
 - **WHO CAN JOIN**, in a custom game: EVERYONE, FRIENDS or NOBODY, changed by
   the host while it goes on. The host's own invites open it whatever it is at.
+
+### Parties
+
+Friends who stay together from one game to the next, whatever it is: a match of
+Domination, then Zombies, then the menu, without inviting each other again.
+
+- **INVITE TO PARTY** on a friend in the list makes one, with you as its leader.
+  They get it on their screen wherever they are, and hold **F** or press JOIN.
+  Up to six (`sv_party_max`; 0 for no parties).
+- **The leader picks what is played.** FIND A MATCH, the server browser, a
+  custom game, a friend's match: everyone goes, with seats kept for all of you.
+  A match with room for only some of you is not picked. The others find those
+  lines shut, and can leave the party to go on their own.
+- **Leaving a match**, the leader chooses LEAVE WITH YOUR PARTY, which takes
+  everyone back to the menu for the next one, or LEAVE ALONE.
+- One who is on another server when the party sets off is asked over. **JOIN
+  YOUR PARTY** is on the main menu while it is in a match you are not in.
+- Your party is in the corner of the main menu, and under YOUR PARTY in the
+  friends list, where the leader can hand it over (MAKE LEADER) or put
+  somebody out. If the leader goes, the next one leads.
+- One who drops out of the game has 75 seconds to come back to it.
+- In Multiplayer a party is put on the same side, and kept there when the
+  sides are evened out. Free For All has no sides.
+
+The rules are in `GlacierModules/Party` (`tools/test_party.lua`); `HubParty`
+keeps them, in the memory stores `GlacierParties` and `GlacierPartyOf`, and
+tells the servers its members are on. A pack asks `Glacier.PartyOf(plr)`,
+`Glacier.LeadsParty(plr)` and `Glacier.PartyHere(plr)`. As with invites, none
+of it is there in Studio: it needs the published game.
 
 ### Roblox's own Join button
 
@@ -398,7 +431,8 @@ you give its puppet); 0 for nobody, nil for the usual.
 They fill a match up while there are few players: six a side, or eight in
 Free for All. A player who joins takes a bot's place on their side, and
 **with more than four players there are none** (in Search and Destroy they
-finish the round first). They slip away when nobody is looking, or after
+finish the round first), unless a party leaves one side two or more short:
+then they make up that side alone. They slip away when nobody is looking, or after
 five seconds.
 
 - **They play the mode.** They hold the hardpoint and watch the ways in,
@@ -599,7 +633,3 @@ Another name goes on in under a minute, without rendering the scenes again:
 
 They keep to what Roblox allows on a game's page: no gun at the viewer or at
 anybody, no crosshair, no blood, nothing gory. Keep a new one to that too.
-
-## Not here
-
-Parties: friends go in after one another, not as one.

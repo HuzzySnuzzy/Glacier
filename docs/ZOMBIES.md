@@ -146,11 +146,12 @@ can change the map and the rules. On a server with neither in it, anyone
 can.
 
 **From the main menu** (docs/HUB.md), ZOMBIES has a page of its own, in this
-look: FIND A GAME (tick the maps you would play, and you are sent to an
-official server on one of them), the server browser, and CUSTOM GAME.
+look: FIND A MATCH (pick a map, and you are sent to an official match on it
+that is still under round 6, or to a new lobby if there is none), the server
+browser, and CUSTOM GAME. A party goes in together ([HUB.md](HUB.md#parties)).
 - **Custom:** whoever made it is the host, and the lobby is theirs.
-- **Official:** nobody is. The map is one of those ticked, the rules are
-  the usual ones and only to be read, up to four play, and half of those
+- **Official:** nobody is. The map is the one that was picked and cannot be
+  changed in the lobby, the rules are the usual ones and only to be read, up to four play, and half of those
   here ready is enough. Past round 5 (`sv_zombies_late_round`) nobody new is
   sent to it; after game over it is open again.
 

@@ -6,8 +6,11 @@
 -- on it do the same for a mouse or a finger. Gone from here it is still first in the
 -- friends list, for as long as it is good (HubServer: two minutes).
 --
--- The same place says that a friend wants you along once they are in a match, and,
--- with no menu up to say it, why you could not be taken there.
+-- INTO A PARTY the same way (Parties): you are in it, and off to where it is.
+--
+-- The same place says that a friend wants you along once they are in a match, who
+-- has come into your party or left it, and, with no menu up to say it, why you could
+-- not be taken there.
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -23,6 +26,7 @@ local UiSound     = require(Modules:WaitForChild("UiSound"))
 local G           = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Input       = require(script.Parent:WaitForChild("Input"))
 local MyFriends   = require(script.Parent:WaitForChild("MyFriends"))
+local MyParty     = require(script.Parent:WaitForChild("MyParty"))
 
 local InvitePop = {}
 
@@ -32,11 +36,15 @@ InvitePop.HOLD = 0.7       -- seconds the key is held
 local KEYS = { [Enum.KeyCode.F] = true, [Enum.KeyCode.ButtonY] = true }
 local W, H = 460, 96
 local LOOK = HudImages.Look
+-- (In a match already, saying yes is leaving it.)
+local function playing(from)
+	return ReplicatedStorage:GetAttribute("GlacierRole") == "match" and not Players:GetPlayerByUserId(from)
+end
 local GOOD, BAD = Color3.fromRGB(70, 232, 112), Color3.fromRGB(255, 96, 84)
 
 local plr = Players.LocalPlayer
 local gui, root, scale, ui
-local up = nil             -- the invite on it, or { says = true }
+local up = nil             -- the invite on it ({ from, till, of = who has it: MyFriends or MyParty }), or { says = true }
 local token = 0
 local held = nil           -- { from, at }: the key is down, since when
 
@@ -102,9 +110,9 @@ local function build()
 	ui.bar = make("Frame", root, { Name = "Held", BorderSizePixel = 0, BackgroundColor3 = GOOD, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(0, 0, 0, 4), ZIndex = 5 })
 	ui.join.Activated:Connect(function() InvitePop.Take() end)
 	ui.no.Activated:Connect(function()
-		local from = up and up.from
+		local from, of = up and up.from, up and up.of
 		InvitePop.Hide()
-		if from then MyFriends.Refuse(from) end
+		if from then of.Refuse(from) end
 	end)
 end
 
@@ -143,17 +151,19 @@ function InvitePop.Hide()
 end
 
 function InvitePop.Take()
-	local from = up and up.from
+	local from, of = up and up.from, up and up.of
 	if not from then return end
 	InvitePop.Hide()
 	UiSound.Menu("click")
 	pcall(G.CloseFriends)
-	MyFriends.Accept(from)
+	of.Accept(from)
 end
 
+-- An invite: to a match, or into a party (MyParty's have `party`, and no text).
 function InvitePop.Show(one)
-	up = one
-	put(one.from, one.name, "asks you in:  " .. one.text, GOOD, math.min(InvitePop.STAYS, math.max(one.till - os.clock(), 1)))
+	local what = one.text and (one.party and "your party is off to:  " or "asks you in:  ") .. one.text or ("asks you into their party  (%d / %d)%s"):format(one.n, one.x, playing(one.from) and ".  You leave this match" or "")
+	up = { from = one.from, till = one.till, of = one.text and MyFriends or MyParty }
+	put(one.from, one.name, what, GOOD, math.min(InvitePop.STAYS, math.max(one.till - os.clock(), 1)))
 	UiSound.Menu("click")
 end
 
@@ -182,12 +192,21 @@ function InvitePop.Init()
 			InvitePop.Say(one.name, "wants you along: you are asked in once they are in a match", one.from)
 		end
 	end)
-	MyFriends.Changed.Event:Connect(function()
-		-- Taken, refused or run out in the friends list.
-		if not up or up.says then return end
-		for _, one in ipairs(MyFriends.Invites()) do if one.from == up.from then return end end
-		InvitePop.Hide()
+	MyParty.Came.Event:Connect(function(what, a, words, id)
+		if what == "invite" then
+			if G.FriendsOpen() then UiSound.Menu("click") else InvitePop.Show(a) end
+		elseif what == "news" then
+			InvitePop.Say(a, words, id)
+		end
 	end)
+	-- Taken, refused or run out in the friends list.
+	for _, of in ipairs({ MyFriends, MyParty }) do
+		of.Changed.Event:Connect(function()
+			if not up or up.of ~= of then return end
+			for _, one in ipairs(of.Invites()) do if one.from == up.from then return end end
+			InvitePop.Hide()
+		end)
+	end
 	Input.DeviceChanged:Connect(function() if up then ButtonIcons.Write(ui.key, keyLine()) end end)
 
 	UserInputService.InputBegan:Connect(function(input)
