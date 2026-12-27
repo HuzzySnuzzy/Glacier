@@ -46,6 +46,7 @@
 --                              after it, what else is its "up" (the card in it). No fn: gone
 --   TouchHud.DialAt(x, y)      "up", "right", "down", "left"; nil: not on it
 --   TouchHud.HasDial()         there is one to tap
+--   TouchHud.DialFrame()       its ring, or nil
 --
 -- TO MOVE SOMETHING, change it in Plan; tools/test_touchhud.lua then says what it
 -- lies on, on every phone and tablet it knows.
@@ -201,6 +202,15 @@ end
 local dials = {}
 
 function TouchHud.Dial(key, fn) dials[key] = fn end
+
+-- The ring of the one that is up, or nil.
+function TouchHud.DialFrame()
+	for _, fn in pairs(dials) do
+		local ring = fn()
+		if ring then return ring end
+	end
+	return nil
+end
 
 -- Which key: dx, dy off the middle, `r` as far out as the ring goes. A thumb may land
 -- a little off it; the very middle is no key.

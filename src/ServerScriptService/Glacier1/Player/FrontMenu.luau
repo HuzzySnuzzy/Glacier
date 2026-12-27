@@ -47,6 +47,7 @@ local ShopMenu   = require(script.Parent:WaitForChild("ShopMenu"))
 local MyFriends  = require(script.Parent:WaitForChild("MyFriends"))
 local MyParty    = require(script.Parent:WaitForChild("MyParty"))
 local PartyPanel = require(script.Parent:WaitForChild("PartyPanel"))
+local Welcome    = require(script.Parent:WaitForChild("Welcome"))
 local Standing   = require(script.Parent:WaitForChild("Standing"))
 local MyCards    = require(script.Parent:WaitForChild("MyCards"))
 local MyCareer   = require(script.Parent:WaitForChild("MyCareer"))
@@ -307,6 +308,8 @@ pages.main = function(page)
 	if (hub == nil or hub.role == "open") and (has("packs") or G.IsAdmin(plr)) then
 		page:Add({ text = "PACKS", icon = iconFor("packs"), desc = "What this server runs: its game mode, its map, its packs.", press = function() pcall(G.OpenPacks, nil) end })
 	end
+	local skip = Welcome.Line()
+	if skip then page:Add(skip) end
 	page:Add({ text = "OPTIONS", icon = iconFor("options"), desc = "Controls, sound, graphics: your own settings.", press = function() pcall(G.OpenSettings) end })
 	if match then
 		page:Add({ text = "LEAVE MATCH", desc = "Back to the main menu.", press = function() screen:Open("leave") end })

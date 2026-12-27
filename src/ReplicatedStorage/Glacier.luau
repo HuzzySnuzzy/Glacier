@@ -256,6 +256,7 @@ local MODULES = {
 	HudFont        = { vm = "client", get = sharedModule("HudFont") },    -- the HUD's own lettering
 	HudImages      = { vm = "client", get = sharedModule("HudImages") },  -- its pictures and its look
 	PackMenu       = { vm = "client", get = sharedModule("PackMenu") },   -- what a pack makes of the main menu (Glacier.FrontMenu)
+	Tutorial       = { vm = "client", get = sharedModule("Tutorial") },   -- a pack's first steps for a new player (Glacier.Tutorial)
 	PackPad        = { vm = "client", get = sharedModule("PackPad") },    -- ...and of the d-pad (Glacier.DPad)
 	HudMotion      = { vm = "client", get = sharedModule("HudMotion") },  -- it hangs in front of you (HudMount)
 	HudDevice      = { vm = "client", get = sharedModule("HudDevice") },  -- the device in the corner (Glacier.HudDevice makes one)
@@ -982,6 +983,19 @@ end
 function Glacier.DPad(owner, spec)
 	if not IS_CLIENT then error("[Glacier] DPad is client-only.", 2) end
 	return resolve("PackPad").New(resolve("Input"), tostring(owner), spec)
+end
+
+-- NEW HERE (client): cards of the pack's own among those that show a new player round the
+-- engine, once each, and which of the engine's not to show. `spec` nil: as it was.
+-- TutorialUp: whether one is on the screen. (GlacierModules/Tutorial, Player/Welcome.)
+function Glacier.Tutorial(owner, spec)
+	if not IS_CLIENT then error("[Glacier] Tutorial is client-only.", 2) end
+	resolve("Tutorial").Set(tostring(owner), spec)
+end
+function Glacier.TutorialUp()
+	local gui = IS_CLIENT and Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	local card = gui and gui:FindFirstChild("GlacierWelcome")
+	return card ~= nil and card.Enabled
 end
 
 -- THE SHOP: game passes and products for Robux (ShopServer, Player/ShopMenu; docs/

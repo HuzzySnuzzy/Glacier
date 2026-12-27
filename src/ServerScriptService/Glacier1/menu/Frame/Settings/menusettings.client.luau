@@ -616,7 +616,7 @@ for _, cvar in ipairs({
 	"fov", "cl_showViewmodelMode", "cl_firstPersonBody", "cl_nearview", "cl_bobEnabled",
 	"cl_crosshair", "cl_dynamiccrosshair", "cl_crosshairsize", "cl_crosshairgap", "cl_crosshairthickness",
 	"cl_crosshairdot", "cl_crosshaircolor", "cl_crosshairHitMarker",
-	"cl_hud", "cl_hud_motion", "cl_hud_dial", "cl_hud_device_size", "cl_hotbar", "cl_medals", "cl_scoreboard", "cl_minimap", "cl_names", "cl_names_friends", "cl_lowhealth", "cl_chat", "cl_chat_size",
+	"cl_hud", "cl_hud_motion", "cl_hud_dial", "cl_hud_device_size", "cl_hotbar", "cl_tutorial", "cl_medals", "cl_scoreboard", "cl_minimap", "cl_names", "cl_names_friends", "cl_lowhealth", "cl_chat", "cl_chat_size",
 	-- Effects
 	"cl_tracers", "cl_camo_motion", "cl_shells", "cl_impactFX", "cl_blood", "cl_impactBlood", "cl_muzzleflash", "cl_weaponfx", "cl_muzzledust",
 	"cl_bulletHoles", "cl_explosion_shake", "cl_gore", "cl_ragdolls", "r_glare", "r_flare",
@@ -1659,6 +1659,7 @@ toggle("cl_hud_dial", "Instrument", "Ammo, grenades and the d-pad on a steel ins
 slider("cl_hud_device_size", "Ammo device size", "How big the device in the corner is: the instrument, or the one Zombies or Multiplayer has.", 0.6, 1.6, 0.05, times, { keywords = "dial dpad d-pad hud scale" })
 toggle("cl_hotbar", "Hotbar", "Every slot along the bottom: its key, what is in it, its ammo.")
 toggle("cl_hotbar_fade", "Hotbar only when you switch", "It comes up as you change weapon and goes again. Off keeps it on screen.", { keywords = "slots hide" })
+toggle("cl_tutorial", "Introduction", "The cards that show a new player round: the menu, the dial, what you carry. Each comes once. Turn it off and on again to see them all once more.", { keywords = "tutorial help first steps how to controls guide" })
 toggle("cl_medals", "Medals", "Medals cross the top of the screen as you win them: several kills at once, a streak, an objective.", { keywords = "medal multikill streak" })
 toggle("cl_scoreboard", "Leaderboard in the corner", "Hold Tab for the full scoreboard. On also keeps a small one top right.", { keywords = "scores" })
 toggle("cl_minimap", "Minimap", "The map from above, top left, without the roofs and floors over your head. Your side is on it; an enemy shows for a moment where they fire. A game mode may have none.", { keywords = "radar map" })

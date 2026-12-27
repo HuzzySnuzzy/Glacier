@@ -922,6 +922,9 @@ Define("sv_hotbar_keep", false, FCVAR.REPLICATED)
 Define("mp_slots_toggle", false, FCVAR.REPLICATED)
 Define("cl_hotbar", true, FCVAR.CLIENT)              -- the slot bar along the bottom
 Define("cl_hotbar_fade", true, FCVAR.CLIENT)         -- ...only as you switch (it stays on touch, and past five slots)
+Define("cl_tutorial", true, FCVAR.CLIENT)            -- new here: the first steps, a card at a time (Player/Welcome). Off and on again: all of them once more
+Define("cl_tutorial_seen", "-", FCVAR.CLIENT)        -- ...which of them you have had (it writes this itself)
+Define("sv_tutorial", true, FCVAR.REPLICATED)        -- 0: none in this game
 Define("cl_medals", true, FCVAR.CLIENT)              -- medals crossing the top of the screen (Player/MedalStrip)
 Define("cl_scoreboard", true, FCVAR.CLIENT)          -- keep the leaderboard docked top right; it always shows while Tab is held
 

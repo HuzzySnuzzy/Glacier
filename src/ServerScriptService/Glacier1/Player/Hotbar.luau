@@ -230,6 +230,9 @@ function Hotbar.Update()
 	fade(bar.solid, named)
 end
 
+-- The bar, while it is up (Player/Welcome puts a ring round it), or nil.
+function Hotbar.Frame() return root and root.Visible and root or nil end
+
 -- The slot under a point on screen (a touch), or nil.
 function Hotbar.SlotAt(pos)
 	if not (root and root.Visible) then return nil end

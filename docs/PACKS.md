@@ -987,7 +987,36 @@ it stops; the console and Dev Tools can too. All take effect at once.
 | `roblox_avataranims` | 0 | 1: on R15, players stand, walk, run, jump and swim with their own avatar's animations. Tycoon turns it on |
 | `roblox_animspeed` | 1 | how fast those play: 0.8 slower legs, 1.2 quicker ones |
 | `roblox_spawneffects` | 0 | 1: a player's own spawn effect (Roblox Plus) plays as they come in and come back; the place needs it on in Avatar Settings too |
+| `sv_tutorial` | 1 | 0: a new player is not shown round the engine here ([below](#showing-a-new-player-round)) |
 | `sv_blood` | 1 | 0: no blood in the game, on hits, walls or under bodies, and nobody loses a limb. Tycoon turns it off |
+
+## Showing a new player round
+
+Somebody's first time in, the engine shows them round, a card at a time at the top of the
+screen: the main menu, the dial (with a ring round it, and what its four do in your pack),
+what they carry, the camera where it zooms, running and crouching. Each says the key or
+button it is on, for a keyboard, a controller or a phone. Doing it brings the next; a card
+nobody answers goes by itself. Each comes once per player, ever, whichever game they first
+meet it in (saved with their settings). Backspace, SKIP on a phone, or the main menu's SKIP
+THE INTRODUCTION ends it; Settings has it all again (`cl_tutorial`).
+
+Your pack's own cards come after the engine's (client):
+
+```lua
+Glacier.Tutorial("MyPack", {
+	steps = {
+		{ key = "sell", title = "THE BELT",       -- key: its name for good, so it is shown once
+		  text = "Hold {+use} by the belt",       -- one line; {command} becomes its key or button
+		  more = "What is on it is sold.",        -- small, under it
+		  done = function(c) return c.used["+use"] end,    -- they did it: the next one
+		  point = function() return myButton end },        -- a GuiObject to put a ring round
+	},
+	skip = { "run" },       -- of the engine's: menu, dial, hotbar, zoom, run; true: none of them
+})
+```
+
+`Glacier.TutorialUp()` says whether one is on the screen, for hints of yours that should wait.
+Everything a step can have is at the top of `GlacierModules/Tutorial`.
 
 **What you carry**, along the bottom (README, The HUD), is a mode's to shape too:
 

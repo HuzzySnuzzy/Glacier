@@ -668,6 +668,10 @@ Player/Outlines), all on each screen only:
   own setting, "Blood" (`cl_blood`). NPCs only, unless
   `sv_gore_players`. Corpses, NPCs and dropped things are never a ceiling
   to the camera, nor in a third-person camera's way.
+- **New here**: a first-time player is shown round, a card at a time: the main menu, the
+  dial, what they carry, the camera, getting about, each with its key or button. Once per
+  player (`cl_tutorial`, `sv_tutorial`); a pack adds cards of its own
+  (docs/PACKS.md, Showing a new player round).
 - **Hot guns**: smoke from the muzzle after a long burst, and the barrel
   glows, fading back from the muzzle (docs/BULLETS.md, Barrel heat).
 - **Outlines**: what your use key would use is outlined, turning gold as

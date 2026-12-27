@@ -472,11 +472,11 @@ local function commandFor(keyName)
 end
 
 -- For showing it (Player/CoreDial): the command on a key, and the picture it was
--- defined with, if it was given one. Your binds as they are, a mode's over them.
+-- defined with, if it was given one, and what it is called. Your binds as they are, a mode's over them.
 function Input.CommandOn(keyName)
 	local command = commandFor(keyName)
 	local def = command and COMMANDS[command]
-	return command, def and def.icon or nil
+	return command, def and def.icon or nil, def and def.label or nil
 end
 
 local buttonSources = {}   -- [command] = { [source] = true }
