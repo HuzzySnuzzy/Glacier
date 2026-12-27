@@ -47,6 +47,7 @@ local CardHand = require(script.Parent.CardHand)
 -- Held in view by its module's say, not in the hand (a shield): Player/ViewHold.
 local ViewHold = require(script.Parent.ViewHold)
 local LocalHide = require(script.Parent.LocalHide)
+local WallPush = require(ReplicatedStorage.GlacierModules:WaitForChild("WallPush"))
 local EyeHeight = require(script.Parent.EyeHeight)
 local Lying = require(script.Parent.Lying)
 local ZoomCam = require(script.Parent:WaitForChild("ZoomCam"))
@@ -2303,23 +2304,19 @@ local function updateViewmodel(viewPunch, deltaTime)
 	-- Retract along the CAMERA's forward axis, not the viewmodel's: the vm
 	-- carries pitch/yaw/roll tweaks and bob, and pushing along those would
 	-- drift the gun sideways as it retracts.
-	local push  = pushbackOffset(vm, desired, deltaTime)
-	local final = desired - cam.CFrame.LookVector * push
-
-	-- AGAINST A WALL. Past a third of the way back the gun is LOWERED --
+	--
+	-- AGAINST A WALL (WallPush). Past a third of the way back a gun is LOWERED --
 	-- tipped muzzle-down and dropped -- the way you hold one you cannot
 	-- point; pushed far enough (wp_wallBlock of the way) it will not fire
-	-- (State.gunBlocked; Player/Weapons).
-	local maxPush = math.max(Config.vm_pushbackMax or 1.5, 0.001)
-	local frac = math.clamp(push / maxPush, 0, 1)
-	local lower = math.clamp((frac - 0.35) / 0.65, 0, 1)
-	lower = lower * lower * (3 - 2 * lower)
+	-- (State.gunBlocked; Player/Weapons). A blade: hardly back, and it always swings.
+	local push, lower, blocked = WallPush.Place(State.currentWeaponStats,
+		pushbackOffset(vm, desired, deltaTime), Config.vm_pushbackMax, Config.wp_wallBlock)
+	local final = desired - cam.CFrame.LookVector * push
 	local rot = tonumber(Config.vm_pushbackRotate) or 0
 	if rot ~= 0 and lower > 0 then
 		final = final * CFrame.new(0, -0.35 * lower, 0) * CFrame.Angles(math.rad(-rot * lower), 0, 0)
 	end
-	local blockAt = tonumber(Config.wp_wallBlock) or 0.6
-	State.gunBlocked = blockAt < 1 and frac >= blockAt
+	State.gunBlocked = blocked
 
 	vm:PivotTo(final)
 	updateViewmodelWeapon(vm)

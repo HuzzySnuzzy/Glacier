@@ -135,7 +135,9 @@ pellet is a round of its own here: through, off and into things as any.
   you can see counts as a wall: bodies (living or dead), dropped guns and
   shells don't, and nor does anything invisible -- a clip brush, a trigger,
   a barricade's window, an invisible wall (a part at 0.95 transparency or
-  more, with no decal or surface GUI showing on it).
+  more, with no decal or surface GUI showing on it). A blade (`slot =
+  "melee"`, or a reach under 20 studs) goes back a third of a stud at most,
+  is never lowered and always swings (`GlacierModules/WallPush`).
 
 ## Materials
 

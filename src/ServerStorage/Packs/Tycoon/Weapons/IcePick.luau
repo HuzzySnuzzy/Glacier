@@ -7,14 +7,18 @@
 -- module's. It hurts nobody: the mode sees to that.
 --
 -- It borrows the Knife's animations and sounds, so it needs no assets of its own; give
--- it its own by replacing those ids. The model beside this one is a box or two: swap in
--- yours, its handle the first part in it, the head at the handle's back end.
+-- it its own by replacing those ids. The models (tools/build_picks.py makes them) are a few
+-- boxes each: swap in yours, its handle the first part in it, the head at the handle's
+-- back end (+Z) and the point to its left (-X): that is away from you as you hold it.
 local Knife = "Knife"
 
 return {
 	name = "Ice Pick",
 	slot = "melee",
 	holdLike = Knife,
+	-- In a body's hand (yours from behind, everybody else's): by the grip, the head up and
+	-- a little forward, the point ahead.
+	bodyGrip = CFrame.fromMatrix(Vector3.new(0, -0.22, -0.82), Vector3.new(0, 0.966, -0.259), Vector3.new(1, 0, 0), Vector3.new(0, -0.259, -0.966)),
 
 	maxPlayerSpeed = 22.73,
 	isAuto = true,

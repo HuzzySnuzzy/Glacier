@@ -124,7 +124,8 @@ function LoadHud:drawLoad(list, soon, room)
 	end
 end
 
--- WHAT TO DO NEXT, for somebody new. `near`: they are at some ice; `cheapest`: the price
+-- WHAT TO DO NEXT, for somebody new. `near`: a swing of theirs is at some ice ("reach"), or
+-- they are not far from it ("near"), or it is too hard for them ("hard"); `cheapest`: the price
 -- of the cheapest thing up for sale to them; `busy`: something else is said there.
 function LoadHud:drawGuide(list, near, keys, cheapest, busy)
 	local plr = self.kit.plr
@@ -137,8 +138,12 @@ function LoadHud:drawGuide(list, near, keys, cheapest, busy)
 			step, how = "STEP ON A GREEN BUTTON", "It is yours for good, and the next ones come up"
 		elseif #list > 0 and (#list >= 3 or not near) then
 			step, how = "GET IT HOME BEFORE IT MELTS", "Into the hopper on your plot: just walk up to it"
-		elseif near then
+		elseif near == "reach" then
 			step, how = "SWING AT THE ICE", keys.swing .. ": a piece comes off, and into your arms"
+		elseif near == "hard" then
+			step, how = "THAT ICE IS TOO HARD", "Your pick breaks the pale ice, out on the glacier"
+		elseif near then
+			step, how = "RIGHT UP TO THE ICE", "It is outlined when your pick gets to it"
 		elseif sold == 0 then
 			step, how = "OUT TO THE GLACIER", "Out of your gate and straight on. " .. keys.zoom
 		end

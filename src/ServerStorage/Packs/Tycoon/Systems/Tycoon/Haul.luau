@@ -12,6 +12,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players           = game:GetService("Players")
 
 local Ice    = require(script.Parent:WaitForChild("Ice"))
+local Read   = require(script.Parent:WaitForChild("Read"))
 local Shapes = require(script.Parent:WaitForChild("Shapes"))
 
 local Haul = {}
@@ -61,6 +62,8 @@ function Haul:addNode(inst)
 		end
 	end
 	table.sort(node.shards, function(a, b) return number(a.part.Name) < number(b.part.Name) end)
+	-- (Where it is and how wide, as the server measured it: before any of it is taken down.)
+	node.spot = Read.Node(inst)
 	self.nodes[inst] = node
 	-- (Smoke, or sparkles, off the last of them to go, if whoever built it gave it none.)
 	local last = node.shards[1]
@@ -348,24 +351,26 @@ function Haul:stepLoads(dt, now, eye, parts, places)
 	for who in pairs(self.loads) do if who.Parent ~= Players then self:dropLoad(who) end end
 end
 
--- The ice you are standing at, or nil. (Looked for a few times a second.)
-function Haul:Near()
-	local t = os.clock()
-	if t - (self.lookedAt or 0) < 0.25 then return self.near end
-	self.lookedAt, self.near = t, nil
+-- Where you are, or nil.
+function Haul:Me()
 	local root = rootOf(plr)
-	if not root then return nil end
+	return root and root.Position or nil
+end
+
+-- The ice a swing from `at` looking along `look` is at, by the server's own rule (Ice.Aimed), and
+-- its { x, y, z, r }; nil: none. `reach`: from further off than an arm.
+function Haul:Aimed(at, look, reach)
+	local list = {}
 	for inst, node in pairs(self.nodes) do
-		local s = node.shards[1]
-		if s and (inst:GetAttribute("Left") or 1) > 0 then
-			local at = inst:IsA("Model") and inst:GetPivot().Position or inst.Position
-			if (at - root.Position).Magnitude < 14 then
-				self.near = inst
-				break
-			end
+		local n = node.spot
+		if math.abs(n.x - at.X) < n.r + 24 and math.abs(n.z - at.Z) < n.r + 24 then
+			table.insert(list, { x = n.x, y = n.y, z = n.z, r = n.r, inst = inst, bare = (tonumber(inst:GetAttribute("Left")) or 1) <= 0 })
 		end
 	end
-	return self.near
+	local i = Ice.Aimed(list, { x = at.X, y = at.Y, z = at.Z }, { x = look.X, y = look.Y, z = look.Z }, reach)
+	local n = i and list[i]
+	if n then return n.inst, n end
+	return nil
 end
 
 --=====================================================================

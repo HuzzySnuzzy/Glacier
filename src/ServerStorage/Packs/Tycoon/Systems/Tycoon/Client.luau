@@ -7,6 +7,8 @@
 --   the middle    what has just happened (a plot of your own, all of it bought), and
 --                 where you have come to: the name of a colder or a hotter place
 --   lower         what a button costs that you cannot pay yet; a pick that will not do
+--   on the ice    what it is, how much of it is left and whether your pick will do, and what
+--                 every blow does (MineHud)
 --   the corner    the engine's instrument, counting ice (Glacier.DPad): the d-pad's
 --                 left (Z) goes home, down (B) puts the load down, right (N) is the store
 --   the menu      the engine's, with the store, your plot's numbers and none of the
@@ -38,6 +40,7 @@ local Haul      = require(script.Parent:WaitForChild("Haul"))
 local Ice       = require(script.Parent:WaitForChild("Ice"))
 local Look      = require(script.Parent:WaitForChild("Look"))
 local LoadHud   = require(script.Parent:WaitForChild("LoadHud"))
+local MineHud   = require(script.Parent:WaitForChild("MineHud"))
 
 local LOOK = HudImages.Look
 local GREEN, DEAR, ICE = Look.MONEY, Look.DEAR, Look.ICE
@@ -81,7 +84,7 @@ end
 function Client.Start(ctx)
 	local G = (ctx and ctx.Glacier) or require(ReplicatedStorage:WaitForChild("Glacier"))
 	local state, event = nil, nil
-	local blocks, haul = nil, nil
+	local blocks, haul, pit = nil, nil, nil
 
 	local gui = make("ScreenGui", plr:WaitForChild("PlayerGui"), {
 		Name = "TycoonHud", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 6, Enabled = false,
@@ -423,6 +426,12 @@ function Client.Start(ctx)
 	}
 	local pad = nil
 
+	-- A blow to the ice, anybody's: chips off it; what it did, for yours.
+	local function strike(inst, what, at, who, harm)
+		if haul then haul:Strike(inst, what, at) end
+		if who == plr and pit then pit:Blow(inst, what, at, harm) end
+	end
+
 	local heard = nil
 	local function look()
 		local was = state
@@ -435,6 +444,7 @@ function Client.Start(ctx)
 			blocks:On(true)
 			haul = haul or Haul.New(GameClock.Shared)
 			haul:On(state)
+			pit = pit or MineHud.New({ make = make, label = label, look = LOOK, plr = plr, gui = signs, folder = haul.folder, haul = haul, sound = UiSound.Play })
 			pcall(G.FrontMenu, OWNER, MENU)
 			if Input then
 				local ok, got = pcall(G.DPad, OWNER, PAD)
@@ -444,7 +454,7 @@ function Client.Start(ctx)
 			event = G.Remote("TycoonEvent")
 			heard = event.OnClientEvent:Connect(function(op, ...)
 				if op == "built" then return built(...) end
-				if op == "strike" then return haul and haul:Strike(...) end
+				if op == "strike" then return strike(...) end
 				if op == "tip" then return blocks:Tip(...) end
 				local fn = HEARD[op]
 				if fn then fn(...) end
@@ -453,6 +463,7 @@ function Client.Start(ctx)
 		else
 			if blocks then blocks:On(false) end
 			if haul then haul:On(nil) end
+			if pit then pit:Off() end
 			pcall(G.FrontMenu, OWNER, nil)
 			if pad then pad.Remove() end
 			pad = nil
@@ -464,7 +475,7 @@ function Client.Start(ctx)
 	ReplicatedStorage.ChildAdded:Connect(function(c) if c.Name == "TycoonGame" then look() end end)
 	ReplicatedStorage.ChildRemoved:Connect(function(c) if c.Name == "TycoonGame" then look() end end)
 
-	local shown, rateWas = 0, nil
+	local shown, rateWas, carried = 0, nil, 0
 	local function draw(dt)
 		local cash = tonumber(plr:GetAttribute("TycoonCash")) or 0
 		-- (It runs up to what you have, sooner the further it is.)
@@ -483,8 +494,16 @@ function Client.Start(ctx)
 		load:drawLoad(list, soon, room)
 		load:drawStorm(stormTill())
 		local touch = TouchHud.Now() ~= nil
-		load:drawGuide(list, haul ~= nil and haul:Near() ~= nil, {
-			swing = touch and "Hold FIRE" or Input and ("Hold " .. (Input.KeyLabel("+attack") or "FIRE")) or "Swing",
+		local swing = touch and "Hold FIRE" or Input and ("Hold " .. (Input.KeyLabel("+attack") or "FIRE")) or "Swing"
+		if pit and haul then
+			-- (A piece more than before: it is in your arms.)
+			if #list > carried then UiSound.Play("ty_take") end
+			carried = #list
+			local camera = workspace.CurrentCamera
+			pit:Step(dt, G.IsAlive(plr) and haul:Me() or nil, camera.CFrame.LookVector, camera.CFrame.Position, #list, room, string.upper(swing))
+		end
+		load:drawGuide(list, pit and pit:Near(), {
+			swing = swing,
 			zoom = touch and "" or "The wheel zooms, F looks through your own eyes",
 		}, cheapest, low.Visible)
 	end
@@ -521,7 +540,10 @@ function Client.Start(ctx)
 				G.RefreshMenu()
 			end
 		end
-		if not on then return end
+		if not on then
+			if pit then pit:Off() end
+			return
+		end
 		draw(dt)
 		acc += dt
 		if acc >= 0.2 then

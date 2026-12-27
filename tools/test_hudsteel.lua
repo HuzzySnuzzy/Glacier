@@ -20,6 +20,7 @@ UDim2 = { new = dims, fromOffset = function(x, y) return dims(0, x, 0, y) end, f
 local function colour(r, g, b)
 	return { R = r, G = g, B = b, Lerp = function(s, to, t) return colour(s.R + (to.R - s.R) * t, s.G + (to.G - s.G) * t, s.B + (to.B - s.B) * t) end }
 end
+UDim = { new = function(s, o) return { Scale = s, Offset = o } end }
 Color3 = { new = colour, fromRGB = function(r, g, b) return colour(r / 255, g / 255, b / 255) end }
 Enum = setmetatable({}, { __index = function(_, k) return setmetatable({}, { __index = function(_, name) return k .. "." .. name end }) end })
 TweenInfo = { new = function() end }
@@ -338,6 +339,39 @@ d.Middle(nil)
 check(not named.Middle.Visible, "the compass alone")
 d.Destroy()
 check(face == nil and step == nil, "taken down")
+
+-- ---- a dial made with nothing in hand, and no picture for what it counts: the ice miner's
+do
+	local face, load, before = nil, 0, warned
+	local d = require("HudSteel").New({ HudMount = function() return thing("Frame") end, AmmoFace = function(f) face = f end }, { gui = thing("ScreenGui"), name = "Three" })
+	d.On(true)
+	local function draw(k)
+		for _ = 1, k do
+			clock = clock + 1 / 60
+			d.Show({ have = load, of = 7, name = "ICE PICK", round = "chunk", rounds = load > 0 and { { R = 0.1, G = 0.2, B = 0.3 } } or {} })
+			face.draw(clock, mp40, 0, false, 0)
+			step(1 / 60)
+		end
+	end
+	local function blocks()
+		local out = {}
+		for i = 1, 60 do local r = named["Round" .. i] if r and r.Visible and not r.gone and (r.BackgroundTransparency or 0) < 0.5 then table.insert(out, r) end end
+		return out
+	end
+	for i = 1, 60 do named["Round" .. i] = nil end
+	draw(1)
+	check(named.Round1 ~= nil and #blocks() == 0, "nothing in hand: nothing in the slot, from the first frame: " .. #blocks())
+	draw(60)
+	check(#blocks() == 0, "nor after it: " .. #blocks())
+	load = 1
+	draw(60)
+	local one = blocks()
+	check(#one == 1 and one[1].BackgroundColor3.B == 0.3 and named.Cut ~= nil, "one: a block of its own colour: " .. #one)
+	check(one[1] and one[1].Position and one[1].Position.X.Scale > 0.05, "in the slot, not up in the corner")
+	load = 0
+	draw(60)
+	check(#blocks() == 0 and warned == before, "and gone again")
+end
 
 print(("%d checks, %d bad"):format(n, bad))
 if bad > 0 then os.exit(1) end

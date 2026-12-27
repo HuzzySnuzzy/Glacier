@@ -247,12 +247,14 @@ end
 
 function Mine:swing(plr, origin, toward, class)
 	local g = self.game
-	if not g.Ice.IsPick(class) or not g.plotOf[plr] then return end
+	-- (A shot says its weapon's name, "Ice Pick"; the picks are known by their modules'.)
+	if not g.Ice.IsPick(g.G.WeaponClass(class) or class) or not g.plotOf[plr] then return end
 	local at = g.G.IsAlive(plr) and g.G.PositionOf(plr, "player")
 	if not at then return end
 	local list, back = {}, {}
 	for _, n in ipairs(self.nodes) do
 		if n.out and math.abs(n.x - at.X) < n.r + 12 and math.abs(n.z - at.Z) < n.r + 12 then
+			n.bare = n.node.left <= 0
 			table.insert(list, n)
 			back[#list] = n
 		end
@@ -273,11 +275,12 @@ function Mine:swing(plr, origin, toward, class)
 		return
 	elseif what == "hard" then
 		g:tell(plr, "hard", n.node.tier)
-		g:all("strike", n.inst, "hard", hit)
+		g:all("strike", n.inst, "hard", hit, plr, 0)
 		g.G.SoundKeyAt("ty_hard", hit)
 		return
 	end
-	g:all("strike", n.inst, what, hit)
+	set(n.inst, "Hurt", math.floor(n.node.hurt * 1000 + 0.5) / 1000)
+	g:all("strike", n.inst, what, hit, plr, g.Ice.Damage(m.perks))
 	g.G.SoundKeyAt(what == "piece" and "ty_break" or "ty_chip", hit)
 	if what ~= "piece" then return end
 	set(n.inst, "Left", n.node.left)
@@ -359,6 +362,7 @@ function Mine:weather(on, quiet)
 			if on then
 				n.node.left, n.node.hurt, n.node.next = n.node.chunks, 0, nil
 				set(n.inst, "Left", n.node.left)
+				set(n.inst, "Hurt", 0)
 			end
 			n.inst.Parent = on and n.home or g.store
 		end

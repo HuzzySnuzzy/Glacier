@@ -88,6 +88,12 @@ function Ice.Blows(tier, perks)
 	return max(ceil(t.hard / max(perks and perks.power or 1, 0.1) - 1e-6), 1)
 end
 
+-- In numbers, for whoever swings: what a blow does, and what a piece takes. (As many of the
+-- one as Blows says go into the other.)
+Ice.BLOW = 20
+function Ice.Damage(perks) return floor(Ice.BLOW * max(perks and perks.power or 1, 0.1) + 0.5) end
+function Ice.Health(tier) return Ice.BLOW * Ice.Of(tier).hard end
+
 --=====================================================================
 -- MELTING
 --=====================================================================
@@ -205,15 +211,17 @@ end
 
 -- WHICH ONE A SWING IS AT. nodes: { { x, y, z, r } } (its middle, how far out it goes);
 -- `eye` and `look`: { x, y, z }. The nearest in front of you within reach of your arm: a
--- pick is swung at things beside you, not lined up on them.
+-- pick is swung at things beside you, not lined up on them. One with `bare` set (nothing left
+-- of it) only if there is no other. `reach`: further than an arm.
 Ice.REACH = 7
-function Ice.Aimed(nodes, eye, look)
+function Ice.Aimed(nodes, eye, look, reach)
+	reach = reach or Ice.REACH
 	local best, bestAt
 	local flat = sqrt(look.x * look.x + look.z * look.z)
 	for i, n in ipairs(nodes) do
 		local dx, dy, dz = n.x - eye.x, n.y - eye.y, n.z - eye.z
 		local far = sqrt(dx * dx + dz * dz)
-		if far - n.r <= Ice.REACH and math.abs(dy) <= n.r + 9 then
+		if far - n.r <= reach and math.abs(dy) <= n.r + 9 then
 			-- How far off to the side of straight ahead; right up against it, any way will do.
 			local off = 0
 			if far > 0.5 and flat > 0.05 then
@@ -221,7 +229,7 @@ function Ice.Aimed(nodes, eye, look)
 				off = ahead > 0 and sqrt(max(1 - ahead * ahead, 0)) * far or far + 1
 			end
 			if off <= n.r + 1.5 then
-				local at = max(far - n.r, 0) + off * 0.2
+				local at = max(far - n.r, 0) + off * 0.2 + (n.bare and 1000 or 0)
 				if not best or at < bestAt then best, bestAt = i, at end
 			end
 		end

@@ -41,6 +41,14 @@ to its plots (six on Ice Works).
 | Volcanic permafrost (the crater) | $160 | 60 s | the reinforced pick, 8 |
 | Cosmic ice (a blizzard) | $1,200 | 60 s | the reinforced pick, 12 |
 
+**What you see at the ice.** The ice a swing would hit is outlined: ice blue, red where
+your pick will not do, amber where you have no room left. Over it: what it is and what a
+piece fetches, a bar for the piece you are on, a pip for every piece left, and what to do or
+what is wrong (HOLD MB1, COME CLOSER, NEEDS A STEEL PICK, NO ROOM: RUN IT HOME, MINED OUT).
+Every blow of yours puts its number on the ice, `+1` as a piece comes off, or TOO HARD. The
+numbers are 20 a blow times the pick's `Power`; a piece takes 20 for each of its blows
+(`Ice.BLOW`). `Systems/Tycoon/MineHud.luau` draws it.
+
 A better pick also hits harder: 2, 4 and 8 times. In your arms you carry 3; the
 **wooden sled** takes 6, the **steel** one 10 and melts them slower, the **insulated** one 16
 and melts nothing, the **motor sled** 24 and is a third faster. Played by hand with
@@ -194,6 +202,10 @@ Tycoon does; Multiplayer and Zombies leave it off, so the wheel changes weapon t
   blocks go, a load says what was in it as of when and how fast it melts; every client draws
   them from the shared clock, and the server works out what has arrived, and what is left
   of it, from the same sums. So six full plots cost it next to nothing.
+- `tools/build_picks.py` makes the four picks' models. The handle is the first part and runs
+  along Z, the head at +Z, the point at -X: that is away from you as you hold it. A model of
+  your own the same way round needs nothing else (`bodyGrip` in `IcePick.luau` is how a body
+  holds it).
 - `Systems/Tycoon/Ice` (kinds of ice, picks, sleds, melting, blizzards), `Rules` (money,
   buttons, the way of a block, saves) and `Read` (a map's tags as they want them) are shared by the
   game, the screen, Dev Tools and the tests. `Ice` and `Rules` are plain Lua:

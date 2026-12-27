@@ -128,4 +128,33 @@ check(a > 0.8 and a < 4, ("the first minute is worth playing: $%.2f a second"):f
 check(b > a * 1.15 and c > b * 2, ("a sled, then the cave: $%.2f, $%.2f a second"):format(b, c))
 check(Ice.Earns("rare", bare, 50, {}) == 0, "nothing from ice you cannot break")
 
+-- WHAT IS IN YOUR HANDS. A shot says its weapon's NAME; the picks are known by their
+-- modules': the mode has to ask which module that is, or no swing ever does anything.
+local pack = root .. "/src/ServerStorage/Packs/Tycoon/"
+local function read(path) local f = assert(io.open(pack .. path)) local s = f:read("*a") f:close() return s end
+local seen = {}
+for i, class in ipairs(Ice.PICK_CLASS) do
+	local src = read("Weapons/" .. class .. ".luau")
+	local name = src:match('name%s*=%s*"([^"]+)"')
+	check(name and not seen[name:lower()], class .. " has a name of its own")
+	seen[(name or ""):lower()] = true
+	check(name and name:upper() == Ice.PICKS[i], class .. " is called what the signs call it")
+	check(i == 1 or src:find('"IcePick"', 1, true) ~= nil, class .. " is the Ice Pick over again")
+	-- Its point is on the far side of it from you (-X), the head at its back end (+Z).
+	local model = read("Weapons/" .. class .. ".model.json")
+	local x, _, z = model:match('"name": "Point".-"position": %[%s*([%-%d%.]+),%s*([%-%d%.]+),%s*([%-%d%.]+)')
+	check(tonumber(x) and tonumber(x) < -0.5 and tonumber(z) > 0.5, class .. "'s point faces what it is swung at")
+	check(model:find('^{%s*"className": "Model",%s*"children": %[%s*{%s*"name": "Handle"') ~= nil, class .. "'s handle comes first")
+end
+check(read("Weapons/IcePick.luau"):find('slot = "melee"', 1, true) ~= nil and read("Weapons/IcePick.luau"):find("bodyGrip", 1, true) ~= nil, "a blade to the engine, held by its grip")
+check(read("Gamemodes/Tycoon/Mine.luau"):find("IsPick(g.G.WeaponClass(class)", 1, true) ~= nil, "the mode asks which weapon that name is")
+
+-- IN NUMBERS
+for _, tier in ipairs(Ice.ORDER) do
+	for power = 1, 8 do
+		local with = Ice.Perks({ { Pick = 4, Power = power } })
+		check(math.ceil(Ice.Health(tier) / Ice.Damage(with) - 1e-6) == Ice.Blows(tier, with), ("%s at power %d: the numbers add up to the blows"):format(tier, power))
+	end
+end
+
 print(("ice: %d checks, %d failed"):format(n, bad))

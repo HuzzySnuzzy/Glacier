@@ -214,7 +214,7 @@ function HudSteel.New(G, o)
 	-- belt that much to the right, and what goes past the end is gone.
 	local S = AT.slot
 	local belt = make("Frame", all, { Name = "Belt", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 3 })
-	local rounds = {}
+	local rounds, cut = {}, {}
 	local load = { key = nil, shown = 0, each = 1, wide = 0, feed = 0, to = 0, last = nil, filled = nil }
 	local function lay(kind, size)
 		local own = P[kind]
@@ -229,7 +229,12 @@ function HudSteel.New(G, o)
 			if i <= shown then
 				round.ImageColor3 = WHITE
 				if not (own and SteelImages.Put(round, kind)) and not HudImages.Put(round, kind) then
+					-- (No picture of that kind: a plain block, its corners off.)
 					round.Image, round.BackgroundTransparency, round.BackgroundColor3 = "", 0, Color3.fromRGB(200, 152, 70)
+					cut[i] = cut[i] or make("UICorner", round, { Name = "Cut", CornerRadius = UDim.new(0.18, 0) })
+				elseif cut[i] then
+					cut[i]:Destroy()
+					cut[i] = nil
 				end
 				round.Size = UDim2.fromScale(wide * K / W, ROUND * K / H)
 			else
@@ -271,6 +276,9 @@ function HudSteel.New(G, o)
 			lay(kind, size)
 			load.last, load.to = 0, load.shown      -- (all of it drops in)
 			load.feed = load.shown
+			-- (Nothing in it, and nothing to drop in: none of them is seen.)
+			for i = 1, load.shown do stand(i, 0, 1) end
+			show()
 		end
 		if held == load.last then return end
 		local to = load.shown - held / load.each
