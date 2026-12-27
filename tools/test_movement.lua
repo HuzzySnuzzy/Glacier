@@ -185,10 +185,31 @@ local function cast(p, e, d)
 	end
 	return best and { Instance = best, Distance = d.Magnitude * first, Normal = normal, Position = p + d * first - vec(0, e.Y, 0) } or nil
 end
+-- TERRAIN, as Roblox has it: no box query ever finds it, and a box swept from
+-- inside it does not meet it. A slope: solid under y = x * terrain.k.
+local terrain = { k = nil, CanCollide = true, IsA = function() return false end, GetAttribute = function() end }
+terrain.CountCells = function() return terrain.k and 1 or 0 end
+local function castTerrain(p, e, d)
+	if not terrain.k then return nil end
+	local n = vec(-terrain.k, 1, 0).Unit
+	local gap = p:Dot(n) - (math.abs(n.X) * e.X + n.Y * e.Y)
+	local into = -d:Dot(n)
+	if gap < -1e-9 or into <= 1e-12 or gap > into then return nil end
+	local t = math.max(gap, 0) / into
+	return { Instance = terrain, Distance = d.Magnitude * t, Normal = n, Material = "Grass", Position = p + d * t - vec(0, e.Y, 0) }
+end
+local parted = cast
+cast = function(p, e, d, params)
+	local only = params and params.FilterType == "Include"
+	local hit = not only and parted(p, e, d) or nil
+	local ground = castTerrain(p, e, d)
+	return ground and (not hit or ground.Distance < hit.Distance) and ground or hit
+end
 local workspace = {
+	Terrain = terrain,
 	CurrentCamera = { CFrame = CF.new() }, FallenPartsDestroyHeight = -500,
-	Raycast = function(_, p, d) return cast(p, V3.zero, d) end,
-	Blockcast = function(_, c, size, d) return cast(c.Position, size / 2, d) end,
+	Raycast = function(_, p, d, how) return cast(p, V3.zero, d, how) end,
+	Blockcast = function(_, c, size, d, how) return cast(c.Position, size / 2, d, how) end,
 	GetPartBoundsInBox = function(_, c, size)
 		local out = {}
 		for _, q in ipairs(parts) do
@@ -301,7 +322,8 @@ local function fresh(x, y, z)
 	for k in pairs(State) do State[k] = nil end
 	for k, v in pairs(atFirst) do State[k] = v end
 	table.clear(LocalPlayer.attrs)
-	body = { Size = vec(2, 5, 2), CFrame = CF.new(x, y, z) }
+	body = { Size = vec(2, 5, 2), CFrame = CF.new(x, y, z), attrs = {} }
+	body.GetAttribute = function(self, k) return self.attrs[k] end
 	setmetatable(body, { __index = function(t, k) if k == "Position" then return t.CFrame.Position end end })
 	State.playerBody, State.gameTime, State.cameraX = body, 0, 0
 	State.currentCamHeight = values.cl_standingCamHeight
@@ -880,6 +902,49 @@ do
 	check(State.isProne and not State.sliding and body.Position.Z < -10, "lying down before it, you stay so after")
 	fresh(0, 3.05, 0) crouch(true) go(2.5)
 	check(State.isCrouching and not State.isProne, "with crouch held you end up crouched")
+end
+
+--=====================================================================
+-- ROBLOX TERRAIN  (GlacierModules/TerrainHull): never through it
+--=====================================================================
+
+local function land(k, up)
+	parts, terrain.k = {}, k
+	fresh(0, 2.5 + (up or 0.05), 0)
+end
+local function under() return feet() - terrain.k * body.Position.X end
+for _, k in ipairs({ 0, 0.4, 0.8 }) do
+	local on = ("terrain sloping %d%%: "):format(k * 100)
+	land(k) go(1)
+	local at, most, off = body.Position, 0, 0
+	go(1.5, function() most = math.max(most, (body.Position - at).Magnitude) if not State.isGrounded then off = off + 1 end end)
+	check(off == 0 and most < 0.02, on .. ("standing on it (moved %.3f, %d frames off it)"):format(most, off))
+	-- Crouched in the air, the feet come back down on the way: into the ground, once.
+	way = RIGHT
+	local low = 0
+	local function see() low = math.min(low, under()) end
+	for _ = 1, 5 do
+		jump() crouch(true) go(0.25, see) crouch(false) go(0.9, see)
+	end
+	check(low > -0.3, on .. ("crouch-jumping up it (lowest %.2f)"):format(low))
+	way = RIGHT go(0.6) local x = body.Position.X go(0.5)
+	local up = (body.Position.X - x) * 2
+	land(0) go(0.3) way = RIGHT go(0.9) x = body.Position.X go(0.5)
+	check(math.abs(up - (body.Position.X - x) * 2) < 0.5, on .. "as fast as on the flat")
+end
+do
+	land(0) go(0.3) box(0.4, 5.6, 0, 6, 2, 6) go(1)
+	check(feet() > -0.3, "a rock on your head does not push you through the ground")
+	land(0) go(0.3) prone() go(1) prone() go(1)
+	check(feet() > -0.1 and body.Size.Y > 4.9, "down and up again on it")
+	-- Sent later than you were.
+	land(nil) body.CFrame = CF.new(0, 9, 0) body.attrs.Footing = vec(0, 0, 0) go(3)
+	check(math.abs(body.Position.Y - 9) < 0.01, "spawned over terrain that is still on its way: held")
+	terrain.k = 0 go(1.5)
+	check(State.isGrounded and math.abs(feet()) < 0.2, "and down onto it once it is here")
+	land(nil) body.CFrame = CF.new(0, 9, 0) go(0.5)
+	check(body.Position.Y < 8.5, "nobody waits where the server saw none")
+	terrain.k = nil
 end
 
 print(("movement: %d checks, %d failed"):format(checks, fails))

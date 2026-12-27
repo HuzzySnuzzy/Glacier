@@ -1667,6 +1667,11 @@ map, and Close puts the place's terrain back. The open map's row says how
 much terrain it has, with **Use the place's** (take the place's terrain for
 this map) and **Clear terrain**. Play with a map open plays its terrain.
 
+You cannot fall through it. Roblox's box queries never report terrain, so the
+movement asks about it on its own (`GlacierModules/TerrainHull`): anything that
+puts you into the ground puts you back on top, and a spawn or teleport onto
+terrain your client has not been sent yet holds you there until it arrives.
+
 Maps go in `src/ReplicatedStorage/Maps/`, one `.rbxm` per map, named as
 `loadmap` should find it. `Dev_Baseplate` is built in (it is a
 `.model.json` in that folder) and is what the server loads at boot until

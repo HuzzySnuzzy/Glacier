@@ -954,6 +954,19 @@ Spawnplayer.Event:Connect(function(plr, cframe)
 	Lifecycle_API.Spawn(plr, cframe)
 end)
 
+-- THE TERRAIN YOU ARE PUT OVER, on the body (Footing): the client moves you, and has
+-- the terrain only once it has been sent, which can be after its body has. It
+-- waits for this much of it (Player/Physics) rather than fall through.
+local footRay = RaycastParams.new()
+footRay.FilterType = Enum.RaycastFilterType.Exclude
+footRay.IgnoreWater = true
+local FOOTING = 60   -- studs under you
+local function footing(body, cframe)
+	footRay.FilterDescendantsInstances = { body }
+	local hit = workspace:Raycast(cframe.Position, Vector3.new(0, -FOOTING, 0), footRay)
+	body:SetAttribute("Footing", hit and hit.Instance == workspace.Terrain and hit.Position or nil)
+end
+
 function Lifecycle_API.Spawn(plr, cframe)
 	if typeof(cframe) == "Vector3" then cframe = CFrame.new(cframe) end
 	if typeof(cframe) ~= "CFrame" then
@@ -966,6 +979,7 @@ function Lifecycle_API.Spawn(plr, cframe)
 
 	local body, why = buildRawBody(plr, cframe)
 	if not body then return false, why or "buildRawBody failed" end
+	footing(body, cframe)
 	Lifecycle_API.GiveLoadout(plr)
 	PlayerSpawned:Fire(plr, cframe)
 
@@ -1026,6 +1040,7 @@ function Lifecycle_API.Move(plr, cframe)
 	local body = findRawBody(plr)
 	if not body then return false, plr.Name .. " has no body" end
 
+	footing(body, cframe)
 	body.CFrame = cframe                      -- authoritative position
 	Lifecycle:FireClient(plr, "TELEPORT", cframe)   -- and the prediction reset
 	return true

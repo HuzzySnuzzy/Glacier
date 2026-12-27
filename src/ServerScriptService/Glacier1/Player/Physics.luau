@@ -25,6 +25,7 @@ local ViewBob = require(script.Parent.ViewBob)
 local Flinch  = require(script.Parent.Flinch)
 local ViewSway = require(script.Parent.ViewSway)
 local HullCollision = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HullCollision"))
+local TerrainHull = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TerrainHull"))
 local MoveShapes = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("MoveShapes"))
 local Water = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Water"))
 local Regions = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Regions"))
@@ -52,6 +53,7 @@ local Physics = {}
 local JETPACK_RISE = 38      -- studs/s the mod menu's jetpack climbs at
 
 local accumulator = 0
+local arrivedBody = nil
 
 local MAX_BUMPS = 4          -- planes resolved against per move
 local SKIN = 0.02            -- gap kept between hull and geometry
@@ -76,6 +78,8 @@ local SLIDE_UP = 0.6        -- seconds a slide (a Conveyor with Slide) takes to 
 local SLIDE_STEER = 7       -- studs/s you can lean across it
 local SLIDE_GRIP = 26       -- studs/s^2 that takes
 local DEPEN_EPS = 0.001      -- overlap below this is float noise
+local ARRIVED = 3            -- studs from where the last tick left you: put there, not moved
+local GROUND_WAIT = 12       -- seconds to wait for the terrain under a spawn to arrive
 local EPS = 1e-4
 
 -- LADDER
@@ -295,7 +299,10 @@ local function MakeTriggerParams(body, puppet)
 	return op
 end
 
-local IsOccupied = HullCollision.IsOccupied
+-- (The terrain is asked after by itself: no box query has it -- TerrainHull.)
+local function IsOccupied(pos, size, op, tolerance)
+	return HullCollision.IsOccupied(pos, size, op, tolerance) or TerrainHull.In(pos, size, tolerance)
+end
 
 --=====================================================================
 -- SURFACE FRICTION  (Source: m_surfaceFriction, PB: GetFrictionFromHit)
@@ -344,7 +351,20 @@ local function EdgeFrictionMultiplier(pos, hullSize, vel, params, bodyScale, has
 end
 
 local GatherCandidates = HullCollision.GatherCandidates
-local Depenetrate = HullCollision.Depenetrate
+
+-- Out of the parts and out of the terrain, by turns, the terrain last: a rock
+-- lying on it may push you into the ground, but never leaves you there.
+local function Depenetrate(pos, size, op)
+	local pushes = 0
+	for _ = 1, 3 do
+		local out, n = HullCollision.Depenetrate(pos, size, op)
+		local more
+		pos, more = TerrainHull.Out(out, size)
+		pushes = pushes + (n or 0) + more
+		if more == 0 then break end
+	end
+	return pos, pushes
+end
 
 --=====================================================================
 -- MOVE AND SLIDE  (PM_FlyMove)
@@ -822,6 +842,8 @@ local function Commit(body, pos, vel, deltaTime)
 	State.prevBodyPos  = State.curBodyPos or pos
 	State.curBodyPos   = pos
 
+	Physics.leftAt = pos
+
 	body.Transparency = Config.cl_showbody and 0 or 1
 
 	UpdateCameraRoll(vel)
@@ -922,6 +944,37 @@ function Physics.Step(deltaTime)
 	State.velocity = State.velocity or Vector3.zero
 	local vel = State.velocity
 	local pos = body.Position
+
+	-- PUT SOMEWHERE (a spawn, a teleport: not where the last tick left you), on
+	-- terrain perhaps. Not here yet -- the server has the whole map, a client is
+	-- still being sent it -- and you would fall through where it is going to be:
+	-- held until it comes (the body's Footing: the ground the server put you over).
+	-- And put down inside it, on top of it instead.
+	if State.noclip or State.ufoFlying then
+		Physics.landing = nil
+	elseif arrivedBody ~= body or not Physics.leftAt or (pos - Physics.leftAt).Magnitude > ARRIVED then
+		arrivedBody = body
+		Physics.landing = { look = (State.gameTime or 0) + 0.5, till = (State.gameTime or 0) + GROUND_WAIT }
+	end
+	local landing = Physics.landing
+	if landing then
+		local now = State.gameTime or 0
+		local footing = body:GetAttribute("Footing")
+		local mine = typeof(footing) == "Vector3" and footing.Y < pos.Y + 4
+			and Vector3.new(footing.X - pos.X, 0, footing.Z - pos.Z).Magnitude < 4
+		if mine and now < landing.till and not TerrainHull.At(footing) then
+			State.velocity = Vector3.zero
+			State.fallSpeed = 0
+			Physics.leftAt = pos
+			State.prevBodyPos = State.curBodyPos
+			return
+		end
+		if not landing.dug or mine then
+			landing.dug = true
+			pos = TerrainHull.Unbury(pos, body.Size) or pos
+		end
+		if mine or now >= landing.look then Physics.landing = nil end
+	end
 
 	--------------------------------------------------------------
 	-- 0a. JUMP PAD  (Player/JumpPadRide, GlacierModules/JumpPads)
@@ -1448,6 +1501,7 @@ function Physics.Step(deltaTime)
 	local depenPushes
 	pos, depenPushes = Depenetrate(pos, hullSize, op)
 	State.depenCount = depenPushes
+	local clearOf = pos   -- (outside the terrain: what 8b goes back to)
 
 	--------------------------------------------------------------
 	-- 3. GROUND DETECTION
@@ -1482,6 +1536,11 @@ function Physics.Step(deltaTime)
 			elseif wedgedOn(edge, pos, hullSize, vel, params) then
 				groundHit, wedged = edge, true
 			end
+		end
+		-- Terrain a sweep did not see (it touches some of it already, a bank at
+		-- your side): by rays.
+		if not groundHit and vel.Y <= 0 then
+			groundHit = TerrainHull.Floor(pos, hullSize, 0.15 * bodyScale)
 		end
 
 		if groundHit and (wedged or standsOn(groundHit)) then
@@ -2375,6 +2434,20 @@ function Physics.Step(deltaTime)
 					State.surfaceFriction = SurfaceFrictionFor(stick.Instance)
 				end
 			end
+		end
+	end
+
+	--------------------------------------------------------------
+	-- 8b. NEVER THROUGH THE TERRAIN
+	--------------------------------------------------------------
+	-- Whatever the sweeps made of it, the middle of you does not go through its
+	-- face: back to where this tick began, with what was going into it gone.
+	do
+		local through = TerrainHull.Crossed(clearOf, pos)
+		if through then
+			pos = clearOf
+			local into = vel:Dot(through.Normal)
+			if into < 0 then vel = vel - through.Normal * into end
 		end
 	end
 
