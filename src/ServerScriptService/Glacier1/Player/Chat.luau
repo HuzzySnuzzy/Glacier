@@ -21,8 +21,10 @@
 -- The console has say, say_team, messagemode, messagemode2, chat_mute and
 -- chat_clear.
 --
--- cl_chat 0 hands the window back to Roblox. A place still on the legacy
--- chat service keeps Roblox's chat; this stays out of its way.
+-- cl_chat 0 hands the window back to Roblox, for one player; roblox_chat 1 does for
+-- everybody (a pack whose game wants it), with the game's own lines in it and bubbles
+-- over the bodies. A place still on the legacy chat service keeps Roblox's chat;
+-- this stays out of its way.
 
 local Players = game:GetService("Players")
 local TextChatService = game:GetService("TextChatService")
@@ -68,6 +70,7 @@ local place                 -- puts it where it goes (BUILDING)
 local roomFor = nil         -- px of lines there is room for, on a phone
 local openedAt = 0
 local active = false
+local roblox = false        -- the server wants Roblox's own chat (roblox_chat)
 
 --=====================================================================
 -- MEASURING AND COLOUR
@@ -343,8 +346,15 @@ end
 
 -- A notice of the game's: grey, ^ codes and all (it is not a player's text).
 function Chat.System(text, isError)
-	if not active then return end
 	text = tostring(text or "")
+	if not active then
+		-- (Into Roblox's window, where that is the chat there is.)
+		if not roblox then return end
+		local channels = TextChatService:FindFirstChild("TextChannels")
+		local into = channels and (channels:FindFirstChild("RBXSystem") or channels:FindFirstChild("RBXGeneral"))
+		if into then pcall(into.DisplaySystemMessage, into, ChatText.Strip(text)) end
+		return
+	end
 	addLine(piecesFrom(text, isError and ERROR or GREY, nil, 2))
 	toConsole("[chat] " .. ChatText.Strip(text))
 end
@@ -367,8 +377,20 @@ for name, text in pairs({
 	if ok and item then STATUS_TEXT[item] = text end
 end
 
+-- A BUBBLE over whoever said it: Roblox looks for a Roblox character to put one on, and
+-- there is none here, so it is told which head.
+local function bubble(message)
+	local source = message.TextSource
+	local body = source and workspace:FindFirstChild(source.UserId .. "RawBody")
+	local puppet = body and body:FindFirstChild("Puppet")
+	local head = puppet and puppet:FindFirstChild("Head")
+	if head and puppet:GetAttribute("Dead") ~= true then
+		pcall(TextChatService.DisplayBubble, TextChatService, head, ChatText.Plain(message.Text))
+	end
+end
+
 local function onMessage(message)
-	if not active then return end
+	if not active and not roblox then return end
 	if message.Status ~= Enum.TextChatMessageStatus.Success then return end
 	local id = message.MessageId
 	if id and id ~= "" then
@@ -378,6 +400,10 @@ local function onMessage(message)
 		if #seenOrder > 300 then seen[table.remove(seenOrder, 1)] = nil end
 	end
 
+	if not active then
+		bubble(message)
+		return
+	end
 	local text = ChatText.Plain(message.Text)
 	if text:match("^%s*$") then return end
 	local source = message.TextSource
@@ -455,7 +481,7 @@ function Chat.Clear()
 end
 
 function Chat.Send(text, team)
-	if not active then return false, "Glacier chat is off (cl_chat 0)." end
+	if not active and not roblox then return false, "Glacier chat is off (cl_chat 0)." end
 	text = tostring(text or ""):match("^%s*(.-)%s*$")
 	if text == "" then return false end
 
@@ -563,8 +589,23 @@ local function usingTextChat()
 	return ok and version == Enum.ChatVersion.TextChatService
 end
 
+-- Roblox's window goes where the minimap is: under it instead, while there is one.
+local stoodAt = nil
+local function besideMap()
+	local window = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
+	if not window then return end
+	if roblox and plr:GetAttribute("GlacierMinimap") ~= nil then
+		stoodAt = stoodAt or window.VerticalAlignment
+		window.VerticalAlignment = Enum.VerticalAlignment.Center
+	elseif stoodAt then
+		window.VerticalAlignment, stoodAt = stoodAt, nil
+	end
+end
+
 local function apply()
-	local want = Config.Values.cl_chat ~= false and usingTextChat()
+	roblox = Config.Values.roblox_chat == true and usingTextChat()
+	local want = Config.Values.cl_chat ~= false and usingTextChat() and not roblox
+	pcall(besideMap)
 	if want == active then return end
 	active = want
 	if not want then setOpen(false) end
@@ -728,6 +769,7 @@ local function defineCommands()
 	local function off()
 		if told then return true end
 		told = true
+		if roblox then return false, "This game uses Roblox's own chat (roblox_chat 1): / to type in it." end
 		if Config.Values.cl_chat == false then return false, "Glacier chat is off (cl_chat 0)." end
 		return false, "Glacier chat is off: this place uses Roblox's legacy chat. Set TextChatService > ChatVersion to TextChatService (the project file does)."
 	end
@@ -783,6 +825,8 @@ function Chat.Init()
 
 	apply()
 	Config.OnChange("cl_chat", apply)
+	Config.OnChange("roblox_chat", apply)
+	plr:GetAttributeChangedSignal("GlacierMinimap"):Connect(function() pcall(besideMap) end)
 	if not usingTextChat() then
 		warn("[Chat] this place uses Roblox's legacy chat; Glacier chat needs TextChatService (TextChatService > ChatVersion; Rojo's project sets it).")
 	end

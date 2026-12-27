@@ -49,6 +49,7 @@ local Players           = game:GetService("Players")
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local UiSound = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UiSound"))
+local Typing = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Typing"))
 local ButtonIcons = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 
 local button = script.Parent
@@ -2985,13 +2986,13 @@ local function showSettings()
 		-- BACKSPACE is Back, like B on a pad: out of a search, then out of
 		-- the panel. Not while typing, where it deletes a letter as usual.
 		if kc == Enum.KeyCode.Backspace then
-			if UserInputService:GetFocusedTextBox() then return end
+			if Typing.Now() then return end
 			if S.searching then clearSearch() return end
 			hide()
 			return
 		end
 
-		if processed or UserInputService:GetFocusedTextBox() then return end
+		if processed or Typing.Now() then return end
 		local ctrl = UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
 			or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
 		if kc == Enum.KeyCode.Slash or (ctrl and kc == Enum.KeyCode.F) then

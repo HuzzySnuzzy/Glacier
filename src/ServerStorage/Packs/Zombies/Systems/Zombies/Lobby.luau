@@ -42,6 +42,7 @@ local TweenService      = game:GetService("TweenService")
 local Emblems           = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
 local FriendMark        = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("FriendMark"))
 local UiSound           = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UiSound"))
+local Typing            = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Typing"))
 local ButtonIcons       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 
 local Lobby = {}
@@ -1226,7 +1227,7 @@ function Lobby.Start(ctx)
 
 	UserInputService.InputBegan:Connect(function(input)
 		if not showing or covered() then return end
-		if UserInputService:GetFocusedTextBox() then return end
+		if Typing.Now() then return end
 		local kc = input.KeyCode
 		if KEY_UP[kc] then act("up")
 		elseif KEY_DOWN[kc] then act("down")

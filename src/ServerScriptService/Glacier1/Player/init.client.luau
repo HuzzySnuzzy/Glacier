@@ -33,8 +33,10 @@ HudMotion.setting = function() return Config.Values.cl_hud_motion end
 local LookPose = require(script.LookPose)
 local BodyPose = require(script.BodyPose)
 local BodyBoxes = require(script.BodyBoxes)
+local BodyWatch = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BodyWatch"))
 local Leaderboard = require(script.Leaderboard)
 local Chat = require(script.Chat)
+local RobloxMenu = require(script.RobloxMenu)
 local PacksPage = require(script.PacksPage)
 local MapLoading = require(script.MapLoading)
 local SoundReceiver = require(script.SoundReceiver)
@@ -145,6 +147,7 @@ Flares.Init()
 Hud.Init()
 Leaderboard.Init()
 Chat.Init()
+RobloxMenu.Init()
 PacksPage.Init()
 MapLoading.Init()
 SoundReceiver.Init()
@@ -190,6 +193,8 @@ local function clearLocalState()
 	State.curBodyPos  = nil
 	State.prevBodyPos = nil
 	State.snapRender  = true
+	-- (Where that body was drawn: the next one's first packet must not say it.)
+	State.puppetRootCFrame, State.puppetBox = nil, nil
 	--- FIELD NAMES: adjust to match your State module -------------------
 	State.currentWeaponStats = nil
 	if State.velocity then State.velocity = Vector3.zero end
@@ -1304,7 +1309,45 @@ if RagdollLimp then
 		end
 	end)
 end
-Lifecycle.OnClientEvent:Connect(function(action, detail)
+-- INTO A BODY THE SERVER BUILT for you: the setup the client-driven path runs.
+local function enterBody(body)
+	if not Character.Adopt(body) then
+		warn("[Lifecycle] ADOPT: Character.Adopt failed.")
+		return false
+	end
+	snapTo(body:IsA("BasePart") and body.Position or body:GetPivot().Position)
+	for _, v in ipairs(State.playerPuppet:GetDescendants()) do
+		if v:IsA("BasePart") then
+			v.CanCollide = false
+			v.CanQuery = false
+			v.CanTouch = false
+			v.Massless = true
+			v.Anchored = true   -- stops gravity dragging the puppet down
+			v.AudioCanCollide = false
+		end
+	end
+	return true
+end
+
+-- THE RIGHT BODY, or none: twice a second, whatever the server's word did
+-- (GlacierModules/BodyWatch).
+local bodyWatch, watchedAt = BodyWatch.New(), 0
+RunService.Heartbeat:Connect(function()
+	local t = os.clock()
+	if t - watchedAt < 0.25 or loadHereBusy or unloadBusy then return end
+	watchedAt = t
+	local what = BodyWatch.Look(bodyWatch, t, State.playerBody, BodyWatch.Find(workspace, rawBodyName()))
+	if what == "leave" then
+		clearLocalState()
+	elseif what == "enter" then
+		local body = BodyWatch.Find(workspace, rawBodyName())
+		if body and enterBody(body) then print("[Lifecycle] in the body the server had ready.") end
+	end
+end)
+
+local adoptions = 0   -- the last word is the one that counts
+
+Lifecycle.OnClientEvent:Connect(function(action, detail, life)
 	if action == "DENIED" then
 		warn(("[Lifecycle] '%s' refused: not admin, or sv_cheats is 0."):format(tostring(detail)))
 
@@ -1312,37 +1355,19 @@ Lifecycle.OnClientEvent:Connect(function(action, detail)
 		warn("[Lifecycle] server could not spawn a body.")
 
 	elseif action == "ADOPT" then
-		-- The server built us a body. Wait for replication, then run the same
-		-- local setup the client-driven path runs. This used to inline a
-		-- partial copy of Character.Spawn's tail, which is why a
-		-- server-spawned player got a body and a puppet but no loadout.
+		-- The server built us a body: the one with that number, once it is here
+		-- (the last one had the same name, and may still be).
+		adoptions += 1
+		local mine = adoptions
 		task.spawn(function()
-			local body = workspace:WaitForChild(rawBodyName(), 5)
+			local body = BodyWatch.Await(workspace, rawBodyName(), life, function() RunService.Heartbeat:Wait() end, os.clock, 5,
+				function() return adoptions ~= mine end)
+			if adoptions ~= mine then return end
 			if not body then
 				warn("[Lifecycle] ADOPT but the RawBody never replicated.")
 				return
 			end
-
-			if not Character.Adopt(body) then
-				warn("[Lifecycle] ADOPT: Character.Adopt failed.")
-				return
-			end
-
-			snapTo(body:IsA("BasePart") and body.Position or body:GetPivot().Position)
-			print("[Lifecycle] adopted server-spawned body.")
-			
-			
-			local puppet = body:WaitForChild("Puppet")
-			for _, v in ipairs(puppet:GetDescendants()) do
-				if v:IsA("BasePart") then
-					v.CanCollide = false
-					v.CanQuery = false
-					v.CanTouch = false
-					v.Massless = true
-					v.Anchored = true   -- stops gravity dragging the puppet down
-					v.AudioCanCollide = false
-				end
-			end
+			if body ~= State.playerBody and enterBody(body) then print("[Lifecycle] adopted server-spawned body.") end
 		end)
 
 	elseif action == "TELEPORT" then

@@ -97,6 +97,7 @@ local TweenService      = game:GetService("TweenService")
 
 local MenuBackdrop = require(script.Parent:WaitForChild("MenuBackdrop"))
 local BoxNav       = require(script.Parent:WaitForChild("BoxNav"))
+local Typing       = require(script.Parent:WaitForChild("Typing"))
 local Emblems      = require(script.Parent:WaitForChild("Emblems"))
 local TouchHud     = require(script.Parent:WaitForChild("TouchHud"))
 local UiSound      = require(script.Parent:WaitForChild("UiSound"))
@@ -1246,7 +1247,7 @@ end
 function MenuScreen:listen()
 	table.insert(self.conns, UserInputService.InputBegan:Connect(function(input)
 		local what = KEYS[input.KeyCode]
-		if not what or not self:Live() or UserInputService:GetFocusedTextBox() then return end
+		if not what or not self:Live() or Typing.Now() then return end
 		self:act(what)
 	end))
 	-- The left stick too: one step each time it is pushed past halfway.

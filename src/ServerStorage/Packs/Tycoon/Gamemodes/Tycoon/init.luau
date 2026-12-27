@@ -40,6 +40,7 @@ local STEP       = 0.1
 local SAVE_WAIT  = 12           -- seconds a player's save is waited for
 local READY_WAIT = 12           -- ...and their screen, before they are put in all the same
 local FEET       = 3            -- studs from a body's middle to its feet
+local SLOW       = 10           -- seconds one spawn may take before another is tried
 
 -- The engine as a tycoon wants it while this runs; put back as it stops.
 local SETTINGS = {
@@ -51,6 +52,7 @@ local SETTINGS = {
 	mp_slotrules = "free",
 	sv_camera_zoom = true,         -- the wheel: out of your eyes and up over the plot
 	sv_camera_zoom_max = 60,
+	roblox_allowrespawn = true,    -- Esc > Respawn, as in any tycoon: back on your plot
 }
 
 local game_ = nil          -- the one that is running
@@ -196,8 +198,11 @@ end
 
 -- Onto their plot; in the middle while they have none.
 function Game:spawn(plr)
-	if self.pending[plr] or self.inside[plr] ~= true or G.IsAlive(plr) then return end
-	self.pending[plr] = true
+	-- (One at a time; but one that never came back is not waited for for ever.)
+	local since = self.pending[plr]
+	if since and os.clock() - since < SLOW or self.inside[plr] ~= true or G.IsAlive(plr) then return end
+	local mine = os.clock()
+	self.pending[plr] = mine
 	if not plr.Team or plr.Team.Name == "Spectator" then plr.Team = self.team end
 	local plot = self.plotOf[plr]
 	local called, ok, why
@@ -206,6 +211,7 @@ function Game:spawn(plr)
 	else
 		called, ok, why = pcall(G.Respawn, plr)
 	end
+	if self.pending[plr] ~= mine then return end
 	self.pending[plr] = nil
 	if not self.on or plr.Parent ~= Players then return end
 	if called and ok then
@@ -499,6 +505,17 @@ function Tycoon.Start()
 		local plr, kind = G.Identify(victim)
 		if kind ~= "player" or not plr then return end
 		G.GameClock.Delay(BACK_IN, function() if mine.on then mine:spawn(plr) end end)
+	end)
+	-- BACK BY ANY OTHER WAY (the mod menu, the console): on their plot all the same.
+	hear("PlayerSpawned", function(plr)
+		if typeof(plr) ~= "Instance" or not plr:IsA("Player") or mine.pending[plr] then return end
+		task.delay(0.3, function()
+			local plot = mine.on and mine.plotOf[plr]
+			local at = plot and G.IsAlive(plr) and G.PositionOf(plr, "player")
+			if at and not mine.Rules.Within(plot.box, point(at)) then
+				pcall(G.Move, plr, plot:spawnAt(tonumber(G.Get("sv_spawnHeight")) or 3.5))
+			end
+		end)
 	end)
 	hear("Used", function(plr, inst)
 		if not (inst and CollectionService:HasTag(inst, "tycoon_giver")) then return end

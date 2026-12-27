@@ -44,6 +44,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local TouchHud = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
+local Typing = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Typing"))
 local Gamepad = require(script.Parent.Gamepad)
 local State = require(script.Parent.State)
 
@@ -98,7 +99,7 @@ if UserInputService.TouchEnabled then
 			return
 		elseif kind == "Keyboard" then
 			-- (A phone's own keyboard, typing into chat, is not a keyboard.)
-			if not UserInputService:GetFocusedTextBox() then used("Keyboard") end
+			if not Typing.Now() then used("Keyboard") end
 		elseif kind == "MouseMovement" then
 			if input.Delta.Magnitude > 2 then used("Mouse") end
 		elseif kind:sub(1, 5) == "Mouse" then

@@ -961,6 +961,17 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
   about, and movement never stands on it ([BULLETS.md](BULLETS.md), What it
   hits). Entropy Station's drops folder has it.
 
+### Roblox's own chat and Respawn button
+
+Two settings of the server's, for a game that would rather feel like any other on Roblox.
+A mode sets them while it runs (`Glacier.Set("roblox_chat", true)`) and puts them back as
+it stops; the console and Dev Tools can too. Both take effect at once.
+
+| Cvar | Default | |
+|---|---|---|
+| `roblox_chat` | 0 | 1: Roblox's own chat window, with bubbles over the bodies. Glacier's chat goes off by itself, whatever a player's `cl_chat` says; lines the game says (`Glacier.ChatSystem`) go into Roblox's window |
+| `roblox_allowrespawn` | 0 | 1: the Respawn button in Roblox's menu (Esc) works: the player dies where they stand and your mode brings them back as it does anybody. 0: it is greyed out. Tycoon turns it on |
+
 ### The device in the corner, in your own mode
 
 Ammo, d-pad, a ball of energy and a card pouch in one (docs/ZOMBIES.md, The

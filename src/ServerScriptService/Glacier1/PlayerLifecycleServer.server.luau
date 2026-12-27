@@ -340,9 +340,13 @@ local function bodyTemplate()
 	return body
 end
 
+local lives = 0   -- each body's number (GlacierModules/BodyWatch)
+
 local function createBody(plr, cframe)
 	local body = bodyTemplate():Clone()
 	body.Name = plr.UserId .. "RawBody"
+	lives += 1
+	body:SetAttribute("Life", lives)
 	body.Anchored = true
 	body.CanCollide = false   -- (a Body of the place's own may not say so)
 
@@ -968,7 +972,8 @@ function Lifecycle_API.Spawn(plr, cframe)
 	-- The client's State.playerBody is nil right now: it didn't do this spawn,
 	-- so nothing on its side knows the body exists. Without this it sits in
 	-- spectate staring at its own puppet.
-	Lifecycle:FireClient(plr, "ADOPT", cframe)
+	-- (With its number: the last one had the same name.)
+	Lifecycle:FireClient(plr, "ADOPT", cframe, body:GetAttribute("Life"))
 	return true
 end
 
@@ -1276,6 +1281,70 @@ Lifecycle.OnServerEvent:Connect(function(plr, action, cframe)
 	if not ok then warn("[Lifecycle]", err) end
 
 	busy[plr] = nil
+end)
+
+--=====================================================================
+-- ROBLOX'S RESPAWN BUTTON, AND BELOW THE WORLD
+--=====================================================================
+
+-- Pressed in Roblox's own menu (Esc), where roblox_allowrespawn lets it
+-- (Player/RobloxMenu): they die where they stand, and whatever brings anybody back
+-- brings them -- the mode, or mp_autorespawn. With neither, this does.
+local RobloxRespawn = ensureRemote("RobloxRespawn")
+local askedAt = setmetatable({}, { __mode = "k" })
+RobloxRespawn.OnServerEvent:Connect(function(plr)
+	if Config.Values.roblox_allowrespawn ~= true then return end
+	local t = os.clock()
+	if askedAt[plr] and t - askedAt[plr] < 2 then return end
+	askedAt[plr] = t
+	if Glacier.IsAlive(plr) then Glacier.Kill(plr, nil, "suicide") end
+	-- (Custom only shows its Join screen, and they have asked already.)
+	local running = type(Registry.Gamemode) == "function" and Registry.Gamemode() or nil
+	if running and running.name ~= "Custom" then return end
+	if Config.Values.mp_autorespawn == true or Config.Values.mp_respawn then return end
+	GameClock.Delay(3, function()
+		if not plr.Parent or Glacier.IsAlive(plr) or not Glacier.Respawn(plr) then return end
+		local remotes = ReplicatedStorage:FindFirstChild("GlacierRemotes")
+		local showJoin = remotes and remotes:FindFirstChild("ShowJoinUI")
+		if showJoin then showJoin:FireClient(plr, false) end
+	end)
+end)
+
+-- OUT OF THE BOTTOM OF THE WORLD: Roblox takes away what falls that far, and a player
+-- whose body it took was neither dead nor alive -- nothing brought them back. So
+-- they die just before; and one whose body is gone all the same is dead too.
+local FALLEN, BROKEN = 20, 1.5      -- studs over the depth Roblox takes things at; seconds with the body's root gone
+local brokenAt = setmetatable({}, { __mode = "k" })
+local whole = setmetatable({}, { __mode = "k" })   -- [puppet] = it had a root
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		local floor = workspace.FallenPartsDestroyHeight + FALLEN
+		for _, plr in ipairs(Players:GetPlayers()) do
+			local body = findRawBody(plr)
+			local puppet = body and body:FindFirstChild("Puppet")
+			local dead = puppet and puppet:GetAttribute("Dead") == true
+			local root = puppet and puppet.PrimaryPart
+			if not body or dead then
+				brokenAt[plr] = nil
+			elseif root then
+				brokenAt[plr], whole[puppet] = nil, true
+				if root.Position.Y < floor then
+					pcall(Health.Kill, puppet, nil, "fell out of the world")
+				end
+			elseif puppet and whole[puppet] then
+				brokenAt[plr] = brokenAt[plr] or os.clock()
+				if os.clock() - brokenAt[plr] > BROKEN then
+					brokenAt[plr] = nil
+					local called, died = pcall(Health.Kill, puppet, nil, "fell out of the world")
+					if not (called and died) then
+						Lifecycle_API.Unload(plr)
+						PlayerKilled:Fire(plr, nil, "world", false)
+					end
+				end
+			end
+		end
+	end
 end)
 
 Players.PlayerRemoving:Connect(function(plr)

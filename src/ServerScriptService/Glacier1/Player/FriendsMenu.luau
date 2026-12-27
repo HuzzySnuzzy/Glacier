@@ -19,6 +19,7 @@ local UserInputService  = game:GetService("UserInputService")
 
 local Modules    = ReplicatedStorage:WaitForChild("GlacierModules")
 local ButtonIcons = require(Modules:WaitForChild("ButtonIcons"))
+local Typing     = require(Modules:WaitForChild("Typing"))
 local Friends    = require(Modules:WaitForChild("Friends"))
 local Career     = require(Modules:WaitForChild("Career"))
 local HubLogic   = require(Modules:WaitForChild("HubLogic"))
@@ -355,7 +356,7 @@ function FriendsMenu.Init(when)
 	local menu = plr:WaitForChild("PlayerGui"):WaitForChild("menu")
 	menu:GetPropertyChangedSignal("Enabled"):Connect(FriendsMenu.Close)
 	UserInputService.InputBegan:Connect(function(input)
-		if not FriendsMenu.KEYS[input.KeyCode] or UserInputService:GetFocusedTextBox() then return end
+		if not FriendsMenu.KEYS[input.KeyCode] or Typing.Now() then return end
 		if FriendsMenu.IsOpen() then
 			if os.clock() - turned > 0.15 and screen:Live() then FriendsMenu.Close() end
 			return

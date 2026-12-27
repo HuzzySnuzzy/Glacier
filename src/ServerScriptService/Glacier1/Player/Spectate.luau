@@ -63,7 +63,7 @@ local snapNext    = true
 local holdUntil   = 0
 local holdCFrame  = nil
 
-local savedCamType, savedMouseBehaviour, savedFov
+local savedMouseBehaviour, savedFov
 local castParams = RaycastParams.new()
 castParams.FilterType = Enum.RaycastFilterType.Exclude
 
@@ -630,7 +630,6 @@ function Spectate.Start()
 	Spectate.active = true
 
 	camera = workspace.CurrentCamera
-	savedCamType = camera.CameraType
 	savedFov = camera.FieldOfView
 	savedMouseBehaviour = UserInputService.MouseBehavior
 
@@ -660,7 +659,9 @@ function Spectate.Stop()
 	Spectate.active = false
 
 	if camera then
-		camera.CameraType = savedCamType or Enum.CameraType.Scriptable
+		-- (Always the engine's: what it was before this began is Roblox's own on
+		-- the way in, and Roblox's camera scripts then had a hand in every life.)
+		camera.CameraType = Enum.CameraType.Scriptable
 		camera.FieldOfView = savedFov or Config.fov
 	end
 	UserInputService.MouseBehavior = savedMouseBehaviour or Enum.MouseBehavior.LockCenter

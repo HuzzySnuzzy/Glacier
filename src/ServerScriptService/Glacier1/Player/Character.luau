@@ -56,6 +56,12 @@
 		State.standJumpUntil = nil
 		State.proneOnLanding, State.wasProne, State.fallHeld = false, false, false
 		State.landFlat, State.hopGain = nil, 0
+		-- (Nor crouched, on a ladder, off a jump pad or at the end of a knife's
+		-- lunge; and where the last body was drawn is not where this one is.)
+		State.isCrouching, State.isProne, State.isDucked, State.isProneStance = false, false, false, false
+		State.duckFraction, State.duckLift, State.prevCrouchStance, State.isInStanceTransition = 0, 0, false, false
+		State.onLadder, State.padFlight, State.lunge, State.isJumping, State.wantsStand = false, nil, nil, false, nil
+		State.puppetRootCFrame, State.puppetBox = nil, nil
 
 		workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
 		Character.UpdateVisibility()

@@ -924,6 +924,12 @@ Define("cl_chat_height", 250, FCVAR.CLIENT)          -- how far above the bottom
 Define("cl_chat_effects", true, FCVAR.CLIENT)        -- ^R ^W ^S ... move; off shows them still
 Define("cl_chat_joins", true, FCVAR.CLIENT)          -- "joined" / "left" lines
 Define("cl_chat_sound", true, FCVAR.CLIENT)          -- a tick for each message
+-- ROBLOX'S OWN, where a game would rather have them (the server's to say; a pack sets
+-- them for its mode, docs/PACKS.md). roblox_chat 1: Roblox's chat window and bubbles,
+-- and Glacier's chat off by itself, whatever cl_chat says. roblox_allowrespawn 1: the
+-- Respawn button in Roblox's Esc menu works (Player/RobloxMenu); 0, it is greyed out.
+Define("roblox_chat", false, FCVAR.REPLICATED)
+Define("roblox_allowrespawn", false, FCVAR.REPLICATED)
 -- What ^ codes may do, for everyone: 2 colours and effects, 1 colours
 -- only, 0 none (they are taken out and the text shown plain).
 Define("sv_chat_codes", 2, FCVAR.REPLICATED)

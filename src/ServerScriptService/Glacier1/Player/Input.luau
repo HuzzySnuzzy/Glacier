@@ -26,6 +26,7 @@ local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Glacie
 local State  = require(script.Parent.State)
 local Inventory = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 local ButtonIcons = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
+local Typing = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Typing"))
 local Gamepad = require(script.Parent.Gamepad)
 local Touch = require(script.Parent.Touch)
 local ZoomCam = require(script.Parent:WaitForChild("ZoomCam"))
@@ -1736,7 +1737,7 @@ local function bindRawDispatch()
 		-- A mouse's side button: no InputBinding fires it (rawOnly), so it
 		-- is pressed from here, whatever it is bound to.
 		if def and rawOnly(kc) then
-			if not UserInputService:GetFocusedTextBox() then dispatchDown(cmd, "rawkey") end
+			if not Typing.Now() then dispatchDown(cmd, "rawkey") end
 			return
 		end
 		-- A PAD BUTTON'S BACKUP for a held command (+melee on R3, +sprint on
@@ -1762,7 +1763,7 @@ local function bindRawDispatch()
 			-- a pack's backpack key): its InputAction should have fired; if a
 			-- moment later it has not, it runs from here. Never twice: the
 			-- action's own press is what this waits to see.
-			if def.exec and not UserInputService:GetFocusedTextBox() then
+			if def.exec and not Typing.Now() then
 				local at = os.clock()
 				task.delay(0.08, function()
 					if (lastFired[cmd] or 0) < at - 0.02 and not modalActive then
@@ -1822,7 +1823,7 @@ local function bindModalPassthrough()
 		-- message must not open the menu, nor an I the backpack. Keys that
 		-- type nothing (F1, Escape) still pass, and so does the console's own
 		-- key, which is how a focused console gets closed.
-		if def and UserInputService:GetFocusedTextBox()
+		if def and Typing.Now()
 			and cmd ~= "toggleconsole"
 			and (keyName == "space" or (keyName and #keyName == 1)) then
 			return
@@ -2092,7 +2093,7 @@ function Input.Refresh()
 	-- Short-circuiting would skip anyModalGuiOpen(), which is what drives the
 	-- GUI rescan -- so a focused TextBox or any Push/SetModal would freeze the
 	-- cache and the names would never resolve after a startup miss.
-	local textFocused = UserInputService:GetFocusedTextBox() ~= nil
+	local textFocused = Typing.Now()
 	local guiOpen = anyModalGuiOpen()
 	local active = modalCount > 0 or textFocused or guiOpen
 
@@ -2122,7 +2123,7 @@ function Input.DebugModal()
 		"=== Input modal state ===",
 		("  modalActive   : %s"):format(tostring(modalActive)),
 		("  modalCount    : %d"):format(modalCount),
-		("  textFocused   : %s"):format(tostring(UserInputService:GetFocusedTextBox() ~= nil)),
+		("  textFocused   : %s"):format(tostring(Typing.Now())),
 		("  contextEnabled: %s"):format(context and tostring(context.Enabled) or "<no context>"),
 		("  playerGui     : %s"):format(playerGui and playerGui:GetFullName() or "<nil -- Init not run>"),
 	}
@@ -2278,7 +2279,7 @@ local lastMouseDelta = Vector3.zero
 local function bindMouseLook()
 	table.insert(conns, UserInputService.InputChanged:Connect(function(input)
 		if modalActive then return end
-		if UserInputService:GetFocusedTextBox() then return end
+		if Typing.Now() then return end
 		if input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
 		-- The hotbar wheel is picking with the mouse: the view holds still.
 		if State.wheelOpen then return end

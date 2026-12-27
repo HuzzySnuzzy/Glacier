@@ -20,6 +20,7 @@ local UserInputService  = game:GetService("UserInputService")
 
 local Modules     = ReplicatedStorage:WaitForChild("GlacierModules")
 local ButtonIcons = require(Modules:WaitForChild("ButtonIcons"))
+local Typing      = require(Modules:WaitForChild("Typing"))
 local HudImages   = require(Modules:WaitForChild("HudImages"))
 local TouchHud    = require(Modules:WaitForChild("TouchHud"))
 local UiSound     = require(Modules:WaitForChild("UiSound"))
@@ -210,7 +211,7 @@ function InvitePop.Init()
 	Input.DeviceChanged:Connect(function() if up then ButtonIcons.Write(ui.key, keyLine()) end end)
 
 	UserInputService.InputBegan:Connect(function(input)
-		if not KEYS[input.KeyCode] or not (up and up.from) or UserInputService:GetFocusedTextBox() then return end
+		if not KEYS[input.KeyCode] or not (up and up.from) or Typing.Now() then return end
 		held = { from = up.from, at = os.clock(), key = input.KeyCode }
 	end)
 	UserInputService.InputEnded:Connect(function(input)
