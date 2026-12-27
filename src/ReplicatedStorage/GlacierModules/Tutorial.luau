@@ -67,7 +67,7 @@ Tutorial.STEPS = {
 		done = function(c) return c.third ~= c.thirdWas end },
 	{ key = "run", title = "GETTING ABOUT", stays = 16,
 		text = { keys = "{+sprint} runs, {+jump} jumps, {+duck} crouches", pad = "{+sprint} runs, {+jump} jumps, {+duck} crouches", touch = "Push the stick all the way to run" },
-		more = "Any of these can be put on another key: Options > Controls.",
+		more = "Hold crouch to lie down. Any of these can go on another key: Options > Controls.",
 		done = function(c) return c.running == true end },
 }
 

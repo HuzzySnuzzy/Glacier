@@ -1221,8 +1221,17 @@ function Physics.Step(deltaTime)
 		end
 	end
 
-	-- A CONTROLLER'S CROUCH HELD (B / Circle) goes prone; a tap crouches
-	-- (Input).
+	-- A KEYBOARD'S STANCE KEY HELD THROUGH A JUMP is the crouch-jump, as a held crouch
+	-- key always was (Input lets go of it: airDuck).
+	if State.padDuckHeld and State.padDuckKey and not State.padDuckProned and State.isJumping and not State.isGrounded then
+		State.padDuckHeld = false
+		State.cIsHeld, State.airDuck, State.airDuckWas = true, true, State.isCrouching
+		State.cPressTime = State.padDuckAt or 0
+		State.isCrouching, State.isProne, State.wantsStand = true, false, false
+	end
+
+	-- A CONTROLLER'S CROUCH HELD (B / Circle), or a keyboard's stance key, goes prone; a
+	-- tap crouches (Input).
 	if State.padDuckHeld and not State.padDuckProned and Config.mv_canProne ~= false
 		and (State.gameTime or 0) - (State.padDuckAt or 0) >= (tonumber(Config.mv_proneHoldTime) or 0.4) then
 		State.padDuckProned = true
@@ -1251,7 +1260,7 @@ function Physics.Step(deltaTime)
 		State.wantsStand = false
 	elseif State.landLockUntil then
 		State.landLockUntil = nil
-		local stayDown = State.cIsHeld or (not Config.mv_crouchHold and State.landLockWasCrouching)
+		local stayDown = State.cIsHeld or ((not Config.mv_crouchHold or Config.mv_crouchStance ~= false) and State.landLockWasCrouching)
 		if not stayDown then State.wantsStand = true end
 	end
 

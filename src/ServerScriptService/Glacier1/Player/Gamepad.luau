@@ -26,6 +26,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local ButtonIcons = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
+local Press = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Press"))
 local State = require(script.Parent.State)
 
 local Gamepad = {}
@@ -332,13 +333,20 @@ local function updateMenus(modal)
 
 	-- A rebind prompt has navigation off while it waits for a button.
 	if not GuiService.GuiNavigationEnabled then return end
+	-- The menu on top moves a cursor of its own: selected as well, A pressed both.
+	if Press.Owned() then
+		wasModal, selectAt = true, nil
+		return
+	end
 
 	if not wasModal then
 		selectAt = os.clock() + 0.12   -- after the menu has built itself
 	end
 	wasModal = true
 
-	if selectAt and os.clock() >= selectAt then
+	-- (Not while A is down: Roblox presses what is selected as it comes up, so the A that
+	-- opened a menu pressed its first button as well.)
+	if selectAt and os.clock() >= selectAt and not Press.PickHeld() then
 		selectAt = nil
 		if Gamepad.UsingPad() and GuiService.SelectedObject == nil then
 			local button = pickMenu()

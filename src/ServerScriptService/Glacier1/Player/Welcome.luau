@@ -27,6 +27,7 @@ local HudKit      = require(Modules:WaitForChild("HudKit"))
 local Inventory   = require(Modules:WaitForChild("Inventory"))
 local PackMenu    = require(Modules:WaitForChild("PackMenu"))
 local PackPad     = require(Modules:WaitForChild("PackPad"))
+local Press       = require(Modules:WaitForChild("Press"))
 local TouchHud    = require(Modules:WaitForChild("TouchHud"))
 local Tutorial    = require(Modules:WaitForChild("Tutorial"))
 local UiSound     = require(Modules:WaitForChild("UiSound"))
@@ -335,7 +336,8 @@ function Welcome.Init()
 	Input.ActionPressed.Event:Connect(function(command) c.used[command] = true end)
 	UserInputService.InputBegan:Connect(function(input)
 		if input.KeyCode ~= Enum.KeyCode.Backspace or solid <= 0 or UserInputService:GetFocusedTextBox() then return end
-		Welcome.Skip()
+		-- (Not the Backspace that left a menu.)
+		if Press.Take(input) then Welcome.Skip() end
 	end)
 	local failed = false
 	RunService.Heartbeat:Connect(function(dt)

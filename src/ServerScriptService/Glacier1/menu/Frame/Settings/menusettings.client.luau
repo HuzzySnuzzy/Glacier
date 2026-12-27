@@ -50,6 +50,7 @@ local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local UiSound = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UiSound"))
 local Typing = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Typing"))
+local Press = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Press"))
 local ButtonIcons = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 
 local button = script.Parent
@@ -606,7 +607,7 @@ local BASIC = {}
 for _, cvar in ipairs({
 	-- Mouse, keys, controller, touch
 	"sensitivity", "m_invert",
-	"cl_shiftsprint", "mv_sprintKeyToggle", "mv_crouchHold",
+	"cl_shiftsprint", "mv_sprintKeyToggle", "mv_crouchStance", "mv_crouchHold",
 	"joy_enable", "joy_lookspeed", "joy_invert", "joy_aimassist", "joy_vibration", "joy_glyphs",
 	"cl_touch", "cl_touch_sens", "cl_touch_scale", "cl_touch_lefty", "cl_touch_aimassist",
 	-- Gameplay, driving
@@ -1309,7 +1310,8 @@ toggle("cl_shiftsprint", "Shift sprints",
 	{ keywords = "walk run sneak alt" })
 toggle("mv_sprintKeyToggle", "Press to sprint", "Press once to sprint; stopping ends it. Off: hold the key.", { keywords = "toggle hold" })
 toggle("mv_walkKeyToggle", "Press to slow walk", "Press once to walk slowly, again to stop. Off: hold the key.", { keywords = "toggle sneak hold" })
-toggle("mv_crouchHold", "Hold to crouch", "Off: press to crouch and press again to stand.", { keywords = "duck toggle" })
+toggle("mv_crouchStance", "Crouch key changes stance", "On: tap it to crouch or stand, hold it to go prone, as on a controller. Off: it only crouches, and prone needs a key of its own.", { keywords = "duck prone stance circle hold tap" })
+toggle("mv_crouchHold", "Hold to crouch", "With the one above off. On: crouched while the key is held. Off: press to crouch and press again to stand.", { keywords = "duck toggle" })
 if Input then
 	local current = nil
 	local function bindSection(order)
@@ -1379,7 +1381,7 @@ do
 	-- The layout it comes with, a few buttons a line.
 	local lines = {
 		{ "buttonr2", "fire", "buttonl2", "aim", "buttonr1", "grenade", "buttonl1", "hotbar wheel" },
-		{ "buttona", "jump", "buttonb", "crouch", "buttonx", "reload, inspect; held: use", "buttony", "switch weapon" },
+		{ "buttona", "jump", "buttonb", "crouch; held: prone", "buttonx", "reload, inspect; held: use", "buttony", "switch weapon" },
 		{ "buttonl3", "sprint", "buttonr3", "melee", "buttonselect", "this menu" },
 		{ "dpadup", "scores", "dpaddown", "drop", "dpadright", "third person", "dpadleft", "free" },
 	}
@@ -2940,6 +2942,9 @@ local function showSettings()
 		-- and must not also close the panel.
 		if S.capturing then return end
 		local kc = input.KeyCode
+		-- A controller's press is this panel's while it is up, and nobody's after it: the B
+		-- that closes it went back in the menu under it too.
+		if string.find(input.UserInputType.Name, "^Gamepad") and not Press.Take(input) then return end
 
 		if kc == Enum.KeyCode.ButtonB then
 			if S.searching then clearSearch() return end
@@ -2984,6 +2989,7 @@ local function showSettings()
 			end
 			local focused = UserInputService:GetFocusedTextBox()
 			if focused and focused ~= UI.search then return end
+			Press.Take(input)
 			hide()
 			return
 		end
@@ -2991,7 +2997,7 @@ local function showSettings()
 		-- BACKSPACE is Back, like B on a pad: out of a search, then out of
 		-- the panel. Not while typing, where it deletes a letter as usual.
 		if kc == Enum.KeyCode.Backspace then
-			if Typing.Now() then return end
+			if Typing.Now() or not Press.Take(input) then return end
 			if S.searching then clearSearch() return end
 			hide()
 			return
@@ -3014,7 +3020,10 @@ local function showSettings()
 	-- Picked from the pad, the selection moves into the panel with it.
 	if GuiService.SelectedObject then
 		task.defer(function()
-			if S.open and S.current then GuiService.SelectedObject = S.current.button end
+			-- (Once A is up: it presses what is selected then.)
+			Press.WhenUp(function()
+				if S.open and S.current then GuiService.SelectedObject = S.current.button end
+			end)
 		end)
 	end
 

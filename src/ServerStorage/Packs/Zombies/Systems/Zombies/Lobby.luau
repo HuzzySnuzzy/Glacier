@@ -43,6 +43,7 @@ local Emblems           = require(ReplicatedStorage:WaitForChild("GlacierModules
 local FriendMark        = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("FriendMark"))
 local UiSound           = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UiSound"))
 local Typing            = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Typing"))
+local Press             = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Press"))
 local ButtonIcons       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 
 local Lobby = {}
@@ -1229,31 +1230,20 @@ function Lobby.Start(ctx)
 		if not showing or covered() then return end
 		if Typing.Now() then return end
 		local kc = input.KeyCode
-		if KEY_UP[kc] then act("up")
-		elseif KEY_DOWN[kc] then act("down")
-		elseif KEY_PICK[kc] then act("pick")
-		elseif KEY_BACK[kc] then act("back")
-		elseif KEY_LEFT[kc] then act("left")
-		elseif KEY_RIGHT[kc] then act("right")
-		elseif kc == Enum.KeyCode.F or kc == Enum.KeyCode.ButtonY then pcall(G.OpenFriends, CLASS_THEME)
-		end
+		local what = KEY_UP[kc] and "up" or KEY_DOWN[kc] and "down" or KEY_PICK[kc] and "pick"
+			or KEY_BACK[kc] and "back" or KEY_LEFT[kc] and "left" or KEY_RIGHT[kc] and "right"
+			or (kc == Enum.KeyCode.F or kc == Enum.KeyCode.ButtonY) and "friends" or nil
+		-- (Not the press that closed what was over the lobby.)
+		if not what or not Press.Take(input) then return end
+		if what == "friends" then pcall(G.OpenFriends, CLASS_THEME) else act(what) end
 	end)
 
 	-- The left stick too: one step each time it is pushed past halfway.
-	local stick = { x = 0, y = 0 }
 	UserInputService.InputChanged:Connect(function(input)
 		if input.KeyCode ~= Enum.KeyCode.Thumbstick1 then return end
-		if not showing or covered() then
-			stick.x, stick.y = 0, 0
-			return
-		end
-		local function edge(axis, value, onLow, onHigh)
-			local now = value > 0.6 and 1 or (value < -0.6 and -1 or 0)
-			if now ~= 0 and now ~= stick[axis] then act(now < 0 and onLow or onHigh) end
-			stick[axis] = now
-		end
-		edge("y", input.Position.Y, "down", "up")
-		edge("x", input.Position.X, "left", "right")
+		local up, side = Press.Stick(input, showing and not covered())
+		if up then act(up) end
+		if side then act(side) end
 	end)
 
 	GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function()
@@ -1324,8 +1314,8 @@ function Lobby.Start(ctx)
 		-- Roblox's controller selection stays off the lobby's lines (unless
 		-- Options or Packs is over it): the lobby moves its own cursor.
 		if not covered() then
-			local sel = GuiService.SelectedObject
-			if sel ~= nil and sel:IsDescendantOf(gui) then GuiService.SelectedObject = nil end
+			Press.Own()
+			if GuiService.SelectedObject ~= nil then GuiService.SelectedObject = nil end
 		end
 		-- Under the gunsmith: only the moving background shows, its lines
 		-- and title hidden (put back as they were when it closes).

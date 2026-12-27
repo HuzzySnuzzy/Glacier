@@ -47,6 +47,7 @@ local CardImages   = require(Modules:WaitForChild("CardImages"))
 local Cards        = require(Modules:WaitForChild("Cards"))
 local WeaponBars   = require(Modules:WaitForChild("WeaponBars"))
 local MenuScreen   = require(Modules:WaitForChild("MenuScreen"))
+local Press        = require(Modules:WaitForChild("Press"))
 local TouchHud     = require(Modules:WaitForChild("TouchHud"))
 local G            = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Goods        = require(script.Parent:WaitForChild("Goods"))
@@ -839,7 +840,7 @@ local function prompt(playerGui)
 	end
 	button.Activated:Connect(open)
 	UserInputService.InputBegan:Connect(function(input, taken)
-		if not taken and (input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonX) and may() then open() end
+		if not taken and (input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonX) and may() and Press.Take(input) then open() end
 	end)
 	local last = 0
 	RunService.Heartbeat:Connect(function()

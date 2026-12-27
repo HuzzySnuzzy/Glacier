@@ -343,10 +343,12 @@ function MenuKit.PadSteps(gui, onStep, onGained, onLost)
 	gui.SelectionGained:Connect(function()
 		drop()
 		if onGained then onGained() end
+		local since = os.clock()
 		table.insert(conns, UserInputService.InputBegan:Connect(function(input)
 			local kc = input.KeyCode
 			local dir = (kc == Enum.KeyCode.DPadLeft and -1) or (kc == Enum.KeyCode.DPadRight and 1) or nil
-			if not dir then return end
+			-- (Not the press that brought the selection here.)
+			if not dir or os.clock() - since < 0.03 then return end
 			change(dir)
 			task.spawn(function()
 				task.wait(0.35)

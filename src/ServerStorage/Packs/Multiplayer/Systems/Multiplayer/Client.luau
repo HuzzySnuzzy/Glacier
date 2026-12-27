@@ -26,6 +26,7 @@ local UserInputService  = game:GetService("UserInputService")
 local Modules   = ReplicatedStorage:WaitForChild("GlacierModules")
 local ButtonIcons = require(Modules:WaitForChild("ButtonIcons"))
 local UiSound   = require(Modules:WaitForChild("UiSound"))
+local Press     = require(Modules:WaitForChild("Press"))
 local HudImages = require(Modules:WaitForChild("HudImages"))
 local Emblems   = require(Modules:WaitForChild("Emblems"))
 local TouchHud  = require(Modules:WaitForChild("TouchHud"))
@@ -297,7 +298,7 @@ function Client.Start(ctx)
 		event:FireServer("back")
 	end
 	UserInputService.InputBegan:Connect(function(input, taken)
-		if taken then return end
+		if taken or Press.Used(input) then return end   -- (Used: the press that picked something in a menu)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonA then askBack() end
 	end)
 	local lowPress = make("TextButton", low, { Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Selectable = false, Visible = false })

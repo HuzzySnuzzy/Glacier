@@ -13,7 +13,7 @@ just picking the other one up.
 | RT | fire (`+attack`) | throttle (by trigger travel) |
 | LT | aim / alt fire (`+attack2`) | brake (by trigger travel) |
 | A | jump | handbrake |
-| B | crouch (**hold**: prone; **sprinting, hold**: dive) | |
+| B | crouch (**hold**: prone; **sprinting, hold**: dive); C on a keyboard is the same | |
 | X | **tap** reload (nothing to reload: inspect), **hold** use (pick up, open, buy) | get out |
 | Y | next weapon (round your guns) | get out |
 | RB | throw a grenade (hold to cook) | |
@@ -134,6 +134,26 @@ is selected -- there are no hover tooltips a controller cannot open.
 | `joy_deadzone_move` / `joy_deadzone_look` | 0.15 / 0.12 | stick deadzones |
 | `joy_sprintToggle` | 1 | the stick click sprints until you stop |
 | `joy_vibration` | 0.6 | rumble on firing and on being hit; 0 = off |
+
+## One press does one thing
+
+Every menu listens for buttons by itself, and so does the game, so a press is taken by
+whoever acts on it (`GlacierModules/Press`). B that closes the settings does not also go
+back in the menu under them, nor crouch once the last menu is gone; the A that opens a menu
+does not press its first button on the way up; a push of the stick that leaves a page is not
+a push in the one behind it. The same goes for the keyboard. In a menu of your own:
+
+```lua
+local Press = require(ReplicatedStorage.GlacierModules.Press)
+UserInputService.InputBegan:Connect(function(input)
+	if not open or input.KeyCode ~= Enum.KeyCode.ButtonB then return end
+	if not Press.Take(input) then return end   -- somebody has had this press already
+	close()
+end)
+```
+
+A menu that moves its own cursor (rather than Roblox's selection) calls `Press.Own()` every
+frame it is on top, and nothing is selected under it. `MenuScreen` does all of this for you.
 
 ## The settings panel on a pad
 

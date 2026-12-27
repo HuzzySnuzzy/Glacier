@@ -39,6 +39,7 @@ local GuiService        = game:GetService("GuiService")
 
 local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local UiSound      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UiSound"))
+local Press        = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Press"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 local Inventory    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 local Gunsmith     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Gunsmith"))
@@ -804,7 +805,8 @@ function GunsmithMenu.SetOpen(open)
 	if open then
 		turn = 0
 		refresh()
-		focusOn("slots")
+		-- (Opened by A: not before it is up, or it presses the first slot too.)
+		Press.WhenUp(function() if isOpen then focusOn("slots") end end)
 	else
 		local sel = GuiService.SelectedObject
 		if sel and sel:IsDescendantOf(gui) then GuiService.SelectedObject = nil end
@@ -845,6 +847,7 @@ function GunsmithMenu.Init()
 		local step = (kc == Enum.KeyCode.Q or kc == Enum.KeyCode.ButtonL1) and -1
 			or (kc == Enum.KeyCode.E or kc == Enum.KeyCode.ButtonR1) and 1 or nil
 		if step and mode == "presets" and not presetGun and #shownTabs > 1 then
+			if not Press.Take(input) then return end
 			local at = 1
 			for i, t in ipairs(shownTabs) do
 				if t.key == gunTab then at = i end
@@ -856,6 +859,7 @@ function GunsmithMenu.Init()
 			return
 		end
 		if kc == Enum.KeyCode.Escape or kc == Enum.KeyCode.Backspace or kc == Enum.KeyCode.ButtonB then
+			if not Press.Take(input) then return end
 			UiSound.Menu("back")
 			-- Back a step: from a slot's options to the slots, from a
 			-- preset's slots to the list of guns (on the gun it was), then shut.

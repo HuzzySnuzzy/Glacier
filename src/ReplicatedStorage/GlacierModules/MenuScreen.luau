@@ -102,6 +102,7 @@ local TweenService      = game:GetService("TweenService")
 local MenuBackdrop = require(script.Parent:WaitForChild("MenuBackdrop"))
 local BoxNav       = require(script.Parent:WaitForChild("BoxNav"))
 local Typing       = require(script.Parent:WaitForChild("Typing"))
+local Press        = require(script.Parent:WaitForChild("Press"))
 local Emblems      = require(script.Parent:WaitForChild("Emblems"))
 local TouchHud     = require(script.Parent:WaitForChild("TouchHud"))
 local UiSound      = require(script.Parent:WaitForChild("UiSound"))
@@ -222,7 +223,6 @@ function MenuScreen.new(opts)
 	self.items, self.rows = {}, {}
 	self.accent = opts.accent or MenuScreen.ORANGE
 	self.conns = {}
-	self.stick = { x = 0, y = 0 }
 	self.movedAt, self.revealing, self.noticeToken = -1, 0, 0
 	self.pressedAt = -1    -- when they last pressed something (see Back)
 
@@ -1211,8 +1211,9 @@ function MenuScreen:step(dt)
 		ButtonIcons.Write(self.hints, self:hintLine(pad))
 	end
 	if self:Live() then
-		local sel = GuiService.SelectedObject
-		if sel ~= nil and sel:IsDescendantOf(self.gui) then GuiService.SelectedObject = nil end
+		-- (Its own cursor: with something selected as well, wherever it is, A pressed both.)
+		Press.Own()
+		if GuiService.SelectedObject ~= nil then GuiService.SelectedObject = nil end
 	end
 end
 
@@ -1308,22 +1309,15 @@ function MenuScreen:listen()
 	table.insert(self.conns, UserInputService.InputBegan:Connect(function(input)
 		local what = KEYS[input.KeyCode]
 		if not what or not self:Live() or Typing.Now() then return end
-		self:act(what)
+		-- (Not the press that closed what was over this one, or that opened this one.)
+		if Press.Take(input) then self:act(what) end
 	end))
 	-- The left stick too: one step each time it is pushed past halfway.
 	table.insert(self.conns, UserInputService.InputChanged:Connect(function(input)
 		if input.KeyCode ~= Enum.KeyCode.Thumbstick1 then return end
-		if not self:Live() then
-			self.stick.x, self.stick.y = 0, 0
-			return
-		end
-		for axis, value in pairs({ y = input.Position.Y, x = input.Position.X }) do
-			local now = value > 0.6 and 1 or (value < -0.6 and -1 or 0)
-			if now ~= 0 and now ~= self.stick[axis] then
-				self:act(axis == "y" and (now > 0 and "up" or "down") or (now > 0 and "right" or "left"))
-			end
-			self.stick[axis] = now
-		end
+		local up, side = Press.Stick(input, self:Live())
+		if up then self:act(up) end
+		if side then self:act(side) end
 	end))
 	table.insert(self.conns, RunService.RenderStepped:Connect(function(dt)
 		if self.showing then

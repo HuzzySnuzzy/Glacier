@@ -430,9 +430,15 @@ onto.
 
 ## Prone and downed
 
-- **Prone** is X on a keyboard. On a controller, hold B (Circle) a moment
-  (`mv_proneHoldTime`, 0.4 s); a tap crouches, and from prone a tap
-  crouches back up. Jump from prone or a crouch stands you all the way up
+- **Crouch and prone are one key**: C on a keyboard, B (Circle) on a
+  controller, CROUCH on a phone. A tap crouches (again: stands); held a
+  moment (`mv_proneHoldTime`, 0.4 s) it goes prone, and from prone a tap
+  crouches back up. X is free. In the air C is held, as ever: the
+  crouch-jump, crouched until you let go (a quick tap lands you crouched).
+  Settings > Keys > **Crouch key changes stance** (`mv_crouchStance`) off
+  gives back a crouch key that only crouches, held or toggled
+  (`mv_crouchHold`); prone then wants a key of its own (`bind x prone`).
+  A saved profile with prone still on X is moved over once. Jump from prone or a crouch stands you all the way up
   first and then jumps (crouch pressed with the jump, or in the air, is
   still the crouch-jump); sprint from either gets you up and running
   (a crouch stays one with `mv_crouchSprint` on). You
@@ -441,7 +447,7 @@ onto.
   it isn't); nobody lies down in water deep enough to swim in.
   `mv_canProne 0` turns it off.
 - **Dive**: sprinting, hold crouch a moment (`mv_diveHoldTime`, 0.12 s; a
-  tap still crouches), press prone, or a `dive` key, and you throw yourself
+  tap still crouches), or press the `dive` key (Ctrl) or one bound to prone, and you throw yourself
   forward onto your front (at least `mv_diveForceForward` studs a second, or
   your run times `mv_diveSpeedScale`, with a hop of `mv_diveForceUp`) and
   land prone, sliding on what is left of the run. No steering and no firing

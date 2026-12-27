@@ -175,7 +175,12 @@ Define("sv_noclipspeed", 45, FCVAR.CHEAT)
 --=====================================================================
 
 Define("sv_autobunnyhopping", false, FCVAR.REPLICATED + FCVAR.CHEAT)
-Define("mv_crouchHold", true, FCVAR.CLIENT)               -- false = toggle crouch
+-- THE CROUCH KEY CHANGES STANCE, as B / Circle on a controller: a tap crouches (or
+-- stands; from prone, crouches), held mv_proneHoldTime it goes prone, sprinting it
+-- dives. false = the key only crouches, held or toggled (mv_crouchHold), and prone
+-- wants a key of its own.
+Define("mv_crouchStance", true, FCVAR.CLIENT)
+Define("mv_crouchHold", true, FCVAR.CLIENT)               -- with mv_crouchStance off: false = toggle crouch
 Define("mv_walkKeyToggle", false, FCVAR.CLIENT)           -- false = hold to walk
 Define("mv_crouchSprint", false, FCVAR.REPLICATED)        -- the sprint key works crouched too (crouch speed x sprint/run)
 Define("cl_sprintFov", 6, FCVAR.CLIENT)                  -- degrees the view widens at full sprint speed; 0 = none
@@ -239,7 +244,7 @@ Define("mv_weaponSpeed", true, FCVAR.REPLICATED)
 
 Define("mv_canWalk", true, FCVAR.REPLICATED)
 Define("mv_canProne", true, FCVAR.REPLICATED)
-Define("mv_proneHoldTime", 0.4, FCVAR.REPLICATED)      -- a controller's crouch (B / Circle) held this long goes prone; a tap crouches
+Define("mv_proneHoldTime", 0.4, FCVAR.REPLICATED)      -- the crouch key (C; B / Circle) held this long goes prone; a tap crouches
 -- DOWNED (the player attribute Downed, set by the server: Glacier.SetDowned):
 -- on your back, legs out in front, crawling at this pace; no standing,
 -- jumping or sprinting until you are back up. A game mode's last stand.

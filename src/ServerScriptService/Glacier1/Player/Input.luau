@@ -27,6 +27,7 @@ local State  = require(script.Parent.State)
 local Inventory = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 local ButtonIcons = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 local Typing = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Typing"))
+local Press = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Press"))
 local Gamepad = require(script.Parent.Gamepad)
 local Touch = require(script.Parent.Touch)
 local ZoomCam = require(script.Parent:WaitForChild("ZoomCam"))
@@ -210,7 +211,7 @@ local COMMANDS = {
 	["+jump"]  = { order = 5, label = "Jump",  button = true },
 	-- keepOnModal: releasing these on modal enter would flip them in toggle
 	-- mode, so the source set is dropped without running the release handler.
-	["+duck"]  = { order = 6, label = "Duck",  button = true, keepOnModal = true },
+	["+duck"]  = { order = 6, label = "Crouch (tap) / Prone (hold)",  button = true, keepOnModal = true },
 	-- Not keepOnModal, though they toggle too: their release handlers do
 	-- nothing in toggle mode, so letting go on a menu opening is safe -- and
 	-- in hold mode it is NEEDED, or a walk held while the menu opened stays
@@ -322,8 +323,10 @@ local DEFAULT_BINDS = {
 	{ "w", "+forward" }, { "s", "+back" }, { "a", "+moveleft" }, { "d", "+moveright" },
 	-- SHIFT SPRINTS AND ALT WALKS SLOWLY as shipped: these two are CS's way
 	-- round, and cl_shiftsprint (on) trades them (shiftSwapped).
+	-- C IS THE STANCE KEY, as Circle is: a tap crouches, held it goes prone (applyPressInner,
+	-- mv_crouchStance). Prone has no key of its own any more: X is free.
 	{ "space", "+jump" }, { "c", "+duck" }, { "shift", "+speed" }, { "alt", "+sprint" },
-	{ "x", "prone" }, { "ctrl", "dive" },
+	{ "ctrl", "dive" },
 	{ "mouse1", "+attack" }, { "mouse2", "+attack2" }, { "r", "+reload" },
 	-- Tilde is the console key everyone reaches for; F3 stays as a second one
 	-- for keyboards that make the backquote awkward.
@@ -555,6 +558,23 @@ local function diveReady()
 		and not State.isDiving and not State.isProne and not State.isDowned and not State.onLadder
 end
 
+-- Who pressed the held command going down now: "action" (a key), "touch", "console",
+-- "scroll:Up" (buttonPress).
+local pressedBy = nil
+
+-- THE STANCE KEY: a keyboard's crouch key works as a controller's B / Circle does
+-- (mv_crouchStance). With your feet on the ground, that is: in the air, in water, on a
+-- ladder or flying, crouch is held -- the crouch-jump, sinking, going down. Not the
+-- wheel's crouch (a notch is a short press, for ground strafing) nor +duck typed in the
+-- console: those stay what they say.
+local function stanceKey()
+	return Config.mv_crouchStance ~= false and pressedBy ~= "console"
+		and not string.find(tostring(pressedBy), "^scroll")
+end
+local function onFeet()
+	return State.isGrounded == true and not State.onLadder and not State.noclip and not State.ufoFlying
+end
+
 local function applyPressInner(name)
 	if name == "+jump" then
 		State.spaceHeld = true
@@ -568,8 +588,12 @@ local function applyPressInner(name)
 		-- it goes prone (Physics, mv_proneHoldTime) -- or, sprinting, dives
 		-- (mv_diveHoldTime).
 		-- (And a touch screen's CROUCH button, the same way.)
-		if string.find(tostring(UserInputService:GetLastInputType()), "Gamepad", 1, true) or Touch.InUse() then
+		-- (And a keyboard's crouch key: stanceKey.)
+		local pad = string.find(tostring(UserInputService:GetLastInputType()), "Gamepad", 1, true) ~= nil or Touch.InUse()
+		local stance = not pad and stanceKey()
+		if pad or (stance and onFeet()) then
 			State.padDuckHeld = true
+			State.padDuckKey = not pad
 			State.padDuckAt = State.gameTime or 0
 			State.padDuckProned = false
 			State.padDuckDive = dive
@@ -588,7 +612,8 @@ local function applyPressInner(name)
 		-- the project is gameTime, and mixing the two makes a host_timescale
 		-- session impossible to reason about.
 		State.cPressTime = State.gameTime or 0
-		if Config.mv_crouchHold then
+		State.airDuck, State.airDuckWas = stance, State.isCrouching
+		if Config.mv_crouchHold or stance then
 			State.isCrouching = true
 			State.isProne = false
 		end
@@ -784,7 +809,18 @@ local function applyRelease(name)
 			return
 		end
 		State.cIsHeld = false
+		if State.airDuck then
+			-- The stance key in the air: held, crouched for as long as it is; a tap
+			-- changes stance there too, and you land in it.
+			State.airDuck = false
+			if State.airDuckWas or (State.gameTime or 0) - (State.cPressTime or 0) > 0.2 then
+				State.wantsStand = true
+				State.landLockWasCrouching = false
+			end
+			return
+		end
 		if Config.mv_crouchHold then
+			State.landLockWasCrouching = false   -- (let go while a hard landing holds you down)
 			-- Physics owns standing up: it must check headroom, and keep
 			-- trying if there isn't any.
 			State.wantsStand = true
@@ -830,6 +866,7 @@ local function buttonPress(cmd, source)
 	set[source] = true
 	if wasEmpty then
 		buttonDown[cmd] = true
+		pressedBy = source
 		applyPress(cmd)
 	end
 end
@@ -870,6 +907,32 @@ end
 -- line -- which is what its Config.Command is for. Announced either way.
 local lastFired = {}   -- [command] = os.clock() it last ran from a key (see the BACKUP in bindRawDispatch)
 local actionPressedAt = {}   -- [held command] = os.clock() its InputAction last pressed it
+local keyUpAt = {}   -- [key code] = os.clock() it was last let go
+
+local function padButtonDown(kc)
+	local ok, down = pcall(UserInputService.IsGamepadButtonDown, UserInputService,
+		Enum.UserInputType.Gamepad1, kc)
+	return ok and down == true
+end
+
+-- A PRESS A MENU ACTED ON IS NOT THE GAME'S AS WELL (GlacierModules/Press). B closed a
+-- menu; with it gone the game's keys were back, and heard the same B: you crouched.
+-- An action says only that one of its keys went down, so: any of them, still taken.
+local function pressTaken(cmd)
+	for _, b in ipairs(actionBindings[cmd] or {}) do
+		if Press.UsedKey(b.KeyCode) then return true end
+	end
+	return false
+end
+
+-- The other way round: the press that opened a menu is not the menu's first.
+local function takePress(cmd)
+	for _, b in ipairs(actionBindings[cmd] or {}) do
+		local kc = b.KeyCode
+		local ok, down = pcall(function() return UserInputService:IsKeyDown(kc) end)
+		if (ok and down) or padButtonDown(kc) then Press.TakeKey(kc) end
+	end
+end
 local rawPadHeld = {}        -- [KeyCode] = the held command a pad button pressed from raw input
 
 local function pressCommand(cmd, def)
@@ -1097,7 +1160,7 @@ function makeAction(cmd, def)
 	actionBindings[cmd] = {}
 
 	action.Pressed:Connect(function()
-		if modalActive then return end
+		if modalActive or pressTaken(cmd) then return end
 		if def.button then
 			actionPressedAt[cmd] = os.clock()
 			-- One source for every InputBinding on this action: the action
@@ -1107,6 +1170,7 @@ function makeAction(cmd, def)
 		else
 			pressCommand(cmd, def)
 		end
+		if modalActive then takePress(cmd) end
 	end)
 
 	action.Released:Connect(function()
@@ -1377,7 +1441,7 @@ end
 -- `v` counts the times a default key was given another command: a profile
 -- from before is moved over once (LoadBindings), and one that has been may
 -- have the old command on that key again, if its owner puts it there.
-local BINDS_VERSION = 4   -- 4: inspect is on the reload key, F and d-pad left are free; 2: Q and Triangle switch guns (they were "last slot"); 3: d-pad up is the scoreboard's outside Zombies
+local BINDS_VERSION = 5   -- 5: C is crouch and prone, X is free; 4: inspect is on the reload key, F and d-pad left are free; 2: Q and Triangle switch guns (they were "last slot"); 3: d-pad up is the scoreboard's outside Zombies
 
 function Input.SaveBindings()
 	return { v = BINDS_VERSION, player = table.clone(binds), vehicle = table.clone(vehicleBinds) }
@@ -1409,6 +1473,7 @@ function Input.LoadBindings(data)
 		end
 		if binds["q"] == "lastinv" then Input.Bind("q", "nextgun") end
 		if binds["f"] == "+lookatweapon" then Input.Unbind("f") end
+		if binds["x"] == "prone" and binds["c"] == "+duck" then Input.Unbind("x") end
 		-- The vehicle keys have never been set on this profile, so they get
 		-- what they ship with rather than nothing at all.
 		for _, pair in ipairs(DEFAULT_BINDS) do
@@ -1465,6 +1530,10 @@ function Input.LoadBindings(data)
 			if binds[key] == "+lookatweapon" then Input.Unbind(key) end
 		end
 	end
+
+	-- C GOES PRONE TOO, held, as Circle does: X, which did, is free (unless C is not your
+	-- crouch key, or you put prone back on X yourself since).
+	if (tonumber(data.v) or 1) < 5 and binds["x"] == "prone" and binds["c"] == "+duck" then Input.Unbind("x") end
 
 	-- MELEE is V and R3 now. A profile from before: V off third person
 	-- (still on the d-pad's right) and onto melee, R3 off prone (B held
@@ -1731,17 +1800,12 @@ for _, name in ipairs({ "ButtonA", "ButtonB", "ButtonX", "ButtonY", "ButtonL1", 
 	if ok and kc then table.insert(PAD_BUTTONS, kc) end
 end
 
-local function padButtonDown(kc)
-	local ok, down = pcall(UserInputService.IsGamepadButtonDown, UserInputService,
-		Enum.UserInputType.Gamepad1, kc)
-	return ok and down == true
-end
-
 -- Only for commands with no InputAction. Those DO have one and are dispatched
 -- by the context, so handling them here as well would fire everything twice.
 local function bindRawDispatch()
 	table.insert(conns, UserInputService.InputBegan:Connect(function(input)
-		if modalActive then return end
+		-- (Used: a menu's press, and the menu has gone with it.)
+		if modalActive or Press.Used(input) then return end
 		local kc = keyCodeFor(input)
 		if not kc then return end
 
@@ -1758,10 +1822,12 @@ local function bindRawDispatch()
 		-- L3): its InputAction should press it; a moment later, if it has
 		-- not, it is pressed from here -- and let go with the button. Some
 		-- buttons (the stick presses) don't always reach the action.
+		-- (Pressed since the button was last let go: that was this press. Not "in the last
+		-- moment": on a slow frame the action may have run well before this.)
+		local since = keyUpAt[kc] or 0
 		if def and def.button and input.UserInputType == Enum.UserInputType.Gamepad1 then
-			local at = os.clock()
 			task.delay(0.08, function()
-				if modalActive or (actionPressedAt[cmd] or 0) >= at - 0.02 then return end
+				if modalActive or (actionPressedAt[cmd] or 0) > since then return end
 				buttonPress(cmd, "rawpad")
 				rawPadHeld[kc] = cmd
 				-- Let go already (a tap): a press and a release, so it registers.
@@ -1778,9 +1844,8 @@ local function bindRawDispatch()
 			-- moment later it has not, it runs from here. Never twice: the
 			-- action's own press is what this waits to see.
 			if (def.exec or def.raw) and not Typing.Now() then
-				local at = os.clock()
 				task.delay(0.08, function()
-					if (lastFired[cmd] or 0) < at - 0.02 and not modalActive then
+					if (lastFired[cmd] or 0) <= since and not modalActive then
 						lastFired[cmd] = os.clock()
 						pressCommand(cmd, def)
 					end
@@ -1794,6 +1859,7 @@ local function bindRawDispatch()
 	table.insert(conns, UserInputService.InputEnded:Connect(function(input)
 		local kc = keyCodeFor(input)
 		if not kc then return end
+		keyUpAt[kc] = os.clock()
 
 		local held = rawPadHeld[kc]
 		if held then
@@ -1843,7 +1909,7 @@ local function bindModalPassthrough()
 			return
 		end
 
-		if def and def.modalPassthrough then
+		if def and def.modalPassthrough and Press.Take(input) then
 			-- Press only. A held command here would need release tracking the
 			-- disabled context can't provide.
 			pressCommand(cmd, def)

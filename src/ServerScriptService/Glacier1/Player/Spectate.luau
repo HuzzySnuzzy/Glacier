@@ -29,6 +29,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local Emblems = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
 local TouchHud = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
 local ButtonIcons = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
+local Press = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Press"))
 local State  = require(script.Parent.State)
 local LocalHide = require(script.Parent.LocalHide)
 local Gamepad = require(script.Parent.Gamepad)
@@ -770,6 +771,8 @@ function Spectate.Init()
 
 	UserInputService.InputBegan:Connect(function(input, gpe)
 		if gpe or not Spectate.active or onlyId() then return end
+		-- (With a menu up, its buttons are the menu's: Owned, Used.)
+		if input.KeyCode ~= Enum.KeyCode.Unknown and (Press.Owned() or Press.Used(input)) then return end
 		if input.UserInputType == Enum.UserInputType.Touch then
 			-- (In the other modes a finger may be turning the view.)
 			if Spectate.mode == Spectate.MODE.FIRST and os.clock() >= holdUntil then

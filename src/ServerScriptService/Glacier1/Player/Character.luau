@@ -53,7 +53,7 @@
 		if State.baseSize then body.Size = State.baseSize end
 		if State.velocity then State.velocity = Vector3.zero end
 		-- (A death mid-dive must not land the new body prone.)
-		State.isDiving, State.diveHeld, State.diveRequested, State.padDuckDive = false, false, false, false
+		State.isDiving, State.diveHeld, State.diveRequested, State.padDuckDive, State.airDuck = false, false, false, false, false
 		State.standJumpUntil = nil
 		State.proneOnLanding, State.wasProne, State.fallHeld = false, false, false
 		State.landFlat, State.hopGain = nil, 0

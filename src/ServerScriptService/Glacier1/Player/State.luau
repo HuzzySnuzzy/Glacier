@@ -63,6 +63,9 @@ return {
 	padDuckHeld = false,     -- a controller's crouch is down (Input); held long enough it goes prone
 	padDuckAt = 0,
 	padDuckProned = false,
+	padDuckKey = false,      -- ...and it is a keyboard's crouch key (mv_crouchStance)
+	airDuck = false,         -- that key pressed in the air (or water): held, a crouch-jump
+	airDuckWas = false,      -- ...and whether you were crouched already
 	padDuckDive = false,     -- ...pressed while sprinting: held mv_diveHoldTime it dives instead
 	diveHeld = false,        -- a keyboard crouch pressed while sprinting, waiting to see if it is a dive (Input, Physics)
 	diveHeldAt = 0,

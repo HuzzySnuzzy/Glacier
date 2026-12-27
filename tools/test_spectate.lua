@@ -81,6 +81,7 @@ local State = { playerBody = {} }
 local mods = { Config = Config, State = State, LocalHide = { IsEffect = function() return false end, Set = function() end }, Gamepad = { UsingPad = function() return false end },
 	SlowMotionFX = { Push = function() return 0 end }, Emblems = { Name = function(name) return name end, MarkOf = function() end } }
 mods.TouchHud = { Using = function() return false end }
+mods.Press = { Owned = function() return false end, Used = function() return false end }
 mods.ButtonIcons = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/ButtonIcons.luau"))()
 mods.ButtonIcons.SHEET = 0
 local folder = { WaitForChild = function(_, k) return k end }

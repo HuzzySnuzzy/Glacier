@@ -21,6 +21,7 @@ local UserInputService  = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local UiSound = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UiSound"))
+local Press = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Press"))
 
 local plr = Players.LocalPlayer
 
@@ -122,7 +123,10 @@ local function show()
 
 	escapeConn = UserInputService.InputBegan:Connect(function(input, processed)
 		if processed then return end
+		-- (Used: the Enter that asked to leave is not the one that says yes.)
+		if Press.Used(input) then return end
 		if input.KeyCode == Enum.KeyCode.Escape then
+			Press.Take(input)
 			hide()
 		elseif input.KeyCode == Enum.KeyCode.Return
 			or input.KeyCode == Enum.KeyCode.KeypadEnter then
