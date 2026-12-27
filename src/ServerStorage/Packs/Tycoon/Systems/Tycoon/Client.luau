@@ -442,7 +442,7 @@ function Client.Start(ctx)
 		if state then
 			blocks = blocks or Blocks.New(GameClock.Shared)
 			blocks:On(true)
-			haul = haul or Haul.New(GameClock.Shared)
+			haul = haul or Haul.New(GameClock.Shared, require(Modules:WaitForChild("AirRoute")))
 			haul:On(state)
 			pit = pit or MineHud.New({ make = make, label = label, look = LOOK, plr = plr, gui = signs, folder = haul.folder, haul = haul, sound = UiSound.Play })
 			pcall(G.FrontMenu, OWNER, MENU)

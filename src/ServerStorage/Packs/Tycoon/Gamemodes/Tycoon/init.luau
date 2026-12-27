@@ -2,6 +2,7 @@
 --
 --   join     no menu: the first free plot is yours, with what you had bought on
 --            it, and you are standing on it (the menu is M or F1, as ever)
+--   drones   fly out for more by themselves, and break it off the same ice (Tycoon/Drones)
 --   ice      on a map with some (tag tycoon_ice): a pick in your hands, ice to break,
 --            and a race home with it before it melts (Tycoon/Mine)
 --   plot     what you bring, and what your droppers and drones do, goes down the belts,
@@ -31,6 +32,7 @@ local Content = require(Modules:WaitForChild("Content"))
 
 local PlotClass = require(script:WaitForChild("Plot"))
 local MineClass = require(script:WaitForChild("Mine"))
+local DronesClass = require(script:WaitForChild("Drones"))
 local Sales = require(script:WaitForChild("Sales"))
 
 local Tycoon = {
@@ -116,7 +118,7 @@ function Game:readMap(map)
 		if (x ~= nil) ~= (y ~= nil) then return x ~= nil end
 		return a.Name < b.Name
 	end)
-	local kit = { Rules = self.Rules, Read = self.Read, Ice = self.Ice, now = now }
+	local kit = { Rules = self.Rules, Read = self.Read, Ice = self.Ice, now = now, flies = true }
 	for i, model in ipairs(list) do
 		local ok, plot = pcall(PlotClass.New, model, kit, self.store)
 		if ok then
@@ -130,6 +132,7 @@ function Game:readMap(map)
 	end
 	self.state:SetAttribute("Plots", #self.plots)
 	self.pit = MineClass.New(self, map)
+	self.drones = DronesClass.New(self, map, self.pit.nodes, require(Modules:WaitForChild("AirRoute")))
 end
 
 -- WHOSE IT IS, on the plot's sign (both faces of it).
@@ -360,6 +363,7 @@ end
 -- WHERE EVERYBODY STANDS, ten times a second.
 function Game:step(t)
 	if self.pit then self.pit:step() end
+	if self.drones then self.drones:step(now()) end
 	for plr, plot in pairs(self.plotOf) do
 		local gain = plot:earn()
 		if gain > 0 then
@@ -611,6 +615,7 @@ function Tycoon.Stop()
 		g.on = false
 		game_ = nil
 		if g.shut then pcall(g.shut) end
+		if g.drones then g.drones:stop() end
 		if g.pit then g.pit:stop() end
 		for _, plot in ipairs(g.plots) do
 			-- (The map as it was built, for whatever is played on it next.)

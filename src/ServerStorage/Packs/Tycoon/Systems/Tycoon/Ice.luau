@@ -198,13 +198,28 @@ function Ice.Strike(node, perks, now)
 	return "piece"
 end
 
+-- A piece off it without a blow (a drone): whether there was one. It has its own time to
+-- grow back, so it is not a wait for whoever mines there by hand.
+function Ice.Take(node, now)
+	if node.left <= 0 then return false end
+	node.left = node.left - 1
+	node.due = node.due or {}
+	table.insert(node.due, now + node.regrow)
+	return true
+end
+
 -- Growing back. Whether any did.
 function Ice.Grow(node, now)
-	local grew = false
+	local grew, due = false, node.due or {}
+	while due[1] and now >= due[1] do
+		table.remove(due, 1)
+		node.left = node.left + 1
+		grew = true
+	end
 	while node.next and now >= node.next do
 		node.left = node.left + 1
 		grew = true
-		node.next = node.left < node.chunks and node.next + node.regrow or nil
+		node.next = node.left + #due < node.chunks and node.next + node.regrow or nil
 	end
 	return grew
 end
@@ -286,20 +301,46 @@ end
 --=====================================================================
 -- DRONES
 --=====================================================================
--- Where a drone is, `k` (0 to 1) of the way through one trip: over the belt as it lets go
--- of a piece (0), out to the ice, a while at it, and back with the next (1). Returns
--- x, y, z, whether it has a piece, and how hard it is digging (0 or 1).
+-- A dock's drones take turns, so that a piece is let go of over it every `every` seconds
+-- however far they have to go. speed: studs a second they like to fly; digs: seconds at
+-- the ice; most: drones to a dock (further than they can do, they fly faster); keep: how
+-- many pieces of a place they leave alone.
 
-local function ease(k) return k * k * (3 - 2 * k) end
+Ice.DRONE = { speed = 34, digs = 1.3, most = 5, keep = 2 }
 
-function Ice.Drone(k, home, mine, high)
-	k = k % 1
-	high = high or 14
-	local out, back = 0.36, 0.6
-	local f, dig = nil, 0
-	if k < out then f = ease(k / out) elseif k < back then f, dig = 1, 1 else f = 1 - ease((k - back) / (1 - back)) end
-	local up = 4 * f * (1 - f) * high
-	return home.x + (mine.x - home.x) * f, home.y + (mine.y - home.y) * f + up, home.z + (mine.z - home.z) * f, k >= back - 0.03, dig
+-- How many, for a way `long` studs.
+function Ice.Drones(long, every)
+	local d = Ice.DRONE
+	return max(min(ceil((2 * long / d.speed + d.digs) / every - 0.02), d.most), 1)
+end
+
+-- The share of a trip that goes on digging.
+function Ice.Digs(n, every) return min(Ice.DRONE.digs / (n * every), 0.4) end
+
+-- The trip the `i`-th of `n` (from 0) is on: which piece it is for (the k-th is let go of
+-- at from + k * every; under 0: it has not set off yet), and how far through it is, 0 to 1.
+function Ice.TripOf(i, n, now, from, every)
+	local s = (now - from) / every
+	local k = i + n * (floor((s - i) / n) + 1)
+	return k, 1 - (k - s) / n
+end
+
+-- Off gently, steady, and gently in.
+local function glide(k)
+	local r = 0.22
+	local v = 1 / (1 - r)
+	if k < r then return v * k * k / (2 * r) end
+	if k > 1 - r then return 1 - v * (1 - k) * (1 - k) / (2 * r) end
+	return v * (k - r / 2)
+end
+
+-- `f` of the way through a trip: how far along its way it is (0 to 1), and what it is
+-- doing ("out", "digs", "back").
+function Ice.Trip(f, digs)
+	local out = (1 - digs) / 2
+	if f < out then return glide(max(f, 0) / out), "out" end
+	if f < out + digs then return 1, "digs" end
+	return 1 - glide(min((f - out - digs) / out, 1)), "back"
 end
 
 --=====================================================================

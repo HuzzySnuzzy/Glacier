@@ -16,6 +16,7 @@ function Plot.New(model, kit, store)
 		have = {}, cash = 0, till = 0, rate = 0,
 		lines = {},          -- [dropper] = { from, paid, every, travel, value, ends }
 		hoppers = {},        -- Read.Hoppers
+		built = 0,           -- how often what stands on it has changed (Drones looks)
 		owed = 0,            -- what is on the belt out of a hopper, and not paid for yet
 		stats = {},          -- Rules.STATS
 	}, Plot)
@@ -59,6 +60,7 @@ end
 
 -- As it was before anybody had it.
 function Plot:clear()
+	self.built += 1
 	self.have, self.cash, self.till, self.rate, self.lines, self.owed, self.stats, self.feeds = {}, 0, 0, 0, {}, 0, {}, nil
 	for _, list in pairs(self.things) do
 		for _, inst in ipairs(list) do put(inst, self.store) end
@@ -74,6 +76,7 @@ function Plot:up(inst) return inst:IsDescendantOf(workspace) end
 -- Everything as `have` says: bought things in, the buttons that are up out.
 function Plot:arrange()
 	local Rules = self.kit.Rules
+	self.built += 1
 	for name in pairs(self.have) do
 		for _, inst in ipairs(self.things[name] or {}) do put(inst, self.home[inst]) end
 	end
@@ -119,7 +122,8 @@ function Plot:readLines()
 		local line = self.lines[l.inst]
 		if not line then
 			-- (A moment apart, or a whole plot coming back would drop in step.)
-			line = { from = now + 0.4 + new * 0.37 % 1.5, paid = 0 }
+			-- (A dock's drones begin when they know their way: Drones.)
+			line = { from = l.tier and self.kit.flies and math.huge or now + 0.4 + new * 0.37 % 1.5, paid = 0, tier = l.tier }
 			new += 1
 			self.lines[l.inst] = line
 		end
@@ -129,7 +133,7 @@ function Plot:readLines()
 		d:SetAttribute("TyUps", times(l.way.ups))
 		d:SetAttribute("TyEvery", l.every)
 		d:SetAttribute("TyTravel", l.way.travel)
-		d:SetAttribute("TyFrom", line.from)
+		d:SetAttribute("TyFrom", line.from < math.huge and line.from or nil)
 		d:SetAttribute("TyMakes", makes(l.way.met))
 		if d:GetAttribute("BlockColor") == nil and d:IsA("BasePart") then d:SetAttribute("TyColor", hex(d.Color)) end
 	end

@@ -25,7 +25,7 @@ to its plots (six on Ice Works).
 | **Hauling** | it melts from the moment it is off, and is worth less the smaller it gets. The screen says what you carry, what it is worth now and when the next piece is gone. In the cave it lasts twice as long, by the volcano it goes half as fast again |
 | **Selling** | walk up to the hopper and it tips itself: each piece goes down the belt, through the machines you have, and is paid for at the end |
 | **Buying** | step on a button. Its name and price are over it, green when you can pay. What it buys goes up at once |
-| **Drones** | fetch ice by themselves, one kind each, and keep at it while you are out |
+| **Drones** | fly out for ice by themselves, one kind to a dock, break it off the same ice you mine and bring it home, and keep at it while you are out ([Drones](#drones)) |
 | **A blizzard** | every six minutes, for 75 seconds: it snows hard, everything melts half as fast, and cosmic ice is out in the middle of the map |
 | **The first minutes** | a line low on the screen says what to do next, until you have bought a thing or two |
 | **Dying** | three seconds, then back on your plot, whatever brought you back; what you carried is gone. **Respawn** in Roblox's own menu (Esc) works here too (`roblox_allowrespawn`) |
@@ -71,6 +71,28 @@ does is on it, in the map.
 **For whoever runs the place**, in the console and the mod menu's **Tycoon Menu**:
 `tycoon_cash 5000 [player]`, `tycoon_buyall [player]`, `tycoon_blizzard [seconds]` (these
 need `sv_cheats`) and `tycoon_reset [player]`.
+
+## Drones
+
+A `tycoon_dropper` with a `Drone` attribute (a kind of ice) is a dock. A piece is let go
+of over it every `Every` seconds, and drones fly out for them:
+
+- **How many:** as many as it takes without any of them hurrying: two for the ice at the
+  gate, four or five for a cave at the other end of the map. They take turns, and the first
+  sets off as it is built, so the first piece comes when the first one is back.
+- **The way:** up out of the dock, round whatever is built, in under a roof by its door,
+  and down over the ice. It is looked for once, a little at a time, and again when
+  somebody builds something across it. Give them room: about 7 studs clear all round, so a
+  doorway wants to be 8 high. A dock that is shut in on every side is said in the output, and
+  its drones then fly straight through what is there.
+- **The ice:** the three nearest places of that kind they can get to. A piece really goes
+  off one each time, on everybody's screen, and grows back in that place's `Regrow`
+  seconds, each by itself. They leave the last two pieces of a place for whoever has a pick,
+  as long as there is more to be had at another.
+- **The money** goes by the clock, as any dropper's does.
+
+How fast they fly, how long they dig, how many there can be and how many pieces they
+leave are in `Ice.DRONE` (`Systems/Tycoon/Ice.luau`); their sound is `ty_drone`.
 
 ## The store
 
@@ -146,7 +168,7 @@ What the tab puts down, for the Tag tab or your own hands.
 | `tycoon_conveyor` | a part; what is on it goes to its front, and so does whoever stands on it (the engine's `Conveyor`, [MOVERS.md](MOVERS.md)) | `Speed` (8) |
 | `tycoon_upgrader` | a machine across a belt | `Times`, `Adds`; `Makes`: `Cubes`, `Water` or `Sculpture`, what comes out of it |
 | `tycoon_collector` | the end of the line | |
-| `tycoon_dropper` | what drops blocks by itself | `Value` (5), `Every` seconds (2), `BlockSize`, `BlockColor`, `BlockMaterial`; `Drone`: the kind of ice a drone brings it, worth what that is |
+| `tycoon_dropper` | what drops blocks by itself | `Value` (5), `Every` seconds (2), `BlockSize`, `BlockColor`, `BlockMaterial`; `Drone`: the kind of ice its drones bring it, worth what that is ([Drones](#drones)) |
 | `tycoon_perk` | something its owner is better for: a sled, a pick | `Pick`, `Power`, `Carry`, `Sled` (`Wood`, `Steel`, `Insulated`, `Motor`), `Melt`, `Speed`, `Feed`. The best of each counts |
 | `tycoon_spawn` | where the owner comes in, facing its front | |
 | `tycoon_sign` | the owner's name | `Text`: `%s'S ICE WORKS` |
@@ -196,7 +218,7 @@ Tycoon does; Multiplayer and Zombies leave it off, so the wheel changes weapon t
 
 - `Gamemodes/Tycoon` runs it, on the server: who stands on what button, what they have, what
   has come down each line. Its `Mine` is the ice (blows, loads, the hopper, home), its
-  `Sales` what the store sold. Nothing a client says is believed but that its screen is ready
+  `Drones` where the drones go and what they break off, its `Sales` what the store sold. Nothing a client says is believed but that its screen is ready
   and that it pressed home, drop or the store.
 - **Nothing that moves is on the server.** Each dropper says when it began and the way its
   blocks go, a load says what was in it as of when and how fast it melts; every client draws

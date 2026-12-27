@@ -238,6 +238,7 @@ local MODULES = {
 	Recoil         = { vm = "both",   get = sharedModule("Recoil") },
 	GameClock      = { vm = "both",   get = sharedModule("GameClock") },  -- game time at host_timescale
 	SoundKeys      = { vm = "both",   get = sharedModule("SoundKeys") },
+	AirRoute       = { vm = "both",   get = sharedModule("AirRoute") },   -- a way through the air, for what flies
 	AmmoTypes      = { vm = "both",   get = sharedModule("AmmoTypes") },  -- ammo classes: pistol, smg, ar, ...
 	WeaponTuning   = { vm = "both",   get = sharedModule("WeaponTuning") },
 	Classes        = { vm = "both",   get = sharedModule("Classes") },    -- melee, ranged, rogue, healer, engineer

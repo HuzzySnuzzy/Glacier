@@ -105,20 +105,43 @@ on, t = Ice.Blizzard(240 + 360 * 7 + 74, B)
 check(on == true and t == 240 + 360 * 7 + 75, "the eighth is as the first")
 
 -- DRONES
-local home, mine = { x = 0, y = 10, z = 0 }, { x = 60, y = 6, z = 30 }
-local x, y, z, has = Ice.Drone(0, home, mine)
-check(x == 0 and y == 10 and z == 0 and not has, "over the belt as it lets go")
-x, y, z, has = Ice.Drone(0.5, home, mine)
-check(near(x, 60) and near(y, 6) and near(z, 30) and select(5, Ice.Drone(0.5, home, mine)) == 1, "at the ice, digging")
-x, y, z, has = Ice.Drone(0.8, home, mine)
-check(has and x > 0 and x < 60 and y > 8, "on its way back with one, up in the air")
-local lx, far = 0, 0
-for i = 0, 1000 do
-	local ax = Ice.Drone(i / 1000, home, mine)
-	far = math.max(far, math.abs(ax - lx))
-	lx = ax
+-- How many it takes: near, far, and never more than the most.
+check(Ice.Drones(36, 3) == 2 and Ice.Drones(36, 6) == 1 and Ice.Drones(200, 4) == 4 and Ice.Drones(5000, 3) == Ice.DRONE.most and Ice.Drones(0, 3) == 1, "how many drones")
+for _, c in ipairs({ { 1, 3 }, { 2, 3 }, { 4, 4 }, { 5, 0.5 } }) do
+	local n, every = c[1], c[2]
+	local from, digs = 100, Ice.Digs(n, every)
+	check(digs > 0 and digs <= 0.4, "some of it digging, most of it flying")
+	-- Each k-th piece comes with a drone that is home just then, and each has its turn.
+	for k = 0, 12 do
+		local i = k % n
+		local trip, f = Ice.TripOf(i, n, from + k * every - 1e-6, from, every)
+		check(trip == k and f > 0.999, ("piece %d of %d drones: %s %s"):format(k, n, tostring(trip), tostring(f)))
+		trip, f = Ice.TripOf(i, n, from + k * every + 1e-6, from, every)
+		check(trip == k + n and f < 0.001, "and off again")
+	end
+	check(Ice.TripOf(0, n, from - n * every - 0.01, from, every) < 0 and Ice.TripOf(0, n, from - n * every + 0.01, from, every) == 0, "not before they begin")
+	check(Ice.TripOf(n - 1, n, from - every - 0.01, from, every) < 0 and Ice.TripOf(n - 1, n, from - every + 0.01, from, every) == n - 1, "the last of them after the others")
+	-- Out, at it, and back, without a jump.
+	local was, seen, order = 0, nil, ""
+	for s = 0, 2000 do
+		local along, doing = Ice.Trip(s / 2000, digs)
+		check(along >= -1e-9 and along <= 1 + 1e-9 and math.abs(along - was) < 0.004, "smooth: " .. along .. " after " .. was)
+		if doing ~= seen then seen, order = doing, order .. doing .. " " end
+		if doing == "digs" then check(along == 1, "it digs at the ice") end
+		was = along
+	end
+	check(order == "out digs back " and was < 1e-6, "there and back: " .. order)
 end
-check(far < 0.6, "no jumps in it: " .. far)
+-- What it takes grows back in its own time, beside what is mined by hand.
+local place = Ice.Node("common", 6, 10)
+check(Ice.Take(place, 0) and Ice.Take(place, 3) and place.left == 4 and place.next == nil, "two gone")
+Ice.Strike(place, bare, 4) Ice.Strike(place, bare, 5)
+check(place.left == 3 and place.next == 15, "and one by hand")
+check(Ice.Grow(place, 10) and place.left == 4 and not Ice.Grow(place, 12.9), "the first a drone took is back")
+check(Ice.Grow(place, 13) and place.left == 5 and Ice.Grow(place, 15) and place.left == 6 and place.next == nil, "all of it, and no more")
+check(not Ice.Grow(place, 1000) and place.left == 6, "never more than there was")
+place.left = 0
+check(not Ice.Take(place, 0), "nothing off what is bare")
 
 -- EARNING BY HAND: each step up pays better.
 local a = Ice.Earns("common", bare, 50, {}, 20, 1.25, 1)

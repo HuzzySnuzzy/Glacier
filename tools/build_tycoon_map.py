@@ -455,6 +455,8 @@ def crater(m):
     for k in range(9):
         x, z = a + 12 + k * 10.6, (-1) ** k * r.uniform(40, 43)
         w, h = r.uniform(5, 8), r.uniform(6, 15)
+        # (Not on top of any ice.)
+        x += next(d for d in (0, -8, 8, -12, 12) if all(math.hypot(x + d - ix, z - iz) > w * 0.71 + 5 for ix, iz in CRATER))
         m.part("Crater_Rock_%d" % (k + 1), (x, h / 2 - 1.5, z), (w, h, w), COAL, "Basalt", ori=spin(r.uniform(0, 1.5), r.uniform(-0.2, 0.2)))
     for k, (x, z) in enumerate(CRATER, 1):
         outcrop(m, "Ember%d" % k, x, z, "rare", 1.05, 6, 7, y=-0.2)

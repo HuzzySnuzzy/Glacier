@@ -361,7 +361,7 @@ function Mine:weather(on, quiet)
 		if n.only and n.out ~= on then
 			n.out = on
 			if on then
-				n.node.left, n.node.hurt, n.node.next = n.node.chunks, 0, nil
+				n.node.left, n.node.hurt, n.node.next, n.node.due = n.node.chunks, 0, nil, nil
 				set(n.inst, "Left", n.node.left)
 				set(n.inst, "Hurt", 0)
 			end
