@@ -252,6 +252,9 @@ end
 
 local function drawTracer(from, to, stats)
 	if not from then return end
+	-- (A blade throws nothing: no streak from the hand to what it hit -- unless its
+	-- module gives it a beam of its own.)
+	if BulletPath.Blade(stats) and type(stats.beam) ~= "table" then return end
 	-- A hitscan shot's trail, or its beam -- which stands in for the tracer.
 	drawTrail(from, to, stats)
 	if type(stats) == "table" and type(stats.beam) == "table" then return end

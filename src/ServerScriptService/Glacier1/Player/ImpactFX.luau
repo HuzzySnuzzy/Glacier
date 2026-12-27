@@ -323,8 +323,10 @@ end
 -- (the body moves on; the hole would hang in the air where it stood).
 -- `folder`: where the pool and holes live (workspace.BulletFX).
 function ImpactFX.Play(pos, normal, material, stats, isBody, folder)
-	-- Its sound, whether or not the particles are on.
-	BulletSounds.Impact(pos, material, isBody)
+	-- Its sound, whether or not the particles are on (`impact.sound = false`: whatever it
+	-- hits has one of its own).
+	local own = type(stats) == "table" and type(stats.impact) == "table" and stats.impact or nil
+	if not (own and own.sound == false) then BulletSounds.Impact(pos, material, isBody) end
 	if Config.cl_impactFX == false then return end
 	if typeof(pos) ~= "Vector3" then return end
 	if typeof(normal) ~= "Vector3" or normal.Magnitude < 1e-3 then normal = Vector3.yAxis end

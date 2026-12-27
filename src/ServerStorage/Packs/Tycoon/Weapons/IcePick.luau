@@ -65,6 +65,7 @@ return {
 	},
 	cooldownMul = 0.45,
 	tracer = { color = Color3.fromRGB(200, 236, 255), width = 0.05, life = 0.06, chance = 0 },
-	impact = { particles = 14, holeSize = 0 },
+	-- (No bullet's sound where it lands: the ice has its own, Sounds' ty_chip.)
+	impact = { particles = 14, holeSize = 0, sound = false },
 	puppetAnims = {},
 }

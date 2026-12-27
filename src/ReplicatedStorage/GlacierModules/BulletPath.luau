@@ -570,11 +570,17 @@ function BulletPath.PelletSeed(seed, i, n)
 	return (tonumber(seed) or 0) + i
 end
 
+-- A BLADE, a club, a pick: it is swung, and nothing leaves it -- no round, no streak behind
+-- one, nothing to whiz past anybody.
+function BulletPath.Blade(stats)
+	return type(stats) == "table" and type(stats.projectile) ~= "table"
+		and (stats.slot == "melee" or (tonumber(stats.range) or 500) < 20)
+end
+
 function BulletPath.Ballistic(stats)
 	if type(stats) ~= "table" or Config.Values.sv_ballistics == false then return false end
 	if stats.ballistic == false or type(stats.projectile) == "table" then return false end
-	if (tonumber(stats.range) or 500) < 20 or stats.slot == "melee" then return false end
-	return true
+	return not BulletPath.Blade(stats)
 end
 
 -- Its speed (studs/s), drop (of sv_gravity), life (seconds) and drag (the

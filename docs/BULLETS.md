@@ -835,7 +835,9 @@ They're pooled (`Player/ImpactFX`): one emitter set per surface, moved to
 each impact and emitted, so impacts make no new parts except holes. A
 weapon's `impact = { particles = 8, size = 1, holeSize = 0.25 }` scales
 its own: `particles` 8 is as many as the surface says (16 twice, 0 none),
-`size` their size, `holeSize` its holes (0: none).
+`size` their size, `holeSize` its holes (0: none). `sound = false` leaves
+the sound below out: what it hits has one of its own (the Tycoon's picks). A
+blade (`slot = "melee"`, or a range under 20) draws no tracer and no trail.
 
 **Impact sounds.** Where a round lands, one of its surface's set plays at
 random, a little higher or lower each time (`Player/BulletSounds`), whether

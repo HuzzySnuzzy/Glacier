@@ -416,6 +416,8 @@ end
 do
 	check(BulletPath.Ballistic({ range = 500, slot = "primary" }), "a gun flies")
 	check(not BulletPath.Ballistic({ range = 6, slot = "melee" }), "a blade does not")
+	check(BulletPath.Blade({ range = 7, slot = "melee" }) and BulletPath.Blade({ range = 5 }), "a pick is swung: no streak")
+	check(not BulletPath.Blade({ range = 500 }) and not BulletPath.Blade({ slot = "melee", projectile = {} }) and not BulletPath.Blade(nil), "a gun, a thrown knife: not")
 	check(not BulletPath.Ballistic({ range = 500, ballistic = false }), "ballistic = false does not")
 	check(not BulletPath.Ballistic({ range = 500, projectile = {} }), "a thrown projectile does not (it has its own)")
 	Config.Values.sv_ballistics = false

@@ -234,7 +234,6 @@ function MineHud:Blow(inst, what, at, harm)
 		return
 	end
 	self:number(at, tostring(math.floor((tonumber(harm) or 0) + 0.5)), what == "piece" and GOLD or WHITE, what == "piece" and 50 or 40)
-	self.kit.sound(what == "piece" and "hitmarker_crit" or "hitmarker")
 	if what == "piece" then self:number(at, "+1 " .. Ice.Of(tier).label, Shapes.Mark(tier), 30, 1.3, true) end
 end
 

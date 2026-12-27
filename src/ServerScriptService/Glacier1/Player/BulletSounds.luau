@@ -103,6 +103,7 @@ end
 -- if it went by close to your head. `round` (a flight, a path) is heard once.
 function BulletSounds.PassBy(from, to, round, speed)
 	if round and whizzed[round] then return end
+	if type(speed) == "table" and speed.slot == "melee" then return end      -- (a swing is no round)
 	if typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" then return end
 	local ear = listener()
 	if not ear then return end

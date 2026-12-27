@@ -10,7 +10,7 @@
 --
 -- Money is the engine's xp_gain, all of it bought its medal (SoundKeys).
 return {
-	ty_chip   = { ids = { "rbxassetid://93748663519982", "rbxassetid://99255639682760", "rbxassetid://122511104023124" }, volume = 0.55, range = 60, speed = 1.25 },
+	ty_chip   = { ids = { "rbxassetid://9119050772", "rbxassetid://9119050283", "rbxassetid://9119050441", "rbxassetid://9119050444" }, volume = 1, range = 70 },
 	ty_break  = { ids = { "rbxasset://sounds/glassbreak.wav" }, volume = 0.8, range = 80, speed = 0.9 },
 	ty_drone  = { ids = { "rbxasset://sounds/glassbreak.wav" }, volume = 0.3, range = 45, speed = 1.35 },
 	ty_hard   = { ids = { "rbxassetid://98609496290942", "rbxassetid://93157546246483" }, volume = 0.7, range = 60, speed = 0.8 },
