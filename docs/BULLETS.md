@@ -140,13 +140,13 @@ pellet is a round of its own here: through, off and into things as any.
   is never lowered and always swings (`GlacierModules/WallPush`).
 - **An arm right at your eyes** (a swing, a run of your avatar's own): in
   first person, something swung is moved off from your eyes for as long as
-  an arm would fill the view (`vm_armclear`, 0.8 studs at most), and what
-  is in the way even so goes see-through, as your body's own arms do with
-  empty hands. A gun is never moved, only the arms on it seen through, and
-  nothing is done down the sights. In third person whatever of you comes
-  within a stud or two of the camera goes by itself. `cl_nearview 0`
-  (Settings: "See through what is too close"): none of it
-  (`GlacierModules/NearView`).
+  an arm would fill the view (`vm_armclear`, 0.8 studs at most). A gun is
+  never moved, and nothing is done down the sights. With empty hands the
+  arms you see are your body's own, and one right at your eyes is not drawn.
+  `cl_nearview 1` (Settings: "See through what is too close"; off unless a
+  player turns it on): what is in the way even so goes see-through as well,
+  the arms on a gun too, and in third person whatever of you comes within a
+  stud or two of the camera (`GlacierModules/NearView`).
 
 ## Materials
 
@@ -979,7 +979,7 @@ made (an upgraded special) keeps both sets of changes.
 | `wp_wallBlock` | 0.6 | share of the push-back from a wall at which a gun will not fire; 1: always fires |
 | `vm_pushbackRotate` | 28 | degrees a gun against a wall tips down at full push |
 | `vm_armclear` | 0.8 | studs a swing is moved off from your eyes, at most, when an arm would come right past them; 0: never |
-| `cl_nearview` | 1 | your own arms and body go see-through right at the camera, first person and third |
+| `cl_nearview` | 0 | your own arms and body go see-through right at the camera, first person and third |
 
 ## From code
 

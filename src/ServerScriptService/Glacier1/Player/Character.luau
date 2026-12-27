@@ -209,7 +209,7 @@
 			seenBody.held = held
 			lookOver(puppet)
 		end
-		-- Your own arms right at your eyes, in first person: see-through (ArmsClear).
+		-- Your own arms right at your eyes, in first person: not drawn (ArmsClear).
 		local now = os.clock()
 		local dt = math.min(now - (seenBody.at or now), 0.1)
 		seenBody.at = now
@@ -220,7 +220,8 @@
 				if e.limb and e[1].Transparency < 1 then table.insert(limbs, e[1]) end
 			end
 		end
-		local clear = ArmsClear.Body(limbs, dt)
+		local clear = ArmsClear.Body(limbs, dt, seenBody.whole ~= whole)
+		seenBody.whole = whole
 		local key = (whole and "w" or "-") .. (showArms and "a" or "-") .. (showLegs and "l" or "-") .. fade .. "/" .. clear
 		if relook or key ~= seenBody.key then
 			seenBody.key = key
@@ -249,7 +250,7 @@
 		local eye = workspace.CurrentCamera.CFrame.Position
 		local root = puppet.PrimaryPart
 		local near = State.isThirdPerson and State.inVehicle ~= true and State.menuShot ~= true
-			and Config.cl_nearview ~= false and root ~= nil and (root.Position - eye).Magnitude < 9
+			and Config.cl_nearview == true and root ~= nil and (root.Position - eye).Magnitude < 9
 		if near or seenBody.near then
 			seenBody.near = near
 			for _, e in ipairs(seenBody.list) do

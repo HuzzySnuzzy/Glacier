@@ -68,26 +68,35 @@ m = M.New()
 check(M.Feed(m, 0.5, 1, 0, 0, 1, 1) == nil and M.Feed(m, 1 / 60, 0, 0, 0, 1, 1) == nil and m.seen == 0, "a hitch is not measured")
 
 -- WHAT IS PLAYED
-local function rate(speed, walk, run, times) return select(3, M.Cycle(speed, walk, run, times)) end
-local w, r, k = M.Cycle(3.2)
-check(w == 1 and r == 0 and math.abs(k - 0.5) < 1e-9, "a slow walk, at half")
-w, r, k = M.Cycle(16)
-check(w == 0 and r == 1 and math.abs(k - 1.25) < 1e-9, "at 16 as on Roblox")
-w, r, k = M.Cycle(9.6)
-check(math.abs(w - 0.5) < 1e-9 and math.abs(r - 0.5) < 1e-9 and k == 1, "half way between the two")
+local function rate(speed, walk, run, times) return M.Pace(M.Gait(nil, speed, walk, run), speed, walk, run, times) end
+check(M.Gait(nil, 3.2) == "Walk" and math.abs(rate(3.2) - 0.5) < 1e-9, "a slow walk, at half")
+check(M.Gait(nil, 16) == "Run" and math.abs(rate(16) - 1.25) < 1e-9, "at 16 as on Roblox")
+check(M.Gait(nil, 8) == "Walk" and M.Gait(nil, 10) == "Run", "one or the other between them")
+check(rate(9) < 1.45 and rate(9.1) > 0.7, "neither rushed nor dragged where they meet")
+-- Right at the change it does not go to and fro.
+local gait, changes = "Walk", 0
+math.randomseed(3)
+for i = 1, 2000 do
+	local now = M.Gait(gait, 9.05 + (math.random() - 0.5) * 1.2)
+	if now ~= gait then gait, changes = now, changes + 1 end
+end
+check(changes <= 1, "at the change, a speed that shivers does not flip it: " .. changes)
+check(M.Gait("Walk", 11) == "Run" and M.Gait("Run", 7.5) == "Walk", "a real change does")
 check(rate(22.7) < 1.5 and rate(29.1) < 1.7, ("running %.2f and sprinting %.2f, not 1.77 and 2.27"):format(rate(22.7), rate(29.1)))
 check(rate(29.1) > rate(22.7) and rate(22.7) > rate(16), "still quicker the faster you go")
 check(rate(22.7, nil, 19) < rate(22.7) and math.abs(rate(19, nil, 19) - 1) < 1e-9, "longer steps, slower legs")
 check(rate(16, nil, 7) == rate(16) and rate(4, 3) == rate(4), "never quicker than Roblox for short ones")
-check(math.abs(rate(22.7, nil, nil, 0.8) - rate(22.7) * 0.8) < 1e-9 and rate(10, nil, nil, 0.8) == 0.8, "the setting times it")
+check(math.abs(rate(22.7, nil, nil, 0.8) - rate(22.7) * 0.8) < 1e-9 and math.abs(rate(10, nil, nil, 0.8) - rate(10) * 0.8) < 1e-9, "the setting times it")
 check(rate(22.7, nil, nil, "x") == rate(22.7) and rate(22.7, nil, nil, 0) > 0, "and cannot stop it")
 -- No jump in it anywhere, as you speed up.
 for _, run in ipairs({ false, 15, 19, 26 }) do
-	local was
-	for s = 0, 40, 0.05 do
-		local now = rate(s, nil, run or nil)
-		check(not was or math.abs(now - was) < 0.02, ("smooth at %.2f"):format(s))
-		was = now
+	for _, one in ipairs({ "Walk", "Run" }) do
+		local was
+		for s = 0, 40, 0.05 do
+			local now = M.Pace(one, s, nil, run or nil)
+			check(not was or math.abs(now - was) < 0.02, ("smooth at %.2f"):format(s))
+			was = now
+		end
 	end
 end
 print(("stride: %d checks, %d bad"):format(n, bad))

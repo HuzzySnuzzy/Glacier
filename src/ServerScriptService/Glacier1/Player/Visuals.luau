@@ -2630,7 +2630,8 @@ end
 --
 -- Once faded it HOLDS a moment (SELF_FADE_HOLD) before clearing, so a
 -- flicker does not show. Character draws it, from State.selfFade;
--- cl_thirdperson_fade 0 turns it off.
+-- cl_thirdperson_fade 1 turns it on: off, only the camera inside you does it (a wall
+-- behind you pushed it in there), where you would see nothing but yourself.
 local SELF_FADE_HOLD = 0.4
 local selfFade, heldWant, heldUntil = 0, 0, 0
 
@@ -2645,13 +2646,12 @@ end
 local function updateSelfFade(cam, _puppet, bodyScale, deltaTime)
 	local raw = 0
 	local hull = State.playerBody
-	if hull and hull.Parent and State.isThirdPerson and State.inVehicle ~= true
-		and Config.cl_thirdperson_fade ~= false then
+	if hull and hull.Parent and State.isThirdPerson and State.inVehicle ~= true then
 		local camPos = cam.CFrame.Position
 		local dist = distToBox(camPos, hull)
 		if dist <= 0.15 * bodyScale then
 			raw = tonumber(Config.cl_thirdperson_fadeinside) or 0.95
-		else
+		elseif Config.cl_thirdperson_fade == true then
 			local blocked = dist < (tonumber(Config.cl_thirdperson_fadedist) or 5) * bodyScale
 				or State.thirdAimHidden == true
 			if blocked then raw = tonumber(Config.cl_thirdperson_fadeamount) or 0.75 end

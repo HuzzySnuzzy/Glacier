@@ -133,7 +133,7 @@ end
 -- `joints` of each: { [the part it moves] = its Motor6D } (anything with C0, C1 and
 -- a Transform); `sizes`: { [part] = Vector3 }.
 function R15Skin.RigOf(joints6, sizes6, joints15, sizes15)
-	local rig = { j6 = joints6, j15 = joints15, limbs = {}, sole = {}, leg = 0 }
+	local rig = { j6 = joints6, j15 = joints15, limbs = {}, sole = {}, leg = 0, wrote = {}, mine = {} }
 	local waist, neck = joints15.UpperTorso, joints15.Head
 	rig.lower = atRest(joints15.LowerTorso)
 	local chest = rig.lower * atRest(waist)
@@ -261,6 +261,23 @@ local function turnOf(cf) return cf - cf.Position end
 local FLAT = 0.55           -- of the way a foot lies flat again, on a leg that swings
 local ARM_EASE, LEG_EASE = 0.02, 0.002
 
+-- WHAT THE AVATAR'S ANIMATION HAS THE JOINTS AT. Roblox leaves out a frame of one when it
+-- is busy, or far off: what is on them then is what was put there HERE a frame ago, and
+-- laying that over itself again turned the hips further each time. What the animation had
+-- them at last, then.
+local function animated(rig)
+	local mine, wrote = rig.mine, rig.wrote
+	for _, name in ipairs(ORDER) do
+		local now = rig.j15[name].Transform
+		if wrote[name] == nil or now ~= wrote[name] then
+			mine[name] = now
+		elseif mine[name] == nil then
+			mine[name] = CFrame.new()
+		end
+	end
+	return mine
+end
+
 -- opts, each may be left out:
 --   grip     0..1: both hands exactly where the R6 ones are (they hold something)
 --   lift     { Left = studs, Right = studs }: a foot picked up, mid-step
@@ -277,14 +294,17 @@ function R15Skin.Pose(rig, opts)
 	-- What the avatar's animation has put on them, before any is written over.
 	local mine = nil
 	if legs > 0 or waist > 0 or arms > 0 then
-		mine = {}
-		for _, name in ipairs(ORDER) do mine[name] = j15[name].Transform end
+		mine = animated(rig)
+	elseif rig.mine and next(rig.mine) then
+		rig.mine = {}
 	end
+	local wrote = rig.wrote
 	local function put(name, from, cf, w)
 		local j = j15[name]
 		local t = (from * j.C0):Inverse() * cf * j.C1
 		if w and w > 0 then t = w >= 1 and mine[name] or t:Lerp(mine[name], w) end
 		j.Transform = t
+		wrote[name] = j.Transform      -- (as it is kept, which is what it is compared with)
 		return from * j.C0 * t * j.C1:Inverse()
 	end
 
@@ -372,12 +392,14 @@ end
 -- sole is, in its root's space (left, then right). What Stride measures a step by.
 function R15Skin.Feet(rig)
 	local j, out = rig.j15, {}
-	local hips = placed(j.LowerTorso)
+	local mine = animated(rig)
+	local function at(name) return j[name].C0 * mine[name] * j[name].C1:Inverse() end
+	local hips = at("LowerTorso")
 	for _, side in ipairs({ "Left", "Right" }) do
-		local foot = hips * placed(j[side .. "UpperLeg"]) * placed(j[side .. "LowerLeg"]) * placed(j[side .. "Foot"])
-		local at = foot * V3(0, -rig.sole[side], 0)
-		table.insert(out, at.Y)
-		table.insert(out, at.Z)
+		local foot = hips * at(side .. "UpperLeg") * at(side .. "LowerLeg") * at(side .. "Foot")
+		local sole = foot * V3(0, -rig.sole[side], 0)
+		table.insert(out, sole.Y)
+		table.insert(out, sole.Z)
 	end
 	return out[1], out[2], out[3], out[4]
 end

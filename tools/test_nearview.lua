@@ -161,11 +161,11 @@ if show then print("gun", off, see, takes()) end
 for _ = 1, 120 do frame(gun, 130, 60, 20, nil, 1) end
 off, see = frame(gun, 130, 60, 20, nil, 1)
 check(math.abs(off) < 1e-6 and see == 0, "down the sights nothing is done")
--- Off by the setting.
+-- Off by the setting: moved away all the same, but nothing seen through.
 V.cl_nearview = false
 for _ = 1, 120 do frame(pick, 130, 60, 20) end
 off, see = frame(pick, 130, 60, 20)
-check(math.abs(off) < 1e-6 and see == 0, "off is off")
+check(math.abs(off - a) < 1e-3 and see == 0, "with see-through off the swing still keeps out of your eyes, solid")
 V.cl_nearview, V.vm_armclear = true, 0
 for _ = 1, 60 do off = frame(pick, 130, 60, 20) end
 check(math.abs(off) < 1e-6, "not moved at 0")
@@ -240,7 +240,11 @@ do
 	check(of(arm) == 0 and of(sleeve) == 0, "empty hands: your arms, solid at your side")
 	arm.CFrame = cam.CFrame * CFrame.new(vec(0, 0, -0.9))
 	run()
-	check(of(arm) > 0.7 and of(sleeve) == of(arm), ("across your eyes: seen through, %.2f"):format(of(arm)))
+	check(of(arm) == 1 and of(sleeve) == 1, ("across your eyes: not drawn, %.2f"):format(of(arm)))
+	V.cl_nearview, config.cl_nearview = false, false
+	run()
+	check(of(arm) == 1, "with the setting off too: it is nobody's idea of a view")
+	V.cl_nearview, config.cl_nearview = true, true
 	arm.CFrame = CFrame.new(eye + vec(1.5, -2, 0))
 	run()
 	check(of(arm) == 0 and of(sleeve) == 0, "and back")
@@ -269,6 +273,15 @@ do
 	cam.CFrame = was
 	run()
 	check(of(head) == 1 and of(face) == 1 and of(chest) == 1 and of(brim) == 1 and of(arm) == 0, "back in your eyes: no head, body or hat")
+	-- Into your eyes with an arm across them already: never seen, not one frame of it.
+	State.isThirdPerson = true
+	run()
+	arm.CFrame = cam.CFrame * CFrame.new(vec(0, 0, -0.9))
+	State.isThirdPerson = false
+	run(1)
+	check(of(arm) == 1 and of(sleeve) == 1, ("an arm across your eyes as you come back into them: %.2f"):format(of(arm)))
+	arm.CFrame = CFrame.new(eye + vec(1.5, -2, 0))
+	run()
 	-- Something in your hands: its own arms (the viewmodel's), not these.
 	State.currentWeaponStats = pick
 	run()

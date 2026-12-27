@@ -14,7 +14,14 @@
 -- something in their hands, or their hands busy, only the legs: the rest is the
 -- engine's, or a gun would point wherever an idle has the arm. What Roblox has no
 -- animation for (crouched, lying, downed, sitting) is the engine's as well. How fast
--- they play: Stride, by how long a step each of them turns out to have.
+-- they play, and whether it is the walk or the run: Stride, by how long a step each of
+-- them turns out to have.
+--   * A foot off the ground for an instant (a stair, a bump, the edge of a belt) is no
+--     fall, nor one step short of a stop standing: it goes on as it was (still). Started
+--     again each time, its legs jerked.
+--   * Taken up again, a walk goes on from the step it was at.
+--   * YOU, IN YOUR OWN EYES: the engine's arms, not the avatar's, whose run may swing one
+--     straight through them.
 --
 -- Those off the screen are left as they are, and far ones done less often (BodyDetail).
 
@@ -30,6 +37,7 @@ local GameClock  = require(Modules:WaitForChild("GameClock"))
 local InView     = require(script.Parent:WaitForChild("InView"))
 local LookPose   = require(script.Parent:WaitForChild("LookPose"))
 local BodyPose   = require(script.Parent:WaitForChild("BodyPose"))
+local State      = require(script.Parent:WaitForChild("State"))
 
 local R15Drive = {}
 
@@ -51,6 +59,10 @@ end
 -- What it does, from what the engine has the body doing (BodyPose.StateOf): the one
 -- animation, or "Go" (walk and run, by speed). nil: the engine's own pose.
 local DOES = { Idle = "Idle", Walk = "Go", Sprint = "Go", Jump = "Jump", Fall = "Fall", Climb = "Climb", Swim = "Swim" }
+local GAITS = { Walk = true, Run = true }
+local FALLS = 0.14           -- seconds off the ground before it is a fall (a jump: at once)
+local STOPS = 0.1            -- ...and stood still before it stands
+local STAYS = 0.25           -- a walk or a run is kept at least this long
 local LOOPS = { Idle = true, Walk = true, Run = true, Fall = true, Climb = true, Swim = true, SwimIdle = true }
 
 local function trackOf(rec, name)
@@ -66,6 +78,9 @@ local function trackOf(rec, name)
 		animator = Instance.new("Animator")
 		animator.Parent = hum
 	end
+	-- (All of it, every frame: what is put on it here goes by what the animation has. Those
+	-- off the screen are left as they are anyway.)
+	pcall(function() animator.PreferLodEnabled = false end)
 	local ok, track = pcall(animator.LoadAnimation, animator, anim)
 	if not (ok and track) then return nil end
 	track.Priority = Enum.AnimationPriority.Core
@@ -111,62 +126,85 @@ local function goes(rec, name, usual, dt)
 	return rec.step[name]
 end
 
--- Two of them mixed swing their legs together, not one against the other.
-local function together(t, other)
-	if not (other and other.IsPlaying) then return end
-	local long, theirs = t.Length or 0, other.Length or 0
-	if long > 0 and theirs > 0 then t.TimePosition = other.TimePosition % theirs / theirs * long end
+-- Where its step is, 0..1, kept while it walks or runs and picked up by whichever plays next.
+local function keepStep(rec, t)
+	local long = t.Length or 0
+	if long > 0 then rec.phase = (t.TimePosition or 0) % long / long end
+end
+local function takeStep(rec, t)
+	local long = t.Length or 0
+	if long > 0 and rec.phase then t.TimePosition = rec.phase * long end
+end
+
+-- What it goes on doing, given what it is said to be doing now.
+local function still(rec, does, dt)
+	local was = rec.was
+	local wait = nil
+	if does ~= was and was ~= nil then
+		if does == "Fall" and (was == "Go" or was == "Idle") then wait = FALLS
+		elseif does == "Idle" and was == "Go" then wait = STOPS end
+	end
+	if not wait then
+		rec.changing = 0
+		return does
+	end
+	rec.changing = rec.changing + dt
+	return rec.changing >= wait and does or was
 end
 
 local function silence(rec, but)
 	for name, t in pairs(rec.tracks) do
-		if t and t.IsPlaying and not (but and but[name]) then t:Stop(0.15) end
+		if t and t.IsPlaying and name ~= but then t:Stop(0.15) end
 	end
 end
 
 -- The tracks for `does`, playing; whether there is anything to show.
 local function play(rec, does, scale, dt)
-	local want, rate = {}, 1
+	local want, rate = nil, 1
 	local times = math.clamp(tonumber(Config.Values.roblox_animspeed) or 1, 0.2, 3)
 	if does == "Go" then
 		local w, r = trackOf(rec, "Walk"), trackOf(rec, "Run")
-		local _, run, pace = Stride.Cycle(rec.speed, goes(rec, "Walk", Stride.WALK, dt), goes(rec, "Run", Stride.RUN, dt), times)
-		local walk
-		if not w then run = 1 elseif not r then run = 0 end
-		walk = 1 - run
-		if w and walk > 0 then want.Walk = walk end
-		if r and run > 0 then want.Run = run end
-		rate = math.max(pace, 0.2) * rec.way
+		local walk, run = goes(rec, "Walk", Stride.WALK, dt), goes(rec, "Run", Stride.RUN, dt)
+		rec.gaitFor = rec.gaitFor + dt
+		local gait = Stride.Gait(rec.gait, rec.speed, walk, run)
+		if gait ~= rec.gait and rec.gait and rec.was == "Go" and rec.gaitFor < STAYS then gait = rec.gait end
+		if not w then gait = "Run" elseif not r then gait = "Walk" end
+		if gait ~= rec.gait then rec.gait, rec.gaitFor = gait, 0 end
+		if w or r then want = gait end
+		rate = math.max(Stride.Pace(gait, rec.speed, walk, run, times), 0.2) * rec.way
 		-- (Its speed is the world's: a slowed game is slow already.)
 	elseif does == "Swim" then
 		local name = rec.speed > 1.5 and "Swim" or "SwimIdle"
 		if not trackOf(rec, name) then name = "Swim" end
-		if trackOf(rec, name) then want[name] = 1 end
+		if trackOf(rec, name) then want = name end
 		rate = name == "Swim" and math.max(Stride.Calm(rec.speed / 10), 0.4) * times or scale
 	elseif does == "Climb" then
-		if trackOf(rec, "Climb") then want.Climb = 1 end
+		if trackOf(rec, "Climb") then want = "Climb" end
 		rate = Stride.Calm(math.abs(rec.rise) / 5) * times * (rec.rise < 0 and -1 or 1)
 	else
-		if trackOf(rec, does) then want[does] = 1 end
+		if trackOf(rec, does) then want = does end
 		rate = scale
 	end
-	if next(want) == nil then return false end
+	if not want then return false end
+	local t = rec.tracks[want]
 	silence(rec, want)
-	for name, weight in pairs(want) do
-		local t = rec.tracks[name]
-		if not t.IsPlaying and not (rec.was == does and not t.Looped) then
-			t:Play(0.15, weight, rate)
-			if does == "Go" then together(t, rec.tracks[name == "Run" and "Walk" or "Run"]) end
-		end
-		if t.IsPlaying then
-			t:AdjustWeight(math.max(weight, 0.001), 0.1)
+	if not t.IsPlaying and not (rec.was == does and rec.on == want and not t.Looped) then
+		t:Play(0.15, 1, rate)
+		rec.paced = rate
+		if GAITS[want] then takeStep(rec, t) end
+	elseif t.IsPlaying then
+		-- (Only when it is to be seen: said every frame, it is a frame's work for nothing.)
+		if math.abs(rate - (rec.paced or 0)) > 0.02 or (rate == 0) ~= (rec.paced == 0) then
 			t:AdjustSpeed(rate)
+			rec.paced = rate
 		end
+		if GAITS[want] then keepStep(rec, t) end
 	end
-	-- (Which of the two is playing by itself: the one whose step can be seen.)
-	local alone = does == "Go" and not (want.Walk and want.Run) and next(want) or nil
+	rec.on = want
+	-- (The one whose step can be seen, once it has it to itself.)
+	local alone = GAITS[want] and want or nil
 	if alone ~= rec.alone then rec.alone, rec.aloneFor = alone, 0 end
-	rec.rate = rate
+	rec.rate = rec.paced or rate
 	-- (A jump once over: its last moment, until it falls.)
 	rec.was = does
 	return true
@@ -227,6 +265,7 @@ local function step(rec, dt)
 	-- The avatar's own animation, as far as it goes.
 	local does = not dead and Config.Values.roblox_avataranims == true and not rec.npc and DOES[state] or nil
 	if does and not (puppet:GetAttribute("Crawling") or puppet:GetAttribute("PoseAct")) then
+		does = still(rec, does, since)
 		local angle, way = R15Skin.Way(rec.vx, rec.vz)
 		rec.way = does == "Go" and way or 1
 		rec.turn = toward(rec.turn, does == "Go" and angle or 0, ease)
@@ -244,13 +283,15 @@ local function step(rec, dt)
 	end
 	if not does and rec.was then
 		silence(rec)
-		rec.was, rec.alone = nil, nil
+		rec.was, rec.alone, rec.on = nil, nil, nil
 	end
 	local whole = does ~= nil and not holding and not BodyPose.Busy(puppet)
 	-- (A ladder is climbed with the hands, whatever hangs from them.)
 	if does == "Climb" then whole = true end
+	-- (In your own eyes: at once, not swung out of them.)
+	local eyes = puppet == State.playerPuppet and not State.isThirdPerson and State.inVehicle ~= true and State.menuShot ~= true
 	rec.legs = toward(rec.legs, does and 1 or 0, ease)
-	rec.arms = toward(rec.arms, whole and 1 or 0, ease)
+	rec.arms = eyes and 0 or toward(rec.arms, whole and 1 or 0, ease)
 	rec.grip = toward(rec.grip, holding and 1 or 0, ease)
 
 	-- A leg coming forward is picked up. (Going backward, one coming back.)
@@ -286,7 +327,7 @@ local function add(skin)
 	local body = puppet.Parent
 	bodies[skin] = {
 		skin = skin, puppet = puppet, npc = not (body and string.match(body.Name, "^%-?%d+RawBody$")),
-		owed = {}, tracks = {}, ids = {}, step = {}, aloneFor = 0, lift = { Left = 0, Right = 0 }, ahead = {}, own = {}, opts = {}, show = {},
+		owed = {}, tracks = {}, ids = {}, step = {}, aloneFor = 0, gaitFor = 0, changing = 0, lift = { Left = 0, Right = 0 }, ahead = {}, own = {}, opts = {}, show = {},
 		vx = 0, vz = 0, rise = 0, speed = 0, way = 1, turn = 0, legs = 0, arms = 0, grip = 0,
 	}
 	bodies[skin].opts.lift = bodies[skin].lift

@@ -14,9 +14,13 @@
 --     steps more than quicker ones: past what Roblox's own 16 plays at, only EASY of
 --     the rest is given to the legs.
 --
---   Stride.Cycle(speed, walk, run, times)  the share of the walk and of the run, and
---                      their rate, for `speed` studs a second. walk, run: what each goes
---                      at rate 1 (nil: Roblox's). times: the setting (roblox_animspeed)
+--   Stride.Gait(was, speed, walk, run)  "Walk" or "Run", for `speed` studs a second.
+--                      `was`: which it is now (it takes a bit more to change over than to
+--                      stay). walk, run: what each goes at rate 1 (nil: Roblox's)
+--   Stride.Pace(gait, speed, walk, run, times)  the rate it plays at. times: the setting
+--                      (roblox_animspeed)
+--                      ONE OF THEM, never a share of each: the two are as long as whoever
+--                      made them liked, so mixed they drift out of step and the legs jerk.
 --   Stride.Calm(rate)  a rate past USUAL, eased
 --   Stride.New()       a measuring; Stride.Feed(m, dt, rate, ly, lz, ry, rz) each frame
 --                      with how high both feet are and how far back (their body's own
@@ -39,18 +43,24 @@ function Stride.Calm(rate)
 	return Stride.USUAL + (rate - Stride.USUAL) * Stride.EASY
 end
 
-function Stride.Cycle(speed, walk, run, times)
-	speed = max(speed, 0)
-	-- (Never quicker than Roblox would: a pack of tiny steps is left as it is.)
+local HOLD = 1.08                        -- this much past half way between them, to change over
+-- (Never quicker than Roblox would: a pack of tiny steps is left as it is.)
+local function both(walk, run)
 	local w = max(walk or 0, Stride.WALK)
-	local r = max(run or 0, Stride.RUN, w + 1)
-	times = max(0.2, min(tonumber(times) or 1, 3))
-	if speed <= w then return 1, 0, speed / w * times end
-	if speed < r then
-		local share = (speed - w) / (r - w)
-		return 1 - share, share, times
-	end
-	return 0, 1, Stride.Calm(speed / r) * times
+	return w, max(run or 0, Stride.RUN, w + 1)
+end
+
+function Stride.Gait(was, speed, walk, run)
+	local w, r = both(walk, run)
+	-- (Half way in proportion: the walk is as much too quick there as the run too slow.)
+	local half = math.sqrt(w * r)
+	local runs = speed > half * (was == "Run" and 1 / HOLD or was == "Walk" and HOLD or 1)
+	return runs and "Run" or "Walk"
+end
+
+function Stride.Pace(gait, speed, walk, run, times)
+	local w, r = both(walk, run)
+	return Stride.Calm(max(speed, 0) / (gait == "Run" and r or w)) * max(0.2, min(tonumber(times) or 1, 3))
 end
 
 --=====================================================================

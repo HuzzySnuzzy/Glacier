@@ -96,7 +96,7 @@ Instance = { new = function(class) return new(class) end }
 local tracks = {}
 function M:LoadAnimation(anim)
 	local t = { anim = anim.Name, IsPlaying = false, Looped = false, weight = 0, speed = 0, plays = 0 }
-	function t:Play(_, w, s) t.IsPlaying, t.weight, t.speed, t.plays = true, w, s, t.plays + 1 end
+	function t:Play(_, w, s) t.IsPlaying, t.weight, t.speed, t.plays, t.TimePosition = true, w, s, t.plays + 1, 0 end
 	function t:Stop() t.IsPlaying = false end
 	function t:AdjustWeight(w) t.weight = w end
 	function t:AdjustSpeed(s) t.speed = s end
@@ -111,11 +111,11 @@ local V, heard = { roblox_r15 = true, roblox_r15_npcs = true, roblox_avataranims
 local Config = { Values = V, OnChange = function(k, f) heard[k] = f end }
 local function set(k, v) V[k] = v if heard[k] then heard[k](v) end end
 local state, seen, scale, busy = {}, { on = true, far = 5 }, 1, false
-local LookPose = {}
+local LookPose, own = {}, { isThirdPerson = true }
 local mods = { Config = Config, R15Skin = T.M, GameClock = { Scale = function() return scale end },
 	Stride = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/Stride.luau"))(),
 	BodyDetail = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/BodyDetail.luau"))(),
-	InView = { Look = function() end, Of = function() return seen.on, seen.far, seen.far end }, LookPose = LookPose,
+	InView = { Look = function() end, Of = function() return seen.on, seen.far, seen.far end }, LookPose = LookPose, State = own,
 	BodyPose = { StateOf = function(p) return state[p] end, Busy = function() return busy end } }
 local outer = nil
 task = { spawn = function(f, ...)
@@ -390,21 +390,71 @@ do
 	check(math.abs(tracks.Run.speed - 22.7 / 19) < 0.06, ("known: %.3f for %.3f, its feet on the ground as it goes over it"):format(tracks.Run.speed, 22.7 / 19))
 	go = vec(0, 0, -11)
 	runs(2, 19)
-	check(tracks.Walk.IsPlaying and tracks.Run.IsPlaying and math.abs(tracks.Run.speed - 1) < 0.01 and tracks.Walk.weight > tracks.Run.weight, "slower: more walk than run")
+	check(tracks.Walk.IsPlaying ~= tracks.Run.IsPlaying, "slower: one of the two, not some of each")
 	go = vec(0, 0, -22.7)
 	runs(2, 19)
 	V.roblox_animspeed = 0.8
 	runs(1, 19)
 	check(math.abs(tracks.Run.speed - 0.8 * 22.7 / 19) < 0.06, "the setting slows them: " .. tracks.Run.speed)
 	V.roblox_animspeed = nil
-	-- The two of them step together.
+	-- From one to the other at the same step.
 	go = vec(0, 0, -6)
 	runs(2, 19)
 	check(not tracks.Run.IsPlaying, "a walk")
 	tracks.Walk.Length, tracks.Walk.TimePosition, tracks.Run.Length = 1, 0.25, 0.8
-	go = vec(0, 0, -11)
+	go = vec(0, 0, -16)
 	runs(1, 19)
 	check(tracks.Run.IsPlaying and math.abs((tracks.Run.TimePosition or -1) - 0.2) < 1e-6, "the run comes in at the same step")
+	-- NOT STARTED AGAIN over nothing: a stair, a bump, a speed that shivers where the two meet.
+	local began = tracks.Run.plays
+	for _ = 1, 40 do
+		state[m] = "Fall"
+		run(0.05)
+		state[m] = "Sprint"
+		run(0.2)
+	end
+	check(tracks.Run.plays == began and tracks.Run.IsPlaying and (tracks.Fall == nil or tracks.Fall.plays == 0), "off the ground an instant at a time: it runs on, begun " .. (tracks.Run.plays - began) .. " times more")
+	for _ = 1, 20 do
+		state[m] = "Idle"
+		run(0.05)
+		state[m] = "Sprint"
+		run(0.1)
+	end
+	check(tracks.Run.plays == began, "nor for a step short")
+	state[m] = "Fall"
+	run(0.5)
+	check(tracks.Fall.IsPlaying and not tracks.Run.IsPlaying, "a real fall is one")
+	tracks.Run.TimePosition = 0
+	state[m] = "Sprint"
+	run(0.1)
+	check(tracks.Run.IsPlaying and math.abs(tracks.Run.TimePosition - 0.2) < 1e-6, "and it lands on the step it left on: " .. tostring(tracks.Run.TimePosition))
+	local both = 0
+	for i = 1, 240 do
+		go = vec(0, 0, -(9.05 + 0.5 * math.sin(i * 0.9)))
+		run(1 / 60)
+		if tracks.Run.IsPlaying and tracks.Walk.IsPlaying then both = both + 1 end
+	end
+	check(both == 0, "never both at once")
+	local flips = tracks.Run.plays + tracks.Walk.plays
+	for i = 1, 240 do
+		go = vec(0, 0, -(9.05 + 0.5 * math.sin(i * 0.9)))
+		run(1 / 60)
+	end
+	check(tracks.Run.plays + tracks.Walk.plays - flips <= 1, "nor to and fro where they meet")
+	-- A FRAME ROBLOX LEAVES OUT: the hips stay as they were, they do not wind round.
+	state[m] = "Sprint"
+	go = vec(-16, 0, 0)
+	run(1)
+	local hipsAt = jointOf(skin, "LowerTorso")
+	hipsAt.Transform = CFrame.new()          -- (what the animation says)
+	run(1 / 60)
+	local turned = hipsAt.Transform.LookVector
+	local worst = 0
+	for _ = 1, 30 do                        -- (and nothing more from it)
+		run(1 / 60)
+		worst = math.max(worst, (hipsAt.Transform.LookVector - turned).Magnitude)
+	end
+	check(worst < 1e-3, "sideways, left out frames do not turn the hips further: " .. worst)
 	for _, side in ipairs({ "Left", "Right" }) do jointOf(skin, side .. "Foot").Transform = CFrame.new() end
 	-- Up a ladder, and swimming: not wound up either.
 	state[m] = "Climb"
@@ -422,6 +472,14 @@ do
 	local elbow = jointOf(skin, "LeftLowerArm")
 	for _ = 1, 120 do elbow.Transform = CFrame.Angles(1.4, 0, 0) run(1 / 60) end
 	check((elbow.Transform.LookVector - CFrame.Angles(1.4, 0, 0).LookVector).Magnitude < 1e-3, "empty handed the arms are its own too")
+	-- Your own, from inside your own eyes: the engine's arms at once; from outside, its own.
+	own.playerPuppet, own.isThirdPerson = m, false
+	elbow.Transform = CFrame.Angles(1.4, 0, 0)
+	run(1 / 60)
+	check((elbow.Transform.LookVector - CFrame.Angles(1.4, 0, 0).LookVector).Magnitude > 0.1, "in your own eyes the arms are the engine's, from the first frame")
+	own.isThirdPerson = true
+	for _ = 1, 120 do elbow.Transform = CFrame.Angles(1.4, 0, 0) run(1 / 60) end
+	check((elbow.Transform.LookVector - CFrame.Angles(1.4, 0, 0).LookVector).Magnitude < 1e-3, "seen from outside, the avatar's")
 	-- Hands busy (a pose of the engine's): the engine's again.
 	busy = true
 	for _ = 1, 120 do elbow.Transform = CFrame.Angles(1.4, 0, 0) run(1 / 60) end

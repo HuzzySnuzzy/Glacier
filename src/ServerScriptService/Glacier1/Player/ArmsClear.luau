@@ -1,16 +1,17 @@
 -- ModuleScript: ArmsClear
 -- Parent: Player
 --
--- YOUR ARMS OUT OF YOUR EYES (cl_nearview, GlacierModules/NearView, which has the sums).
+-- YOUR ARMS OUT OF YOUR EYES (GlacierModules/NearView, which has the sums).
 -- An animation that takes an arm past the camera -- a swing, an avatar's own run -- would
 -- fill the screen with a sleeve. In first person:
 --
 --   * something swung (or nothing held): the viewmodel is moved away from the eye, as
 --     far as vm_armclear, for as long as an arm is in the way (Place). Not a gun, which
 --     has to stay where it is aimed from;
---   * what is in the way even so goes see-through: only the arms, not what they hold;
---   * empty hands, your own body's arms (cl_firstPersonBody): see-through the same way
---     (Body, for Player/Character).
+--   * with cl_nearview on, what is in the way even so goes see-through: only the arms, not
+--     what they hold. (It is off unless you turn it on.)
+--   * empty hands, your own body's arms (cl_firstPersonBody): right at your eyes they are
+--     not drawn at all, whatever that is set to (Body, for Player/Character).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -56,7 +57,7 @@ end
 function ArmsClear.Place(vm, cf, stats, aimed, dt)
 	local cam = workspace.CurrentCamera
 	if not cam then return cf end
-	if Config.cl_nearview == false or aimed > 0.5 then
+	if aimed > 0.5 then
 		shoved, see = NearView.Ease(shoved, 0, dt), NearView.Ease(see, 0, dt)
 		return cf + cam.CFrame:VectorToWorldSpace(Vector3.new(0, -DOWN * shoved, -shoved))
 	end
@@ -85,7 +86,7 @@ function ArmsClear.Place(vm, cf, stats, aimed, dt)
 		end
 		taken, near = NearView.Look(boxes, n, tanX, tanY)
 	end
-	see = NearView.Ease(see, NearView.See(taken, near), dt)
+	see = NearView.Ease(see, Config.cl_nearview == true and NearView.See(taken, near) or 0, dt)
 	return cf + cam.CFrame:VectorToWorldSpace(Vector3.new(0, -DOWN * shoved, -shoved))
 end
 
@@ -108,17 +109,19 @@ function ArmsClear.Show(vm, left)
 	end
 end
 
--- How see-through your own body's arms are, in first person: `parts`, those shown.
-function ArmsClear.Body(parts, dt)
+-- How see-through your own body's arms are, in first person: `parts`, those shown. Gone
+-- altogether once they are in the way: a ghost of a sleeve over the screen is no better.
+-- `now`: at once (just come into your eyes from outside).
+function ArmsClear.Body(parts, dt, now)
 	local cam = workspace.CurrentCamera
 	local want = 0
-	if cam and #parts > 0 and Config.cl_nearview ~= false then
+	if cam and #parts > 0 then
 		local from = cam.CFrame
 		for i, part in ipairs(parts) do box(i, from:ToObjectSpace(part.CFrame), part.Size) end
 		local tanX, tanY = lens(cam)
-		want = NearView.See(NearView.Look(boxes, #parts, tanX, tanY))
+		want = NearView.See(NearView.Look(boxes, #parts, tanX, tanY)) / NearView.MOST
 	end
-	body = NearView.Ease(body, want, dt)
+	body = now and want or NearView.Ease(body, want, dt)
 	return math.floor(body / STEP + 0.5) * STEP
 end
 

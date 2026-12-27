@@ -663,8 +663,8 @@ Define("cl_showViewmodelMode", 0, FCVAR.CLIENT)           -- 0 show, 1 hide, 2 s
 -- never: the camera is inside them.
 Define("cl_firstPersonBody", 3, FCVAR.CLIENT)
 -- What of your own body or arms comes right up to the camera goes see-through, in first
--- person and third (GlacierModules/NearView).
-Define("cl_nearview", true, FCVAR.CLIENT)
+-- person and third (GlacierModules/NearView). Off unless a player wants it.
+Define("cl_nearview", false, FCVAR.CLIENT)
 Define("cl_sharedWeaponAnims", true, FCVAR.CLIENT)        -- puppet reuses viewmodel weapon poses
 Define("cl_lookPose", true, FCVAR.CLIENT)                -- players' arms and heads aim with their view (Player/LookPose)
 Define("cl_plantFeet", true, FCVAR.CLIENT)               -- your body's feet stand on the floor in whatever pose plays (a shallow crouch no longer floats)
@@ -850,7 +850,7 @@ Define("cl_camera_zoom_stick", true, FCVAR.CLIENT)      -- ...a controller's rig
 Define("cl_camera_zoom_speed", 1, FCVAR.CLIENT)         -- ...how far a notch goes, times this
 Define("cl_camera_zoom_rush", true, FCVAR.CLIENT)       -- ...the view opens as it flies out and closes as it dives in
 Define("cl_thirdperson_collide", true, FCVAR.CLIENT)    -- the third-person camera stops short of walls; 0 goes through them
-Define("cl_thirdperson_fade", true, FCVAR.CLIENT)       -- your body goes see-through when in the way: camera close, or hiding what you aim at
+Define("cl_thirdperson_fade", false, FCVAR.CLIENT)      -- your body goes see-through when in the way: camera close, or hiding what you aim at (off: only with the camera inside you)
 Define("cl_thirdperson_fadedist", 5, FCVAR.CLIENT)      -- ...the camera nearer than this many studs to your collision hull
 Define("cl_thirdperson_fadeamount", 0.75, FCVAR.CLIENT) -- ...this see-through (0 solid, 1 gone)
 Define("cl_thirdperson_fadeinside", 0.95, FCVAR.CLIENT) -- ...and this with the camera inside you
