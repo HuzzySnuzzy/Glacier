@@ -834,6 +834,13 @@ Define("cl_crosshair_thirdperson", true, FCVAR.CLIENT)   -- in third person, a c
 Define("cl_crosshair_thirdperson_dist", 30, FCVAR.CLIENT) -- ...normal size this many studs from the camera, smaller further off; 0 = always normal
 Define("cl_crosshair_thirdperson_min", 0.4, FCVAR.CLIENT) -- ...never smaller than this times its size
 Define("cl_crosshair_thirdperson_max", 1.5, FCVAR.CLIENT) -- ...nor bigger than this, up close
+-- SCROLL TO ZOOM (GlacierModules/CameraZoom, Player/ZoomCam): out of your eyes, over your
+-- shoulder and up, and back in. A mode turns it on while it runs (Tycoon does).
+Define("sv_camera_zoom", false, FCVAR.REPLICATED)       -- the wheel zooms the camera in and out, in place of changing weapon
+Define("sv_camera_zoom_max", 45, FCVAR.REPLICATED)      -- ...studs, the furthest out
+Define("cl_camera_zoom_wheel", true, FCVAR.CLIENT)      -- ...0: your wheel goes on changing weapon (zoomin and zoomout can go on keys)
+Define("cl_camera_zoom_speed", 1, FCVAR.CLIENT)         -- ...how far a notch goes, times this
+Define("cl_camera_zoom_rush", true, FCVAR.CLIENT)       -- ...the view opens as it flies out and closes as it dives in
 Define("cl_thirdperson_collide", true, FCVAR.CLIENT)    -- the third-person camera stops short of walls; 0 goes through them
 Define("cl_thirdperson_fade", true, FCVAR.CLIENT)       -- your body goes see-through when in the way: camera close, or hiding what you aim at
 Define("cl_thirdperson_fadedist", 5, FCVAR.CLIENT)      -- ...the camera nearer than this many studs to your collision hull
@@ -1233,6 +1240,7 @@ Define("mp_warmupRespawnDelay", 1, FCVAR.REPLICATED)
 Define("mp_frozen", false, FCVAR.REPLICATED)
 
 Define("mp_map", "", FCVAR.REPLICATED)
+Define("sv_tycoon_pvp", false, FCVAR.REPLICATED)          -- the Tycoon pack: players can hurt each other, but on their own plots
 Define("mp_startmap", "Dev_Baseplate", FCVAR.REPLICATED)   -- loaded once at boot; ships in the repo
 -- The map loading screen (Player/MapLoading): the map's picture (MapImage)
 -- and a bar, shown at least this long -- a quick load still reads as one.

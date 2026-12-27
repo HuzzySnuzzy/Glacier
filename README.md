@@ -121,6 +121,8 @@ src/
     Packs/Multiplayer/        team deathmatch, free for all, hardpoint,
                               domination, search and destroy, and two maps
                               (docs/HUB.md)
+    Packs/Tycoon/             a Roblox tycoon: a plot each, droppers, buttons, saved;
+                              no menu to join through (docs/TYCOON.md); ships off
     Packs/Zombies/            round-based survival: barricades, wall buys,
                               points, doors, perks, power, downs and
                               revives, companion soldiers, crawlers,
@@ -1400,7 +1402,7 @@ Glacier.SetScoreColumns({
 ```
 
 Each column is an attribute on every Player; rows sort by the first
-(`low = true` sorts fewest first), and `Glacier.SetScoreColumns(nil)` puts
+(`low = true` sorts fewest first, `short = true` writes 12.5K for money), and `Glacier.SetScoreColumns(nil)` puts
 the engine's back. A narrow copy is docked top right the rest of the time
 (not in the main menu, nor on a phone); `cl_scoreboard 0` (Settings: Leaderboard in the
 corner) turns it off. It has every column but those marked `wide = true`

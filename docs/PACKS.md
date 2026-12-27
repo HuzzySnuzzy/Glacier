@@ -48,7 +48,8 @@ mode it is played as. When the pack installs at Play, the engine starts that
 mode instead of the default (Custom). It is the first such pack in install
 order, and a place that set `mp_gamemode` itself keeps its own.
 `mp_packmode 0`, or the pack's Autoload off, keeps Custom. The Zombies pack
-ships this way.
+ships this way. So does the Tycoon pack ([TYCOON.md](TYCOON.md)), which starts with
+no menu at all.
 
 **A pack can be on the main menu.** `Hub` in its PackInfo lists its modes
 under MULTIPLAYER or ZOMBIES, each played on servers of its own that install
@@ -881,8 +882,9 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
   - **`Frozen`** stops their movement; Entropy Station's sleep and the mod
     menu's freeze both use it, and neither undoes the other.
 - **`Glacier.SetScoreColumns(list)`**: the scoreboard's columns while your
-  mode runs, each `{ attr, label, low, wide }` read from an attribute on
-  every Player (`wide`: only on the big one, not in the corner), or `KD`,
+  mode runs, each `{ attr, label, low, wide, short }` read from an attribute on
+  every Player (`wide`: only on the big one, not in the corner; `short`: 12.5K,
+  3.4M, for money), or `KD`,
   worked out from `Kills` and `Deaths`; nil when you stop puts the engine's
   kills, deaths and K/D back. Zombies shows points,
   kills and downs this way.
@@ -896,6 +898,10 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
 - **`Glacier.AddMenuButton(text, onClick, order)`** (client): a button in
   the main menu under Options, for your pack's own page; `Glacier.MenuOpen()`
   to close the page with the menu. Entropy Station's station page uses it.
+- **`Glacier.ThirdPerson(on, studs)`** (client): into third person, or back to
+  first, for a mode that starts in it. The player's own key goes on working.
+  With `sv_camera_zoom` on (scroll to zoom, any mode can turn it on:
+  [TYCOON.md](TYCOON.md#scroll-to-zoom)), `studs` is how far out.
 - **`Glacier.AmmoFace(face)`** (client): your own ammo HUD in place of the
   engine's magazine, count and grenades. `face.draw(now, held, grenades, low)`
   is called each frame the HUD is up, `held` being what is in the hands

@@ -165,7 +165,13 @@ local function figure(rows, col)
 		return n
 	end
 	if col.attr == "KD" then return Career.Ratio(sum("Kills"), sum("Deaths")) end
-	return tostring(sum(col.attr))
+	local n = sum(col.attr)
+	if col.short and math.abs(n) >= 10000 then
+		for _, by in ipairs({ { 1e15, "Q" }, { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }) do
+			if math.abs(n) >= by[1] then return (("%.4g"):format(math.floor(n / by[1] * 10) / 10)) .. by[2] end
+		end
+	end
+	return tostring(n)
 end
 
 -- "ZombiePoints:POINTS;MpAssists:ASSISTS:wide;Deaths:DOWNS:low" -> columns.
@@ -178,7 +184,7 @@ local function columnsNow()
 		if attr then
 			local name, flag = rest:match("^([^:]*):?(.*)$")
 			table.insert(out, { attr = attr, label = (name ~= "" and name or attr):upper(),
-				low = flag:find("low", 1, true) ~= nil, wide = flag:find("wide", 1, true) ~= nil })
+				low = flag:find("low", 1, true) ~= nil, wide = flag:find("wide", 1, true) ~= nil, short = flag:find("short", 1, true) ~= nil })
 		end
 	end
 	if #out == 0 then return DEFAULT_COLUMNS, "" end

@@ -23,6 +23,10 @@ just picking the other one up.
 | D-pad up / down / right / left | scores / drop / third person / torch (Multiplayer: left is your classes; Zombies has its own, below). The instrument bottom right shows them | |
 | View (Back) | menu | |
 
+**Where a mode has scroll to zoom on** (Tycoon; `sv_camera_zoom`), the third-person
+button steps the camera out: close, middle, far, then back into your own eyes
+([TYCOON.md](TYCOON.md#scroll-to-zoom)).
+
 **X does two things.** A tap reloads; held on something you can use (a
 weapon on the floor, a door, a wall buy) it uses it once the bar under the
 prompt fills. With nothing to use in front of you it reloads the moment it

@@ -600,7 +600,7 @@ def run_plugin_code_test():
                  "test_soldier_sense.lua", "test_weapon_balance.lua",
                  "test_recoil.lua", "test_rapidfire.lua", "test_weather.lua", "test_wind.lua", "test_lensdrops.lua", "test_wetness.lua", "test_camomotion.lua", "test_weapongear.lua", "test_obsidian.lua", "test_camoart.lua",
                  "test_teleporter.lua", "test_padroutes.lua", "test_npcways.lua", "test_windowways.lua", "test_weaponfx.lua",
-                 "test_eyeheight.lua", "test_barrelglow.lua", "test_barrelsmoke.lua", "test_ammohud.lua", "test_hud.lua", "test_hudholo.lua", "test_hudsteel.lua", "test_hudmotion.lua", "test_touchhud.lua", "test_temperature.lua", "test_npc_downed.lua", "test_npc_look.lua", "test_snow.lua", "test_hub.lua", "test_party.lua", "test_loadouts.lua", "test_classmenu.lua", "test_multiplayer.lua", "test_career.lua", "test_dataedit.lua", "test_medals.lua", "test_uisound.lua", "test_buttonicons.lua", "test_mpbots.lua", "test_npcpacket.lua", "test_routeslots.lua", "test_npcsteer.lua", "test_bodyboxes.lua", "test_bodydetail.lua", "test_melee.lua", "test_shellreload.lua", "test_reloadswap.lua", "test_cards.lua", "test_zombies_cards.lua", "test_bodyfun.lua", "test_ragdoll.lua", "test_padoverlay.lua", "test_friends.lua", "test_scavenger.lua", "test_nametags.lua", "test_modaim.lua", "test_minimap.lua", "test_spectate.lua", "test_lying.lua", "test_movement.lua", "test_soundclock.lua", "test_shells.lua", "test_loadscreen.lua", "test_adsidle.lua", "test_attachplace.lua", "test_mapclean.lua", "test_slowmotion.lua", "test_gamepause.lua", "test_nextgun.lua", "test_sprintout.lua", "test_multiplayer_layout.lua", "test_zombies_online.lua"):
+                 "test_eyeheight.lua", "test_barrelglow.lua", "test_barrelsmoke.lua", "test_ammohud.lua", "test_hud.lua", "test_hudholo.lua", "test_hudsteel.lua", "test_hudmotion.lua", "test_touchhud.lua", "test_temperature.lua", "test_npc_downed.lua", "test_npc_look.lua", "test_snow.lua", "test_hub.lua", "test_party.lua", "test_loadouts.lua", "test_classmenu.lua", "test_multiplayer.lua", "test_career.lua", "test_dataedit.lua", "test_medals.lua", "test_uisound.lua", "test_buttonicons.lua", "test_mpbots.lua", "test_npcpacket.lua", "test_routeslots.lua", "test_npcsteer.lua", "test_bodyboxes.lua", "test_bodydetail.lua", "test_melee.lua", "test_shellreload.lua", "test_reloadswap.lua", "test_cards.lua", "test_zombies_cards.lua", "test_bodyfun.lua", "test_ragdoll.lua", "test_padoverlay.lua", "test_friends.lua", "test_scavenger.lua", "test_nametags.lua", "test_modaim.lua", "test_minimap.lua", "test_spectate.lua", "test_lying.lua", "test_movement.lua", "test_soundclock.lua", "test_shells.lua", "test_loadscreen.lua", "test_adsidle.lua", "test_attachplace.lua", "test_mapclean.lua", "test_slowmotion.lua", "test_gamepause.lua", "test_nextgun.lua", "test_sprintout.lua", "test_multiplayer_layout.lua", "test_tycoon.lua", "test_camerazoom.lua", "test_zombies_online.lua"):
         path = os.path.join(ROOT, "tools", name)
         if not os.path.exists(path):
             continue
@@ -623,6 +623,13 @@ def check_mp_maps():
     """tools/check_mp_maps.py: the Multiplayer pack's maps, walked."""
     import check_mp_maps as maps
     return ["[%s] %s" % (name, e) for name, bad, _, _ in maps.all_maps() for e in bad]
+
+
+def check_tycoon_map():
+    """tools/check_tycoon_map.py: the Tycoon pack's map: every plot, bought up a
+    thing at a time, walked."""
+    import check_tycoon_map as ty
+    return ["[TY_IceWorks] %s" % e for e in ty.check()[0]]
 
 
 def check_redefinitions(dirs):
@@ -677,6 +684,7 @@ def main():
     errors += check_remote_names(os.path.join(ROOT, "src"))
     errors += check_depot()
     errors += check_mp_maps()
+    errors += check_tycoon_map()
     errors += check_redefinitions([os.path.join(ROOT, "src"), os.path.join(ROOT, "plugin")])
 
     # The dev tools plugin builds on its own, as a model; its scripts get the

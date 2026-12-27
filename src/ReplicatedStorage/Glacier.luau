@@ -262,6 +262,7 @@ local MODULES = {
 	-- client
 	State        = { vm = "client", get = clientModule("State") },
 	Physics      = { vm = "client", get = clientModule("Physics") },
+	ZoomCam      = { vm = "client", get = clientModule("ZoomCam") },
 	MovementMath = { vm = "client", get = clientModule("MovementMath") },
 	Visuals      = { vm = "client", get = clientModule("Visuals") },
 	Weapons      = { vm = "client", get = clientModule("Weapons") },
@@ -492,7 +493,8 @@ end
 -- The board is sorted by the first column, most first (low = true on a
 -- column sorts it fewest first). Ping is always the last column. wide = true
 -- leaves a column off the narrow copy in the corner. attr = "KD" is not read
--- but worked out: Kills for each of Deaths. nil puts back the engine's own:
+-- but worked out: Kills for each of Deaths. short = true writes big numbers
+-- short: 12.5K, 3.4M (money). nil puts back the engine's own:
 -- kills, deaths and that.
 function Glacier.SetScoreColumns(columns)
 	requireServer("SetScoreColumns")
@@ -508,7 +510,7 @@ function Glacier.SetScoreColumns(columns)
 			return false, ("SetScoreColumns: %s is no attribute name"):format(tostring(attr))
 		end
 		local label = tostring(col.label or attr):gsub("[;:,]", ""):sub(1, 12)
-		local flags = (col.low and "low" or "") .. (col.wide and "wide" or "")
+		local flags = (col.low and "low" or "") .. (col.wide and "wide" or "") .. (col.short and "short" or "")
 		table.insert(parts, attr .. ":" .. label .. (flags ~= "" and ":" .. flags or ""))
 		if #parts >= 6 then break end
 	end
@@ -872,6 +874,19 @@ function Glacier.AmmoFace(face)
 		error("[Glacier] AmmoFace needs { draw = function } or nil.", 2)
 	end
 	Glacier.ammoFace = face or false
+end
+
+-- THIRD PERSON, or back to first (client): for a mode that starts in it. The player's
+-- own switch (thirdperson) goes on working. `studs`: how far out it starts, where the zoom
+-- is on (sv_camera_zoom: scroll to zoom).
+function Glacier.ThirdPerson(on, studs)
+	if not IS_CLIENT then error("[Glacier] ThirdPerson is client-only.", 2) end
+	local ZoomCam = resolve("ZoomCam")
+	if ZoomCam and ZoomCam.On() then
+		ZoomCam.To(on ~= false and (tonumber(studs) or 10) or 0)
+	else
+		resolve("State").isThirdPerson = on ~= false
+	end
 end
 
 -- DOWNED (server): a player on their back, legs out, crawling at

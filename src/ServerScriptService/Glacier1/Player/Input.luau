@@ -28,6 +28,7 @@ local Inventory = require(game:GetService("ReplicatedStorage"):WaitForChild("Gla
 local ButtonIcons = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 local Gamepad = require(script.Parent.Gamepad)
 local Touch = require(script.Parent.Touch)
+local ZoomCam = require(script.Parent:WaitForChild("ZoomCam"))
 
 local plr = Players.LocalPlayer
 local cam = workspace.CurrentCamera
@@ -306,6 +307,9 @@ COMMANDS["nextgun"] = { order = 15.05, label = "Switch weapon", button = false }
 COMMANDS["invnext"] = { order = 15.1, label = "Next slot", button = false }
 COMMANDS["invprev"] = { order = 15.2, label = "Previous slot", button = false }
 COMMANDS["lastinv"] = { order = 15.3, label = "Last slot", button = false }
+-- The camera's zoom, for a key (the wheel has it by itself, where a mode turns it on).
+COMMANDS["zoomin"] = { order = 17.2, label = "Zoom in", button = false }
+COMMANDS["zoomout"] = { order = 17.3, label = "Zoom out", button = false }
 -- The leaderboard (Player/Leaderboard), held on Tab as Source holds its
 -- scoreboard. Let go, like every held key, when a menu opens.
 COMMANDS["+showscores"] = { order = 16.5, label = "Scoreboard", button = true }
@@ -679,7 +683,10 @@ local function applyPressInner(name)
 		State.dropRequested = true
 
 	elseif name == "thirdperson" then
-		State.isThirdPerson = not State.isThirdPerson
+		-- (On a controller, where a mode has the zoom: out a stop at a time.)
+		if not ZoomCam.Button(Gamepad.UsingPad()) then State.isThirdPerson = not State.isThirdPerson end
+	elseif name == "zoomin" or name == "zoomout" then
+		ZoomCam.Notch(name == "zoomout")
 	elseif name == "flashlight" then
 		State.flashlightRequested = true   -- Player/Flashlight, this frame
 	elseif name == "+melee" then
@@ -1616,6 +1623,8 @@ local function bindScroll()
 
 		local keyName = input.Position.Z > 0 and "mwheelup" or "mwheeldown"
 		local cmd = commandFor(keyName)
+		-- THE ZOOM, where a mode has it on, in place of the weapons.
+		if ZoomCam.Wheel(keyName == "mwheeldown", cmd) then return end
 		if not cmd then return end
 
 		local def = COMMANDS[cmd]

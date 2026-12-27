@@ -1,0 +1,222 @@
+-- ModuleScript: Tycoon/Plot -- one plot of a tycoon map, on the server: what of
+-- it is bought, what is put away, its buttons, and what its line makes.
+--
+-- Whatever a button buys is put away (ServerStorage) as the map comes up, and
+-- goes back where it was when it is bought. A thing inside another (a drill on the
+-- upper floor) goes back into it, so it is seen once both are there.
+
+local Plot = {}
+Plot.__index = Plot
+
+-- `kit`: { Rules, Read, now = function() } ; `store`: the folder things are kept in.
+function Plot.New(model, kit, store)
+	local Rules, Read = kit.Rules, kit.Read
+	local self = setmetatable({
+		model = model, kit = kit, store = store, owner = nil,
+		have = {}, cash = 0, till = 0, rate = 0,
+		lines = {},          -- [dropper] = { from, paid, every, travel, value, ends }
+	}, Plot)
+	self.buttons = Read.Buttons(model)
+	self.things = Read.Things(model, self.buttons)
+	self.box = Read.Box(model)
+	if not model:IsA("Model") then self.box = self:around() end
+	-- (Homes first, all of them, then away: a thing's home may be another thing.)
+	self.home = {}
+	for _, list in pairs(self.things) do
+		for _, inst in ipairs(list) do self.home[inst] = inst.Parent end
+	end
+	for _, b in ipairs(self.buttons) do
+		self.home[b.inst] = b.inst.Parent
+		b.box = Read.Box(b.inst)
+	end
+	self:clear()
+	return self
+end
+
+-- A folder has no box of its own: the one round its parts.
+function Plot:around()
+	local lo, hi = Vector3.new(math.huge, math.huge, math.huge), Vector3.new(-math.huge, -math.huge, -math.huge)
+	for _, d in ipairs(self.model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			local r = d.Size.Magnitude / 2
+			lo = Vector3.new(math.min(lo.X, d.Position.X - r), math.min(lo.Y, d.Position.Y - r), math.min(lo.Z, d.Position.Z - r))
+			hi = Vector3.new(math.max(hi.X, d.Position.X + r), math.max(hi.Y, d.Position.Y + r), math.max(hi.Z, d.Position.Z + r))
+		end
+	end
+	local mid, size = (lo + hi) * 0.5, hi - lo
+	return { at = { x = mid.X, y = mid.Y, z = mid.Z }, size = { x = size.X, y = size.Y, z = size.Z },
+		right = { x = 1, y = 0, z = 0 }, up = { x = 0, y = 1, z = 0 }, back = { x = 0, y = 0, z = 1 } }
+end
+
+local function put(inst, parent)
+	if inst.Parent ~= parent then inst.Parent = parent end
+end
+
+-- As it was before anybody had it.
+function Plot:clear()
+	self.have, self.cash, self.till, self.rate, self.lines = {}, 0, 0, 0, {}
+	for _, list in pairs(self.things) do
+		for _, inst in ipairs(list) do put(inst, self.store) end
+	end
+	for _, b in ipairs(self.buttons) do
+		b.open = false
+		put(b.inst, self.store)
+	end
+end
+
+function Plot:up(inst) return inst:IsDescendantOf(workspace) end
+
+-- Everything as `have` says: bought things in, the buttons that are up out.
+function Plot:arrange()
+	local Rules = self.kit.Rules
+	for name in pairs(self.have) do
+		for _, inst in ipairs(self.things[name] or {}) do put(inst, self.home[inst]) end
+	end
+	for _, b in ipairs(self.buttons) do
+		local open = Rules.Open(b, self.have)
+		if open and not b.open then b.born = os.clock() end
+		b.open = open
+		put(b.inst, b.open and self.home[b.inst] or self.store)
+	end
+	self:readLines()
+	-- (Looked for once, not ten times a second.)
+	self.pads = {}
+	for _, inst in ipairs(self:tagged("tycoon_pad")) do table.insert(self.pads, self.kit.Read.Box(inst)) end
+	self.byItself = self:auto()
+end
+
+local function hex(c)
+	return ("%02x%02x%02x"):format(math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5))
+end
+
+-- The line, worked out again: what is made is said on each dropper, for the
+-- clients to draw by.
+function Plot:readLines()
+	local Rules, Read, now = self.kit.Rules, self.kit.Read, self.kit.now()
+	local up = function(inst) return self:up(inst) end
+	local list = Read.Lines(self.model, up)
+	local seen, new = {}, 0
+	for _, l in ipairs(list) do
+		seen[l.inst] = true
+		local line = self.lines[l.inst]
+		if not line then
+			-- (A moment apart, or a whole plot coming back would drop in step.)
+			line = { from = now + 0.4 + new * 0.37 % 1.5, paid = 0 }
+			new += 1
+			self.lines[l.inst] = line
+		end
+		line.every, line.travel, line.value, line.ends = l.every, l.way.travel, l.way.value, l.way.ends
+		local ups = {}
+		for _, t in ipairs(l.way.ups) do table.insert(ups, ("%.3f"):format(t)) end
+		local d = l.inst
+		d:SetAttribute("TyWay", Rules.Pack(l.way.points))
+		d:SetAttribute("TyUps", table.concat(ups, ","))
+		d:SetAttribute("TyEvery", l.every)
+		d:SetAttribute("TyTravel", l.way.travel)
+		d:SetAttribute("TyFrom", line.from)
+		if d:GetAttribute("BlockColor") == nil and d:IsA("BasePart") then d:SetAttribute("TyColor", hex(d.Color)) end
+	end
+	for d in pairs(self.lines) do
+		if not seen[d] then self.lines[d] = nil end
+	end
+	self.rate = Read.Income(list)
+end
+
+-- Is there somebody (something) here who brings the money in by itself?
+function Plot:auto()
+	-- (With nowhere to pick it up, it comes straight to you.)
+	return #self:tagged("tycoon_auto") > 0 or #self.pads == 0
+end
+
+function Plot:tagged(tag)
+	return self.kit.Read.Tagged(self.model, tag, function(inst) return self:up(inst) end)
+end
+
+-- What has got to the end of the line since it was last asked.
+function Plot:earn()
+	local Rules, now, gain = self.kit.Rules, self.kit.now(), 0
+	for _, line in pairs(self.lines) do
+		if line.ends == "paid" then
+			local n = Rules.Arrived(now, line.from, line.every, line.travel)
+			if n > line.paid then
+				gain += (n - line.paid) * line.value
+				line.paid = n
+			end
+		end
+	end
+	return gain
+end
+
+-- The button these feet are on, of those that are up.
+function Plot:buttonAt(feet)
+	for _, b in ipairs(self.buttons) do
+		if b.open and self:up(b.inst) and self.kit.Rules.On(b.box, feet) then return b end
+	end
+	return nil
+end
+
+function Plot:onPad(feet)
+	for _, box in ipairs(self.pads or {}) do
+		if self.kit.Rules.On(box, feet) then return true end
+	end
+	return false
+end
+
+function Plot:buy(button)
+	for _, name in ipairs(button.buys) do self.have[name] = true end
+	self:arrange()
+end
+
+-- Whoever it is given to, with what they had.
+function Plot:give(plr, cash, have)
+	self:clear()
+	self.owner, self.cash = plr, cash
+	for name in pairs(have) do
+		-- (What this map has no more is left out, and comes back if it does.)
+		if self.things[name] then self.have[name] = true end
+	end
+	self:arrange()
+	self.model:SetAttribute("Owner", plr.UserId)
+	self.model:SetAttribute("OwnerName", plr.DisplayName)
+	for _, inst in ipairs(self:givers()) do inst:SetAttribute("UseOnlyFor", plr.UserId) end
+end
+
+function Plot:free()
+	self:clear()
+	self.owner = nil
+	self.model:SetAttribute("Owner", nil)
+	self.model:SetAttribute("OwnerName", nil)
+	self:arrange()
+	-- (Nobody's: nothing of it for sale.)
+	for _, b in ipairs(self.buttons) do put(b.inst, self.store) end
+	for _, inst in ipairs(self:givers()) do inst:SetAttribute("UseOnlyFor", 0) end
+end
+
+-- The givers in it, bought or not.
+function Plot:givers()
+	local out = {}
+	for _, inst in ipairs(self.kit.Read.Tagged(self.model, "tycoon_giver")) do table.insert(out, inst) end
+	for _, list in pairs(self.things) do
+		for _, thing in ipairs(list) do
+			if thing:HasTag("tycoon_giver") then table.insert(out, thing) end
+			for _, d in ipairs(thing:GetDescendants()) do
+				if d:HasTag("tycoon_giver") then table.insert(out, d) end
+			end
+		end
+	end
+	return out
+end
+
+-- Where its owner comes in, standing up and facing as the spawn does.
+function Plot:spawnAt(height)
+	local spawn = self:tagged("tycoon_spawn")[1]
+	if spawn then
+		local cf = spawn:IsA("Model") and spawn:GetPivot() or spawn.CFrame
+		local up = spawn:IsA("Model") and 0 or spawn.Size.Y / 2
+		return CFrame.new(cf.Position + Vector3.new(0, up + height, 0)) * cf.Rotation
+	end
+	local b = self.box
+	return CFrame.new(b.at.x, b.at.y + b.size.y / 2 + height, b.at.z)
+end
+
+return Plot

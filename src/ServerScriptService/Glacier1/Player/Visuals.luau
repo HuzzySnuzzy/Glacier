@@ -48,6 +48,7 @@ local ViewHold = require(script.Parent.ViewHold)
 local LocalHide = require(script.Parent.LocalHide)
 local EyeHeight = require(script.Parent.EyeHeight)
 local Lying = require(script.Parent.Lying)
+local ZoomCam = require(script.Parent:WaitForChild("ZoomCam"))
 
 local cam = workspace.CurrentCamera
 
@@ -2578,11 +2579,12 @@ end
 -- (bodies, effects, water and whatever you can walk through are no wall).
 -- In at once, so a wall is never seen from inside; back out smoothly once
 -- the way is clear. cl_thirdperson_collide 0: through everything, as before.
+-- With the zoom on (Player/ZoomCam), it is as far out as that says.
 local THIRD_RADIUS = 0.5
 local thirdShown = nil   -- the part of the full offset in use, 0..1
 
 local function thirdPersonCamera(base, bodyScale, deltaTime)
-	local offset = Vector3.new(2 * bodyScale, 0, 10 * bodyScale)
+	local offset = ZoomCam.On() and ZoomCam.Offset() * bodyScale or Vector3.new(2 * bodyScale, 0, 10 * bodyScale)
 	local allowed = 1
 	if Config.cl_thirdperson_collide ~= false then
 		ceilingFilter()
@@ -2909,13 +2911,16 @@ function Visuals.Update(deltaTime)
 		fovTarget = (tonumber(Config.cl_sprintFov) or 0) * math.clamp((speed - run) / (sprint - run), 0, 1)
 	end
 	sprintFov += (fovTarget - sprintFov) * (1 - math.exp(-6 * deltaTime))
+	-- THE ZOOM, where a mode has it on: in or out of your eyes, before all that
+	-- asks which (the view here, the body, the viewmodel).
+	ZoomCam.Step(deltaTime)
 	-- A SCOPE (Player/Scope) narrows the view instead, eased in and out.
 	-- (A slowed moment closes it in a little: Player/SlowMotionFX.)
-	cam.FieldOfView = State.scopeFov or ((Config.fov or 70) + sprintFov - SlowMotionFX.Push())
+	cam.FieldOfView = State.scopeFov or ((Config.fov or 70) + sprintFov + ZoomCam.Push() - SlowMotionFX.Push())
 	ViewBob.Update(deltaTime, speed)
 	ViewSway.Update(deltaTime, speed)
 
-	if State.isThirdPerson then
+	if State.isThirdPerson and not (ZoomCam.On() and State.inVehicle ~= true and ZoomCam.zoom.shown <= 0) then
 		cam.CFrame = thirdPersonCamera(baseCamCFrame, bodyScale, deltaTime)
 	else
 		thirdShown = nil   -- next time, it starts where it may be

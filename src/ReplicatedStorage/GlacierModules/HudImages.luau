@@ -77,7 +77,7 @@ HudImages.Look = {
 	blood = Color3.fromRGB(118, 8, 6),
 }
 
--- What text sits on: a smear (or `piece`) behind everything else in
+-- What text sits on: a smear (or `piece`; black, or `colour`) behind everything else in
 -- `parent`; without the sheet, a shade thinning to the left.
 function HudImages.Back(parent, props, colour, piece)
 	local image = Instance.new("ImageLabel")
@@ -86,7 +86,7 @@ function HudImages.Back(parent, props, colour, piece)
 	image.BorderSizePixel = 0
 	image.BackgroundTransparency = 1
 	image.ImageTransparency = 0.5
-	if not HudImages.Put(image, piece or "smear", colour) then
+	if not HudImages.Put(image, piece or "smear", colour or Color3.new(0, 0, 0)) then
 		image.BackgroundColor3 = colour or Color3.new(0, 0, 0)
 		image.BackgroundTransparency = 0.6
 		local fade = Instance.new("UIGradient")

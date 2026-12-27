@@ -29,6 +29,9 @@ flips while you play, and it stays while you are dead or in a menu.
 | Top right | the dial | its four keys are buttons, the same as a controller's d-pad: in Zombies your card, mines, shield and quest item; elsewhere what the dial shows there |
 | Driving | **BRAKE**, **EXIT** | handbrake; get out |
 
+Where a mode has scroll to zoom on (Tycoon; `sv_camera_zoom`), **pinch** on the right
+of the screen to zoom the camera ([TYCOON.md](TYCOON.md#scroll-to-zoom)).
+
 Prompts name the button: `[Hold USE] Pick up AK-47`. The aim assist works
 for touch as it does for a controller (`cl_touch_aimassist`, and the
 server's `sv_aimassist`). The controls go away under any menu, while dead

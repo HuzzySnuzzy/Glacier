@@ -1,0 +1,129 @@
+-- The camera's zoom (GlacierModules/CameraZoom), tried without Roblox:
+--   lua5.1 tools/test_camerazoom.lua .
+local root = arg[1] or "."
+local Zoom = dofile(root .. "/src/ReplicatedStorage/GlacierModules/CameraZoom.luau")
+local bad, n = 0, 0
+local function ok(v, what)
+	n = n + 1
+	if not v then bad = bad + 1 print("FAIL: " .. what) end
+end
+local function near(a, b, e) return math.abs(a - b) <= (e or 0.01) end
+local function run(z, seconds, fps, limit)
+	local third
+	for _ = 1, math.floor(seconds * (fps or 60) + 0.5) do third = Zoom.Step(z, 1 / (fps or 60), limit) end
+	return third
+end
+
+-- Out of your eyes: one notch, over the shoulder; the way there is smooth.
+local z = Zoom.New()
+ok(not Zoom.Step(z, 1 / 60), "it starts in your eyes")
+Zoom.Notch(z, true, 0)
+ok(near(z.want, Zoom.NEAR), "a notch out: over the shoulder")
+local last, worst = 0, 0
+for _ = 1, 60 do
+	ok(Zoom.Step(z, 1 / 60), "outside you on the way")
+	worst = math.max(worst, math.abs(z.shown - last))
+	last = z.shown
+end
+ok(worst < 0.8, "no jump in it: " .. worst)
+ok(near(z.shown, Zoom.NEAR, 0.05), "there in a second")
+
+-- Further with each, and never past the end.
+local was = z.want
+Zoom.Notch(z, true, 10)
+local one = z.want / was
+ok(near(one, Zoom.STEP), "a notch is a share")
+for i = 1, 60 do Zoom.Notch(z, true, 20 + i) end
+ok(near(z.want, Zoom.FAR), "as far as it goes")
+Zoom.Step(z, 1 / 60, 20)
+ok(near(z.want, 20), "a nearer limit pulls it in")
+
+-- Quick notches pile up.
+local a, b = Zoom.New(), Zoom.New()
+for i = 1, 4 do Zoom.Notch(a, true, i) Zoom.Notch(b, true, i * 0.05) end
+ok(b.want > a.want * 1.3, "a flick goes further")
+Zoom.Notch(b, false, 0.25)
+ok(b.run == 0, "turning round starts again")
+-- The player's own speed, and part of a notch (a pinch).
+local c = Zoom.New()
+Zoom.To(c, 10)
+Zoom.Notch(c, true, 0, 2)
+ok(near(c.want, 10 * Zoom.STEP ^ 2), "twice the speed")
+Zoom.To(c, 10)
+Zoom.Notch(c, true, 5, 1, nil, 0.5)
+ok(near(c.want, 10 * Zoom.STEP ^ 0.5), "half a notch")
+
+-- In: it stops at the shoulder, then goes into your eyes, and ends exactly there.
+z = Zoom.New()
+Zoom.To(z, 5)
+run(z, 2)
+Zoom.Notch(z, false, 0)
+Zoom.Notch(z, false, 1)
+ok(z.want == Zoom.NEAR or z.want == 0, "shoulder")
+while z.want > 0 do Zoom.Notch(z, false, 2) end
+local third, least = true, math.huge
+for _ = 1, 120 do
+	third = Zoom.Step(z, 1 / 60)
+	least = math.min(least, z.shown)
+	if not third then break end
+end
+ok(not third and z.shown == 0, "first person at the end of it")
+ok(least >= 0, "never in front of your eyes")
+
+-- The button: a stop at a time, and round.
+z = Zoom.New()
+local seen = {}
+for _ = 1, 4 do Zoom.Next(z) seen[#seen + 1] = z.want end
+ok(seen[1] == 7 and seen[2] == 16 and seen[3] == 32 and seen[4] == 0, "stops")
+z = Zoom.New()
+Zoom.Next(z, 10) Zoom.Next(z, 10)
+ok(z.want == 0, "no stop past the limit")
+Zoom.To(z, 25)
+Zoom.To(z, 0)
+ok(z.last == 25, "it remembers how far out you were")
+
+-- The same at any frame rate, and after a hitch.
+local f30, f240 = Zoom.New(), Zoom.New()
+Zoom.To(f30, 30) Zoom.To(f240, 30)
+run(f30, 0.3, 30) run(f240, 0.3, 240)
+ok(near(f30.shown, f240.shown, 0.6), ("30 and 240 frames a second: %.2f %.2f"):format(f30.shown, f240.shown))
+Zoom.Step(f30, 5)
+ok(f30.shown > 0 and f30.shown < 60 and f30.shown == f30.shown, "a hitch does it no harm")
+
+-- WHERE IT IS: at the engine's own distance, the engine's own place.
+z = Zoom.New()
+z.shown = Zoom.REST
+local x, y, back = Zoom.Offset(z)
+ok(near(x, 2) and near(y, 0) and near(back, 10), "as third person was")
+z.shown = 0
+x, y, back = Zoom.Offset(z)
+ok(x == 0 and y == 0 and back == 0, "in your eyes")
+z.shown = 40
+x, y, back = Zoom.Offset(z)
+ok(x == 0 and y > 4 and back == 40, "far out: behind and above")
+local px = nil
+for d = 0, 60, 0.25 do
+	z.shown = d
+	x = Zoom.Offset(z)
+	ok(px == nil or math.abs(x - px) < 0.2, "no step sideways at " .. d)
+	px = x
+end
+
+-- The view opens going out, closes going in, settles at nothing.
+z = Zoom.New()
+Zoom.To(z, 40)
+local most, least2 = 0, 0
+for _ = 1, 240 do Zoom.Step(z, 1 / 60) most = math.max(most, Zoom.Push(z)) end
+ok(most > 1 and most <= 7, "opens: " .. most)
+ok(Zoom.Push(z) == 0, "settles")
+Zoom.To(z, 0)
+for _ = 1, 240 do Zoom.Step(z, 1 / 60) least2 = math.min(least2, Zoom.Push(z)) end
+ok(least2 < -1 and least2 >= -7 and Zoom.Push(z) == 0, "closes: " .. least2)
+
+-- Nonsense from settings.
+z = Zoom.New()
+Zoom.Notch(z, true, 0, "x", "y")
+Zoom.Step(z, 0 / 0 == 0 / 0 and 0 or 0.016, 0 / 0)
+ok(z.shown == z.shown and z.want >= Zoom.NEAR, "nonsense is as if nothing was said")
+
+if bad == 0 then print("test_camerazoom: " .. n .. " ok") else os.exit(1) end
