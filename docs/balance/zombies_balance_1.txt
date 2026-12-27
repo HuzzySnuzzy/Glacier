@@ -11,7 +11,7 @@ zombie, body/head, on rounds 1, 5, 10 and 20 (health 150, 550, ~1,035,
 ~2,700). An upgraded gun doubles its damage and reserve (the Upgrader's
 boost), so its hits roughly halve.
 
-To change a number: Dev Tools > Weapons > Balance, Zombies only, Write,
+To change a number: Dev Tools > Weapons > Balance, Zombies, Write,
 edit, Check, Apply -- then the Balance module in Studio is the new one; copy
 it back over the repo's (or tell me the numbers), or Rojo's next sync puts
 the repo's back. The RPG-7's blast (projectile.explode.damage) is not on the sheet;

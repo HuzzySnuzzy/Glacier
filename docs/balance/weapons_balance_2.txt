@@ -1,7 +1,7 @@
 --[==[
 GLACIER WEAPON BALANCE 2
 For PvP. Paste over ServerStorage.GlacierWeaponBalance (Dev Tools > Weapons >
-Balance, "Weapon modules (every mode)"), Check, then Apply. Do this one
+Balance, Engine), Check, then Apply. Do this one
 BEFORE zombies_balance_2: that sheet keeps only what differs from these.
 Weapons and fields not listed stay as they are.
 

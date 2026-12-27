@@ -1631,7 +1631,7 @@ reserves, the crate's guns going through a line of zombies
 knife's (`meleeDamage`, Bayonet) killing outright on round 1. An upgraded gun gets its gun's numbers here times
 what the Upgrader gives it. A special weapon keeps the numbers Loot gives
 it (`set`), whatever its base gun's are here. Edit the module in Dev Tools >
-Weapons > Balance with **Zombies only** picked (the module's comment has the reasoning), or by hand.
+Weapons > Balance with **Zombies** picked (the module's comment has the reasoning), or by hand.
 `docs/balance/zombies_balance_1.txt` lists every base-pack weapon as
 Zombies had it at first, with hits to kill a zombie on rounds 1, 5, 10 and
 20; `zombies_balance_2.txt` and `zombies_balance_3.txt` (the MP40) are what has

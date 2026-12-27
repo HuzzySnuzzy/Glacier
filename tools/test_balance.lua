@@ -167,4 +167,79 @@ for path in stats_:gmatch('\n\t{ "([%w%.]+)"') do listed(path, "the Stats sectio
 for path in read("/src/ReplicatedStorage/GlacierModules/WeaponTuning.luau"):gmatch('\n\t{ path = "([%w%.]+)"') do listed(path, "the weapon lab") end
 check(seen > 80, "the lists were found (" .. seen .. ")")
 
+--=====================================================================
+-- WHOSE NUMBERS: Zombies, Multiplayer, or the engine's -- never one mode's
+--=====================================================================
+local I = {}
+I.__index = I
+function I:IsA(c) return self.ClassName == c end
+function I:GetChildren() return self.kids end
+function I:FindFirstChild(name) for _, k in ipairs(self.kids) do if k.Name == name then return k end end end
+local function node(class, name, kids, value) return setmetatable({ ClassName = class, Name = name, kids = kids or {}, value = value }, I) end
+local function mode(name, own) return node("ModuleScript", name, own and { node("ModuleScript", "Balance", nil, own) } or {}) end
+local function pack(name, main, modes)
+	return node("Folder", name, { node("ModuleScript", "PackInfo", nil, { Gamemode = main }), node("Folder", "Gamemodes", modes) })
+end
+-- (The repo's own packs, as they are there; and Hardpoint with a sheet from before.)
+local MODES = "/src/ServerStorage/Packs/%s/Gamemodes/%s/Balance.luau"
+local function packIn(name, others)
+	local main = dofile(root .. "/src/ServerStorage/Packs/" .. name .. "/PackInfo.luau").Gamemode
+	local list = { mode(main, dofile(root .. MODES:format(name, main))) }
+	for _, m in ipairs(others) do table.insert(list, m) end
+	return pack(name, main, list)
+end
+local MP = packIn("Multiplayer", { mode("Domination"), mode("FreeForAll"), mode("Hardpoint", { ["Base/ak47"] = { damage = 99 } }), mode("SearchAndDestroy") })
+local roots = { node("Folder", "Base"), MP, packIn("Zombies", {}) }
+local function mainOf(r) local i = r:FindFirstChild("PackInfo") return i and i.value.Gamemode end
+local packs = Balance.Packs(roots, mainOf)
+check(#packs == 2 and packs[1].name == "Zombies" and packs[2].name == "Multiplayer", "one set a pack: Zombies, Multiplayer")
+check(packs[1].owner.Name == "Zombies" and packs[2].owner.Name == "TeamDeathmatch", "each in its pack's main mode")
+check(#packs[1].unused == 0 and table.concat(packs[2].unused, ",") == "Hardpoint", "and a mode's own from before is told")
+local mine = Balance.Packs({ pack("Mine", nil, { mode("B", {}), mode("A") }), pack("Yours", nil, { mode("B"), mode("A") }) }, mainOf)
+check(mine[1].owner.Name == "A" and mine[2].owner.Name == "B", "a pack that names no main mode: the one with a Balance, else the first")
+
+-- The section itself (WeaponsTab), its buttons pressed.
+do
+	local source = read("/plugin/WeaponsTab.luau")
+	local from = assert(source:find('local BALANCE_SCRIPT = ', 1, true))
+	local to = assert(source:find("\n%-%-=+\n%-%- SECTIONS\n", from))
+	local pressed, said, written, made = {}, {}, {}, {}
+	local function widget() return {} end
+	local store = node("ServerStorage", "ServerStorage")
+	local env = setmetatable({
+		Balance = Balance, state = {}, packRoots = function() return roots end, loadStats = function(m) return m.value end,
+		writeModule = function(m, _, _, text) written[m] = text return true, m end,
+		CodeIndex = { SourceOf = function(s) return s.Source end },
+		ReplicatedStorage = { FindFirstChild = function() return nil end }, WeaponSource = {}, History = {},
+		UI = { Section = widget, Row = widget, Label = function(_, t) table.insert(said, t) end,
+			Button = function(_, t, press, o) table.insert(pressed, t) pressed[t] = { press = press, on = o.kind == "go" } end },
+		Instance = { new = function(c) local n_ = node(c, c) made[#made + 1] = n_ return n_ end },
+		game = { GetService = function(_, name) if name == "ServerStorage" then return store end error("no " .. name) end },
+	}, { __index = _G })
+	local chunk = assert(loadstring(source:sub(from, to) .. "\nreturn balanceSection"))
+	setfenv(chunk, env)
+	local section = chunk()
+	local function draw() pressed, said = {}, {} section({}, { rebuild = function() end }) end
+	draw()
+	check(table.concat(pressed, "|") == "Zombies|Multiplayer|Engine|Write and open|Check|Apply", "the buttons: " .. table.concat(pressed, "|"))
+	check(pressed.Engine.on and not pressed.Multiplayer.on, "the engine's to begin with")
+	pressed.Multiplayer.press()
+	draw()
+	check(pressed.Multiplayer.on and not pressed.Engine.on and table.concat(said, " "):find("Hardpoint", 1, true) ~= nil, "Multiplayer picked, and told of Hardpoint's")
+	-- A sheet pasted over Multiplayer's: only its numbers change, in its one module.
+	local sheet = node("ModuleScript", "GlacierWeaponBalance_Multiplayer")
+	sheet.Source = "Base/ak47: damage=41 fireRate=600"
+	table.insert(store.kids, sheet)
+	local gun = node("ModuleScript", "ak47", nil, { damage = 36, fireRate = 600, magSize = 30 })
+	gun.FindFirstAncestorWhichIsA = function() return nil end
+	local folder = node("Folder", "Weapons", { gun })
+	folder.GetDescendants = folder.GetChildren
+	roots[1].kids = { folder }
+	draw()
+	pressed.Apply.press()
+	local text = written[packs[2].owner:FindFirstChild("Balance")]
+	check(text and text:find('["Base/ak47"] = { damage = 41 }', 1, true) ~= nil and written[gun] == nil, "Apply: in Multiplayer's module, the gun's own left alone")
+	check(text and text:find("Multiplayer's own weapon numbers", 1, true) ~= nil and text:find("Bayonet", 1, true) ~= nil, "with what it had kept")
+end
+
 print(("balance: %d failure%s"):format(fails, fails == 1 and "" or "s"))

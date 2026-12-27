@@ -390,22 +390,16 @@ local function balanceStats(module)
 	return t
 end
 
--- WHOSE NUMBERS: the weapon modules' (every mode), or a game mode's own --
--- its Balance module, beside its code (Gamemodes/<Mode>/Balance: Zombies'),
--- which only it uses while it runs (Glacier.ApplyWeaponBalance). A mode's
--- sheet shows each weapon as that mode has it; Apply keeps what differs.
+-- WHOSE NUMBERS: the engine's (the weapon modules themselves), or a pack's
+-- own for its game modes, Zombies' or Multiplayer's (Balance.Packs) -- which
+-- only they use, while one runs (Glacier.ApplyWeaponBalance). A pack's sheet
+-- shows each weapon as it has it; Apply keeps what differs.
 local function balanceModes()
-	local out = {}
-	for _, root in ipairs(packRoots()) do
-		local gm = root:FindFirstChild("Gamemodes")
-		for _, mode in ipairs(gm and gm:GetChildren() or {}) do
-			if mode:IsA("ModuleScript") or mode:IsA("Folder") then
-				table.insert(out, { name = mode.Name, owner = mode, pack = root.Name })
-			end
-		end
-	end
-	table.sort(out, function(a, b) return a.name < b.name end)
-	return out
+	return Balance.Packs(packRoots(), function(root)
+		local info = root:FindFirstChild("PackInfo")
+		local t = info and info:IsA("ModuleScript") and loadStats(info) or nil
+		return t and t.Gamemode or nil
+	end)
 end
 
 local function currentMode()
@@ -620,27 +614,31 @@ end
 local function balanceSection(body, ctx)
 	local sec = UI.Section(body, "Balance: every pack's weapons", true)
 	UI.Label(sec, "Every weapon's numbers as text, a line a weapon. Write puts them in a script and opens it: copy it out (to balance it yourself, or have it balanced), paste the edited lines back over it, then Check and Apply.", { dim = true, small = true })
-	-- Whose numbers: the weapon modules', or a game mode's own.
+	-- Whose numbers: a pack's own, or the engine's.
 	local modes = balanceModes()
 	if #modes > 0 then
 		local mr = UI.Row(sec)
 		local current = currentMode()
-		UI.Button(mr, "Weapon modules (every mode)", function()
-			state.balanceMode = nil
-			state.balanceReport = nil
-			ctx.rebuild()
-		end, { width = 190, kind = current == nil and "go" or "plain" })
 		for _, m in ipairs(modes) do
 			local mode = m
-			UI.Button(mr, mode.name .. " only", function()
+			UI.Button(mr, mode.name, function()
 				state.balanceMode = mode.name
 				state.balanceReport = nil
 				ctx.rebuild()
 			end, { width = 120, kind = (current and current.name == mode.name) and "go" or "plain" })
 		end
+		UI.Button(mr, "Engine", function()
+			state.balanceMode = nil
+			state.balanceReport = nil
+			ctx.rebuild()
+		end, { width = 120, kind = current == nil and "go" or "plain" })
 		UI.Label(sec, current
-			and ("%s's own numbers: written as %s has each weapon; Apply keeps only what differs from the weapon modules, in %s's Balance module, used while %s runs."):format(current.name, current.name, current.name, current.name)
-			or "The weapon modules themselves: every mode uses these, unless a mode has its own.", { dim = true, small = true })
+			and ("%s's own numbers, for every one of its modes. Apply keeps only what differs from the engine's (its Balance module, in %s)."):format(current.name, current.owner.Name)
+			or "The engine's: the weapon modules themselves, used everywhere a pack has no number of its own.", { dim = true, small = true })
+		if current and #current.unused > 0 then
+			UI.Label(sec, ("Not used any more: the Balance module in %s. %s has one set for all its modes."):format(table.concat(current.unused, ", "), current.name),
+				{ small = true, color = "WarningText" })
+		end
 	end
 	local r = UI.Row(sec)
 	UI.Button(r, "Write and open", function()

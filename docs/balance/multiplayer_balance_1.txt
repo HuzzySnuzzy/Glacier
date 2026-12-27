@@ -1,9 +1,9 @@
 --[==[
-MODE TeamDeathmatch -- Multiplayer's own numbers, for all of its modes.
+MODE Multiplayer -- Multiplayer's own numbers, for all of its modes.
 
 MULTIPLAYER WEAPON BALANCE 1. Apply weapons_balance_4 FIRST. Then pick
-TeamDeathmatch in Dev Tools > Weapons > Balance, paste this over
-ServerStorage.GlacierWeaponBalance_TeamDeathmatch, Check, Apply. (The repo's
+Multiplayer in Dev Tools > Weapons > Balance, paste this over
+ServerStorage.GlacierWeaponBalance_Multiplayer, Check, Apply. (The repo's
 Gamemodes/TeamDeathmatch/Balance already has it: with Rojo, there is no need.)
 Weapons and fields not listed keep the Multiplayer numbers they had.
 

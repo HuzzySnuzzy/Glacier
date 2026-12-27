@@ -1,12 +1,10 @@
 -- ModuleScript: Multiplayer's weapon numbers, for every one of its modes
--- (Dev Tools > Weapons > Balance, TeamDeathmatch).
+-- (Dev Tools > Weapons > Balance, Multiplayer).
 --
 -- While a match runs these replace the weapon modules' (Glacier.
 -- ApplyWeaponBalance, by Core); everywhere else the modules' stand. Only what
--- differs is kept. A mode that wants its own has a Balance module beside its
--- code (Gamemodes/Hardpoint/Balance), and what is in it goes over this. A
--- class's attachments scale these. Keys are pack/weapon, as the Balance sheet
--- has them.
+-- differs is kept. A class's attachments scale these. Keys are pack/weapon, as
+-- the Balance sheet has them.
 --
 -- In the manner of Black Ops' multiplayer, against 100 health and no armour:
 --   three or four hits kill (a rifle in 0.2 to 0.3 seconds), one more far off;

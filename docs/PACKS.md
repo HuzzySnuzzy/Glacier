@@ -642,7 +642,8 @@ kitted copy of those guns, scaled as the copy is), and
 `Glacier.ClearWeaponBalance(source)` to put the modules' back. Zombies
 keeps its own in `Gamemodes/Zombies/Balance` (docs/ZOMBIES.md, Weapon
 balance), and Multiplayer in `Gamemodes/TeamDeathmatch/Balance` (docs/HUB.md),
-edited in Dev Tools' Balance with the mode picked. The sheet lists
+edited in Dev Tools' Balance with the pack picked (one set for all of a
+pack's modes, kept in the mode its PackInfo names as `Gamemode`). The sheet lists
 every stat that changes how a weapon fights (`plugin/Balance.luau`, FIELDS):
 its reload style and shell times, limb damage and blast too.
 

@@ -379,9 +379,8 @@ They are the `SETTINGS` table at the top of `TeamDeathmatch/Core`.
 **The guns** have numbers of their own there, in `TeamDeathmatch/Balance`:
 three or four hits kill, a headshot counts 1.4, not four. The weapon
 modules are not touched, and Zombies keeps its own. Change them in Dev
-Tools > Weapons > **Balance** with **TeamDeathmatch** picked: every mode of
-the pack uses them. Pick another of its modes there for numbers that are
-that mode's alone, on top of these (`Balance` inside its script).
+Tools > Weapons > **Balance** with **Multiplayer** picked: one set, for every
+mode of the pack.
 
 `gamemode Hardpoint` starts one by hand, and the mod menu has a Multiplayer
 page (`mp_match_restart`, `mp_match_end`, `mp_match_score CT 10`).

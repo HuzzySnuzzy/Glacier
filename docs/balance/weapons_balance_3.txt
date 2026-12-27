@@ -1,8 +1,8 @@
 --[==[
 GLACIER WEAPON BALANCE 3
 For PvP, on top of weapons_balance_2 (already applied). Paste over
-ServerStorage.GlacierWeaponBalance (Dev Tools > Weapons > Balance, "Weapon
-modules (every mode)"), Check, then Apply. Anything not listed stays as it is.
+ServerStorage.GlacierWeaponBalance (Dev Tools > Weapons > Balance,
+Engine), Check, then Apply. Anything not listed stays as it is.
 Zombies keeps its own numbers for all of these.
 
 What changed and why (health 100):

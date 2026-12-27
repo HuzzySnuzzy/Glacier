@@ -126,24 +126,13 @@ local SETTINGS = {
 }
 local GUNS = "Multiplayer"   -- what Balance's numbers are applied as
 
--- The weapon numbers `id` is played with: { [weapon] = { field = value } }.
--- Every mode has TeamDeathmatch's Balance; a mode with a Balance module of
--- its own, beside its code, has what is in it over that.
-function Core.Balance(id)
-	local out = {}
-	local modes = script.Parent.Parent
-	local own = id ~= "TeamDeathmatch" and modes and modes:FindFirstChild(id) or nil
-	for _, holder in ipairs({ script.Parent, own }) do
-		local mod = holder:FindFirstChild("Balance")
-		local ok, profile = false, nil
-		if mod and mod:IsA("ModuleScript") then ok, profile = pcall(require, mod) end
-		for gun, fields in pairs(ok and type(profile) == "table" and profile or {}) do
-			local all = out[gun] or {}
-			for key, value in pairs(type(fields) == "table" and fields or {}) do all[key] = value end
-			out[gun] = all
-		end
-	end
-	return out
+-- The weapon numbers every mode of the pack is played with, one set for them
+-- all: { [weapon] = { field = value } } (TeamDeathmatch's Balance).
+function Core.Balance()
+	local mod = script.Parent:FindFirstChild("Balance")
+	if not (mod and mod:IsA("ModuleScript")) then return {} end
+	local ok, profile = pcall(require, mod)
+	return ok and type(profile) == "table" and profile or {}
 end
 
 local TEAM_LOOKS = {
@@ -1242,21 +1231,16 @@ function Core.Mode(id, hooks)
 				Config.Set(key, value, true)
 			end
 		end
-		-- Its weapon numbers: every mode's (TeamDeathmatch's Balance), and the
-		-- mode's own over them, if it has any.
+		-- Its weapon numbers, the same in every mode.
 		task.spawn(function()
-			local ok, set, missing = pcall(G.ApplyWeaponBalance, GUNS, Core.Balance(id))
+			local ok, set, missing = pcall(G.ApplyWeaponBalance, GUNS, Core.Balance())
 			if not ok then
 				warn("[Multiplayer] Balance: " .. tostring(set))
 			elseif type(missing) == "table" and #missing > 0 then
 				warn(("[Multiplayer] Balance: no weapon called %s (left out)"):format(table.concat(missing, ", ")))
 			end
-			-- (It can wait for the server to be up: over by now, or another.)
-			if m == nil then
-				pcall(G.ClearWeaponBalance, GUNS)
-			elseif m ~= mine then
-				pcall(G.ApplyWeaponBalance, GUNS, Core.Balance(m.id))
-			end
+			-- (It can wait for the server to be up: over by now.)
+			if m == nil then pcall(G.ClearWeaponBalance, GUNS) end
 		end)
 		pcall(G.SetScoreColumns, {
 			{ attr = "MpScore", label = "SCORE" }, { attr = "Kills", label = "KILLS" },

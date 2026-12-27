@@ -1,7 +1,7 @@
 --[==[
 GLACIER WEAPON BALANCE 4
 The new MP40. Paste over ServerStorage.GlacierWeaponBalance (Dev Tools >
-Weapons > Balance, "Weapon modules (every mode)"), Check, then Apply. Anything
+Weapons > Balance, Engine), Check, then Apply. Anything
 not listed stays as it is. Zombies and Multiplayer have their own numbers for
 it in their Balance modules (with Rojo, there is no need to paste those).
 

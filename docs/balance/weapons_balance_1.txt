@@ -1,7 +1,7 @@
 --[==[
 GLACIER WEAPON BALANCE 1
 Paste this over ServerStorage.GlacierWeaponBalance (Dev Tools > Weapons >
-Balance, "Weapon modules (every mode)"), press Check, then Apply. Only the
+Balance, Engine), press Check, then Apply. Only the
 fields that change are on each line; every other field stays as it is, and
 weapons not listed are left alone. Zombies has its own numbers on top of
 these (Gamemodes/Zombies/Balance, applied only while Zombies runs).

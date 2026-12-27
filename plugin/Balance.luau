@@ -410,6 +410,45 @@ function Balance.ModeFields(stats, had, wanted)
 	return any and out or nil
 end
 
+-- WHOSE NUMBERS there are besides the weapon modules' own (the engine's):
+-- each pack with game modes has one set, for all of its modes. It is kept in
+-- the Balance module of the pack's main mode (its PackInfo's Gamemode; else
+-- the one that has a Balance, else the first). roots: the packs; mainOf(root):
+-- that mode's name. { { name = the pack's, owner = that mode, unused = other
+-- modes with a Balance module, which nothing reads } }: Zombies, Multiplayer.
+function Balance.Packs(roots, mainOf)
+	local out = {}
+	for _, root in ipairs(roots) do
+		local folder = root:FindFirstChild("Gamemodes")
+		local modes = {}
+		for _, mode in ipairs(folder and folder:GetChildren() or {}) do
+			if mode:IsA("ModuleScript") or mode:IsA("Folder") then table.insert(modes, mode) end
+		end
+		table.sort(modes, function(a, b) return a.Name < b.Name end)
+		local function has(mode)
+			local m = mode:FindFirstChild("Balance")
+			return m ~= nil and m:IsA("ModuleScript")
+		end
+		local main, owner = mainOf(root), nil
+		for _, mode in ipairs(modes) do
+			if mode.Name == main then owner = mode end
+		end
+		for _, mode in ipairs(modes) do
+			if not owner and has(mode) then owner = mode end
+		end
+		owner = owner or modes[1]
+		if owner then
+			local unused = {}
+			for _, mode in ipairs(modes) do
+				if mode ~= owner and has(mode) then table.insert(unused, mode.Name) end
+			end
+			table.insert(out, { name = root.Name, owner = owner, unused = unused })
+		end
+	end
+	table.sort(out, function(a, b) return a.name > b.name end)
+	return out
+end
+
 -- The mode's Balance module, written out: `profile` is { [id] = fields }.
 function Balance.ModeSource(mode, profile)
 	local out = {
