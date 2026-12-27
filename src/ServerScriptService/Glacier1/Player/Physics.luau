@@ -744,7 +744,7 @@ local function PaceFor(wish)
 	if back == 1 and side == 1 then return 1 end
 	local flat = Vector3.new(wish.X, 0, wish.Z)
 	if flat.Magnitude < 0.1 then return 1 end
-	local ahead = flat.Unit:Dot(CFrame.Angles(0, math.rad(State.cameraX or 0), 0).LookVector)
+	local ahead = flat.Unit:Dot(CFrame.Angles(0, math.rad(State.faceX or State.cameraX or 0), 0).LookVector)
 	local along = ahead * (ahead < 0 and back or 1)
 	return math.sqrt(along * along + math.max(1 - ahead * ahead, 0) * side * side)
 end
@@ -811,7 +811,8 @@ end
 -- correct Source cvar names at the correct values.
 local function UpdateCameraRoll(vel)
 	local angle = Config.cl_rollangle or 0
-	if angle <= 0 then State.cameraRoll = 0 return end
+	-- (Nor with the camera loose: it goes round you, not with you.)
+	if angle <= 0 or State.faceX then State.cameraRoll = 0 return end
 
 	local speed = Config.cl_rollspeed or 18.2
 	local right = CFrame.Angles(0, math.rad(State.cameraX or 0), 0).RightVector
@@ -833,7 +834,7 @@ local function Commit(body, pos, vel, deltaTime)
 
 	local rotation = Config.cl_noOrient
 		and CFrame.identity
-		or CFrame.Angles(0, math.rad(State.cameraX), 0)
+		or CFrame.Angles(0, math.rad(State.faceX or State.cameraX), 0)   -- (Player/FreeLook)
 
 	body.CFrame = CFrame.new(pos) * rotation
 	body.AudioCanCollide = false
@@ -1091,7 +1092,7 @@ function Physics.Step(deltaTime)
 					carryMovedAt = carryClock
 					local _, yaw = delta:ToEulerAnglesYXZ()
 					if math.abs(yaw) > 1e-6 and math.abs(yaw) < 0.5 then
-						State.cameraX = (State.cameraX or 0) + math.deg(yaw)
+						if State.faceX then State.turned = (State.turned or 0) + math.deg(yaw) else State.cameraX = (State.cameraX or 0) + math.deg(yaw) end
 					end
 				else
 					State.carryVel = Vector3.zero
@@ -1884,7 +1885,8 @@ function Physics.Step(deltaTime)
 					and (Config.mv_abhBoostPercDucked or 0.1)
 					or (Config.mv_abhBoostPerc or 0.5)
 
-				local forwardMove = (State.forwardMoveAxis or 0) * targetSpeed
+				-- (The camera loose: the way you are turned is the way you go.)
+				local forwardMove = (State.faceX and (tryingToMove and 1 or 0) or State.forwardMoveAxis or 0) * targetSpeed
 				local speedAddition = math.abs(forwardMove * boostPerc)
 				local capSpeed = targetSpeed + (targetSpeed * boostPerc)
 				local flatSpeed = Vector3.new(vel.X, 0, vel.Z).Magnitude
@@ -1895,7 +1897,7 @@ function Physics.Step(deltaTime)
 				-- The AFH line: holding back flips the sign.
 				if forwardMove < 0 then speedAddition = -speedAddition end
 
-				local viewForward = CFrame.Angles(0, math.rad(State.cameraX or 0), 0).LookVector
+				local viewForward = CFrame.Angles(0, math.rad(State.faceX or State.cameraX or 0), 0).LookVector
 				vel = vel + viewForward * speedAddition
 			end
 
@@ -1922,7 +1924,7 @@ function Physics.Step(deltaTime)
 			and not landLocked and not State.isDowned and not swimming and not State.onLadder then
 			local flat = Vector3.new(vel.X, 0, vel.Z)
 			local dir = flat.Magnitude > 1 and flat.Unit
-				or CFrame.Angles(0, math.rad(State.cameraX or 0), 0).LookVector
+				or CFrame.Angles(0, math.rad(State.faceX or State.cameraX or 0), 0).LookVector
 			local speed = math.max(flat.Magnitude * (tonumber(Config.mv_diveSpeedScale) or 1.25),
 				tonumber(Config.mv_diveForceForward) or 30)
 			speed = math.min(speed, tonumber(Config.sv_maxvelocity) or 320)
@@ -1981,7 +1983,10 @@ function Physics.Step(deltaTime)
 
 		-- Detach by walking away from the face. Without this you'd be stuck
 		-- to the ladder any time you brushed past it.
-		local movingAway = pressing and wish:Dot(ladderNormal) > 0.5
+		-- (With the camera loose, away from it is DOWN, as Roblox has it: you
+		-- let go at the foot, or by jumping.)
+		local loose = State.faceX ~= nil
+		local movingAway = pressing and not loose and wish:Dot(ladderNormal) > 0.5
 
 		-- Where the ladder would take you this tick (below). Worked out
 		-- first, for the foot of the ladder: standing on the floor and not
@@ -1996,6 +2001,8 @@ function Physics.Step(deltaTime)
 			-- what makes CS ladders feel the way they do.
 			local camCF = CFrame.Angles(0, math.rad(State.cameraX or 0), 0)
 				* CFrame.Angles(math.rad(State.cameraY or 0), 0, 0)
+			-- (The camera loose: as if you looked up it.)
+			if loose then camCF = CFrame.lookAt(Vector3.zero, Vector3.new(-ladderNormal.X, 1.5, -ladderNormal.Z)) end
 			local fwd = camCF.LookVector
 			local right = camCF.RightVector
 
@@ -2005,6 +2012,10 @@ function Physics.Step(deltaTime)
 			end
 
 			local fwdAxis   = (State.forwardMoveAxis or 0)
+			if loose then
+				local into = -wish:Dot(ladderNormal)
+				fwdAxis = into > 0.3 and 1 or into < -0.3 and -1 or 0
+			end
 			local sideAxis  = wish:Dot(camCF.RightVector) >= 0 and 1 or -1
 			local strafing  = math.abs(wish:Dot(camCF.RightVector)) > 0.3
 

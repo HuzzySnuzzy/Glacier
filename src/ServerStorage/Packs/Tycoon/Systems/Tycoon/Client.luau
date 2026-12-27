@@ -280,7 +280,7 @@ function Client.Start(ctx)
 			float("+" .. Rules.Money(n), GREEN)
 		end,
 		short = function(name, price)
-			UiSound.Play("ui_back")
+			UiSound.Play("ui_error")
 			local cash = tonumber(plr:GetAttribute("TycoonCash")) or 0
 			say(("%s   %s"):format(tostring(name), Rules.Money(price)), ("%s more to go"):format(Rules.Money(math.max((tonumber(price) or 0) - cash, 1))))
 		end,
@@ -290,14 +290,17 @@ function Client.Start(ctx)
 			say(("%s NEEDS A %s"):format(t.label, Ice.PICKS[t.pick]), "One is for sale on your plot")
 		end,
 		bare = function() say("NOTHING LEFT OF THIS ONE", "It grows back. Try the next", LOOK.key) end,
-		full = function() say(("NO ROOM FOR MORE ON %s"):format(load:Sled()), "Home with it. What is on the ground melts too", LOOK.key) end,
+		full = function()
+			UiSound.Play("ui_error")
+			say(("NO ROOM FOR MORE ON %s"):format(load:Sled()), "Home with it. What is on the ground melts too", LOOK.key)
+		end,
 		melted = function(n, left)
 			UiSound.Play("ty_melted")
 			if (tonumber(left) or 0) == 0 then say("ALL OF IT HAS MELTED", "Closer to home, or a sled that keeps it cold") else float(("-%d MELTED"):format(tonumber(n) or 1), DEAR) end
 		end,
 		dropped = function() say("YOU PUT IT DOWN", "Walk back to it to take it up again", LOOK.key) end,
 		nohome = function(why, seconds)
-			UiSound.Play("ui_back")
+			UiSound.Play("ui_error")
 			if why == "ice" then say("NOT WITH ICE IN HAND", "That has to be run home") else say(("HOME AGAIN IN %d S"):format(tonumber(seconds) or 1), "", LOOK.key) end
 		end,
 		tipped = function(n, worth, fresh) load:Sold(tonumber(n) or 0, tonumber(worth) or 0, tonumber(fresh) or 0) end,
@@ -509,7 +512,7 @@ function Client.Start(ctx)
 			if #list > carried then UiSound.Play("ty_take") end
 			carried = #list
 			local camera = workspace.CurrentCamera
-			pit:Step(dt, G.IsAlive(plr) and haul:Me() or nil, camera.CFrame.LookVector, camera.CFrame.Position, #list, room, string.upper(swing), takeUp())
+			pit:Step(dt, G.IsAlive(plr) and haul:Me() or nil, G.Look(), camera.CFrame.Position, #list, room, string.upper(swing), takeUp())
 		end
 		load:drawGuide(list, pit and pit:Near(), {
 			swing = swing,

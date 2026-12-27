@@ -919,6 +919,10 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
   first, for a mode that starts in it. The player's own key goes on working.
   With `sv_camera_zoom` on (scroll to zoom, any mode can turn it on:
   [TYCOON.md](TYCOON.md#scroll-to-zoom)), `studs` is how far out.
+- **`Glacier.Look()`** (client): the way what you do goes, a unit Vector3 from your eyes.
+  The camera's look -- or, scrolled out with the camera loose
+  ([TYCOON.md](TYCOON.md#round-your-avatar)), towards the cursor or straight ahead of you.
+  Use it instead of the camera's own look for anything a pack aims itself.
 - **`Glacier.AmmoFace(face)`** (client): your own ammo HUD in place of the
   engine's magazine, count and grenades. `face.draw(now, held, grenades, low)`
   is called each frame the HUD is up, `held` being what is in the hands
@@ -994,7 +998,7 @@ it stops; the console and Dev Tools can too. All take effect at once.
 
 Somebody's first time in, the engine shows them round, a card at a time at the top of the
 screen: the main menu, the dial (with a ring round it, and what its four do in your pack),
-what they carry, the camera where it zooms, running and crouching. Each says the key or
+what they carry, the camera where it zooms (and how to look round once zoomed out), running and crouching. Each says the key or
 button it is on, for a keyboard, a controller or a phone. Doing it brings the next; a card
 nobody answers goes by itself. Each comes once per player, ever, whichever game they first
 meet it in (saved with their settings). Backspace, SKIP on a phone, or the main menu's SKIP
@@ -1011,7 +1015,7 @@ Glacier.Tutorial("MyPack", {
 		  done = function(c) return c.used["+use"] end,    -- they did it: the next one
 		  point = function() return myButton end },        -- a GuiObject to put a ring round
 	},
-	skip = { "run" },       -- of the engine's: menu, dial, hotbar, zoom, run; true: none of them
+	skip = { "run" },       -- of the engine's: menu, dial, hotbar, zoom, look, run; true: none of them
 })
 ```
 

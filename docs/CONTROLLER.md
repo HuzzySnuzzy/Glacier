@@ -29,7 +29,8 @@ out to 20 studs, in to 10, and back into your eyes. It is there in place of the 
 put something of your own on R3, or bound `zoomlevel` to another button, or turned it off
 (`cl_camera_zoom_stick 0`; Settings: Right stick press zooms). The third-person
 button steps the camera out: close, middle, far, then back into your own eyes
-([TYCOON.md](TYCOON.md#scroll-to-zoom)).
+([TYCOON.md](TYCOON.md#scroll-to-zoom)). Zoomed out, the right stick takes the camera round
+you; `bind <button> camlock` puts its lock on one of your buttons.
 
 **X does two things.** A tap reloads; held on something you can use (a
 weapon on the floor, a door, a wall buy) it uses it once the bar under the

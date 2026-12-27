@@ -5,7 +5,7 @@ local T = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/Tutoria
 local n, bad = 0, 0
 local function check(ok, what) n = n + 1 if not ok then bad = bad + 1 print("FAIL: " .. what) end end
 
-local KEYS = { togglemenu = "M", slot1 = "1", slot2 = "2", ["+sprint"] = "Shift", ["+jump"] = "Space", ["+duck"] = "C", ["+hotbarwheel"] = "L1", dpad = "D-pad", buttonr3 = "R3", ["+use"] = "E" }
+local KEYS = { togglemenu = "M", slot1 = "1", slot2 = "2", ["+sprint"] = "Shift", ["+jump"] = "Space", ["+duck"] = "C", ["+hotbarwheel"] = "L1", dpad = "D-pad", buttonr3 = "R3", camlock = "Ctrl", ["+use"] = "E" }
 local function mark(c) return KEYS[c] end
 local function world(over)
 	local c = { menu = false, used = {}, ways = { { command = "drop" } }, v = { sv_hotbar = true, sv_camera_zoom = true }, by = "keys", third = false, thirdWas = false }
@@ -38,18 +38,22 @@ local function good(c, at)
 	if at.id == "menu" then c.menu = true end
 	if at.id == "dial" then c.used.drop = true end
 	if at.id == "hotbar" then c.used.slot2 = true end
-	if at.id == "zoom" then c.third = not c.third end
+	if at.id == "zoom" then c.third = true end
+	if at.id == "look" then c.turned = true end
 	if at.id == "run" then c.running = true end
 end
 local list, saved, how = through(world(), good)
-check(ids(list) == "menu dial hotbar zoom run", "in order: " .. ids(list))
+check(ids(list) == "menu dial hotbar zoom look run", "in order: " .. ids(list))
+check(list[5].more == "Ctrl locks the camera behind you, and lets it go again.", "the lock's key: " .. tostring(list[5].more))
 for id, what in pairs(how) do check(what == "done", id .. " is done, not waited out") end
 check(list[1].text == "Press M for the main menu", "with the key on it: " .. tostring(list[1].text))
-check(list[1].n == 1 and list[1].of == 5 and list[5].n == 5, "1 of 5 to 5 of 5")
+check(list[1].n == 1 and list[1].of == 5 and list[6].n == 6 and list[6].of == 6, "1 of 5 to 6 of 6")
 check(#(through(world(), good, saved)) == 0, "never twice")
 -- SOMEONE WHO DOES NOTHING: they go by themselves, and are had all the same.
 list, saved, how = through(world())
 check(ids(list) == "menu dial hotbar zoom run", "waited out: " .. ids(list))
+check(ids((through(world({ third = true }), nil, saved))) == "look", "looking round waits until they are out of their eyes")
+check(ids((through(world({ third = true, v = { sv_hotbar = true, sv_camera_zoom = true, cl_camera_free = false } }), nil, saved))) == "", "and is not told where it is locked")
 check(how.menu == "read" and #(through(world(), nil, saved)) == 0, "waited out counts as seen")
 -- NOT WHILE A MENU OR DEATH IS OVER IT, and its time does not run then.
 do
@@ -67,7 +71,7 @@ check(ids((through(world({ ways = {}, v = {} }), good))) == "menu", "a key on no
 KEYS["+duck"] = "C"
 -- ...AND COMES LATER, where it is.
 list = through(world(), good, "menu run")
-check(ids(list) == "dial hotbar zoom" and list[1].n == 2, "the rest in another game: " .. ids(list))
+check(ids(list) == "dial hotbar zoom look" and list[1].n == 2, "the rest in another game: " .. ids(list))
 -- A CONTROLLER, AND A PHONE.
 list = through(world({ by = "pad" }), good)
 check(ids(list) == "menu dial hotbar zoom run" and list[4].text == "Press R3 to step the camera out", "on a controller: " .. ids(list))
@@ -84,13 +88,13 @@ T.Set("Ice", { skip = { "run" }, steps = {
 	{ key = "broken", title = "BROKEN", text = "x", when = function() error("no") end },
 } })
 list, saved = through(world(), function(c, at) good(c, at) if at.step.key == "sell" then c.used["+use"] = true end end)
-check(#list == 6 and list[1].step.key == "hello" and list[2].id == "menu" and list[6].step.key == "sell", "a pack's, before and after: " .. ids(list))
-check(list[6].text == "Hold E" and #list[6].id == 5, "saved short: " .. list[6].id)
+check(#list == 7 and list[1].step.key == "hello" and list[2].id == "menu" and list[7].step.key == "sell", "a pack's, before and after: " .. ids(list))
+check(list[7].text == "Hold E" and #list[7].id == 5, "saved short: " .. list[7].id)
 check(#(through(world(), good, saved)) == 0, "a pack's are not shown twice either")
 T.Set("Ice", { skip = true })
 check(ids((through(world(), good))) == "", "none of the engine's")
 T.Set("Ice", nil)
-check(#T.List() == 5, "the pack gone, the engine's are back")
+check(#T.List() == 6, "the pack gone, the engine's are back")
 check(not pcall(T.Set, "Ice", { steps = { { key = "x" } } }), "one without words is refused")
 -- WHAT IS SAVED fits, whatever many packs there are; the engine's never go.
 local s = "-"

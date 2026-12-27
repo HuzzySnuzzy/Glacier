@@ -86,6 +86,7 @@ require(script.SpecialFX).Init()
 local Ragdoll = require(script.Ragdoll)
 local Drones = require(script.Drones)
 local Scope = require(script.Scope)
+local FreeLook = require(script.FreeLook)
 local Water = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Water"))
 local Inventory = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 local Movers = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Movers"))
@@ -478,6 +479,10 @@ local function frame(deltaTime)
 		Gamepad.Look(deltaTime, slow)
 	end
 
+	-- THE CAMERA LOOSE, where a mode has it zoom: which way you are turned under
+	-- it, and where what you do goes -- before anything asks.
+	FreeLook.Step(sdt)
+
 	-- Vehicle first, and it returns whether it has taken over. Driving and
 	-- walking both write the RawBody and both write the camera, so exactly one
 	-- of them may run per frame -- running both is the fight, not the fix.
@@ -666,7 +671,7 @@ RunService.Heartbeat:Connect(function()
 			-- by Heartbeat the Animator has run, and on a rig whose root part
 			-- is not the HumanoidRootPart that can have shifted it.
 			CFRAME = State.puppetRootCFrame or State.playerPuppet.PrimaryPart.CFrame,
-			LOOK_PITCH = State.cameraY or 0,
+			LOOK_PITCH = State.faceY or State.cameraY or 0,
 			CROUCHED = State.isCrouching or State.isProne,
 			GROUNDED = State.isGrounded,
 			ANIM = Visuals.lastTargetState,

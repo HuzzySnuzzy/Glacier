@@ -12,6 +12,8 @@
 --   * close, it is over the right shoulder, as the engine's third person is; further
 --     out it slides behind you and rises, so what is ahead of you is not hidden by you
 --   * in past NEAR it goes on through into your eyes: first person, without a cut
+--   * scrolled out it is loose (Player/FreeLook): it goes round you while you go your own
+--     way. Which way you are turned under it is CameraZoom.Facing
 --
 -- Plain Lua 5.1.
 
@@ -138,11 +140,64 @@ end
 -- Where it is from your eyes, in the camera's own right, up and back.
 function CameraZoom.Offset(z)
 	local d = z.shown
-	local side = 2 * min(d / CameraZoom.NEAR, 1) * (1 - smooth((d - CameraZoom.REST) / 14))
+	-- (Loose, it goes round you: you in the middle, not beside it.)
+	local side = 2 * min(d / CameraZoom.NEAR, 1) * (1 - smooth((d - CameraZoom.REST) / 14)) * (1 - (z.loose or 0))
 	local up = max(d - CameraZoom.REST, 0) * 0.16
 	return side, up, d
 end
 
 function CameraZoom.Push(z) return z.push end
+
+--=====================================================================
+-- LOOSE
+--=====================================================================
+-- From over your shoulder to right behind you, as it comes loose, and back.
+function CameraZoom.Loosen(z, dt, loose)
+	local to = loose and 1 or 0
+	local now = (z.loose or 0) + (to - (z.loose or 0)) * (1 - exp(-9 * clamp(tonumber(dt) or 0, 0, 0.1)))
+	z.loose = math.abs(to - now) < 0.002 and to or now
+end
+
+CameraZoom.WALK = 12         -- how briskly you turn the way you walk
+CameraZoom.AIM = 30          -- ...to what you are doing something to
+CameraZoom.BACK = 20         -- ...and back to the camera's own look, as it locks
+CameraZoom.HOLD = 0.45       -- seconds you stay turned to it after you stop
+
+-- The short way round, from one angle to another (degrees).
+local function round(from, to) return (to - from + 180) % 360 - 180 end
+
+-- WHICH WAY YOU ARE TURNED under it. `f` is kept from frame to frame ({}). c:
+--   loose         it is loose now
+--   eyes          you look out of your own eyes: turned as it is, at once
+--   camX, camY    the camera's look (degrees)
+--   way           the way you walk, nil standing still
+--   acting        doing something to what is at aimX, aimY
+--   now           seconds
+-- Returns the way you are turned and how far your head is tipped; nil, nil: as it looks.
+function CameraZoom.Facing(f, dt, c)
+	dt = clamp(tonumber(dt) or 0, 0, 0.1)
+	if not c.loose then
+		if not f.x or c.eyes then
+			f.x, f.y, f.till = nil, nil, nil
+			return nil, nil
+		end
+		local k = 1 - exp(-CameraZoom.BACK * dt)
+		f.x = f.x + round(f.x, c.camX) * k
+		f.y = f.y + (c.camY - f.y) * k
+		if math.abs(round(f.x, c.camX)) < 1 and math.abs(c.camY - f.y) < 1 then f.x, f.y, f.till = nil, nil, nil end
+		return f.x, f.y
+	end
+	if not f.x then f.x, f.y = c.camX, c.camY end
+	if c.acting then f.till = c.now + CameraZoom.HOLD end
+	if f.till and c.now < f.till and c.aimX then
+		local k = 1 - exp(-CameraZoom.AIM * dt)
+		f.x = f.x + round(f.x, c.aimX) * k
+		f.y = f.y + (c.aimY - f.y) * k
+	else
+		if c.way then f.x = f.x + round(f.x, c.way) * (1 - exp(-CameraZoom.WALK * dt)) end
+		f.y = f.y * exp(-8 * dt)
+	end
+	return f.x, f.y
+end
 
 return CameraZoom

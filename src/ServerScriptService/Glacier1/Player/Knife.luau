@@ -43,6 +43,7 @@ local AssetId = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitFor
 local KnifeTrail = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("KnifeTrail"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local State = require(script.Parent:WaitForChild("State"))
+local FreeLook = require(script.Parent:WaitForChild("FreeLook"))
 
 local plr = Players.LocalPlayer
 local GRIP_ATT = "RightGripAttachment"
@@ -447,7 +448,7 @@ function Knife.Start(s, land, held)
 	-- eyes, not the camera (in third person it is well behind you).
 	local body = State.playerBody
 	local eye = body and body.Position + Vector3.new(0, State.eyeHeight or State.currentCamHeight or 1.5, 0)
-	local look = cam and cam.CFrame.LookVector
+	local look = State.aimX and FreeLook.Look() or cam and cam.CFrame.LookVector
 	local target, dist = nil, nil
 	if eye and look and not State.isDowned and not State.isProne and not State.noclip then
 		target, dist = lungeTarget(eye, look)
@@ -523,6 +524,12 @@ function Knife.Update(dt)
 			local gone = not (chest and chest.Parent) or swing.target.model:GetAttribute("Dead") == true
 			if gone or not eye or now >= (swing.lungeUntil or 0) or (chest.Position - eye).Magnitude <= range * 0.6 then
 				landNow(swing, now)
+			elseif State.faceX then
+				-- (The camera loose: you turn to it, the view does not.)
+				local to = chest.Position - eye
+				local lunge = State.lunge
+				local flat = math.sqrt(to.X * to.X + to.Z * to.Z)
+				if lunge and flat > 0.1 then lunge.vel = Vector3.new(to.X / flat, 0, to.Z / flat) * lunge.vel.Magnitude end
 			elseif dt and dt > 0 then
 				-- The view drawn onto it, quickly: a lunge you can't miss by
 				-- looking a little off.

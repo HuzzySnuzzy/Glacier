@@ -31,6 +31,7 @@ local Press = require(game:GetService("ReplicatedStorage"):WaitForChild("Glacier
 local Gamepad = require(script.Parent.Gamepad)
 local Touch = require(script.Parent.Touch)
 local ZoomCam = require(script.Parent:WaitForChild("ZoomCam"))
+local FreeLook = require(script.Parent:WaitForChild("FreeLook"))
 
 local plr = Players.LocalPlayer
 local cam = workspace.CurrentCamera
@@ -314,6 +315,8 @@ COMMANDS["zoomin"] = { order = 17.2, label = "Zoom in", button = false }
 COMMANDS["zoomout"] = { order = 17.3, label = "Zoom out", button = false }
 -- (`raw`: pressed from raw input too, should its action miss it: a stick's press.)
 COMMANDS["zoomlevel"] = { order = 17.4, label = "Next zoom level", button = false, raw = true }
+-- (Player/FreeLook: scrolled out, whether the camera goes round you or stays behind.)
+COMMANDS["camlock"] = { order = 17.5, label = "Lock the camera (zoomed out)", button = false }
 -- The leaderboard (Player/Leaderboard), held on Tab as Source holds its
 -- scoreboard. Let go, like every held key, when a menu opens.
 COMMANDS["+showscores"] = { order = 16.5, label = "Scoreboard", button = true }
@@ -437,13 +440,15 @@ end
 -- as they were.
 local overlay = nil       -- { [keyName] = command }: what was asked
 -- THE ENGINE'S OWN, under a mode's: where the camera zooms (sv_camera_zoom), the right
--- stick pressed in goes round its levels, as it does in Roblox, in place of the quick melee.
-local ZOOM_KEYS = { buttonr3 = "zoomlevel" }
+-- stick pressed in goes round its levels, as it does in Roblox, in place of the quick melee;
+-- and where it comes loose (Player/FreeLook) Ctrl locks it, as Roblox's shift lock does. In
+-- your own eyes there is nothing to lock, and Ctrl still dives (applyPressInner).
 local overlaid = {}       -- and what of it holds, over your binds as they are
 
-local function ownPad(command)
+-- Is it on another key of yours, on the same thing: a controller's button, or not one?
+local function ownKey(command, pad)
 	for keyName, cmd in pairs(binds) do
-		if cmd == command and isPadKey(keyName) then return true end
+		if cmd == command and isPadKey(keyName) == pad then return true end
 	end
 	return false
 end
@@ -451,16 +456,16 @@ end
 local function layOver()
 	table.clear(overlaid)
 	local asked = {}
-	if ZoomCam.On() and Config.cl_camera_zoom_stick ~= false then
-		for keyName, command in pairs(ZOOM_KEYS) do asked[keyName] = command end
-	end
+	if ZoomCam.On() and Config.cl_camera_zoom_stick ~= false then asked.buttonr3 = "zoomlevel" end
+	if FreeLook.Allowed() then asked.ctrl = "camlock" end
 	for keyName, command in pairs(overlay or {}) do asked[keyName] = command end
 	for keyName, command in pairs(asked) do
 		local now, shipped = binds[keyName], binds[keyName] == nil
-		for _, pair in ipairs(GAMEPAD_DEFAULTS) do
+		local pad = isPadKey(keyName)
+		for _, pair in ipairs(pad and GAMEPAD_DEFAULTS or DEFAULT_BINDS) do
 			if pair[1] == keyName and pair[2] == now then shipped = true end
 		end
-		if shipped and now ~= command and not ownPad(command) then overlaid[keyName] = command end
+		if shipped and now ~= command and not ownKey(command, pad) then overlaid[keyName] = command end
 	end
 end
 
@@ -729,6 +734,12 @@ local function applyPressInner(name)
 		ZoomCam.Notch(name == "zoomout")
 	elseif name == "zoomlevel" then
 		ZoomCam.Stick()
+	elseif name == "camlock" then
+		if FreeLook.Toggle() then
+			Input.Refresh()
+		elseif overlaid.ctrl == name and binds.ctrl then
+			applyPressInner(binds.ctrl)   -- (what Ctrl does by itself: dive)
+		end
 	elseif name == "flashlight" then
 		State.flashlightRequested = true   -- Player/Flashlight, this frame
 	elseif name == "+melee" then
@@ -750,6 +761,9 @@ end
 local claims = {}   -- [command] = { press = fn, release = fn }
 
 local function applyPress(name)
+	-- (The camera loose: a click on a button is the button's, and the right mouse
+	-- button turns the camera.)
+	if FreeLook.Takes(name, binds.mouse2) then return end
 	local claim = claims[name]
 	local def = COMMANDS[name]
 	if claim then
@@ -1265,7 +1279,7 @@ function Input.DefineCommand(command, def, defaultKey, padKey)
 		end
 		table.insert(GAMEPAD_DEFAULTS, { padName, command })
 		local current = binds[padName]
-		if not ownPad(command) and (current == nil or current == shipped) then
+		if not ownKey(command, true) and (current == nil or current == shipped) then
 			Input.Bind(padName, command)
 		end
 	end
@@ -2187,12 +2201,18 @@ function Input.Refresh()
 	-- the engine resets MouseBehavior to Default on window focus loss or when a
 	-- Modal GuiButton appears, and a cache would never see it.
 	-- (Nor is there a mouse to lock, by touch.)
-	local behavior = (active or Touch.InUse()) and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
+	-- THE CAMERA LOOSE (Player/FreeLook): the cursor is yours, and stays where it is
+	-- while the right button turns the view.
+	local cursor = not active and FreeLook.Cursor()
+	local behavior = (active or Touch.InUse()) and Enum.MouseBehavior.Default
+		or cursor and (FreeLook.Turning() and Enum.MouseBehavior.LockCurrentPosition or Enum.MouseBehavior.Default)
+		or Enum.MouseBehavior.LockCenter
 	if UserInputService.MouseBehavior ~= behavior then
 		UserInputService.MouseBehavior = behavior
 	end
-	if UserInputService.MouseIconEnabled ~= active then
-		UserInputService.MouseIconEnabled = active
+	local icon = active or cursor
+	if UserInputService.MouseIconEnabled ~= icon then
+		UserInputService.MouseIconEnabled = icon
 	end
 end
 
@@ -2363,6 +2383,8 @@ local function bindMouseLook()
 		if input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
 		-- The hotbar wheel is picking with the mouse: the view holds still.
 		if State.wheelOpen then return end
+		-- The camera loose: only while the right button turns it.
+		if FreeLook.Cursor() and not FreeLook.Turning() then return end
 
 		local sens = Config.sensitivity or 0.2
 		local dx, dy = input.Delta.X, input.Delta.Y
@@ -2430,7 +2452,7 @@ function Input.Init()
 	Input.Refresh()
 	-- A mode with the camera's zoom starting or stopping: what the right stick's press does.
 	-- (What was held is let go first, as for a mode's own buttons.)
-	for _, key in ipairs({ "sv_camera_zoom", "cl_camera_zoom_stick" }) do
+	for _, key in ipairs({ "sv_camera_zoom", "cl_camera_zoom_stick", "sv_camera_zoom_free", "cl_camera_free" }) do
 		table.insert(conns, { Disconnect = Config.OnChange(key, function()
 			releaseHardwareButtons()
 			syncActionBindings()

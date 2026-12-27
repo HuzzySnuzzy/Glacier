@@ -10,7 +10,9 @@
 --   UiSound.Loop("my_hum", on, "mine")   round and round while it is on
 --   UiSound.Stop("medal")          cut short
 --   UiSound.Menu("move")           a menu's: "move" (onto another line),
---                                  "click", "back"
+--                                  "click", "back", "error" (it was refused)
+--   UiSound.Notify("asks")         a note coming up: "asks" something of you, or
+--                                  "tells" you something (deeper)
 --   UiSound.Rank("low")            a rank up's: "low", "medium", "high"
 --   UiSound.Hit(info)              a hit's: { headshot, killed, healed }
 --
@@ -197,7 +199,7 @@ end
 
 -- One press is many things at once -- the button, the page it opens, the line
 -- the pointer is then on. The most telling of them is heard, once.
-local MENU = { move = 1, click = 2, back = 3 }
+local MENU = { move = 1, click = 2, back = 3, error = 4 }
 local AFTER = 0.12         -- seconds a press goes on covering what moves with it
 local waiting, pressedAt = nil, -10
 
@@ -218,6 +220,19 @@ function UiSound.Menu(what)
 		end
 		UiSound.Play("ui_" .. what)
 	end)
+end
+
+-- (Both at once are the one that asks.)
+local asked = -10
+function UiSound.Notify(what)
+	local now = os.clock()
+	if what == "asks" then
+		asked = now
+		UiSound.Stop("ui_notify_low")
+		return UiSound.Play("ui_notify")
+	end
+	if now - asked < 0.4 then return false end
+	return UiSound.Play("ui_notify_low")
 end
 
 --=====================================================================

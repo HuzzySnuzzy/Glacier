@@ -19,12 +19,13 @@
 --             first = true },                        before the engine's own
 --       },
 --       skip = { "hotbar" },                         of the engine's: menu, dial, hotbar,
---                                                    zoom, run. Or true: none of them
+--                                                    zoom, look, run. Or true: none of them
 --   })
 --
 -- `c`, what done and when are told: { menu, used = { [command] = true } since the step
 -- came up, ways = the dial's four, v = Config.Values, state = Player/State, by = "keys",
--- "pad" or "touch", shown = seconds it has been up }.
+-- "pad" or "touch", third = scrolled out of their eyes, turned = turning a loose
+-- camera (Player/FreeLook), shown = seconds it has been up }.
 --
 -- sv_tutorial 0: none in this game. Plain Lua, no Roblox: tools/test_tutorial.lua.
 
@@ -65,6 +66,14 @@ Tutorial.STEPS = {
 		more = "All the way in, you look out of your own eyes.",
 		when = function(c) return on(c.v.sv_camera_zoom) and (c.by ~= "pad" or c.v.cl_camera_zoom_stick ~= false) end,
 		done = function(c) return c.third ~= c.thirdWas end },
+	-- (Only scrolled out, where there is something to look round.)
+	{ key = "look", title = "LOOKING ROUND",
+		text = "Hold the right mouse button to look round yourself",
+		more = "{camlock} locks the camera behind you, and lets it go again.",
+		when = function(c)
+			return c.by == "keys" and c.third == true and on(c.v.sv_camera_zoom) and c.v.sv_camera_zoom_free ~= false and c.v.cl_camera_free ~= false
+		end,
+		done = function(c) return c.used.camlock == true or (c.turned == true and (c.shown or 0) > 2) end },
 	{ key = "run", title = "GETTING ABOUT", stays = 16,
 		text = { keys = "{+sprint} runs, {+jump} jumps, {+duck} crouches", pad = "{+sprint} runs, {+jump} jumps, {+duck} crouches", touch = "Push the stick all the way to run" },
 		more = "Hold crouch to lie down. Any of these can go on another key: Options > Controls.",

@@ -2763,7 +2763,7 @@ function Visuals.Update(deltaTime)
 	-- way round, a joint written after it showed a frame late or not at all.
 	LookPose.SetClimbing(puppet, State.onLadder == true and not State.inVehicle)
 	BodyPose.Apply(puppet, State.currentWeaponStats ~= nil, deltaTime)
-	LookPose.Apply(puppet, State.cameraY or 0, State.currentWeaponStats ~= nil, deltaTime)
+	LookPose.Apply(puppet, State.faceY or State.cameraY or 0, State.currentWeaponStats ~= nil, deltaTime)
 
 	puppet.PrimaryPart.CFrame = body.CFrame
 		* ownLean

@@ -19,6 +19,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local G = require(ReplicatedStorage:WaitForChild("Glacier"))
+local UiSound = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UiSound"))
 
 local PacksPage = {}
 
@@ -80,6 +81,7 @@ local function say(text, isError)
 	if statusLine then
 		statusLine.Text = text
 		statusLine.TextColor3 = isError and BAD or GOOD
+		if isError then UiSound.Menu("error") end
 	end
 end
 

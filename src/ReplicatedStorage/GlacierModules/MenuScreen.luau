@@ -16,7 +16,7 @@
 --   screen:Show("main")   screen:Hide()   screen:Destroy()
 --   screen:Open(name, arg)   a page over this one; screen:Back()
 --   screen:Refresh()         the same page, its lines built again
---   screen:Say(text, bad)    a word in the middle of the screen
+--   screen:Say(text, bad)    a word in the middle of the screen (bad: red, with the sound of a no)
 --   screen:ShowPicture(id)   a picture over all of it, until a click or a key
 --
 -- A PAGE is a function that fills in what it is given:
@@ -1119,7 +1119,7 @@ function MenuScreen:press(i)
 	local item = self.items[i]
 	if not item then return end
 	if item.disabled then
-		if item.why then self:Say(item.why, true) end
+		if item.why then self:Say(item.why, true) else UiSound.Menu("error") end
 	elseif item.press then
 		if item.back then self.pressedAt = os.clock() end
 		UiSound.Menu("click")
@@ -1136,6 +1136,7 @@ function MenuScreen:Say(msg, bad)
 	self.notice.Text = tostring(msg)
 	self.notice.TextColor3 = bad and BAD or TEXT
 	self.notice.TextTransparency = 0
+	if bad then UiSound.Menu("error") end
 	task.delay(3.5, function()
 		if token ~= self.noticeToken then return end
 		TweenService:Create(self.notice, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()

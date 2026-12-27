@@ -52,6 +52,7 @@ local Recoil = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 local State = require(script.Parent.State)
 local Input = require(script.Parent.Input)
+local FreeLook = require(script.Parent:WaitForChild("FreeLook"))
 
 local plr = Players.LocalPlayer
 
@@ -93,6 +94,8 @@ end
 -- Recoil punch is deliberately NOT applied. Bullets travel along the punched
 -- angle; a prompt that jittered off its target under recoil would be reading
 -- the number for a different question.
+local LOOSE = 3      -- studs, with the camera loose
+
 local function aimFrom()
 	local body = State.playerBody
 	if not (body and body.Parent) then return nil end
@@ -105,13 +108,16 @@ local function aimFrom()
 		or (body:IsA("BasePart") and body.Position or body:GetPivot().Position)
 
 	local eye = base + Vector3.new(0, State.eyeHeight or State.currentCamHeight or 0, 0)
-	local look = Recoil.aimCFrame(eye, State.cameraX or 0, State.cameraY or 0,
+	-- (The camera loose: what is ahead of you, whichever way it looks -- and
+	-- whatever the cursor is on, second.)
+	local ahead = FreeLook.Ahead()
+	local look = ahead or Recoil.aimCFrame(eye, State.cameraX or 0, State.cameraY or 0,
 		Vector2.zero).LookVector
 
 	-- REACH is measured from the body and AIM from the eye, which are a head's
 	-- height apart. The server measures range from the body, so a client that
 	-- measured from the eye would offer things the server then refuses.
-	return eye, look, base
+	return eye, look, base, ahead and FreeLook.Cursor() and FreeLook.Look() or nil
 end
 
 --=====================================================================
@@ -147,7 +153,8 @@ end
 -- Kept as one function on purpose: a report that recomputed the rules would
 -- drift from them, and a report that disagrees with the thing it is reporting
 -- on is worse than no report -- it sends you looking in the wrong place.
-local function judge(c, eye, look, from, range, slack)
+-- `loose`: studs more off the line than that (nobody points with their body).
+local function judge(c, eye, look, from, range, slack, loose)
 	local radius = num(c.radius, 1)
 
 	-- REACH, from the body -- and a candidate may state its own, in both how
@@ -174,7 +181,7 @@ local function judge(c, eye, look, from, range, slack)
 	if along <= -radius then return "behind you" end
 
 	local perpendicular = (to - look * along).Magnitude
-	local allowance = radius + num(c.slack, slack)
+	local allowance = radius + num(c.slack, slack) + (loose or 0)
 	if perpendicular > allowance then
 		return ("not pointing at it (%.1f off, needs %.1f)")
 			:format(perpendicular, allowance)
@@ -193,7 +200,7 @@ function Interact.Pick(candidates, eye, look, from, opts)
 
 	local best, bestScore
 	for _, c in ipairs(candidates) do
-		local verdict, score = judge(c, eye, look, from, range, slack)
+		local verdict, score = judge(c, eye, look, from, range, slack, opts.loose)
 		if verdict == "ok" and (not bestScore or score < bestScore) then
 			best, bestScore = c, score
 		end
@@ -212,7 +219,7 @@ function Interact.Explain(candidates, eye, look, from, opts)
 
 	local out = {}
 	for _, c in ipairs(candidates) do
-		local verdict, score = judge(c, eye, look, from, range, slack)
+		local verdict, score = judge(c, eye, look, from, range, slack, opts.loose)
 		table.insert(out, { candidate = c, verdict = verdict, score = score })
 	end
 	return out
@@ -843,17 +850,19 @@ function Interact.Update(deltaTime)
 			-- client uses to decide whether it is drawing a player at all.
 			target = nil
 		else
-			local eye, look, from = aimFrom()
+			local eye, look, from, cursor = aimFrom()
 			local ctx = { eye = eye, look = look, from = from }
 
 			local candidates = gather(ctx)
 			local opts = {
 				range = num(Config.sv_pickupRange, 12),
 				slack = num(Config.cl_useSlack, 1.5),
+				loose = FreeLook.Ahead() and LOOSE or nil,
 			}
 
 			local best, score
-			local direct = aimedAt(candidates, ctx.eye, ctx.look, from, opts.range)
+			local direct = cursor and aimedAt(candidates, ctx.eye, cursor, from, opts.range)
+				or aimedAt(candidates, ctx.eye, ctx.look, from, opts.range)
 			if direct then
 				best = direct
 				local _, s = Interact.Pick({ direct }, ctx.eye, ctx.look, from, opts)
@@ -977,6 +986,7 @@ Config.Command("use_report", {
 		local opts = {
 			range = num(Config.sv_pickupRange, 12),
 			slack = num(Config.cl_useSlack, 1.5),
+			loose = FreeLook.Ahead() and LOOSE or nil,
 		}
 
 		local lines = {

@@ -34,6 +34,7 @@ local UiSound     = require(Modules:WaitForChild("UiSound"))
 local Cutscene    = require(script.Parent:WaitForChild("Cutscene"))
 local Hotbar      = require(script.Parent:WaitForChild("Hotbar"))
 local Input       = require(script.Parent:WaitForChild("Input"))
+local FreeLook    = require(script.Parent:WaitForChild("FreeLook"))
 local SettingsSave = require(script.Parent:WaitForChild("SettingsSave"))
 local State       = require(script.Parent:WaitForChild("State"))
 
@@ -272,12 +273,13 @@ local function step(dt)
 	end
 	c.slot, c.third, c.running = State.activeSlot, State.isThirdPerson == true, State.isSprinting == true
 	c.carried = Inventory.ShownCount() > 0
+	c.turned = FreeLook.Turning()
 	local what = Tutorial.Step(run, dt, up and clear > (run.at and 0.3 or begun and NEXT or SETTLE), Tutorial.Seen(Config.Values.cl_tutorial_seen), c, mark)
 	if what == "new" then
 		running, begun = true, true
 		colour(accent())
 		write()
-		UiSound.Play("ui_move")
+		UiSound.Notify("tells")
 	elseif what then
 		seen(run.at.id)
 		if what == "done" then

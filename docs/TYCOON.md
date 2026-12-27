@@ -208,10 +208,34 @@ Tycoon does; Multiplayer and Zombies leave it off, so the wheel changes weapon t
   own eyes. **On a phone**, pinch on the right of the screen, or **VIEW**.
 - **Keys:** `bind equal zoomin`, `bind minus zoomout`.
 
+### Round your avatar
+
+Scrolled out, the camera is loose, as Roblox's own is: hold the **right mouse button** to
+turn it about you. The cursor is on the screen otherwise. You walk by where the camera looks
+and turn the way you walk; stand still and you keep facing where you were.
+
+- **What you do goes to the cursor.** A gun shoots at what is under it, and you turn to it as
+  you fire. A pick or a knife goes to what is under it if that is near (16 studs), else
+  straight ahead of you. **E** takes what is in front of you, or what the cursor is on.
+- **Ctrl** locks the camera behind your shoulder, and lets it go again, like Roblox's shift
+  lock: the mouse looks, and you face where it does. It stays as you left it when you scroll in
+  and out. In your own eyes there is nothing to lock, and Ctrl dives as it does everywhere;
+  scrolled out, hold C while sprinting to dive.
+- **The right mouse button** turns the view here, so aiming down sights is for when the
+  camera is locked or you are in your own eyes.
+- **A controller and a phone** turn the camera about you with the stick or a finger. There is no
+  button for the lock until you give it one: `bind <button> camlock`, or Settings > Keys, *Lock the
+  camera (zoomed out)*.
+- `sv_camera_zoom_free 0` (a mode's) or `cl_camera_free 0` (yours) keeps it behind you always.
+- A pack that aims something itself asks `Glacier.Look()`: the way what you do goes, whatever
+  the camera is doing.
+
 | Cvar | Default | |
 |---|---|---|
 | `sv_camera_zoom` | 0 | on, for everyone |
 | `sv_camera_zoom_max` | 45 | studs, the furthest (Tycoon: 60) |
+| `sv_camera_zoom_free` | 1 | scrolled out it goes round you; 0: always behind you |
+| `cl_camera_free` | 1 | the same, yours (Settings: Free camera zoomed out) |
 | `cl_camera_zoom_wheel` | 1 | 0: your wheel goes on changing weapon (Settings: Scroll to zoom) |
 | `cl_camera_zoom_stick` | 1 | 0: R3 goes on being the quick melee (Settings: Right stick press zooms) |
 | `cl_camera_zoom_speed` | 1 | how far a notch goes |

@@ -267,6 +267,7 @@ local MODULES = {
 	State        = { vm = "client", get = clientModule("State") },
 	Physics      = { vm = "client", get = clientModule("Physics") },
 	ZoomCam      = { vm = "client", get = clientModule("ZoomCam") },
+	FreeLook     = { vm = "client", get = clientModule("FreeLook") },
 	MovementMath = { vm = "client", get = clientModule("MovementMath") },
 	Visuals      = { vm = "client", get = clientModule("Visuals") },
 	Weapons      = { vm = "client", get = clientModule("Weapons") },
@@ -983,6 +984,14 @@ end
 function Glacier.DPad(owner, spec)
 	if not IS_CLIENT then error("[Glacier] DPad is client-only.", 2) end
 	return resolve("PackPad").New(resolve("Input"), tostring(owner), spec)
+end
+
+-- WHERE WHAT YOU DO GOES (client), a unit Vector3 from your eyes: the camera's look -- or,
+-- where the camera is loose (sv_camera_zoom_free), where the cursor is, or straight ahead
+-- of you. For what a pack aims itself: a tool, a marker on what you are at.
+function Glacier.Look()
+	if not IS_CLIENT then error("[Glacier] Look is client-only.", 2) end
+	return resolve("FreeLook").Look()
 end
 
 -- NEW HERE (client): cards of the pack's own among those that show a new player round the

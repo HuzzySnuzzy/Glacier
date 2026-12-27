@@ -8,6 +8,7 @@
 --
 -- A button, or anything it is in, can say otherwise, by attributes:
 --   MenuSound = "back"    pressing it is going back: that sound instead
+--   MenuSound = "error"   it says no
 --   MenuSound = "none"    it makes no sound
 --   OwnSounds = true      (on its ScreenGui) that screen plays its own, as
 --                         the ones that move their own cursor do (MenuScreen)
@@ -21,14 +22,14 @@ local MenuSounds = {}
 
 local seen = setmetatable({}, { __mode = "k" })
 
--- What pressing it is: "click", "back", or nil for silence. Asked as it
+-- What pressing it is: "click", "back", "error", or nil for silence. Asked as it
 -- happens: a screen is put together before it is marked.
 function MenuSounds.Of(button)
 	local at = button
 	while at do
 		local said = at:GetAttribute("MenuSound")
 		if said == "none" then return nil end
-		if said == "back" or said == "click" then return said end
+		if said == "back" or said == "click" or said == "error" then return said end
 		if at:IsA("LayerCollector") then
 			return at:GetAttribute("OwnSounds") ~= true and "click" or nil
 		end

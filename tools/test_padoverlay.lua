@@ -15,7 +15,8 @@ table.clear = function(t) for k in pairs(t) do t[k] = nil end end
 local src = read("ServerScriptService/Glacier1/Player/Input.luau")
 local code = table.concat({
 	"local Input, COMMANDS, SYNCED, RELEASED = {}, {}, 0, 0",
-	"local Config, ZOOM = {}, false local ZoomCam = { On = function() return ZOOM end }",
+	"local Config, ZOOM, LOOSE = {}, false, true local ZoomCam = { On = function() return ZOOM end } local FreeLook = { Allowed = function() return ZOOM and LOOSE end }",
+	cut(src, "local DEFAULT_BINDS = {", "\n}\n"),
 	"local normalizeKey = function(k) return string.lower(k) end",
 	cut(src, "local GAMEPAD_DEFAULTS = {", "\n}\n"),
 	cut(src, "local function isPadKey(keyName)", "\nend\n"),
@@ -28,7 +29,7 @@ local code = table.concat({
 	cut(src, "function Input.Overlay(map)", "\nend\n"),
 	cut(src, "function Input.GetKeysFor(command, own)", "\nend\n"),
 	"return { Input = Input, binds = binds, vehicle = vehicleBinds, commandFor = commandFor, sync = syncActionBindings,",
-	"	zoom = function(on, stick) ZOOM = on Config.cl_camera_zoom_stick = stick end, context = function(c) activeSet = c end, counts = function() return SYNCED, RELEASED end }",
+	"	loose = function(on) LOOSE = on end, zoom = function(on, stick) ZOOM = on Config.cl_camera_zoom_stick = stick end, context = function(c) activeSet = c end, counts = function() return SYNCED, RELEASED end }",
 }, "\n")
 local t = assert(loadstring(code, "=overlay"))()
 local pad = read("ServerStorage/Packs/Zombies/Systems/Zombies/Pad.luau")
@@ -70,7 +71,15 @@ Input.Overlay({ buttonr3 = "mine" }) check(go("buttonr3") == "mine", "unless the
 t.zoom(true, false) t.sync() check(go("buttonr3") == "+melee", "turned off: the melee")
 t.zoom(true) b.buttonr3 = "+duck" t.sync() check(go("buttonr3") == "+duck", "yours, if you put something on it")
 ship() b.buttonr3, b.buttonl1 = "+melee", "zoomlevel" t.sync() check(go("buttonr3") == "+melee", "or the zoom somewhere else")
-t.zoom(false) t.sync()
+-- CTRL LOCKS THE CAMERA where it comes loose, over what Ctrl does as shipped: the dive.
+ship() b.ctrl = "dive" t.zoom(true) t.sync()
+check(go("ctrl") == "camlock" and b.ctrl == "dive", "zoom: Ctrl is the camera's lock")
+check(table.concat(Input.GetKeysFor("camlock"), " ") == "ctrl", "a prompt names it")
+t.loose(false) t.sync() check(go("ctrl") == "dive", "always locked: the dive")
+t.loose(true) b.ctrl = "+duck" t.sync() check(go("ctrl") == "+duck", "yours, if you put something on it")
+b.ctrl, b.x = "dive", "camlock" t.sync() check(go("ctrl") == "dive" and go("x") == "camlock", "or the lock somewhere else")
+b.x, b.buttonl1 = nil, "camlock" t.sync() check(go("ctrl") == "camlock" and go("buttonl1") == "camlock", "on a controller's button as well as Ctrl")
+t.zoom(false) t.sync() check(go("ctrl") == "dive", "no zoom: the dive") ship() t.sync()
 -- A PROFILE FROM BEFORE inspect went onto the reload key: F and d-pad left are free.
 do
 	local k = {}

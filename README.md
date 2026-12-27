@@ -1224,11 +1224,13 @@ their own speed whatever slow motion does:
 | a rank up: a rank or a gun's level; an officer's rank or a gun's last level; the last rank or a prestige | `rankup_low`, `rankup_medium`, `rankup_high` | Medals and rank ups |
 | a match won, Zombies' easter egg done | `victory` | Medals and rank ups |
 | each of the last ten seconds of a match, or before one starts | `clock_low` | Medals and rank ups |
-| a menu: a press, moving or hovering, going back | `ui_click`, `ui_move`, `ui_back` | Menu sounds |
+| a menu: a press, moving or hovering, going back, being told no | `ui_click`, `ui_move`, `ui_back`, `ui_error` | Menu sounds |
+| a note coming up: one that asks something of you (an invite), one that only tells you something (deeper) | `ui_notify`, `ui_notify_low` | Menu sounds |
 
 Every button in every menu, a pack's too, clicks by itself (`Player/MenuSounds`).
 Give it, or anything it is in, the attribute `MenuSound` = "back" for the way
-out, or "none" for silence. From a script: `UiSound.Play("medal")`,
+out, "error" for a no, or "none" for silence. From a script: `UiSound.Play("medal")`,
+`UiSound.Menu("error")`, `UiSound.Notify("asks")` or `("tells")`,
 `UiSound.Loop("my_hum", on, "mine")`, or for a countdown, every frame,
 `UiSound.Tick("clock_low", secondsLeft, "mine")`: one tick as each of the last
 ten comes up. A key says how many may be heard at once (`voices`), how soon again

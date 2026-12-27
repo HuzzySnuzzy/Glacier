@@ -30,7 +30,8 @@ flips while you play, and it stays while you are dead or in a menu.
 | Driving | **BRAKE**, **EXIT** | handbrake; get out |
 
 Where a mode has scroll to zoom on (Tycoon; `sv_camera_zoom`), **pinch** on the right
-of the screen to zoom the camera ([TYCOON.md](TYCOON.md#scroll-to-zoom)).
+of the screen to zoom the camera ([TYCOON.md](TYCOON.md#scroll-to-zoom)). Zoomed out, a drag
+takes it round you.
 
 Prompts name the button: `[Hold USE] Pick up AK-47`. The aim assist works
 for touch as it does for a controller (`cl_touch_aimassist`, and the

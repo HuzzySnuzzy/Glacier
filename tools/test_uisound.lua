@@ -43,7 +43,8 @@ local function going() local c = 0 for _, s in ipairs(sounds) do if s.playing th
 -- ---- the ids that were given
 for key, id in pairs({ hitmarker = "137166459647708", hitmarker_crit = "75881627871349", xp_gain = "116080744084010", medal = "1843650492",
 	rankup_low = "9047014318", rankup_medium = "9046538585", rankup_high = "9046536508", clock_low = "107785733040651",
-	ui_click = "111174530730534", ui_move = "116080744084010", ui_back = "122835655736085" }) do
+	ui_click = "111174530730534", ui_move = "116080744084010", ui_back = "88442833509532",
+	ui_error = "91660275693179", ui_notify = "17208361335", ui_notify_low = "17208372272" }) do
 	local d = SoundKeys.Defs[key]
 	check(d and #d.ids == 1 and d.ids[1] == "rbxassetid://" .. id, key)
 	check(d and Config.Values[d.by] ~= nil and (d.on == nil or Config.Values[d.on] ~= nil), key .. ": a setting for how loud")
@@ -90,6 +91,10 @@ Ui.Menu("move") Ui.Menu("click") Ui.Menu("move") check(said() == "", "at the end
 Ui.Menu("move") frame() check(said() == "", "nor what slides under the pointer just after") frame(0.2)
 Ui.Menu("move") frame() check(said() == "ui_move", "a move")
 Ui.Menu("click") Ui.Menu("back") frame() check(said() == "ui_back", "going back is that")
+frame(1) Ui.Menu("click") Ui.Menu("error") Ui.Menu("back") frame() check(said() == "ui_error", "refused is heard over the press")
+frame(1) Ui.Menu("click") frame(0.15) said() Ui.Menu("error") frame() check(said() == "ui_error", "and when the no comes a moment later") frame(1)
+check(Ui.Notify("tells") and said() == "ui_notify_low", "told something: the deeper one") frame(1)
+Ui.Notify("asks") Ui.Notify("tells") check(said() == "ui_notify", "asked something, and told: only the asking is heard") frame(1)
 Ui.Menu("sideways") frame() check(said() == "", "nothing else")
 frame(1) for _ = 1, 4 do Ui.Menu("move") frame(0.02) end check(said() == "ui_move ui_move", "not a buzz")
 

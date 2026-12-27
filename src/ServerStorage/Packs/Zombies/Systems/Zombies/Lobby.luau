@@ -440,6 +440,7 @@ function Lobby.Start(ctx)
 		local token = noticeToken
 		notice.Text = tostring(msg)
 		notice.TextColor3 = bad and BAD or TEXT
+		if bad then UiSound.Menu("error") end
 		notice.TextTransparency = 0
 		task.delay(3, function()
 			if token ~= noticeToken then return end

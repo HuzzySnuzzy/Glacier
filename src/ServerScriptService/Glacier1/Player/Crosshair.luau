@@ -16,6 +16,7 @@ local Recoil = require(game:GetService("ReplicatedStorage"):WaitForChild("Glacie
 local CrosshairFor = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("CrosshairFor"))
 local State  = require(script.Parent.State)
 local Input  = require(script.Parent.Input)
+local FreeLook = require(script.Parent:WaitForChild("FreeLook"))
 
 local Players = game:GetService("Players")
 local plr = Players.LocalPlayer
@@ -103,7 +104,7 @@ local function thirdPersonPoint(spreadDeg)
 		and State.prevBodyPos:Lerp(State.curBodyPos, State.tickAlpha or 1)
 		or body.Position
 	local eye = base + Vector3.new(0, State.eyeHeight or State.currentCamHeight or 0, 0)
-	local aim = Recoil.aimCFrame(eye, State.cameraX or 0, State.cameraY or 0,
+	local aim = Recoil.aimCFrame(eye, State.aimX or State.cameraX or 0, State.aimY or State.cameraY or 0,
 		State.recoilPunch or Vector2.zero)
 	local dir = aim.LookVector
 	local reach = math.min((State.currentWeaponStats and tonumber(State.currentWeaponStats.range)) or 500, 1000)
@@ -568,7 +569,8 @@ function Crosshair.Update(deltaTime)
 	-- (wp_noFireWhileSprinting). The crosshair fades out, and back in with a
 	-- gun in your hands. Only the crosshair: the charge and stealth bars
 	-- (a rogue's, who carries a blade) stay.
-	local aims = CrosshairFor.Held(State.currentWeaponStats, State.throwBusy)
+	-- (Nor over the cursor, which is what aims with the camera loose: Player/FreeLook.)
+	local aims = CrosshairFor.Held(State.currentWeaponStats, State.throwBusy) and not FreeLook.Cursor()
 	local away = (not aims or (State.isSprinting and Config.wp_noFireWhileSprinting ~= false)) and 1 or 0
 	awayFade = fresh and away or awayFade + (away - awayFade) * (1 - math.exp(-12 * deltaTime))
 	fresh = false

@@ -160,7 +160,7 @@ local function ownTarget(cam)
 	if emitter then return emitter.WorldCFrame, spec end
 	local head = headOf(State.playerPuppet)
 	if not head then return cam.CFrame * HELD end
-	local aim = Recoil.aimCFrame(head.Position, State.cameraX or 0, State.cameraY or 0, Vector2.zero)
+	local aim = Recoil.aimCFrame(head.Position, State.faceX or State.cameraX or 0, State.faceY or State.cameraY or 0, Vector2.zero)
 	return aim * FROM_HEAD
 end
 

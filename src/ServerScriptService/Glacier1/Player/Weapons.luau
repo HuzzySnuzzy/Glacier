@@ -46,6 +46,7 @@ local Reload = require(game:GetService("ReplicatedStorage"):WaitForChild("Glacie
 local Shells = require(script.Parent.Shells)
 local RoundView = require(script.Parent:WaitForChild("RoundView"))
 local ViewSway = require(script.Parent.ViewSway)
+local FreeLook = require(script.Parent:WaitForChild("FreeLook"))
 local Interact = require(script.Parent.Interact)
 local PropBehavior = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PropBehavior"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
@@ -354,7 +355,7 @@ local function fire(s, charge)
 	if type(s.OnFire) == "function" then
 		local ctx = {
 			origin = eye,
-			direction = Recoil.aimCFrame(eye, State.cameraX, State.cameraY, st.punch).LookVector,
+			direction = Recoil.aimCFrame(eye, State.aimX or State.cameraX, State.aimY or State.cameraY, st.punch).LookVector,
 		}
 		local ok, result = pcall(s.OnFire, s, ctx)
 		if not ok then
@@ -412,7 +413,8 @@ local function fire(s, charge)
 	-- rebuilds the shot from them and its own recoil, so they carry what the
 	-- view shows beyond the recoil).
 	local aimed = Scope.Aimed(s)
-	local yaw, pitch = State.cameraX, State.cameraY
+	-- (With the camera loose, where the cursor is: Player/FreeLook.)
+	local yaw, pitch = State.aimX or State.cameraX, State.aimY or State.cameraY
 	if aimed then
 		local shown = State.cameraPunchShown or State.recoilViewPunch or Vector2.zero
 		yaw = State.cameraX - (shown.X - punch.X)
@@ -1208,8 +1210,7 @@ quickMelee = function(s)
 	-- Sent when the blade lands -- after a lunge, at the end of it.
 	Knife.Start(s, function(lunged, pulled)
 		meleeRemote = meleeRemote or (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("GlacierMelee")
-		local cam = workspace.CurrentCamera
-		if meleeRemote and cam then meleeRemote:FireServer(cam.CFrame.LookVector, lunged == true, pulled == true) end
+		if meleeRemote then meleeRemote:FireServer(FreeLook.Look(), lunged == true, pulled == true) end
 	end, item and item.class or nil)
 end
 

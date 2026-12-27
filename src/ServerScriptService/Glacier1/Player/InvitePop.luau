@@ -165,7 +165,7 @@ function InvitePop.Show(one)
 	local what = one.text and (one.party and "your party is off to:  " or "asks you in:  ") .. one.text or ("asks you into their party  (%d / %d)%s"):format(one.n, one.x, playing(one.from) and ".  You leave this match" or "")
 	up = { from = one.from, till = one.till, of = one.text and MyFriends or MyParty }
 	put(one.from, one.name, what, GOOD, math.min(InvitePop.STAYS, math.max(one.till - os.clock(), 1)))
-	UiSound.Menu("click")
+	UiSound.Notify("asks")
 end
 
 -- Only said: `bad`, that something did not work.
@@ -173,6 +173,7 @@ function InvitePop.Say(name, what, face, bad)
 	if up and not up.says then return end
 	up = { says = true }
 	put(face, name, what, bad and BAD or GOOD, InvitePop.SAYS)
+	if bad then UiSound.Menu("error") else UiSound.Notify("tells") end
 end
 
 -- One of the engine's menus, or a mode's own, which says such things itself.
@@ -188,14 +189,14 @@ function InvitePop.Init()
 	MyFriends.Came.Event:Connect(function(what, one)
 		if what == "invite" then
 			-- (With the friends list up it is there already, at the top.)
-			if G.FriendsOpen() then UiSound.Menu("click") else InvitePop.Show(one) end
+			if G.FriendsOpen() then UiSound.Notify("asks") else InvitePop.Show(one) end
 		elseif what == "soon" then
 			InvitePop.Say(one.name, "wants you along: you are asked in once they are in a match", one.from)
 		end
 	end)
 	MyParty.Came.Event:Connect(function(what, a, words, id)
 		if what == "invite" then
-			if G.FriendsOpen() then UiSound.Menu("click") else InvitePop.Show(a) end
+			if G.FriendsOpen() then UiSound.Notify("asks") else InvitePop.Show(a) end
 		elseif what == "news" then
 			InvitePop.Say(a, words, id)
 		end

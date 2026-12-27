@@ -232,7 +232,7 @@ function MineHud:Blow(inst, what, at, harm)
 	self.flash, self.bad = 1, what == "hard"
 	if what == "hard" then
 		self:number(at, "TOO HARD", Look.DEAR, 34)
-		self.kit.sound("ui_back")
+		self.kit.sound("ui_error")
 		return
 	end
 	self:number(at, tostring(math.floor((tonumber(harm) or 0) + 0.5)), what == "piece" and GOLD or WHITE, what == "piece" and 50 or 40)

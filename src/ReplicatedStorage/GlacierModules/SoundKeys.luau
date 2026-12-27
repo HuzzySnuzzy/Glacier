@@ -157,10 +157,15 @@ SoundKeys.Defs = {
 	--   last ten seconds comes up (UiSound.Tick). The recording goes on
 	--   ticking, so only its first `cut` seconds are played.
 	clock_low      = { ids = {"rbxassetid://107785733040651"}, volume = 1.1, range = 0, cut = 0.3, gap = 0.5, by = "snd_hud_volume" },
-	--   THE MENUS: picking something, moving onto another line, going back.
+	--   THE MENUS: picking something, moving onto another line, going back, and being told no.
 	ui_click       = { ids = {"rbxassetid://111174530730534"}, volume = 1.1, range = 0, voices = 2, by = "snd_ui_volume" },
 	ui_move        = { ids = {"rbxassetid://116080744084010"}, volume = 0.6, range = 0, voices = 3, gap = 0.04, by = "snd_ui_volume" },
-	ui_back        = { ids = {"rbxassetid://122835655736085"}, volume = 1.1, range = 0, by = "snd_ui_volume" },
+	ui_back        = { ids = {"rbxassetid://88442833509532"}, volume = 1.1, range = 0, by = "snd_ui_volume" },
+	ui_error       = { ids = {"rbxassetid://91660275693179"}, volume = 1.1, range = 0, gap = 0.4, by = "snd_ui_volume" },
+	--   A NOTE COMES UP: one that asks something of you (an invite), and, deeper, one
+	--   that only tells you something (UiSound.Notify).
+	ui_notify      = { ids = {"rbxassetid://17208361335"}, volume = 1.2, range = 0, gap = 0.3, by = "snd_ui_volume" },
+	ui_notify_low  = { ids = {"rbxassetid://17208372272"}, volume = 1.2, range = 0, gap = 0.3, by = "snd_ui_volume" },
 
 	-- DOORS (MoverServer), on every toggle mover unless it says otherwise:
 	-- MoverSoundOpen / Close / Shut / Locked / Unlock / Lock on the door name

@@ -212,7 +212,7 @@ end
 
 -- Where you are looking, up and down included: the throw goes there.
 local function aim()
-	return Recoil.aimCFrame(Vector3.zero, State.cameraX or 0, State.cameraY or 0, Vector2.zero).LookVector
+	return Recoil.aimCFrame(Vector3.zero, State.aimX or State.cameraX or 0, State.aimY or State.cameraY or 0, Vector2.zero).LookVector
 end
 
 local function release()

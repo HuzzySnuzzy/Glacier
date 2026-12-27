@@ -189,6 +189,7 @@ local function say(text, bad)
 	local token = noticeToken
 	notice.Text = tostring(text or "")
 	notice.TextColor3 = bad and BAD or GOOD
+	if bad then UiSound.Menu("error") end
 	task.delay(3, function()
 		if token == noticeToken then notice.Text = "" end
 	end)
