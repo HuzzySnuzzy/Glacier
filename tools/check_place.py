@@ -21,6 +21,7 @@ rigs) are reported as WARNINGS, with where to drop the export -- see
 ASSETS below. A missing script or module is an ERROR and fails the run.
 """
 import base64
+import json
 import os
 import re
 import subprocess
@@ -632,6 +633,29 @@ def check_tycoon_map():
     return ["[TY_IceWorks] %s" % e for e in ty.check()[0]]
 
 
+def check_model_values(src_dir):
+    """Values in the .model.json files: a dictionary has to name its type ({"CFrame": {...}},
+    {"Vector3": [...]}), or rojo refuses the file. Said here too, for a place without rojo."""
+    errors = []
+
+    def walk(inst, rel, at):
+        at = f"{at}/{inst.get('name') or inst.get('className') or '?'}"
+        for part in ("properties", "attributes"):
+            for key, value in (inst.get(part) or {}).items():
+                if isinstance(value, dict) and not (len(value) == 1 and next(iter(value))[:1].isupper()):
+                    errors.append(f"{rel}: {at}.{key} does not name its type ({', '.join(sorted(value))})")
+        for child in inst.get("children") or []:
+            walk(child, rel, at)
+
+    for folder, _, files in os.walk(src_dir):
+        for name in sorted(files):
+            if name.endswith((".model.json", ".meta.json")):
+                path = os.path.join(folder, name)
+                with open(path, encoding="utf-8") as f:
+                    walk(json.load(f), os.path.relpath(path, ROOT), "")
+    return errors
+
+
 def check_redefinitions(dirs):
     """A function defined twice in one file (`function Glacier.IsDown` twice:
     the second silently takes the first's place, and every caller of the
@@ -685,6 +709,7 @@ def main():
     errors += check_depot()
     errors += check_mp_maps()
     errors += check_tycoon_map()
+    errors += check_model_values(os.path.join(ROOT, "src"))
     errors += check_redefinitions([os.path.join(ROOT, "src"), os.path.join(ROOT, "plugin")])
 
     # The dev tools plugin builds on its own, as a model; its scripts get the
