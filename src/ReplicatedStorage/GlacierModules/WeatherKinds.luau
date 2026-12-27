@@ -81,6 +81,8 @@ end
 -- A LOOK is what is on screen now:
 --   { fog = { density = ... } or nil, fogShare = 0..1, ground = amount,
 --     groundColor, rain = amount, rainColor, frost = amount,
+--     chill = the frost of the weather what falls is from, whole: what makes
+--     it snow (Temperature.Snow), from the first flake to the last,
 --     clouds = { cover, density, color } or nil, cloudShare = 0..1,
 --     wind = studs a second more, windTimes, gust = 0..1 or nil (Wind.Under) }
 
@@ -90,7 +92,7 @@ end
 
 -- What a weather looks like fully in; nil: none.
 function WeatherKinds.Look(spec)
-	local look = { fogShare = 0, ground = 0, rain = 0, frost = 0, cloudShare = 0, wind = 0, windTimes = 1 }
+	local look = { fogShare = 0, ground = 0, rain = 0, frost = 0, chill = 0, cloudShare = 0, wind = 0, windTimes = 1 }
 	if type(spec) ~= "table" then return look end
 	if type(spec.fog) == "table" then
 		look.fog, look.fogShare = spec.fog, 1
@@ -104,6 +106,7 @@ function WeatherKinds.Look(spec)
 		look.rainColor = spec.rain.color
 	end
 	if type(spec.frost) == "table" then look.frost = clampAmount(spec.frost.amount, 1) end
+	look.chill = look.frost
 	if type(spec.clouds) == "table" then look.clouds, look.cloudShare = spec.clouds, 1 end
 	if type(spec.wind) == "table" then
 		look.wind = tonumber(spec.wind.add) or 0
@@ -144,6 +147,9 @@ function WeatherKinds.Blend(a, b, e)
 		rain = mix(a.rain, b.rain, e),
 		rainColor = mix(a.rainColor, b.rainColor, e),
 		frost = mix(a.frost, b.frost, e),
+		-- (Not eased in with the frost, or every snowfall began and ended as
+		-- rain. Between two that both fall, one does turn into the other.)
+		chill = b.rain <= 0 and a.chill or a.rain <= 0 and b.chill or mix(a.chill, b.chill, e),
 		clouds = mixAll(a.clouds, b.clouds, e),
 		cloudShare = mix(a.cloudShare, b.cloudShare, e),
 		wind = mix(a.wind, b.wind, e),

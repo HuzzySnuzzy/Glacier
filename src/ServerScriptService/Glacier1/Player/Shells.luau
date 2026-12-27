@@ -71,6 +71,7 @@
 -- that the oldest goes first.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HandlePart = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("HandlePart"))
 local Content = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Content"))   -- GlacierAssets / GlacierContent
 local RunService = game:GetService("RunService")
 
@@ -184,7 +185,7 @@ local function portOf(gun)
 	if att and att:IsA("Attachment") then
 		return att.WorldPosition, att.WorldAxis
 	end
-	local root = gun:IsA("BasePart") and gun or (gun:IsA("Model") and (gun.PrimaryPart or gun:FindFirstChildWhichIsA("BasePart", true)))
+	local root = HandlePart.Of(gun)
 	if not root then return nil end
 	return root.Position + root.CFrame.RightVector * (root.Size.X * 0.3), root.CFrame.RightVector
 end

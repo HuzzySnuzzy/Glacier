@@ -20,6 +20,8 @@
 
 local Workspace = game:GetService("Workspace")
 
+local HandlePart = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("HandlePart"))
+
 local ViewHold = {}
 
 local ARMS = { ["Right Arm"] = true, ["Left Arm"] = true, RightUpperArm = true, RightLowerArm = true,
@@ -63,7 +65,7 @@ function ViewHold.Apply(vm, frame, stats)
 		held = nil
 		return false
 	end
-	local handle = weapon.PrimaryPart or weapon:FindFirstChildWhichIsA("BasePart", true)
+	local handle = HandlePart.Of(weapon)
 	if not handle then return false end
 
 	if held ~= weapon then

@@ -120,7 +120,7 @@ local function classOf(puppet)
 end
 
 local function handleOf(model)
-	return model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	return ItemRegistry.HandleOf(model)
 end
 
 -- A gear copy on the body and its joint.

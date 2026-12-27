@@ -280,7 +280,7 @@ local function build(class, def)
 			local blade = model:Clone()
 			blade.Name = "Knife"
 			blade.Parent = rig
-			local handle = blade.PrimaryPart or blade:FindFirstChildWhichIsA("BasePart", true)
+			local handle = ItemRegistry.HandleOf(blade)
 			if handle then
 				ItemRegistry.HoldTogether(blade, handle)
 				local c1, handleName = ItemRegistry.GripFor(class, handle, armGrip.CFrame, "viewmodel", Config.cl_holdlike)

@@ -54,7 +54,7 @@ local scanAt = 0
 -- thin air, nor keychain.
 local function away(puppet, gun)
 	if puppet and puppet:GetAttribute("Dead") == true then return true end
-	local handle = gun.PrimaryPart or gun:FindFirstChildWhichIsA("BasePart", true)
+	local handle = ItemRegistry.HandleOf(gun)
 	return handle ~= nil and handle.LocalTransparencyModifier >= 0.99
 end
 
@@ -305,7 +305,7 @@ local function stepCharm(gun, info, dt, camPos)
 	local centre = last + down * (c.size / 2)
 	c.card.CFrame = CFrame.fromMatrix(centre, right, -down)
 	-- Hidden with the gun (a scope's picture, the viewmodel put away).
-	local handle = gun.PrimaryPart or gun:FindFirstChildWhichIsA("BasePart")
+	local handle = ItemRegistry.HandleOf(gun)
 	local ltm = handle and handle.LocalTransparencyModifier or 0
 	for _, link in ipairs(c.links) do link.LocalTransparencyModifier = ltm end
 	c.card.LocalTransparencyModifier = ltm

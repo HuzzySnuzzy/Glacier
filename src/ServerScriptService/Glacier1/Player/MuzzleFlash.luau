@@ -45,6 +45,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local HandlePart = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HandlePart"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local WeaponFX  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponFX"))
 local State     = require(script.Parent:WaitForChild("State"))
@@ -146,7 +147,7 @@ local function attachmentOf(gun)
 	if att and att:IsA("Attachment") then return att, false end
 	local made = gun:FindFirstChild(OURS, true)
 	if made and made:IsA("Attachment") then return made, false end
-	local handle = gun.PrimaryPart or gun:FindFirstChildWhichIsA("BasePart", true)
+	local handle = HandlePart.Of(gun)
 	if not handle then return nil end
 	att = Instance.new("Attachment")
 	att.Name = OURS

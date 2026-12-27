@@ -700,7 +700,7 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, weaponName)
 	local bodyAnimates = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry")).BodyAnimatesGun(weaponName)
 	if not bodyAnimates then
 		require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry")).WeldAsBuilt(weapon,
-			weapon.PrimaryPart or weapon:FindFirstChildWhichIsA("BasePart", true))
+			require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry")).HandleOf(weapon))
 	end
 	weapon:SetAttribute("IsEquippedWeapon", true)
 	weapon:SetAttribute("WeaponClass", weaponName)   -- for weapon_bodyoffset, live
@@ -720,7 +720,7 @@ EquipWeaponEvent.OnServerEvent:Connect(function(player, weaponName)
 	-- A placeholder model -- one box, no PrimaryPart, no grip -- is held by
 	-- its first part at its centre, so content can ship as boxes and be
 	-- replaced by real art later. Real art should set both.
-	local handle = weapon.PrimaryPart or weapon:FindFirstChildWhichIsA("BasePart", true)
+	local handle = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry")).HandleOf(weapon)
 	if not handle then
 		warn(weaponName .. " has no parts to hold")
 		return

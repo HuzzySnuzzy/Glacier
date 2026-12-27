@@ -16,6 +16,8 @@ return {
 	name = "Ice Pick",
 	slot = "melee",
 	holdLike = Knife,
+	-- Where along its handle your hand closes: in the wrapping (first person).
+	holdAt = Vector3.new(0, 0, -0.9),
 	-- In a body's hand (yours from behind, everybody else's): by the grip, the head up and
 	-- a little forward, the point ahead.
 	bodyGrip = CFrame.fromMatrix(Vector3.new(0, -0.22, -0.82), Vector3.new(0, 0.966, -0.259), Vector3.new(1, 0, 0), Vector3.new(0, -0.259, -0.966)),

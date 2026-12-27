@@ -182,8 +182,9 @@ G.SetWeather("downpour")   -- or one by name: rain, downpour, snow, fog, freeze
   through the air, silent, with no splash, nothing on the lens and nobody wet.
   It goes by what it lands on, so it snows in a cold valley while it rains
   beside it, and a freezer indoors changes nothing out of doors. A weather with
-  a hard `frost` of its own snows on a map of any warmth, unless it is hot
-  there: that is the one named `snow`. Its picture is `snow` in
+  a hard `frost` of its own (0.65 and up; some of it from 0.3) snows on a map of
+  any warmth, from its first flake to its last, unless it is hot there: that is
+  the one named `snow`, and the Tycoon's blizzard. Its picture is `snow` in
   `GlacierModules/RainImages` (`assets/rain/snow.png`); without an id plain
   round flakes fall instead. `cl_weather_rain` is how thick, as for rain.
 - **frost** (`Player/Wetness`): your arms and gun freeze over (everyone's

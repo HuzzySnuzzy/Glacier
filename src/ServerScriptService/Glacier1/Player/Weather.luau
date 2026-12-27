@@ -233,7 +233,7 @@ function Weather.Update(dt)
 	RegionFX.Overlay({ Atmosphere = fogProps(look.fog, snow), Clouds = cloudProps(look.clouds, snow) },
 		{ Atmosphere = look.fogShare, Clouds = look.cloudShare })
 	stepGround(look)
-	Rain.Update(dt, look.rain, look.rainColor, look.frost, Wind.Now())
+	Rain.Update(dt, look.rain, look.rainColor, look.chill, Wind.Now())
 	if along >= 1 and not spec then
 		RegionFX.Overlay(nil)
 		idle = not Rain.Drying()

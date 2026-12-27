@@ -170,11 +170,18 @@ The floor and anything placed still use the item's own model.
 the way, and any part held only by being anchored is welded to the held part
 first, so a multi-part model comes along in one piece.
 
-**Where the hand holds it:** a `GripAttachment` in the held model's
-`PrimaryPart` (or first part) is the point, and turn, that sits in the fist.
+**Which part is held:** the model's `PrimaryPart`; without one, a part called
+`Handle`; without that, its first part. Everything else in the model comes
+along with it. (`GlacierModules/HandlePart`: code of your own that needs the
+part asks `ItemRegistry.HandleOf(model)`, never for "the first part": on a
+player's screen the parts can be in any order.)
+
+**Where the hand holds it:** a `GripAttachment` in that part is the point, and
+turn, that sits in the fist.
 A model without one can say it on the module instead: `grip = CFrame.new(0,
 0, 0.9)` (a CFrame in that part's space, what the attachment would hold).
 With neither (a placeholder box), others see it held at its centre.
+(In your own first-person hands: `holdLike`, below.)
 
 **Charge-up weapons:** hold the trigger to charge, let go to fire (a
 railgun). On the module:
@@ -534,6 +541,10 @@ animations of its own is held like `cl_holdlike` (default `Knife`) without
 saying so; otherwise the arms hang at your sides in the plain idle with the
 item out of view. `cl_holdlike ""` turns that off. With nothing to hold it
 like, it is held by one end, the rest out past the fist.
+
+`holdAt = Vector3.new(0, 0, -0.9)` beside it, a point in the held part's own
+space, says where along it your hand closes; without it, as far along as the
+other weapon is held along its own length.
 
 The module is required on the server **and on every client**, so anything at
 its top must be safe on both. `ReplicatedStorage.Glacier` is; a

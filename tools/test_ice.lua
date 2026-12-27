@@ -147,6 +147,14 @@ for i, class in ipairs(Ice.PICK_CLASS) do
 	check(model:find('^{%s*"className": "Model",%s*"children": %[%s*{%s*"name": "Handle"') ~= nil, class .. "'s handle comes first")
 end
 check(read("Weapons/IcePick.luau"):find('slot = "melee"', 1, true) ~= nil and read("Weapons/IcePick.luau"):find("bodyGrip", 1, true) ~= nil, "a blade to the engine, held by its grip")
+do
+	-- Your own hand closes in the wrapping (first person).
+	local at = tonumber(read("Weapons/IcePick.luau"):match("holdAt = Vector3%.new%(0, 0, ([%-%d%.]+)%)"))
+	local mid, long = read("Weapons/IcePick.model.json"):match('"name": "Grip".-"Size": %[%s*[%d%.]+,%s*[%d%.]+,%s*([%d%.]+)'), nil
+	long = tonumber(mid)
+	mid = tonumber(read("Weapons/IcePick.model.json"):match('"name": "Grip".-"position": %[%s*[%-%d%.]+,%s*[%-%d%.]+,%s*([%-%d%.]+)'))
+	check(at and mid and long and math.abs(at - mid) < long / 2, "your hand closes on its wrapping")
+end
 check(read("Gamemodes/Tycoon/Mine.luau"):find("IsPick(g.G.WeaponClass(class)", 1, true) ~= nil, "the mode asks which weapon that name is")
 
 -- IN NUMBERS

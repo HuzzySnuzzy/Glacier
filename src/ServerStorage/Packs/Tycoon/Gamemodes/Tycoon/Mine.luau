@@ -36,7 +36,8 @@ local BLIZZARD = {
 	clouds = { cover = 1, density = 0.9, color = Color3.fromRGB(150, 160, 186) },
 	wind = { add = 26, gust = 0.8 },
 	rain = { amount = 1.6, color = Color3.fromRGB(226, 234, 246) },
-	frost = { amount = 0.25 },
+	-- (Cold enough that it snows, whatever the map: under 0.65 some of it is rain.)
+	frost = { amount = 0.75 },
 	fadeIn = 8, fadeOut = 10,
 }
 

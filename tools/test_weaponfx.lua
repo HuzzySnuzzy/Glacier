@@ -301,6 +301,7 @@ local function run(list, label)
 			e.Acceleration = (e.Acceleration or Vector3.zero) + vec(0, 0, 0)
 			table.insert(blown, e.Texture)
 		end },
+		HandlePart = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/HandlePart.luau"))(),
 		GameClock = { Debris = function() end, Delay = function(_, fn) table.insert(clock.delayed, fn) end,
 			Delta = function(dt) return dt end,
 			Now = function() clock.now = (clock.now or 0) + 0.05 return clock.now end },

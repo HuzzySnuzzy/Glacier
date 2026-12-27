@@ -39,6 +39,23 @@ check(W.Blend(pour, ice, 1).rain == 0, "and stops")
 -- Cold comes and goes with it.
 check(W.KINDS.freeze and W.Look(W.KINDS.freeze).frost == 1 and pour.frost == 0, "a freeze is cold, a downpour is not")
 check(near(W.Blend(pour, W.Look(W.KINDS.freeze), 0.5).frost, 0.5) and W.Look({ frost = { amount = 9 } }).frost == 1, "frost rolls in")
+-- What falls is as cold from its first flake to its last as it is in between, or a
+-- snowfall would begin and end as rain.
+local T = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/Temperature.luau"))()
+local flakes = W.Look(W.KINDS.snow)
+for i = 1, 19 do
+	local e = i / 20
+	check(T.Snow(21, W.Blend(none, flakes, e).chill) == 1, "it snows from the first, " .. e)
+	check(T.Snow(21, W.Blend(flakes, none, e).chill) == 1, "and to the last, " .. e)
+	check(T.Snow(21, W.Blend(none, pour, e).chill) == 0 and T.Snow(21, W.Blend(pour, W.Look(W.KINDS.freeze), e).chill) == 0, "rain is rain, a freeze after it or not, " .. e)
+end
+local turning = W.Blend(pour, flakes, 0.5)
+check(turning.chill > pour.chill and turning.chill < flakes.chill, "rain into snow turns by degrees")
+check(near(W.Blend(W.Blend(none, flakes, 0.5), none, 0.5).chill, flakes.chill), "turned back half way it is snow still")
+-- The Tycoon's blizzard, on a map a few degrees over freezing.
+local mine = (function() local f = assert(io.open(root .. "/src/ServerStorage/Packs/Tycoon/Gamemodes/Tycoon/Mine.luau")) local s = f:read("*a") f:close() return s end)()
+local cold = tonumber(mine:match("local BLIZZARD = {.-frost = { amount = ([%d%.]+) }"))
+check(cold and T.Snow(6, cold) == 1 and T.Snow(21, cold) == 1, "a blizzard is snow, all of it")
 -- The sky closes over with it, and the wind gets up.
 for _, name in ipairs(W.Names()) do
 	local k = W.Look(W.Get(name))

@@ -188,7 +188,7 @@ local function showKnife(npc, seconds, knifeClass)
 	if template and armGrip and arm:IsA("BasePart") then
 		local ok, copy = pcall(function() return template:Clone() end)
 		if ok and copy then
-			local handle = copy:IsA("Model") and (copy.PrimaryPart or copy:FindFirstChildWhichIsA("BasePart", true)) or nil
+			local handle = copy:IsA("Model") and ItemRegistry.HandleOf(copy) or nil
 			if handle then
 				for _, d in ipairs(copy:GetDescendants()) do
 					if d:IsA("BasePart") then

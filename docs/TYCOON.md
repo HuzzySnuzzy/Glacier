@@ -26,7 +26,7 @@ to its plots (six on Ice Works).
 | **Selling** | walk up to the hopper and it tips itself: each piece goes down the belt, through the machines you have, and is paid for at the end |
 | **Buying** | step on a button. Its name and price are over it, green when you can pay. What it buys goes up at once |
 | **Drones** | fetch ice by themselves, one kind each, and keep at it while you are out |
-| **A blizzard** | every six minutes, for 75 seconds: everything melts half as fast, and cosmic ice is out in the middle of the map |
+| **A blizzard** | every six minutes, for 75 seconds: it snows hard, everything melts half as fast, and cosmic ice is out in the middle of the map |
 | **The first minutes** | a line low on the screen says what to do next, until you have bought a thing or two |
 | **Dying** | three seconds, then back on your plot, whatever brought you back; what you carried is gone. **Respawn** in Roblox's own menu (Esc) works here too (`roblox_allowrespawn`) |
 | **Everybody's look** | their own R15 avatar, moving with its own animations (`roblox_r15`, `roblox_avataranims`: [R15.md](R15.md)). For Roblox Plus spawn effects as well, set `roblox_spawneffects 1` |
@@ -204,8 +204,8 @@ Tycoon does; Multiplayer and Zombies leave it off, so the wheel changes weapon t
   of it, from the same sums. So six full plots cost it next to nothing.
 - `tools/build_picks.py` makes the four picks' models. The handle is the first part and runs
   along Z, the head at +Z, the point at -X: that is away from you as you hold it. A model of
-  your own the same way round needs nothing else (`bodyGrip` in `IcePick.luau` is how a body
-  holds it).
+  your own the same way round needs nothing else, as long as its handle is called `Handle` (in
+  `IcePick.luau`, `holdAt` is where your own hand closes on it, `bodyGrip` how a body holds it).
 - `Systems/Tycoon/Ice` (kinds of ice, picks, sleds, melting, blizzards), `Rules` (money,
   buttons, the way of a block, saves) and `Read` (a map's tags as they want them) are shared by the
   game, the screen, Dev Tools and the tests. `Ice` and `Rules` are plain Lua:

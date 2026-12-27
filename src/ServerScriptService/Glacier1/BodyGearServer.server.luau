@@ -195,7 +195,7 @@ local function put(puppet, e)
 		return nil
 	end
 	strip(model)
-	local handle = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	local handle = ItemRegistry.HandleOf(model)
 	if not handle then
 		model:Destroy()
 		return nil

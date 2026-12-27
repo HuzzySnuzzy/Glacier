@@ -124,6 +124,7 @@ local services = {
 local remote = setmetatable({}, { __index = function() return function() end end })
 local loaded = {
 	Config = Config,
+	HandlePart = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/HandlePart.luau"))(),
 	Content = { FOLDER = "GlacierContent", Root = function() return weapons end,
 		Folders = function(name) return name == "Weapons" and { weapons } or {} end },
 	Glacier = { EnsureRemote = function() return remote end },

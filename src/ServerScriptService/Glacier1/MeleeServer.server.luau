@@ -169,7 +169,7 @@ local function showStab(plr, knife, lunged)
 	if template and armGrip and arm:IsA("BasePart") and not arm:FindFirstChild("GlacierKnife") then
 		made = template:Clone()
 		made.Name = "GlacierKnife"
-		local handle = made:IsA("Model") and (made.PrimaryPart or made:FindFirstChildWhichIsA("BasePart", true)) or nil
+		local handle = made:IsA("Model") and ItemRegistry.HandleOf(made) or nil
 		if handle then
 			for _, d in ipairs(made:GetDescendants()) do
 				if d:IsA("BasePart") then

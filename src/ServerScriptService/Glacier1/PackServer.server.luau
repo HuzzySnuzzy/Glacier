@@ -87,6 +87,7 @@ local InsertService = game:GetService("InsertService")
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
 local AmmoTypes = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("AmmoTypes"))
+local HandlePart = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HandlePart"))
 local VehicleDefs = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("VehicleDefs"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 local PackListModule = require(script.Parent:WaitForChild("PackList"))
@@ -323,6 +324,7 @@ local function installItems(source, dest, pack)
 			local model = child:FindFirstChildWhichIsA("Model") or besides[child.Name]
 			if model then
 				model.Name = child.Name
+				HandlePart.Mark(model)      -- (which part is held, while its parts are in order)
 				place(model, ASSETS, pack, "model")
 			elseif not (ASSETS:FindFirstChild(child.Name) or ReplicatedStorage:FindFirstChild(child.Name)) then
 				table.insert(pack.missingModels, child.Name)

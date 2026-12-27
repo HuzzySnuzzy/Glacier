@@ -82,7 +82,7 @@ local State = { currentWeaponStats = GUN }
 local Config = {}
 local stubs = {
 	Config = Config, State = State, CamoMotion = { Update = function() end },
-	ItemRegistry = { Stats = function(c) return c == "gun" and GUN or nil end },
+	ItemRegistry = { Stats = function(c) return c == "gun" and GUN or nil end, HandleOf = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/HandlePart.luau"))().Of },
 	Gunsmith = { EMITTER = "GunsmithEmitter", Colour = function(_, other) return other end },
 }
 local function finder() return setmetatable({ WaitForChild = function(_, n) return n end }, { __index = function(_, k) return k end }) end

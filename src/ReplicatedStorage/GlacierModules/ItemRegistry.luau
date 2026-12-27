@@ -23,6 +23,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 -- (Content folders and models: GlacierContent and GlacierAssets, then the root.)
 local Content = require(script.Parent:WaitForChild("Content"))
+local HandlePart = require(script.Parent:WaitForChild("HandlePart"))
 local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 
@@ -357,6 +358,10 @@ function ItemRegistry.HeldModel(name)
 	return ItemRegistry.Model(name)
 end
 
+-- THE PART OF A HELD MODEL THE HAND CLOSES ON (GlacierModules/HandlePart):
+-- ask this, never "its first part", which on a client is any of them.
+ItemRegistry.HandleOf = HandlePart.Of
+
 -- HELD LIKE ANOTHER: the weapon whose first-person hold an item borrows --
 -- its viewmodel animations and the way its hand closes on it. An item says
 -- so with `holdLike = "Knife"` (the Pipe Club does: it swings the Knife's
@@ -383,7 +388,7 @@ local function holdOf(refClass)
 	if not template then return nil end
 	local cached = holdCache[template]
 	if cached ~= nil then return cached or nil end
-	local handle = template.PrimaryPart or template:FindFirstChildWhichIsA("BasePart", true)
+	local handle = HandlePart.Of(template)
 	local att = handle and handle:FindFirstChild("GripAttachment")
 	if not (att and att:IsA("Attachment")) then
 		holdCache[template] = false
@@ -423,8 +428,9 @@ end
 -- The item's box held as the reference is: its longest side along the
 -- reference's longest (the blade, out of the fist the same way), its second
 -- along the reference's second, and the hand as far along it, in proportion,
--- as the reference's hand is along its own.
-local function heldLike(handle, hold)
+-- as the reference's hand is along its own -- or where the item says it
+-- closes: `at` (its holdAt), a point in the handle's own space.
+local function heldLike(handle, hold, at)
 	local refSize = hold.hi - hold.lo
 	local refOrder = byLength(refSize)
 	local k, m = refOrder[1], refOrder[2]
@@ -441,7 +447,7 @@ local function heldLike(handle, hold)
 	-- The grip point, in the handle's space: centred across, and along the
 	-- length at the reference's proportion from the back end (-j).
 	local along = -length / 2 + length * math.clamp(behind / total, 0, 1)
-	local p = AXES[j] * along
+	local p = at or AXES[j] * along
 
 	-- The grip frame's axes, in the handle's space: grip k is the item's
 	-- +j times s (the blade side), grip m the item's +n, the third by the
@@ -565,7 +571,7 @@ end
 local FAR = 25
 local farWarned = {}
 function ItemRegistry.WeldAsBuilt(model, handle)
-	handle = handle or model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	handle = handle or HandlePart.Of(model)
 	if not handle then return end
 	for _, d in ipairs(model:GetDescendants()) do
 		if d:IsA("JointInstance") or d:IsA("WeldConstraint") or d:IsA("Constraint") then d:Destroy() end
@@ -602,7 +608,7 @@ end
 -- where it was built. For the console's weapon_joints.
 function ItemRegistry.JointReport(model, handle)
 	local lines = {}
-	handle = handle or model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	handle = handle or HandlePart.Of(model)
 	local function short(inst)
 		if not inst then return "nothing" end
 		if inst:IsDescendantOf(model) then return inst.Name end
@@ -823,7 +829,10 @@ local function gripBase(name, handle, armGrip, view, fallback)
 	if view ~= "viewmodel" or not (handle and handle:IsA("BasePart")) or typeof(armGrip) ~= "CFrame" then
 		return CFrame.identity
 	end
-	if hold then return heldLike(handle, hold), rename end
+	if hold then
+		local at = type(stats) == "table" and typeof(stats.holdAt) == "Vector3" and stats.holdAt or nil
+		return heldLike(handle, hold, at), rename
+	end
 	-- Out of the fist is the arm's -Y (its hand end), in the handle's space.
 	local out = armGrip.Rotation:VectorToObjectSpace(Vector3.new(0, -1, 0))
 	local size = handle.Size

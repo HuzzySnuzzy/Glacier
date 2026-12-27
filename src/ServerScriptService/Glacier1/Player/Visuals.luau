@@ -1727,9 +1727,9 @@ local function updateViewmodelWeapon(viewmodel)
 	cacheViewmodelParts(viewmodel)   -- re-cache: the weapon's parts are new
 
 	-- A placeholder model -- one box, no PrimaryPart, no grip -- is held by
-	-- its first part at its centre (as the server holds it on the puppet), so
+	-- that part at its centre (as the server holds it on the puppet), so
 	-- content can ship as boxes and be replaced by real art later.
-	local handle = weapon.PrimaryPart or weapon:FindFirstChildWhichIsA("BasePart", true)
+	local handle = ItemRegistry.HandleOf(weapon)
 	if not handle then
 		warnOnce("no_primary_" .. targetWeapon, "'%s' has no parts to hold.", targetWeapon)
 		rebuildVmTracks(viewmodel)
