@@ -37,7 +37,12 @@ local IS = {
 	Part = { BasePart = 1 }, MeshPart = { BasePart = 1 }, Motor6D = { JointInstance = 1 }, Weld = { JointInstance = 1 }, Script = { LuaSourceContainer = 1 },
 	LocalScript = { LuaSourceContainer = 1 }, Texture = { Decal = 1 }, AnimationConstraint = { Constraint = 1 }, BallSocketConstraint = { Constraint = 1 },
 }
-local tagged, added, removed = {}, signal(), signal()
+local tagged = {}                  -- [instance] = { [tag] = true }
+local sent = { added = {}, removed = {} }
+local function told(what, tag)
+	sent[what][tag] = sent[what][tag] or signal()
+	return sent[what][tag]
+end
 local M, meta = {}, {}
 workspace = nil
 local function new(class, name, parent, props)
@@ -60,7 +65,7 @@ meta.__newindex = function(o, k, v)
 	o.p.Parent = v
 	if v then table.insert(v.kids, o) end
 	local is = o:IsDescendantOf(workspace)
-	if was ~= is then each(o, function(d) if tagged[d] then (is and added or removed):Fire(d) end end) end
+	if was ~= is then each(o, function(d) for t in pairs(tagged[d] or {}) do told(is and "added" or "removed", t):Fire(d) end end) end
 end
 function M:IsA(c) return self.p.ClassName == c or (IS[self.p.ClassName] or {})[c] ~= nil end
 function M:GetChildren() return { unpack(self.kids) } end
@@ -81,7 +86,7 @@ function M:Clone()
 		twin[o] = c
 		for k, v in pairs(o.p) do if k ~= "Parent" then c.p[k] = v end end
 		for k, v in pairs(o.attrs) do c.attrs[k] = v end
-		tagged[c] = tagged[o]
+		for t in pairs(tagged[o] or {}) do tagged[c] = tagged[c] or {} tagged[c][t] = true end
 		for _, k in ipairs(o.kids) do local d = copy(k) table.insert(c.kids, d) d.p.Parent = c end
 		return c
 	end
@@ -111,7 +116,8 @@ local V, heard = { roblox_r15 = true, roblox_r15_npcs = true, roblox_avataranims
 local Config = { Values = V, OnChange = function(k, f) heard[k] = f end }
 local function set(k, v) V[k] = v if heard[k] then heard[k](v) end end
 local state, seen, scale, busy = {}, { on = true, far = 5 }, 1, false
-local LookPose, own = {}, { isThirdPerson = true }
+local lookUp = 0
+local LookPose, own = { Nod = function() return lookUp end }, { isThirdPerson = true }
 local mods = { Config = Config, R15Skin = T.M, GameClock = { Scale = function() return scale end },
 	Stride = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/Stride.luau"))(),
 	BodyDetail = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/BodyDetail.luau"))(),
@@ -143,12 +149,15 @@ local function description(shirt)
 	function d:GetAccessories() return d.on end
 	return d
 end
-local function accessory(name, parent, head)
-	local a = new("Accessory", name, parent)
-	local h = new("Part", "Handle", a)
-	new("Weld", "AccessoryWeld", h, { Part0 = h, Part1 = head })
+local KINDS = setmetatable({}, { __index = function(t, k) t[k] = { Name = k } return t[k] end })
+local function accessory(name, parent, head, kind, at, from)
+	local a = new("Accessory", name, parent, { AccessoryType = KINDS[kind or "Hat"] })
+	local h = new("Part", "Handle", a, { Size = vec(0.6, 1.8, 0.8), LocalTransparencyModifier = 0, Position = vec(0, 2, 1) })
+	new("Weld", "AccessoryWeld", h, { Part0 = h, Part1 = head, C0 = from or CFrame.new(), C1 = at or CFrame.new() })
 	return h
 end
+local later = {}
+task.delay = function(_, f) table.insert(later, f) end
 local Players = {}
 function Players:CreateHumanoidModelFromDescription(desc, rigType)
 	builds = builds + 1
@@ -174,6 +183,7 @@ function Players:CreateHumanoidModelFromDescription(desc, rigType)
 	new("BodyColors", nil, m)
 	new("Sound", "Running", parts.HumanoidRootPart)
 	accessory("Hat", m, parts.Head)
+	if desc.wears then desc.wears(m, parts, "UpperTorso", "LowerTorso") end
 	local animate = new("LocalScript", "Animate", m)
 	local idle = new("StringValue", "idle", animate)
 	new("NumberValue", "Weight", new("Animation", "Look", idle, { AnimationId = "id://rare" }), { Value = 1 })
@@ -182,14 +192,29 @@ function Players:CreateHumanoidModelFromDescription(desc, rigType)
 	return m
 end
 local CollectionService = {
-	AddTag = function(_, o, t) tagged[o] = t end, GetTagged = function() local t = {} for o in pairs(tagged) do if o:IsDescendantOf(workspace) then t[#t + 1] = o end end return t end,
-	GetInstanceAddedSignal = function() return added end, GetInstanceRemovedSignal = function() return removed end,
+	AddTag = function(_, o, t)
+		tagged[o] = tagged[o] or {}
+		if tagged[o][t] then return end
+		tagged[o][t] = true
+		if o:IsDescendantOf(workspace) then told("added", t):Fire(o) end
+	end,
+	HasTag = function(_, o, t) return tagged[o] ~= nil and tagged[o][t] == true end,
+	GetTagged = function(_, tag) local t = {} for o, on in pairs(tagged) do if on[tag] and o:IsDescendantOf(workspace) then t[#t + 1] = o end end return t end,
+	GetInstanceAddedSignal = function(_, t) return told("added", t) end, GetInstanceRemovedSignal = function(_, t) return told("removed", t) end,
 }
 local any
 any = setmetatable({}, { __index = function(_, k) if k == "WaitForChild" then return function(_, name) return name == "GlacierModules" and any or name end end return k end })
-game = { GetService = function(_, s) return s == "Players" and Players or s == "CollectionService" and CollectionService or any end }
+local catalog, looked = {}, 0
+local Market = { GetProductInfo = function(_, id)
+	looked = looked + 1
+	if not catalog[id] then error("HTTP 500") end
+	return { Name = catalog[id] }
+end }
+game = { GetService = function(_, s) return s == "Players" and Players or s == "CollectionService" and CollectionService or s == "MarketplaceService" and Market or any end }
 script = { Parent = any }
 require = function(name) return assert(mods[name], name) end
+mods.Tails = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/Tails.luau"))()
+mods.TailMarks = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/TailMarks.luau"))()
 local Skins = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Skins.luau"))()
 local Drive = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/R15Drive.luau"))()
 Drive.Start()
@@ -480,10 +505,34 @@ do
 	run(1)
 	check(tracks.Climb == nil or tracks.Climb.speed < 0, "and down it")
 	check(#warned == 1, "nothing went wrong: " .. tostring(warned[2]))
-	-- Empty handed: all of it its own.
-	m:FindFirstChild("Holding"):Destroy()
+	-- THE HEAD OF AN IDLE that looks round, while the player looks up: seen on both, with
+	-- something in the hands and without.
 	go = vec(0, 0, 0)
 	state[m] = "Idle"
+	local neck, neck6 = jointOf(skin, "Head"), jointOf(m, "Head")
+	local function heads()
+		lookUp = 0.6
+		neck6.Transform = neck6.C0.Rotation:Inverse() * CFrame.Angles(0.6, 0, 0) * neck6.C0.Rotation
+		local least, most, pitch = 9, -9, 0
+		for i = 1, 240 do
+			for _, name in ipairs({ "LowerTorso", "UpperTorso" }) do jointOf(skin, name).Transform = CFrame.new() end
+			neck.Transform = CFrame.Angles(0, 0.5 * math.sin(i / 20), 0)
+			run(1 / 60)
+			if i > 110 then
+				local cf = where(skin, T.M.PARTS).Head
+				local yaw = math.asin(-cf.LookVector.X)
+				least, most, pitch = math.min(least, yaw), math.max(most, yaw), cf.UpVector.Z
+			end
+		end
+		return most - least, pitch
+	end
+	local swept, up = heads()
+	check(swept > 0.5 and swept < 0.7 and math.abs(up - math.sin(0.6)) < 0.06, ("a pick in hand: its head goes round %.2f, looking up %.2f"):format(swept, up))
+	-- Empty handed: all of it its own.
+	m:FindFirstChild("Holding"):Destroy()
+	swept, up = heads()
+	check(math.abs(swept - 1) < 0.03 and math.abs(up - math.sin(0.6)) < 0.02, ("empty handed all of it: %.2f, looking up %.2f"):format(swept, up))
+	lookUp, neck6.Transform = 0, CFrame.new()
 	local elbow = jointOf(skin, "LeftLowerArm")
 	for _ = 1, 120 do elbow.Transform = CFrame.Angles(1.4, 0, 0) run(1 / 60) end
 	check((elbow.Transform.LookVector - CFrame.Angles(1.4, 0, 0).LookVector).Magnitude < 1e-3, "empty handed the arms are its own too")
@@ -543,6 +592,127 @@ do
 	check(top > 0.3 and top < 0.8, ("running, a foot comes up %.2f"):format(top))
 	m.Parent:Destroy()
 	LookPose.After(1 / 60)
+	check(#warned == 1, "gone, and nothing said: " .. tostring(warned[2]))
+end
+
+--=====================================================================
+-- TAILS (Glacier1/TailMarks and Player/TailSway, the real ones)
+--=====================================================================
+do
+	V.cl_tail_sway = 1
+	local clock = 100
+	os.clock = function() return clock end
+	local Sway = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/TailSway.luau"))()
+	Sway.Start()
+	local function mine(o) return tagged[o.Parent] ~= nil and tagged[o.Parent][mods.Tails.TAG] == true end
+	-- What an avatar wears: a tail on the hip named only in the catalog, wings on the back,
+	-- a tail on the back that says so, a ponytail.
+	catalog = { [11] = "Fluffy Fox Tail", [12] = "Wings of Detail" }
+	local function wear(m, parts, back, hip)
+		local hum = m:FindFirstChildOfClass("Humanoid")
+		local d = new("HumanoidDescription", nil, hum)
+		local list = {
+			fox = accessory("Accessory", m, parts[hip], "Waist", CFrame.new(vec(0, 0, 0.5)), CFrame.new(vec(0, 0.8, -0.3))),
+			wings = accessory("MeshPartAccessory", m, parts[back], "Back"),
+			cat = accessory("CatTail", m, parts[back], "Back", CFrame.new(vec(0, 0, 0.5)), CFrame.new(vec(0, 1.5, -0.3))),
+			pony = accessory("Ponytail", m, parts.Head, "Hair"),
+		}
+		for id, h in pairs({ [11] = list.fox, [12] = list.wings }) do
+			local one = new("AccessoryDescription", nil, d, { AssetId = id, AccessoryType = h.Parent.AccessoryType })
+			one.p.GetAppliedInstance = function() if id == 11 then error("no matching applied instance") end return h.Parent end
+		end
+		return list
+	end
+	local m, parts = puppet("21RawBody")
+	parts.Torso.CFrame = CFrame.new(vec(0, 3, 0))
+	local six = wear(m, parts, "Torso", "Torso")
+	mods.TailMarks.Mark(m)
+	check(mine(six.fox) and mine(six.cat), "a tail by the catalog's name, and one by its own")
+	check(not mine(six.wings) and not mine(six.pony), "wings are not, nor a ponytail")
+	check(looked == 2, "the catalog asked once for each: " .. looked)
+	for _, f in ipairs(later) do f() end
+	check(looked == 2, "and not again")
+	-- The R15 body: the same two, on each copy of it.
+	local wears = description("tails")
+	wears.wears = wear
+	check(Skins.Wear(m, wears) == true, "dressed in R15")
+	local skin = T.M.Of(m)
+	local two, twoParts = puppet("22RawBody")
+	twoParts.Torso.CFrame = CFrame.new(vec(9, 3, 0))
+	Skins.Wear(two, wears)
+	local function handles(model)
+		local by = {}
+		for _, a in ipairs(model:GetChildren()) do if a:IsA("Accessory") and mine(a:FindFirstChild("Handle")) then table.insert(by, a:FindFirstChild("Handle")) end end
+		return by
+	end
+	check(#handles(skin) == 2 and #handles(T.M.Of(two)) == 2 and looked == 2, "both tails on it, and on a copy, nothing more asked")
+	-- THEY SWAY: the R15 one's; not the R6 one's under it, which nobody sees.
+	local z = 0
+	local function run(seconds, speed)
+		for _ = 1, math.ceil(seconds * 60) do
+			clock, z = clock + 1 / 60, z - speed / 60
+			for _, name in ipairs({ "UpperTorso", "LowerTorso" }) do skin:FindFirstChild(name).CFrame = CFrame.new(vec(0, name == "UpperTorso" and 3.2 or 2.2, z)) end
+			parts.Torso.CFrame = CFrame.new(vec(0, 3, z))
+			for _, s in ipairs({ T.M.Of(two) }) do for _, name in ipairs({ "UpperTorso", "LowerTorso" }) do s:FindFirstChild(name).CFrame = CFrame.new(vec(9, 3, 0)) end end
+			Sway.Update(1 / 60)
+		end
+	end
+	local function weldOf(h) return h:FindFirstChild("AccessoryWeld") end
+	local fox
+	for _, h in ipairs(handles(skin)) do if h.Parent.Name == "Accessory" then fox = h end end
+	local rest = weldOf(fox).C1
+	local function lean() local _, a = (rest:Inverse() * weldOf(fox).C1):ToAxisAngle() return math.deg(a) end
+	seen.on = true
+	run(2, 20)
+	check(#warned == 1, "nothing wrong said: " .. tostring(warned[2]))
+	check(lean() > 12 and lean() < 60, ("running, it trails: %.0f degrees"):format(lean()))
+	check(weldOf(six.fox).C1.Position.Z == 0.5 and weldOf(six.fox).C1.UpVector.Y == 1, "the R6 one under it is left alone")
+	run(3, 0)
+	check(lean() < 14, "stopped, it hangs again")
+	-- Off the screen, or in your own eyes, or turned off: as it was made.
+	run(2, 20)
+	seen.on = false
+	run(0.1, 20)
+	check(lean() < 1e-3, "off the screen: at rest")
+	seen.on = true
+	run(1, 20)
+	fox.LocalTransparencyModifier = 1
+	run(0.1, 20)
+	check(lean() < 1e-3, "hidden: at rest")
+	fox.LocalTransparencyModifier = 0
+	run(1, 20)
+	check(lean() > 10, "and again when it is seen")
+	V.cl_tail_sway = 0
+	run(0.1, 20)
+	check(lean() < 1e-3, "turned off: at rest")
+	V.cl_tail_sway = 2
+	run(1, 20)
+	local twice = lean()
+	V.cl_tail_sway = 0.5
+	run(1, 20)
+	check(lean() < twice / 2, "as much as the player asks for")
+	V.cl_tail_sway = 1
+	-- The game stood still: so does it.
+	scale = 0
+	local before = weldOf(fox).C1
+	run(0.5, 0)
+	check(weldOf(fox).C1 == before, "paused, it stops where it is")
+	scale = 1
+	-- A piece of a pack's own, wherever it is worn, and one that is to keep still.
+	local cape = accessory("Cape", m, parts.Torso, "Unknown", CFrame.new(vec(0, 0.8, 0.5)), CFrame.new(vec(0, 1, 0)))
+	cape.Parent:SetAttribute("Sway", 0.5)
+	six.pony.Parent:SetAttribute("Sway", 0)
+	mods.TailMarks.Mark(m)
+	check(mine(cape) and mine(six.pony), "a pack's own say")
+	run(2, 20)
+	check(weldOf(cape).C1.UpVector.Y < 0.999, "its cape sways")
+	check(weldOf(six.pony).C1.UpVector.Y == 1, "and what is to keep still does")
+	-- Undressed while it swings, dressed again, gone.
+	fox.Parent:Destroy()
+	run(0.2, 20)
+	m.Parent:Destroy()
+	two.Parent:Destroy()
+	run(0.2, 20)
 	check(#warned == 1, "gone, and nothing said: " .. tostring(warned[2]))
 end
 

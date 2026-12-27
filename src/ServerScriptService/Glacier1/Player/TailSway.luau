@@ -1,0 +1,106 @@
+-- ModuleScript: TailSway
+-- Parent: Player
+--
+-- TAILS SWAY: the accessories the server marked as tails (Glacier1/TailMarks: called
+-- "Tail", on a hip or a back) on players, bots and NPCs, R6 bodies and R15 ones, moved
+-- by GlacierModules/Tails, on this screen alone: the joint each hangs by is turned about
+-- where the tail is held, from how it was made. cl_tail_sway: how much (0 still).
+--
+-- One nobody can see (off the screen, far off, hidden: your own in first person, an R6
+-- body's under its R15 one) is left as it is and costs next to nothing.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+
+local Modules   = ReplicatedStorage:WaitForChild("GlacierModules")
+local Config    = require(Modules:WaitForChild("Config"))
+local Tails     = require(Modules:WaitForChild("Tails"))
+local GameClock = require(Modules:WaitForChild("GameClock"))
+local InView    = require(script.Parent:WaitForChild("InView"))
+
+local TailSway = {}
+
+local RANGE = 120            -- studs from the camera (as it looks: through a scope, nearer)
+local TRY = 0.5              -- seconds between looks for a joint that is not there yet
+local LONGEST = 0.25         -- seconds in one go
+
+local worn = {}              -- [accessory] = its record
+
+-- Its handle, the joint it hangs by, and the limb it hangs on.
+local function hangsBy(acc)
+	local handle = acc:FindFirstChild("Handle")
+	if not (handle and handle:IsA("BasePart")) then return nil end
+	for _, j in ipairs(handle:GetChildren()) do
+		if j:IsA("JointInstance") and j.Part0 and j.Part1 then
+			if j.Part0 == handle then return handle, j, j.Part1, "C1" end
+			if j.Part1 == handle then return handle, j, j.Part0, "C0" end
+		end
+	end
+	return nil
+end
+
+local function find(acc, rec, now)
+	if now < (rec.look or 0) then return false end
+	rec.look = now + TRY
+	local handle, joint, limb, side = hangsBy(acc)
+	if not joint then return false end
+	local box = side == "C1" and joint.C1 * joint.C0:Inverse() or joint.C0 * joint.C1:Inverse()
+	rec.handle, rec.joint, rec.limb, rec.side = handle, joint, limb, side
+	rec.base, rec.wrote = joint[side], joint[side]
+	rec.tail = Tails.New(Tails.Root(limb.Name, limb.Size, box, handle.Size), box.Position, math.random())
+	local sway = acc:GetAttribute(Tails.SWAY)
+	rec.much = sway == false and 0 or tonumber(sway) or 1
+	return true
+end
+
+local function still(rec)
+	if rec.moved and rec.joint.Parent then
+		rec.joint[rec.side] = rec.base
+		rec.wrote = rec.joint[rec.side]
+	end
+	rec.moved = false
+	Tails.Still(rec.tail)
+end
+
+local function hidden(handle)
+	return handle.Transparency >= 1 or handle.LocalTransparencyModifier >= 1
+end
+
+function TailSway.Update(realDt)
+	if next(worn) == nil then return end
+	local much = math.clamp(tonumber(Config.Values.cl_tail_sway) or 1, 0, 2)
+	local now = os.clock()
+	local dt = math.min(realDt, LONGEST) * GameClock.Scale()
+	InView.Look()
+	for acc, rec in pairs(worn) do
+		local joint = rec.joint
+		if joint and not (joint.Parent and joint.Part0 and joint.Part1) then
+			rec.joint, joint = nil, nil              -- (dressed again)
+		end
+		if joint or find(acc, rec, now) then
+			joint = rec.joint
+			local on, _, looks = InView.Of(rec.handle.Position, 4)
+			if much <= 0 or rec.much <= 0 or not on or looks > RANGE or hidden(rec.handle) then
+				still(rec)
+			elseif dt > 0 then
+				if joint[rec.side] ~= rec.wrote then rec.base = joint[rec.side] end      -- (somebody else moved it)
+				Tails.Step(rec.tail, dt, rec.limb.CFrame)
+				joint[rec.side] = Tails.Turn(rec.tail, much * rec.much) * rec.base
+				rec.wrote, rec.moved = joint[rec.side], true
+			end
+		end
+	end
+end
+
+function TailSway.Start()
+	local function add(acc)
+		-- (Not one lying there, nor one in a picture.)
+		if worn[acc] or not acc:IsDescendantOf(workspace) or acc:FindFirstAncestor("Ragdolls") then return end
+		worn[acc] = {}
+	end
+	CollectionService:GetInstanceAddedSignal(Tails.TAG):Connect(add)
+	CollectionService:GetInstanceRemovedSignal(Tails.TAG):Connect(function(acc) worn[acc] = nil end)
+	for _, acc in ipairs(CollectionService:GetTagged(Tails.TAG)) do add(acc) end
+end
+
+return TailSway

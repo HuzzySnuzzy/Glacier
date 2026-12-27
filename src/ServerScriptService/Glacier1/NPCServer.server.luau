@@ -709,6 +709,7 @@ end
 -- match of them dying and coming back that never stopped.
 local avatars = {}       -- [userId] = HumanoidDescription | false
 API.Skins = require(script.Parent:WaitForChild("Skins"))   -- the R15 body over it (roblox_r15)
+API.TailMarks = require(script.Parent:WaitForChild("TailMarks"))   -- a tail among it, for screens to sway
 API.dressAt = 0          -- when the next may start: a few that come together, frames apart
 local warnedLook = {}
 
@@ -756,6 +757,7 @@ local function dress(npc, look)
 		lookWarn(npc, tostring(err))
 		return
 	end
+	API.TailMarks.Mark(puppet)
 	-- What it put on is for looking at: no collisions, no weight, no muffling.
 	for _, d in ipairs(puppet:GetDescendants()) do
 		if d:IsA("BasePart") and d:FindFirstAncestorOfClass("Accessory") then
@@ -4085,6 +4087,7 @@ function API.Spawn(name, where, opts)
 			end
 		end)
 	elseif not rig then
+		API.TailMarks.Mark(puppet)
 		task.spawn(API.Skins.Worn, puppet, true)
 	end
 	return puppet, npc

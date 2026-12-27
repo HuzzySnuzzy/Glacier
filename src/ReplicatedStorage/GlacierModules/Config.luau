@@ -1067,6 +1067,7 @@ Define("sv_holsters", true, FCVAR.REPLICATED)       -- 0: guns not in hand aren'
 Define("cl_gear_jiggle", true, FCVAR.CLIENT)        -- gear on bodies swings as they move
 Define("cl_gear_jiggle_scale", 1, FCVAR.CLIENT)     -- how much, every piece at once, live (2 twice, 0.5 half, 0 still)
 Define("cl_gear_sounds", true, FCVAR.CLIENT)        -- and rattles on their steps
+Define("cl_tail_sway", 1, FCVAR.CLIENT)             -- tails people wear on the hip or back sway as they move, 0..2 (Player/TailSway; 0 still)
 Define("cl_holster_anims", true, FCVAR.CLIENT)      -- a body's gun swapped: stowed and drawn by hand (Player/HolsterDraw)
 Define("cl_weather_ground", true, FCVAR.CLIENT)     -- weather fog drifts along the floor too (Player/Weather)
 Define("cl_weather_rain", 1, FCVAR.CLIENT)          -- how thick rain and snow fall on your screen, 0..2 (Player/Rain; 0 none, its sound stays)

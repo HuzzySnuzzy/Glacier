@@ -277,6 +277,35 @@ do
 		end
 	end
 	check(angleOf(where(b, M.PARTS).Head.Rotation) < 0.01, "but it looks where the player does")
+	-- ITS HEAD TOO: as the avatar holds it, turned up or down with where the player looks.
+	local function animateHead(x, y)
+		for _, name in ipairs(M.PARTS) do b[name].Transform = CFrame.new() end
+		b.UpperTorso.Transform = CFrame.Angles(0.1, 0, 0)
+		b.Head.Transform = CFrame.Angles(x, y, 0)
+	end
+	for _, up in ipairs({ 0, 0.7, -0.9 }) do
+		for _, turned in ipairs({ 0, 0.4, -0.3 }) do
+			set(a.Head, CFrame.Angles(up, 0, 0) * rot(Y, 25))        -- (the look, over an R6 animation of the head)
+			animateHead(0.15, turned)
+			M.Pose(rig, { look = up, own = { legs = 1, waist = 1, arms = 1, head = 1 } })
+			local got, want = where(b, M.PARTS).Head.Rotation, CFrame.Angles(up, 0, 0) * CFrame.Angles(0.25, turned, 0)
+			check(angleOf(got:Inverse() * want) < 0.1, ("looking %.1f, its own head %.1f: %.2f off"):format(up, turned, angleOf(got:Inverse() * want)))
+			-- (A frame Roblox leaves out: the same again.)
+			M.Pose(rig, { look = up, own = { legs = 1, waist = 1, arms = 1, head = 1 } })
+			check(angleOf(where(b, M.PARTS).Head.Rotation:Inverse() * want) < 0.1, "and a frame later")
+			-- Something in the hands: the R6 head, and some of the avatar's on it.
+			animateHead(0, turned)
+			M.Pose(rig, { look = up, grip = 1, own = { legs = 1, waist = 0, arms = 0, head = 0, nod = 0.5 } })
+			local six = where(a, M.R6_PARTS).Head.Rotation
+			local off = angleOf(where(b, M.PARTS).Head.Rotation:Inverse() * six)
+			local much = angleOf(CFrame.Angles(0.1, 0, 0) * CFrame.Angles(0, turned, 0)) / 2
+			check(math.abs(off - much) < 0.6, ("half of it over the weapon's: %.1f of %.1f degrees"):format(off, much))
+			animateHead(0, turned)
+			M.Pose(rig, { look = up, own = { legs = 1, waist = 0, arms = 0 } })
+			check(angleOf(where(b, M.PARTS).Head.Rotation:Inverse() * six) < 0.1, "none of it when it is not to be seen")
+		end
+	end
+	set(a.Head, CFrame.new())
 	-- A gun in hand: the legs its own, the arms the engine's.
 	animate()
 	M.Pose(rig, { grip = 1, own = { legs = 1, waist = 0, arms = 0 } })

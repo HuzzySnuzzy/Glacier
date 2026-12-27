@@ -281,19 +281,24 @@ end
 -- opts, each may be left out:
 --   grip     0..1: both hands exactly where the R6 ones are (they hold something)
 --   lift     { Left = studs, Right = studs }: a foot picked up, mid-step
---   own      { legs =, waist =, arms = } 0..1: how much of the avatar animation that is on
---            the joints now (its Animator has just written them) shows
+--   own      { legs =, waist =, arms =, head =, nod = } 0..1: how much of the avatar
+--            animation that is on the joints now (its Animator has just written them)
+--            shows. head: it holds its head as the avatar does; nod: the avatar's moves
+--            of the head on top of what the R6 body does with it (aiming, reloading)
+--   look     radians the player looks up (down: less than 0). The R6 head is turned that
+--            far already; an avatar's own is turned with it, not left out for it
 --   turn     radians the hips are turned, the way it is going (own legs only)
 function R15Skin.Pose(rig, opts)
 	opts = opts or {}
 	local j6, j15 = rig.j6, rig.j15
 	local own = opts.own
 	local legs, waist, arms = own and own.legs or 0, own and own.waist or 0, own and own.arms or 0
+	local heads, nod = own and own.head or 0, own and own.nod or 0
 	local grip = opts.grip or 0
 
 	-- What the avatar's animation has put on them, before any is written over.
 	local mine = nil
-	if legs > 0 or waist > 0 or arms > 0 then
+	if legs > 0 or waist > 0 or arms > 0 or heads > 0 or nod > 0 then
 		mine = animated(rig)
 	elseif rig.mine and next(rig.mine) then
 		rig.mine = {}
@@ -313,14 +318,14 @@ function R15Skin.Pose(rig, opts)
 
 	-- HIPS
 	local hips = rise * torso * rig.lower
-	local mineChest = nil
+	local mineChest, mineHead = nil, nil
 	if mine then
 		local j = j15.LowerTorso
 		local straight = rise * (j.C0 * mine.LowerTorso * j.C1:Inverse())
-		if waist > 0 then
-			local w = j15.UpperTorso
-			mineChest = turnOf(straight * w.C0 * mine.UpperTorso * w.C1:Inverse())
-		end
+		local w, neck = j15.UpperTorso, j15.Head
+		mineChest = straight * w.C0 * mine.UpperTorso * w.C1:Inverse()
+		if heads > 0 or nod > 0 then mineHead = turnOf(mineChest * neck.C0 * mine.Head * neck.C1:Inverse()) end
+		mineChest = waist > 0 and turnOf(mineChest) or nil
 		if legs > 0 then
 			local turn = opts.turn or 0
 			local turned = turn ~= 0 and CFrame.Angles(0, turn, 0) * straight or straight
@@ -334,7 +339,18 @@ function R15Skin.Pose(rig, opts)
 	if mineChest then facing = waist >= 1 and mineChest or facing:Lerp(mineChest, waist) end
 	local chest = put("UpperTorso", hips,
 		CFrame.new(hips * j15.UpperTorso.C0.Position) * facing * CFrame.new(rig.waist1))
-	put("Head", chest, CFrame.new(chest * j15.Head.C0.Position) * turnOf(torso * placed(j6.Head)) * CFrame.new(rig.neck1))
+	local gaze = turnOf(torso * placed(j6.Head))
+	if mineHead then
+		-- The R6 head is the look, and under it what its animation does. The avatar's own
+		-- goes under the same look: it breathes, sways and looks about, up and down too.
+		local up = CFrame.Angles(opts.look or 0, 0, 0)
+		if nod > 0 then
+			local straight = turnOf(torso) * up
+			gaze = straight * CFrame.new():Lerp(mineHead, nod) * (straight:Inverse() * gaze)
+		end
+		if heads > 0 then gaze = heads >= 1 and up * mineHead or gaze:Lerp(up * mineHead, heads) end
+	end
+	put("Head", chest, CFrame.new(chest * j15.Head.C0.Position) * gaze * CFrame.new(rig.neck1))
 
 	local turned = turnOf(torso)
 	local standing = torso.UpVector.Y

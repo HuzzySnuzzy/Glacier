@@ -873,6 +873,17 @@ offsets, and pick its **Holster spot** there.
 screen, and `cl_gear_jiggle_scale` (How much gear swings) scales every
 piece's swing at once, live: 2 twice as much, 0.5 half. A spot can be moved or added with `BodyGear.SetPoint(name, part, cf)`.
 
+**Tails.** An accessory called "Tail" worn on the hip (Waist) or the back
+(Back) sways: it trails as the body runs, swings on when it stops, comes
+round late when it turns, lifts in a fall, and wags a little standing. On
+players, bots and NPCs, R6 and R15. Nothing to set up: the name is the
+accessory's own or the catalog's (a ponytail or a tailcoat is no tail).
+Any other accessory a pack puts on a body does the same with the attribute
+`Sway` (1 as much as a tail, 0.5 half; 0 keeps a tail still), given before
+the body is dressed or with `TailMarks.Mark(body)` after. `cl_tail_sway`
+(Settings, Bodies: Tails sway) is how much each player sees, 0 to 2.
+(`GlacierModules/Tails`, `Glacier1/TailMarks`, `Player/TailSway`.)
+
 **Held in view, not in the hand.** A weapon with `viewHold = { at, arms,
 jab, raise }` -- a shield -- is put in first person where `at` says (a
 CFrame from the eye: x right, y up, z back), the view's bob and sway on

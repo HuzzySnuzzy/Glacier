@@ -247,6 +247,16 @@ function LookPose.Apply(puppet, pitchDeg, holding, dt)
 	end
 end
 
+-- How far a body's head is turned up for where it looks, this frame, as written on
+-- its joint (radians): what an R15 one's own animation goes under (Player/R15Drive).
+function LookPose.Nod(puppet)
+	local rig = puppet and rigs[puppet]
+	for _, entry in ipairs(rig and rig.joints or {}) do
+		if entry.kind == "head" and turns[entry.joint] then return rig.head end
+	end
+	return 0
+end
+
 -- bodyoffset_debug: what this client sees of your own body's arms and the
 -- held weapon's body offsets, and what it has done with them.
 Config.Command("bodyoffset_debug", {

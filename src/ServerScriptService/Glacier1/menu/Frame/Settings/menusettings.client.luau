@@ -1749,6 +1749,7 @@ toggle("cl_flashlight_others", "Others' flashlights", "Other players' flashlight
 section("Bodies")
 toggle("cl_gear_jiggle", "Gear swings", "Guns slung on backs and holstered on hips, and what's worn (a shield), swing a little as bodies move.", { keywords = "holster jiggle gear shield back", advanced = true })
 slider("cl_gear_jiggle_scale", "How much gear swings", "Every slung gun and worn piece at once: 2 swings twice as much, 0.5 half.", 0, 3, 0.1, times, { needs = "cl_gear_jiggle", keywords = "holster jiggle gear swing intensity", advanced = true })
+slider("cl_tail_sway", "Tails sway", "How much the tails people wear on their hip or back swing as they run, turn and stand. 0: still.", 0, 2, 0.1, times, { keywords = "tail accessory sway swing wag avatar" })
 toggle("cl_holster_anims", "Holster and draw", "When someone swaps guns, their hand puts the old one away on their body and draws the new one from where it is carried.", { keywords = "holster draw swap stow animation arms", advanced = true })
 toggle("cl_ragdolls", "Ragdolls", "The dead fall as bodies do, from where they stood, carried on by how they were moving and pushed by what killed them. Off: a death animation.", { keywords = "ragdoll death corpse physics" })
 slider("cl_ragdoll_time", "Bodies lie for", "Seconds before a body fades away.", 3, 120, 1, function(v) return string.format("%d s", v) end, { needs = "cl_ragdolls", keywords = "ragdoll corpse" })

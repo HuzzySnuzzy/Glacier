@@ -26,6 +26,7 @@ local ArmorSets    = require(ReplicatedStorage:WaitForChild("GlacierModules"):Wa
 local NPCLook      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("NPCLook"))
 local Registry     = require(script.Parent:WaitForChild("Registry"))
 local Skins        = require(script.Parent:WaitForChild("Skins"))
+local TailMarks    = require(script.Parent:WaitForChild("TailMarks"))
 
 local SLOTS = { "head", "body", "legs", "accessory" }
 local SLOT_OK = { head = true, body = true, legs = true, accessory = true }
@@ -126,6 +127,7 @@ local function dress(plr)
 				if gear and type(gear.look) == "table" then NPCLook.Apply(gear.look, desc) end
 			end
 			hum:ApplyDescription(desc)
+			TailMarks.Mark(puppet)
 			Skins.Wear(puppet, desc)      -- (the R15 body over it, if it has one)
 			-- New parts: no audio occlusion, as the avatar's own (Lifecycle).
 			for _, d in ipairs(puppet:GetDescendants()) do
