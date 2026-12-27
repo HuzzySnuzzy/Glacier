@@ -2,8 +2,11 @@
 --
 --   join     no menu: the first free plot is yours, with what you had bought on
 --            it, and you are standing on it (the menu is M or F1, as ever)
---   plot     droppers drop blocks on belts, belts carry them to the collector,
---            and what they are worth waits there until you step on the pad
+--   ice      on a map with some (tag tycoon_ice): a pick in your hands, ice to break,
+--            and a race home with it before it melts (Tycoon/Mine)
+--   plot     what you bring, and what your droppers and drones do, goes down the belts,
+--            through your machines, to the collector: money. (With a pad on the plot,
+--            what the droppers made waits there until you step on it.)
 --   buttons  step on one with the money for it, and what it buys is there
 --   death    three seconds, and you are back on your plot
 --   leaving  the plot is empty again, for the next one; yours is saved
@@ -27,10 +30,12 @@ local G       = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Content = require(Modules:WaitForChild("Content"))
 
 local PlotClass = require(script:WaitForChild("Plot"))
+local MineClass = require(script:WaitForChild("Mine"))
+local Sales = require(script:WaitForChild("Sales"))
 
 local Tycoon = {
 	Name = "Tycoon",
-	Description = "A plot each. Buy droppers, collect what they make, build it up. No menu to join through, and everything is saved.",
+	Description = "Mine ice, race it home before it melts, sell what your machines make of it, and build your plot up. No menu to join through, and everything is saved.",
 	MapTag = "tycoon_plot",
 }
 
@@ -49,7 +54,10 @@ local SETTINGS = {
 	sv_names_near = 60,            -- neighbours' names from further off
 	sv_falldamage_safe = 70,       -- off your own roof, and no harm done
 	sv_falldamage_fatal = 200,
+	sv_melee = false,              -- (the pick is for the ice)
+	sv_career = false,             -- no ranks, no credits, no armoury: a tycoon has its own
 	mp_slotrules = "free",
+	sv_hotbar = false,             -- (one pick in hand: nothing to change to)
 	sv_camera_zoom = true,         -- the wheel: out of your eyes and up over the plot
 	sv_camera_zoom_max = 60,
 	roblox_allowrespawn = true,    -- Esc > Respawn, as in any tycoon: back on your plot
@@ -108,7 +116,7 @@ function Game:readMap(map)
 		if (x ~= nil) ~= (y ~= nil) then return x ~= nil end
 		return a.Name < b.Name
 	end)
-	local kit = { Rules = self.Rules, Read = self.Read, now = now }
+	local kit = { Rules = self.Rules, Read = self.Read, Ice = self.Ice, now = now }
 	for i, model in ipairs(list) do
 		local ok, plot = pcall(PlotClass.New, model, kit, self.store)
 		if ok then
@@ -121,6 +129,7 @@ function Game:readMap(map)
 		end
 	end
 	self.state:SetAttribute("Plots", #self.plots)
+	self.pit = MineClass.New(self, map)
 end
 
 -- WHOSE IT IS, on the plot's sign (both faces of it).
@@ -162,6 +171,17 @@ function Game:tell(plr, ...)
 	if plr.Parent == Players then self.event:FireClient(plr, ...) end
 end
 
+function Game:all(...) self.event:FireAllClients(...) end
+
+-- What a dollar is to them: a pass can make it more (Tycoon/Sales).
+function Game:share(plr) return Sales.Share(G, plr) end
+
+-- What they mine and haul with, by what is up on their plot and what they bought.
+function Game:equip(plr)
+	local plot = self.plotOf[plr]
+	if plot and self.pit then self.pit:perks(plr, Sales.Perks(G, plr, plot.perks)) end
+end
+
 -- Their numbers, for their screen and the scoreboard.
 function Game:show(plr)
 	local plot = self.plotOf[plr]
@@ -169,25 +189,32 @@ function Game:show(plr)
 		if plr:GetAttribute(name) ~= value then plr:SetAttribute(name, value) end
 	end
 	set("TycoonCash", plot and math.floor(plot.cash) or 0)
-	set("TycoonRate", plot and plot.rate or 0)
+	set("TycoonRate", plot and plot.rate * self:share(plr) or 0)
 	set("TycoonTill", plot and not plot.byItself and math.floor(plot.till) or 0)
 	set("TycoonAuto", plot ~= nil and plot.byItself or nil)
+	-- (For the card in the menu.)
+	set("TycoonSold", plot and plot.stats.sold or 0)
+	set("TycoonEarned", plot and math.floor(plot.stats.earned or 0) or 0)
+	set("TycoonBuilt", plot and self.Rules.Built(plot.buttons, plot.have) or 0)
+	-- (What a dollar of ice is worth by the end of their line.)
+	set("TycoonTimes", plot and plot:times() * self:share(plr) or 1)
 end
 
 -- What they have, into their save (written by the engine: on its autosave, as
 -- they leave, as the server closes).
 function Game:keep(plr)
 	local plot, section = self.plotOf[plr], self.saves[plr]
-	if plot and section then self.Rules.Write(section, self.mapName, plot.cash + plot.till, plot.have) end
+	if plot and section then self.Rules.Write(section, self.mapName, plot.cash + plot.till + plot.owed, plot.have, plot.stats) end
 end
 
 function Game:claim(plr)
 	if self.plotOf[plr] then return self.plotOf[plr] end
 	for _, plot in ipairs(self.plots) do
 		if not plot.owner then
-			local cash, have = self.Rules.Read(self.saves[plr], self.mapName)
+			local cash, have, stats = self.Rules.Read(self.saves[plr], self.mapName)
 			self.plotOf[plr] = plot
-			plot:give(plr, cash, have)
+			plot:give(plr, cash, have, stats)
+			self:equip(plr)
 			plr:SetAttribute("TycoonPlot", plot.n)
 			self:sign(plot)
 			self:show(plr)
@@ -218,6 +245,7 @@ function Game:spawn(plr)
 	if not self.on or plr.Parent ~= Players then return end
 	if called and ok then
 		self.showJoin:FireClient(plr, false)
+		if plot then self.pit:arm(plr) end
 	else
 		warn(("[Tycoon] %s could not spawn: %s"):format(plr.Name, tostring(called and why or ok)))
 		G.Tell(plr, "[Tycoon] could not spawn: " .. tostring(called and why or ok), true)
@@ -253,6 +281,7 @@ function Game:left(plr)
 	self:keep(plr)
 	local plot = self.plotOf[plr]
 	self.plotOf[plr], self.inside[plr], self.saves[plr], self.stood[plr], self.pending[plr] = nil, nil, nil, nil, nil
+	if self.pit then self.pit:left(plr) end
 	local i = table.find(self.queue, plr)
 	if i then table.remove(self.queue, i) end
 	if not plot then return end
@@ -293,6 +322,7 @@ function Game:buy(plr, plot, button)
 	end
 	plot.cash -= button.price
 	plot:buy(button)
+	self:equip(plr)
 	self:keep(plr)
 	self:show(plr)
 	-- (Everyone sees it go up.)
@@ -319,7 +349,8 @@ end
 function Game:reset(plr)
 	local plot = self.plotOf[plr]
 	if not plot then return false end
-	plot:give(plr, 0, {})
+	plot:give(plr, 0, {}, {})
+	self:equip(plr)
 	self:sign(plot)
 	self:keep(plr)
 	self:show(plr)
@@ -328,9 +359,12 @@ end
 
 -- WHERE EVERYBODY STANDS, ten times a second.
 function Game:step(t)
+	if self.pit then self.pit:step() end
 	for plr, plot in pairs(self.plotOf) do
 		local gain = plot:earn()
 		if gain > 0 then
+			gain *= self:share(plr)
+			plot.stats.earned = (plot.stats.earned or 0) + gain
 			if plot.byItself then plot.cash += gain else plot.till += gain end
 		end
 		local at = G.IsAlive(plr) and G.PositionOf(plr, "player") or nil
@@ -417,7 +451,8 @@ function Tycoon.Start()
 	local mine = setmetatable({
 		on = true, state = state, Rules = require(system:WaitForChild("Rules")), Read = require(system:WaitForChild("Read")),
 		event = G.EnsureRemote("TycoonEvent", "RemoteEvent"), showJoin = G.Remote("ShowJoinUI"), team = theTeam(),
-		plots = {}, plotOf = {}, inside = {}, saves = {}, stood = {}, pending = {}, queue = {}, deadAt = {},
+		plots = {}, plotOf = {}, inside = {}, saves = {}, stood = {}, pending = {}, queue = {}, deadAt = {}, asked = {},
+		G = G, now = now, Ice = require(system:WaitForChild("Ice")),
 	}, Game)
 	game_ = mine
 	mine.store = Instance.new("Folder")
@@ -434,22 +469,21 @@ function Tycoon.Start()
 	end
 	pcall(G.SetScoreColumns, { { attr = "TycoonCash", label = "CASH", short = true }, { attr = "TycoonRate", label = "A SECOND", short = true } })
 
-	-- NOBODY HURTS ANYBODY, but with sv_tycoon_pvp: then only on your own plot are
-	-- you safe. (What falls on you, or you off it, is another matter.)
+	-- NOBODY HURTS ANYBODY. (What falls on you, or you off it, is another matter.)
 	takeOff = G.AddDamageGuard(function(_, _, opts, victim)
 		local by = opts and opts.attacker
 		if not victim or not by or by == victim or game_ ~= mine then return nil end
 		if typeof(by) ~= "Instance" or not by:IsA("Player") then return nil end
-		if G.Get("sv_tycoon_pvp") ~= true then return 0 end
-		local plot, at = mine.plotOf[victim], G.PositionOf(victim, "player")
-		if plot and at and mine.Rules.Within(plot.box, point(at)) then return 0 end
-		return nil
+		return 0
 	end)
 
 	local function track(c) table.insert(conns, c) end
 	local function hear(name, fn)
 		track(G.On(name, function(...) if game_ == mine and mine.on then fn(...) end end))
 	end
+
+	local opened, shut = pcall(Sales.Open, mine)
+	if opened then mine.shut = shut else warn("[Tycoon] the store: " .. tostring(shut)) end
 
 	-- THE MAP, then everybody who is waiting for it.
 	task.spawn(function()
@@ -490,7 +524,16 @@ function Tycoon.Start()
 		end)
 	end)
 	track(mine.event.OnServerEvent:Connect(function(plr, op)
-		if not mine.on or op ~= "ready" then return end
+		if not mine.on then return end
+		if op == "home" or op == "drop" then
+			-- (Asked for, not done: Mine says whether.)
+			local asked = mine.asked[plr]
+			if not mine.pit or mine.inside[plr] ~= true or asked and os.clock() - asked < 0.3 then return end
+			mine.asked[plr] = os.clock()
+			if op == "home" then mine.pit:home(plr) else mine.pit:letGo(plr) end
+			return
+		end
+		if op ~= "ready" then return end
 		if mine.map then
 			mine:enter(plr)
 		else
@@ -506,6 +549,8 @@ function Tycoon.Start()
 	hear("PlayerKilled", function(victim)
 		local plr, kind = G.Identify(victim)
 		if kind ~= "player" or not plr then return end
+		-- (What they had is where they fell, theirs to come back for.)
+		if mine.pit and mine.plotOf[plr] then mine.pit:drop(plr, nil, true) end
 		G.GameClock.Delay(BACK_IN, function() if mine.on then mine:spawn(plr) end end)
 	end)
 	-- BACK BY ANY OTHER WAY (the mod menu, the console): on their plot all the same.
@@ -519,25 +564,16 @@ function Tycoon.Start()
 			end
 		end)
 	end)
-	hear("Used", function(plr, inst)
-		if not (inst and CollectionService:HasTag(inst, "tycoon_giver")) then return end
-		local plot = mine.plotOf[plr]
-		if not (plot and inst:IsDescendantOf(plot.model)) then return end
-		local want = inst:GetAttribute("Weapon")
-		local class = type(want) == "string" and G.WeaponClass(want) or nil
-		if not class then
-			mine:tell(plr, "note", "NO SUCH WEAPON", ("This place has no weapon called %s."):format(tostring(want)))
-			return
-		end
-		local ok, why = G.GiveWeapon(plr, class)
-		if not ok then G.Tell(plr, "[Tycoon] " .. tostring(why), true) end
-	end)
-	-- Something with a price on it, broken: whoever did it is paid.
-	hear("PropBroken", function(inst, by)
-		if not (inst and CollectionService:HasTag(inst, "tycoon_bounty")) then return end
-		local plr, kind = G.Identify(by)
-		local worth = math.floor(tonumber(inst:GetAttribute("Worth")) or 25)
-		if kind == "player" and plr and mine:pay(plr, worth) then mine:tell(plr, "bounty", worth) end
+	-- A SWING OF A PICK, as the engine has it: at whatever ice is in front of them.
+	task.spawn(function()
+		local WeaponServer = G.Await("WeaponServer", 20)
+		if game_ ~= mine then return end
+		if not (WeaponServer and WeaponServer.Shot) then return warn("[Tycoon] the engine does not say when somebody swings: there is no mining") end
+		track(WeaponServer.Shot:Connect(function(plr, origin, hit, class)
+			if game_ ~= mine or not mine.on or not mine.pit then return end
+			if typeof(origin) ~= "Vector3" or typeof(hit) ~= "Vector3" then return end
+			mine.pit:swing(plr, origin, hit, class)
+		end))
 	end)
 	hear("Saving", function(plr)
 		if plr and mine.plotOf[plr] then mine:keep(plr) end
@@ -574,6 +610,8 @@ function Tycoon.Stop()
 		for plr in pairs(g.plotOf) do g:keep(plr) end
 		g.on = false
 		game_ = nil
+		if g.shut then pcall(g.shut) end
+		if g.pit then g.pit:stop() end
 		for _, plot in ipairs(g.plots) do
 			-- (The map as it was built, for whatever is played on it next.)
 			if plot.model:IsDescendantOf(workspace) then
@@ -585,7 +623,7 @@ function Tycoon.Stop()
 		g.state:Destroy()
 		g.store:Destroy()
 		for _, plr in ipairs(Players:GetPlayers()) do
-			for _, name in ipairs({ "TycoonCash", "TycoonRate", "TycoonTill", "TycoonAuto", "TycoonPlot" }) do plr:SetAttribute(name, nil) end
+			for _, name in ipairs({ "TycoonCash", "TycoonRate", "TycoonTill", "TycoonAuto", "TycoonPlot", "TycoonSold", "TycoonEarned", "TycoonBuilt", "TycoonTimes" }) do plr:SetAttribute(name, nil) end
 			pcall(G.Unload, plr)
 		end
 		pcall(G.SetScoreColumns, nil)
@@ -609,6 +647,8 @@ end
 function Tycoon.Pay(plr, amount) return game_ ~= nil and game_:pay(plr, amount) end
 function Tycoon.Reset(plr) return game_ ~= nil and game_:reset(plr) end
 function Tycoon.Running() return game_ end
+-- A blizzard now, for so many seconds (0: over).
+function Tycoon.Blizzard(seconds) return game_ ~= nil and game_.pit ~= nil and game_.pit:blow(seconds) end
 
 -- Everything that is up for sale to them, bought, for nothing.
 function Tycoon.BuyAll(plr)
@@ -618,6 +658,7 @@ function Tycoon.BuyAll(plr)
 		for _, name in ipairs(b.buys) do plot.have[name] = true end
 	end
 	plot:arrange()
+	game_:equip(plr)
 	game_:keep(plr)
 	game_:show(plr)
 	return true

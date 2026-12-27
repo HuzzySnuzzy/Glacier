@@ -3,17 +3,21 @@
 -- They are not on the server: each dropper says when it began, how often it
 -- drops and the way its blocks go (Plot:readLines), and where each one is follows from
 -- the clock. So they are smooth whatever the connection does, cost the server
--- nothing, and are where everybody else sees them.
+-- nothing, and are where everybody else sees them. What is tipped into a hopper
+-- (Tip) goes down its line the same way, from when the server said it would.
 
 local CollectionService = game:GetService("CollectionService")
 
 local Rules = require(script.Parent:WaitForChild("Rules"))
+local Ice = require(script.Parent:WaitForChild("Ice"))
+local Shapes = require(script.Parent:WaitForChild("Shapes"))
 
 local Blocks = {}
 Blocks.__index = Blocks
 
 local FAR = 260            -- studs from the camera: past it, nobody can tell
 local MOST = 24            -- blocks of one dropper's at once
+local TIPPED = 160         -- pieces out of hoppers
 local AWAY = CFrame.new(0, -4000, 0)
 local BRIGHT = Color3.fromRGB(190, 240, 255)     -- what a polished one goes towards
 
@@ -22,7 +26,7 @@ function Blocks.New(clock)
 	folder.Name = "TycoonBlocks"
 	folder:SetAttribute("GlacierLoose", true)     -- (nothing to walk on or shoot)
 	folder.Parent = workspace
-	return setmetatable({ folder = folder, clock = clock, lines = {}, conns = {} }, Blocks)
+	return setmetatable({ folder = folder, clock = clock, lines = {}, conns = {}, tipped = {} }, Blocks)
 end
 
 local function colourOf(d)
@@ -41,15 +45,36 @@ local function materialOf(d)
 	return ok and m or Enum.Material.Ice
 end
 
+-- Its way, the machines it goes through and what they turn it into: off a dropper's
+-- attributes, or a hopper's (the same ones).
+local function lineOf(d, line)
+	line.points = Rules.Unpack(d:GetAttribute("TyWay"))
+	line.travel = tonumber(d:GetAttribute("TyTravel")) or 0
+	line.ups, line.makes = {}, {}
+	for t in string.gmatch(tostring(d:GetAttribute("TyUps") or ""), "[%d%.]+") do table.insert(line.ups, tonumber(t)) end
+	for m in string.gmatch(tostring(d:GetAttribute("TyMakes") or "") .. ",", "([^,]*),") do table.insert(line.makes, m) end
+end
+
+-- What it is, that long after it dropped: nil while it is still ice.
+local function madeOf(line, age)
+	local made, level = nil, 0
+	for i, t in ipairs(line.ups) do
+		if age >= t then
+			level += 1
+			if (line.makes[i] or "") ~= "" then made = line.makes[i] end
+		end
+	end
+	return made, level
+end
+
 function Blocks:read(d)
 	local line = self.lines[d]
 	if not line then return end
-	line.points = Rules.Unpack(d:GetAttribute("TyWay"))
+	lineOf(d, line)
 	line.every = math.max(tonumber(d:GetAttribute("TyEvery")) or 2, 0.1)
 	line.from = tonumber(d:GetAttribute("TyFrom")) or math.huge
-	line.travel = tonumber(d:GetAttribute("TyTravel")) or 0
-	line.ups = {}
-	for t in string.gmatch(tostring(d:GetAttribute("TyUps") or ""), "[%d%.]+") do table.insert(line.ups, tonumber(t)) end
+	local drone = d:GetAttribute("Drone")
+	line.tier = type(drone) == "string" and Ice.Tier(drone) or nil
 	line.size = math.max(tonumber(d:GetAttribute("BlockSize")) or 1.2, 0.2)
 	line.colour, line.material = colourOf(d), materialOf(d)
 	line.n = math.min(math.floor(line.travel / line.every) + 2, MOST)
@@ -70,7 +95,10 @@ function Blocks:drop(d)
 	local line = self.lines[d]
 	if not line then return end
 	line.conn:Disconnect()
-	for _, b in ipairs(line.blocks) do b.part:Destroy() end
+	for _, b in ipairs(line.blocks) do
+		if b.part then b.part:Destroy() end
+		if b.thing then Shapes.Give(b.thing) end
+	end
 	self.lines[d] = nil
 end
 
@@ -84,10 +112,13 @@ function Blocks:On(on)
 		for _, d in ipairs(CollectionService:GetTagged("tycoon_dropper")) do self:add(d) end
 	else
 		for d in pairs(table.clone(self.lines)) do self:drop(d) end
+		for _, one in ipairs(self.tipped) do if one.thing then Shapes.Give(one.thing) end end
+		table.clear(self.tipped)
 	end
 end
 
 local function block(self, line)
+	if line.tier then return { away = true } end
 	local p = Instance.new("Part")
 	p.Name = "Block"
 	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
@@ -95,6 +126,56 @@ local function block(self, line)
 	p.CFrame = AWAY
 	p.Parent = self.folder
 	return { part = p, away = true }
+end
+
+-- The shape it has now: a piece of ice, or what has been made of it.
+function Blocks:shape(b, made, tier)
+	local kind = made or "ice"
+	if b.thing and (b.thing.kind ~= kind or b.thing.tier ~= tier) then
+		Shapes.Give(b.thing)
+		b.thing = nil
+	end
+	if not b.thing then b.thing = Shapes.Take(self.folder, kind, tier) end
+	return b.thing
+end
+
+-- A LOAD, tipped into a hopper: { { which kind, how much is left of it, when it drops } }.
+function Blocks:Tip(hopper, list)
+	local line = {}
+	lineOf(hopper, line)
+	if not line.points[1] then return end
+	for i, it in ipairs(list) do
+		local tier = Ice.ORDER[tonumber(it[1])]
+		if tier then
+			table.insert(self.tipped, { line = line, tier = tier, left = tonumber(it[2]) or 1, from = tonumber(it[3]) or 0, turn = CFrame.Angles(0, i * 2.4 % 6.28, 0) })
+		end
+	end
+	while #self.tipped > TIPPED do
+		local one = table.remove(self.tipped, 1)
+		if one.thing then Shapes.Give(one.thing) end
+	end
+end
+
+function Blocks:drawTipped(eye, now, parts, places)
+	for i = #self.tipped, 1, -1 do
+		local one = self.tipped[i]
+		local age = now - one.from
+		if age > one.line.travel then
+			if one.thing then Shapes.Give(one.thing) end
+			table.remove(self.tipped, i)
+		elseif age >= 0 then
+			local x, y, z = Rules.At(one.line.points, age)
+			local here = x and Vector3.new(x, y, z)
+			if here and (here - eye).Magnitude < FAR then
+				local made = madeOf(one.line, age)
+				local thing = self:shape(one, made, one.tier)
+				Shapes.Size(thing, made and 0.72 + 0.28 * one.left or Ice.Side(one.left))
+				Shapes.At(thing, CFrame.new(here) * one.turn, parts, places)
+			elseif one.thing then
+				Shapes.Hide(one.thing, parts, places)
+			end
+		end
+	end
 end
 
 -- Every frame: where each one is by now.
@@ -128,26 +209,32 @@ function Blocks:Step()
 					line.blocks[i] = b
 				end
 				local age = now - line.from - k * line.every
-				local level = 0
-				for _, t in ipairs(line.ups) do if age >= t then level += 1 end end
-				if b.k ~= k or b.level ~= level then
-					if b.k ~= k then b.turn = CFrame.Angles(0, (k * 2.4) % 6.28, 0) end
-					b.k, b.level = k, level
-					local p = b.part
-					p.Size = Vector3.one * line.size
-					p.Color = line.colour:Lerp(BRIGHT, math.min(level * 0.45, 0.9))
-					p.Material = level > 0 and Enum.Material.Neon or line.material
+				local made, level = madeOf(line, age)
+				if b.k ~= k then b.turn = CFrame.Angles(0, (k * 2.4) % 6.28, 0) end
+				if line.tier or not b.part then
+					Shapes.At(self:shape(b, made, line.tier or "common"), CFrame.new(x, y, z) * b.turn, parts, places)
+				else
+					if b.k ~= k or b.level ~= level then
+						local p = b.part
+						p.Size = Vector3.one * line.size
+						p.Color = line.colour:Lerp(BRIGHT, math.min(level * 0.45, 0.9))
+						p.Material = level > 0 and Enum.Material.Neon or line.material
+					end
+					table.insert(parts, b.part)
+					table.insert(places, CFrame.new(x, y, z) * b.turn)
 				end
-				b.away = false
-				table.insert(parts, b.part)
-				table.insert(places, CFrame.new(x, y, z) * b.turn)
+				b.k, b.level, b.away = k, level, false
 			elseif b and not b.away then
 				b.away = true
-				table.insert(parts, b.part)
-				table.insert(places, AWAY)
+				if b.part then
+					table.insert(parts, b.part)
+					table.insert(places, AWAY)
+				end
+				if b.thing then Shapes.Hide(b.thing, parts, places) end
 			end
 		end
 	end
+	self:drawTipped(eye, now, parts, places)
 	if #parts > 0 then workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged) end
 end
 

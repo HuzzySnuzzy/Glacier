@@ -12,6 +12,7 @@ local function eq(a, b, what) ok(a == b, ("%s: %s, not %s"):format(what, tostrin
 local function near(a, b, e) return math.abs(a - b) <= (e or 0.01) end
 
 local Rules = dofile(PACK .. "Systems/Tycoon/Rules.luau")
+local Ice = dofile(PACK .. "Systems/Tycoon/Ice.luau")
 
 ---------------------------------------------------------------- money
 for n_, text in pairs({ [0] = "$0", [7] = "$7", [999] = "$999", [1250] = "$1,250", [9999] = "$9,999", [10000] = "$10K", [12500] = "$12.5K", [12599] = "$12.5K",
@@ -241,8 +242,8 @@ do
 	local src = assert(io.open(PACK .. "Systems/Tycoon/Read.luau")):read("*a")
 	local env = setmetatable({
 		game = { GetService = function() return { GetTagged = function(_, tag) return tags[tag] or {} end } end },
-		script = { Parent = { WaitForChild = function() return "Rules" end } },
-		require = function() return Rules end,
+		script = { Parent = { WaitForChild = function(_, k) return k end } },
+		require = function(k) return assert(({ Rules = Rules, Ice = Ice })[k], k) end,
 	}, { __index = _G })
 	Read = assert(loadstring(src, "Read"))
 	setfenv(Read, env)
@@ -257,7 +258,27 @@ for _, name in ipairs({ "TY_IceWorks" }) do
 	local plots = tags.tycoon_plot or {}
 	eq(#plots, 6, name .. ": plots")
 	ok(#(tags.spawn_any or {}) >= 4, name .. ": somewhere to stand for whoever has no plot")
-	local rates = {}
+	-- The ice, out on the map.
+	local nodes, kinds = {}, {}
+	for _, inst in ipairs(tags.tycoon_ice or {}) do
+		local n_ = Read.Node(inst)
+		nodes[#nodes + 1] = n_
+		kinds[n_.node.tier] = (kinds[n_.node.tier] or 0) + 1
+		eq(n_.only, n_.node.tier == "mythic", name .. ": " .. inst.Name .. " only in a blizzard")
+		local shards = 0
+		for _, k in ipairs(inst.kids) do if string.find(k.Name, "^Shard%d+$") then shards = shards + 1 end end
+		eq(shards, n_.node.chunks, name .. ": as many shards to " .. inst.Name .. " as pieces")
+	end
+	ok((kinds.common or 0) >= 18 and (kinds.uncommon or 0) >= 12 and (kinds.rare or 0) >= 8 and (kinds.mythic or 0) >= 4, name .. ": ice of every kind")
+	local zones = {}
+	for _, inst in ipairs(tags.tycoon_zone or {}) do zones[#zones + 1] = Read.Zone(inst) end
+	eq(#zones, 2, name .. ": two places it melts at its own pace")
+	for _, n_ in ipairs(nodes) do
+		local melt = 1
+		for _, z_ in ipairs(zones) do if Rules.Within(z_.box, { x = n_.x, y = 3, z = n_.z }) then melt = z_.melt end end
+		eq(melt, ({ common = 1, uncommon = 0.5, rare = 1.5, mythic = 1 })[n_.node.tier], name .. ": where " .. n_.inst.Name .. " stands")
+	end
+	local rates, ice = {}, Read.Ice(map)
 	for _, plot in ipairs(plots) do
 		local where = name .. " " .. plot.Name
 		local buttons = Read.Buttons(plot)
@@ -269,7 +290,7 @@ for _, name in ipairs({ "TY_IceWorks" }) do
 			for _, inst in ipairs(list) do home[inst] = thing end
 		end
 		for _, w in ipairs(Rules.Wrong(buttons, set)) do ok(false, where .. ": " .. w[1]) end
-		for tag, most in pairs({ tycoon_spawn = 1, tycoon_sign = 1, tycoon_collector = 1, tycoon_pad = 1 }) do
+		for tag, most in pairs({ tycoon_spawn = 1, tycoon_sign = 1, tycoon_collector = 1, tycoon_hopper = 1, tycoon_pad = 0 }) do
 			eq(#Read.Tagged(plot, tag), most, where .. ": " .. tag)
 		end
 		-- As it is with those things bought.
@@ -284,8 +305,11 @@ for _, name in ipairs({ "TY_IceWorks" }) do
 			end
 		end
 		local function lines(h) return Read.Lines(plot, up(h)) end
-		eq(buttons[1].price, 0, where .. ": the first is free")
-		local order_, left_, all = Rules.Play(buttons, function(h) return Read.Income(lines(h)) end)
+		-- By hand: the best there is for that pick and sled, somebody not too quick about it.
+		local function byHand(h) return Read.ByHand(plot, up(h), ice) end
+		local function earns(h) return Read.Income(lines(h)) + (byHand(h)) end
+		ok(buttons[1].price > 0 and buttons[1].price / earns({}) < 60, where .. ": the first within a minute of coming in")
+		local order_, left_, all = Rules.Play(buttons, earns)
 		eq(#left_, 0, where .. ": everything can be bought")
 		-- At no point does anything it makes go to waste.
 		local h = {}
@@ -294,20 +318,28 @@ for _, name in ipairs({ "TY_IceWorks" }) do
 			for _, l in ipairs(lines(h)) do
 				eq(l.way.ends, "paid", where .. ": " .. l.inst.Parent.Name .. "'s blocks, after " .. o.button.name)
 			end
+			eq(Read.Hoppers(plot, up(h))[1].way.ends, "paid", where .. ": what goes in the hopper, after " .. o.button.name)
 		end
 		local done = order_[#order_].at
-		ok(done > 12 * 60 and done < 40 * 60, where .. (": all of it in %.0f minutes"):format(done / 60))
+		ok(done > 30 * 60 and done < 80 * 60, where .. (": all of it in %.0f minutes"):format(done / 60))
+		-- No long wait for any one thing, or everybody has gone home by it.
+		local was = 0
+		for _, o in ipairs(order_) do
+			ok(o.at - was < 11 * 60, where .. (": %.1f minutes of nothing before %s"):format((o.at - was) / 60, o.button.name))
+			was = o.at
+		end
+		local perks = Read.Perks(plot, up(all))
+		ok(perks.pick == 4 and perks.melt == 0 and perks.sled == "Motor" and perks.carry == 24, where .. ": the best of everything at the end")
+		for _, l in ipairs(lines(all)) do eq(#l.way.met, 3, where .. ": " .. l.inst.Parent.Name .. "'s ice goes through all three machines") end
 		rates[#rates + 1] = Read.Income(lines(all))
 		if SHOW and plot == plots[1] then
 			local hh = {}
 			for _, o in ipairs(order_) do
 				for _, thing in ipairs(o.button.buys) do hh[thing] = true end
-				print(("%6.1f min  %-16s %-8s then %s a second"):format(o.at / 60, o.button.label, Rules.Money(o.button.price), Rules.Rate(Read.Income(lines(hh)))))
+				local hand, what = byHand(hh)
+				print(("%6.1f min  %-16s %-8s then %s a second by hand (%s), %s by drones"):format(o.at / 60, o.button.label, Rules.Money(o.button.price), Rules.Rate(hand), tostring(what), Rules.Rate(Read.Income(lines(hh)))))
 			end
 			for _, l in ipairs(lines(all)) do print(l.inst.Parent.Name, l.way.value, ("%.1f s"):format(l.way.travel), #l.way.points .. " points") end
-		end
-		for _, g in ipairs(Read.Tagged(plot, "tycoon_giver")) do
-			ok(type(g:GetAttribute("Weapon")) == "string", where .. ": what " .. g.Name .. " gives")
 		end
 	end
 	for i = 2, #rates do ok(near(rates[i], rates[1], 0.01), name .. ": every plot earns the same") end

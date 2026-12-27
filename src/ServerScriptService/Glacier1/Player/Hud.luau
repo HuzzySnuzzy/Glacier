@@ -290,7 +290,7 @@ local function updateHotbar()
 	bar.last = now
 	bar.solid = math.clamp(bar.solid + (up and dt or -dt) / BAR_FADE, 0, 1)
 	-- (On a phone it is the buttons you change guns with.)
-	hotbar.Visible = (touchLayout or Config.cl_hotbar ~= false) and bar.solid > 0
+	hotbar.Visible = Config.sv_hotbar ~= false and (touchLayout or Config.cl_hotbar ~= false) and bar.solid > 0
 	if not hotbar.Visible then return end
 	fadeHotbar(bar.solid)
 

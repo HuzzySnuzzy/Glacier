@@ -15,6 +15,9 @@ function Plot.New(model, kit, store)
 		model = model, kit = kit, store = store, owner = nil,
 		have = {}, cash = 0, till = 0, rate = 0,
 		lines = {},          -- [dropper] = { from, paid, every, travel, value, ends }
+		hoppers = {},        -- Read.Hoppers
+		owed = 0,            -- what is on the belt out of a hopper, and not paid for yet
+		stats = {},          -- Rules.STATS
 	}, Plot)
 	self.buttons = Read.Buttons(model)
 	self.things = Read.Things(model, self.buttons)
@@ -56,7 +59,7 @@ end
 
 -- As it was before anybody had it.
 function Plot:clear()
-	self.have, self.cash, self.till, self.rate, self.lines = {}, 0, 0, 0, {}
+	self.have, self.cash, self.till, self.rate, self.lines, self.owed, self.stats, self.feeds = {}, 0, 0, 0, {}, 0, {}, nil
 	for _, list in pairs(self.things) do
 		for _, inst in ipairs(list) do put(inst, self.store) end
 	end
@@ -85,10 +88,23 @@ function Plot:arrange()
 	self.pads = {}
 	for _, inst in ipairs(self:tagged("tycoon_pad")) do table.insert(self.pads, self.kit.Read.Box(inst)) end
 	self.byItself = self:auto()
+	self.perks = self.kit.Read.Perks(self.model, function(inst) return self:up(inst) end)
 end
 
 local function hex(c)
 	return ("%02x%02x%02x"):format(math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5))
+end
+
+-- When a block meets each machine, and what it is from there on.
+local function times(ups)
+	local out = {}
+	for _, t in ipairs(ups) do table.insert(out, ("%.3f"):format(t)) end
+	return table.concat(out, ",")
+end
+local function makes(met)
+	local out = {}
+	for _, m in ipairs(met) do table.insert(out, type(m.makes) == "string" and m.makes or "") end
+	return table.concat(out, ",")
 end
 
 -- The line, worked out again: what is made is said on each dropper, for the
@@ -108,15 +124,22 @@ function Plot:readLines()
 			self.lines[l.inst] = line
 		end
 		line.every, line.travel, line.value, line.ends = l.every, l.way.travel, l.way.value, l.way.ends
-		local ups = {}
-		for _, t in ipairs(l.way.ups) do table.insert(ups, ("%.3f"):format(t)) end
 		local d = l.inst
 		d:SetAttribute("TyWay", Rules.Pack(l.way.points))
-		d:SetAttribute("TyUps", table.concat(ups, ","))
+		d:SetAttribute("TyUps", times(l.way.ups))
 		d:SetAttribute("TyEvery", l.every)
 		d:SetAttribute("TyTravel", l.way.travel)
 		d:SetAttribute("TyFrom", line.from)
+		d:SetAttribute("TyMakes", makes(l.way.met))
 		if d:GetAttribute("BlockColor") == nil and d:IsA("BasePart") then d:SetAttribute("TyColor", hex(d.Color)) end
+	end
+	-- (The hoppers' the same way: what is tipped into one goes down it.)
+	self.hoppers = Read.Hoppers(self.model, up)
+	for _, h in ipairs(self.hoppers) do
+		h.inst:SetAttribute("TyWay", Rules.Pack(h.way.points))
+		h.inst:SetAttribute("TyUps", times(h.way.ups))
+		h.inst:SetAttribute("TyMakes", makes(h.way.met))
+		h.inst:SetAttribute("TyTravel", h.way.travel)
 	end
 	for d in pairs(self.lines) do
 		if not seen[d] then self.lines[d] = nil end
@@ -149,6 +172,20 @@ function Plot:earn()
 	return gain
 end
 
+-- The hopper somebody at `at` can tip their load into.
+function Plot:hopperAt(at)
+	for _, h in ipairs(self.hoppers) do
+		if self.kit.Rules.Within(h.box, at, h.reach) then return h end
+	end
+	return nil
+end
+
+-- What the machines behind the hopper make of a dollar.
+function Plot:times()
+	local h = self.hoppers[1]
+	return h and self.kit.Ice.Made(100, h.way.met) / 100 or 1
+end
+
 -- The button these feet are on, of those that are up.
 function Plot:buttonAt(feet)
 	for _, b in ipairs(self.buttons) do
@@ -170,9 +207,9 @@ function Plot:buy(button)
 end
 
 -- Whoever it is given to, with what they had.
-function Plot:give(plr, cash, have)
+function Plot:give(plr, cash, have, stats)
 	self:clear()
-	self.owner, self.cash = plr, cash
+	self.owner, self.cash, self.stats = plr, cash, stats or {}
 	for name in pairs(have) do
 		-- (What this map has no more is left out, and comes back if it does.)
 		if self.things[name] then self.have[name] = true end
@@ -180,7 +217,6 @@ function Plot:give(plr, cash, have)
 	self:arrange()
 	self.model:SetAttribute("Owner", plr.UserId)
 	self.model:SetAttribute("OwnerName", plr.DisplayName)
-	for _, inst in ipairs(self:givers()) do inst:SetAttribute("UseOnlyFor", plr.UserId) end
 end
 
 function Plot:free()
@@ -191,22 +227,6 @@ function Plot:free()
 	self:arrange()
 	-- (Nobody's: nothing of it for sale.)
 	for _, b in ipairs(self.buttons) do put(b.inst, self.store) end
-	for _, inst in ipairs(self:givers()) do inst:SetAttribute("UseOnlyFor", 0) end
-end
-
--- The givers in it, bought or not.
-function Plot:givers()
-	local out = {}
-	for _, inst in ipairs(self.kit.Read.Tagged(self.model, "tycoon_giver")) do table.insert(out, inst) end
-	for _, list in pairs(self.things) do
-		for _, thing in ipairs(list) do
-			if thing:HasTag("tycoon_giver") then table.insert(out, thing) end
-			for _, d in ipairs(thing:GetDescendants()) do
-				if d:HasTag("tycoon_giver") then table.insert(out, d) end
-			end
-		end
-	end
-	return out
 end
 
 -- Where its owner comes in, standing up and facing as the spawn does.

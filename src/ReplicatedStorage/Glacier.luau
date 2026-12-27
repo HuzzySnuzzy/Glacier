@@ -254,6 +254,8 @@ local MODULES = {
 	MenuMusic      = { vm = "client", get = sharedModule("MenuMusic") },
 	HudFont        = { vm = "client", get = sharedModule("HudFont") },    -- the HUD's own lettering
 	HudImages      = { vm = "client", get = sharedModule("HudImages") },  -- its pictures and its look
+	PackMenu       = { vm = "client", get = sharedModule("PackMenu") },   -- what a pack makes of the main menu (Glacier.FrontMenu)
+	PackPad        = { vm = "client", get = sharedModule("PackPad") },    -- ...and of the d-pad (Glacier.DPad)
 	HudMotion      = { vm = "client", get = sharedModule("HudMotion") },  -- it hangs in front of you (HudMount)
 	HudDevice      = { vm = "client", get = sharedModule("HudDevice") },  -- the device in the corner (Glacier.HudDevice makes one)
 
@@ -311,6 +313,7 @@ local MODULES = {
 	CardServer   = { vm = "server", get = registryEntry("Cards") },
 	FriendsServer = { vm = "server", get = registryEntry("Friends") },
 	Power        = { vm = "server", get = registryEntry("Power") },
+	ShopServer   = { vm = "server", get = registryEntry("Shop") },
 }
 
 local cache = {}
@@ -960,6 +963,64 @@ function Glacier.CoverMenu(owner, on)
 	return gui ~= nil
 end
 
+-- THE MAIN MENU, A PACK'S WAY (client): which of the engine's lines are on it, lines of
+-- the pack's own, the card beside them, its colour and pictures. `spec` nil: as it was.
+-- (GlacierModules/PackMenu says what can be in it; RefreshMenu draws it again when
+-- something on it has changed.)
+function Glacier.FrontMenu(owner, spec)
+	if not IS_CLIENT then error("[Glacier] FrontMenu is client-only.", 2) end
+	resolve("PackMenu").Set(tostring(owner), spec)
+end
+function Glacier.RefreshMenu()
+	if IS_CLIENT then resolve("PackMenu").Changed:Fire() end
+end
+
+-- THE D-PAD, A PACK'S WAY (client): what each of its four does, and the instrument that
+-- shows it, with a count of the pack's own on it and in its own pictures. Returns
+-- { Set(way, what), Remove() }. (GlacierModules/PackPad.)
+function Glacier.DPad(owner, spec)
+	if not IS_CLIENT then error("[Glacier] DPad is client-only.", 2) end
+	return resolve("PackPad").New(resolve("Input"), tostring(owner), spec)
+end
+
+-- THE SHOP: game passes and products for Robux (ShopServer, Player/ShopMenu; docs/
+-- PACKS.md). On the server DefineShop says what there is, OnBought hands it over;
+-- on the client OpenShop is the page. HasPass is for both: do they have that pass?
+local function shop(what)
+	requireServer(what)
+	return resolve("ShopServer", true) or Glacier.Await("Shop", 10) or error("[Glacier] ShopServer is not running", 3)
+end
+function Glacier.DefineShop(owner, list) return shop("DefineShop").Define(tostring(owner), list) end
+function Glacier.OnBought(key, fn) return shop("OnBought").OnBought(key, fn) end
+function Glacier.HasPass(plr, key) return plr ~= nil and plr:GetAttribute("Pass_" .. tostring(key)) == true end
+local function shopPage(event, ...)
+	local gui = Players.LocalPlayer:WaitForChild("PlayerGui"):WaitForChild("GlacierShopMenu", 30)
+	local at = gui and gui:FindFirstChild(event)
+	if not at then return false, "the shop is not there" end
+	at:Fire(...)
+	return true
+end
+function Glacier.OpenShop(theme)
+	if not IS_CLIENT then error("[Glacier] OpenShop is client-only.", 2) end
+	return shopPage("Open", type(theme) == "table" and theme or nil)
+end
+-- (Roblox's own prompt, straight away: a button in the world that sells a pass.)
+function Glacier.Buy(key)
+	if not IS_CLIENT then error("[Glacier] Buy is client-only.", 2) end
+	return shopPage("Buy", key)
+end
+function Glacier.ShopOpen()
+	local gui = IS_CLIENT and Players.LocalPlayer:FindFirstChild("PlayerGui")
+	local g = gui and gui:FindFirstChild("GlacierShopMenu")
+	return g ~= nil and g.Enabled
+end
+-- How many things are for sale to this player (client).
+function Glacier.ShopCount()
+	local gui = IS_CLIENT and Players.LocalPlayer:FindFirstChild("PlayerGui")
+	local g = gui and gui:FindFirstChild("GlacierShopMenu")
+	return g and tonumber(g:GetAttribute("Items")) or 0
+end
+
 -- OPTIONS, from anywhere (client): the engine's settings panel, with the
 -- menu put up under it if it is down. SettingsOpen says whether it is up.
 function Glacier.OpenSettings()
@@ -983,6 +1044,15 @@ function Glacier.MenuOpen()
 	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
 	local menu = gui and gui:FindFirstChild("menu")
 	return menu ~= nil and menu:IsA("ScreenGui") and menu.Enabled
+end
+
+-- RESUME, as if it had been pressed (client): the menu goes, and back into the game.
+function Glacier.CloseMenu()
+	if not IS_CLIENT then error("[Glacier] CloseMenu is client-only.", 2) end
+	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	local menu = gui and gui:FindFirstChild("menu")
+	local press = menu and menu:FindFirstChild("AskResume")
+	if press and Glacier.MenuOpen() then press:Fire() end
 end
 
 -- AN ADMIN with their powers on: the host, anyone the host made admin

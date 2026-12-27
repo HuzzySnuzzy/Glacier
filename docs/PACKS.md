@@ -49,7 +49,7 @@ mode instead of the default (Custom). It is the first such pack in install
 order, and a place that set `mp_gamemode` itself keeps its own.
 `mp_packmode 0`, or the pack's Autoload off, keeps Custom. The Zombies pack
 ships this way. So does the Tycoon pack ([TYCOON.md](TYCOON.md)), which starts with
-no menu at all.
+no menu at all, and has a menu of its own ([below](#the-main-menu-your-way)).
 
 **A pack can be on the main menu.** `Hub` in its PackInfo lists its modes
 under MULTIPLAYER or ZOMBIES, each played on servers of its own that install
@@ -975,6 +975,118 @@ it stops; the console and Dev Tools can too. All take effect at once.
 | `roblox_r15` | 0 | 1: every body in the world is seen on R15, playing your R6 animations ([R15.md](R15.md)). `roblox_r15_npcs 0` keeps NPCs R6. Tycoon turns it on |
 | `roblox_avataranims` | 0 | 1: on R15, players stand, walk, run, jump and swim with their own avatar's animations. Tycoon turns it on |
 | `roblox_spawneffects` | 0 | 1: a player's own spawn effect (Roblox Plus) plays as they come in and come back; the place needs it on in Avatar Settings too |
+
+`sv_hotbar 0` is for a mode with one thing in hand: no slot bar along the bottom and no wheel on
+a controller, whatever a player has set. Tycoon's.
+
+### The main menu, your way
+
+What M (or F1) opens can be your game's: its name, its lines, its card, its colour and
+pictures. In your pack's client module:
+
+```lua
+Glacier.FrontMenu("MyPack", {
+	title = "ICEWORKS",                              -- or a function, asked each time it is drawn
+	hide = { "class", "gunsmith", "cards", "barracks", "mp", "zm" },
+	lines = {
+		{ text = "STORE", icon = "store", desc = "Passes, and what helps you along.",
+		  shown = function() return Glacier.ShopCount() > 0 end,
+		  press = function(theme) Glacier.OpenShop(theme) end },
+		{ text = "GO HOME", icon = "home", press = function() goHome() Glacier.CloseMenu() end },
+	},
+	card = function() return { title = "Huzz", lines = { { "Cash", "$4,280" } }, bar = 0.4 } end,
+	accent = Color3.fromRGB(110, 214, 255), backdrop = "world",
+	skin = { sheet = 0, pieces = {}, slices = {} },
+})
+Glacier.RefreshMenu()                                    -- something on it has changed
+Glacier.FrontMenu("MyPack", nil)                         -- as it was
+```
+
+- **`hide`**: the engine's lines by name: `class`, `gunsmith`, `cards`, `store`, `barracks`,
+  `mp`, `zm`, `party`, `friends`, `packs`. RESUME, OPTIONS and QUIT are always there:
+  nobody is shut in.
+- **`lines`** stand over FRIENDS, or with `last = true` under it. `value` is written at a line's right
+  end; it, `text`, `desc` and `shown` may be functions.
+- **`sv_career 0`** (`Glacier.Set("sv_career", false)` while your mode runs) is for a game without
+  ranks: no rank card, credits, STORE for guns or BARRACKS, and nothing earned.
+- **`skin`** is one picture with pieces cut out of it: `row` and `row_on` (behind a line, and
+  behind the chosen one), `card` (its frame), `logo` (in place of the title) and `icon_<name>`.
+  `pieces.row = { x, y, w, h }`; `slices.row = { left, top, right, bottom, scale }` for one that is
+  stretched without its edges being. With `sheet = 0`, or a piece that is not there, it is the
+  engine's own look. FRIENDS and the store wear the same.
+
+It is taken away with your mode: set it when the mode begins on a client, and nil when it
+ends. Tycoon's is `Systems/Tycoon/Client` with its pictures in `Look`.
+
+### The d-pad, your way
+
+```lua
+local pad = Glacier.DPad("MyPack", {
+	left = { command = "mypack_home", label = "My Pack: Go Home", key = "z", icon = "home",
+	         press = goHome, state = function() return { use = canGoHome() } end },
+	down = { command = "mypack_drop", label = "My Pack: Put Down", key = "b", icon = "drop",
+	         press = letGo, state = function() return { use = #load > 0, count = #load } end },
+	show = function() return { have = #load, of = 10, name = "DEEP FROST" } end,
+	look = { sheet = 0, pieces = {} },
+})
+pad.Set("down", { command = "drop" })                    -- that way does something else from now on
+pad.Remove()
+```
+
+- **`up`, `down`, `left`, `right`**, any of them; one you leave out does what it did. `command` is a
+  new one of yours (with `press`, and `release` if it is held), one of the engine's (`drop`,
+  `thirdperson`), or anything a player could bind. Yours are in Settings > Controls under `label`,
+  and have `key` on a keyboard.
+- **A player's own binds are left alone.** A d-pad button they gave something else goes on doing
+  that.
+- **The instrument in the corner** shows them: `icon` is one of its own (`scores`, `person`,
+  `drop`, `torch`, `inspect`, `classes`, `bomb`, `bag`, `spare`), a piece of your skin
+  (`icon_<name>`), an id, or a list of these, the first there is. `state` says whether it would do
+  anything now (`use`), whether it is on (`on`), and a number by it (`count`).
+- **`show`** puts your own count on it in place of a gun's rounds: `have`, `of`, `name`,
+  `warn = "low"` or `"out"`, and `rounds`, a colour for each. **`middle`** is what stands over the
+  compass: `{ icon, colour }`, or `{ till, long, colour }` to count down.
+- **`look`** is the instrument in your own pictures: a sheet with the pieces of
+  `assets/hud/steel.png` redrawn (`GlacierModules/SteelImages` lists them, `tools/art/tycoon.py`
+  draws the Tycoon's from the same shapes). What is not in `pieces` is where it is on that one.
+
+### The shop
+
+Game passes and products for Robux, sold through Roblox's own window. Put a module called `Shop`
+beside your PackInfo that returns what there is:
+
+```lua
+return {
+	{ key = "double", kind = "pass", id = 0, icon = "coin", name = "Double Cash",
+	  desc = "Everything you sell is worth twice as much, for good." },
+	{ key = "crate", kind = "product", id = 0, icon = "crate", name = "Crate of Ice",
+	  desc = "Forty pieces of deep frost, at your hopper." },
+}
+```
+
+A **pass** is bought once and theirs for good; a **product** as often as they like. Make each one on the
+Creator Hub (your game > Monetization) and put its id here. At `id = 0` only the game's
+developers see it, marked so, and it cannot be bought.
+
+On the server, as your mode starts:
+
+```lua
+Glacier.DefineShop("MyPack", require(pack.Shop))
+Glacier.OnBought("double", function(plr) ... end)               -- a pass: when it is theirs, and as they join with it
+Glacier.OnBought("crate", function(plr) return give(plr) end)   -- a product: hand it over, and return true
+if Glacier.HasPass(plr, "double") then ... end                  -- on a client too
+```
+
+- **`return true` only when they have it.** Anything else is "not now": Roblox asks again, here or on
+  the next server they join, and they are never charged for nothing. What was handed over is written
+  in the player's save with it, so it is given once.
+- **On a client**: `Glacier.OpenShop(theme)` is the page, `Glacier.Buy("double")` goes straight to
+  Roblox's window (a button in the world), `Glacier.ShopCount()` is how many things there are.
+- **To try one**, as a developer: `shop_give double [player]`, and `shop_give double off`.
+- **No luck.** Say what it is and what they get. An item with `random` is refused: paid
+  random items are off limits for many of Roblox's players, and in some countries for all.
+- `sv_career`'s STORE, where guns are bought for credits, is another thing: this one is a line
+  you put on the menu yourself.
 
 ### The device in the corner, in your own mode
 

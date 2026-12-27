@@ -117,6 +117,13 @@ local HudSteel = require("HudSteel")
 check(HudSteel.Turn(9, 0) == 1 and HudSteel.Turn(0, 9) == -1 and HudSteel.Turn(2, 4) == 2 and HudSteel.Turn(4, 2) == -2, "a wheel goes the short way round")
 local shown, each = HudSteel.Slot(7, 0.41, 476)
 check(shown == 7 and each == 1, "seven shells, seven of them")
+local room, lie, stands = HudSteel.Count(7, 10, 1, 476)
+check(room < 10 and room >= 7 and lie == 7 and stands == 1, "seven pieces are seven in the slot: " .. room .. " " .. lie)
+local full = room
+room, lie, stands = HudSteel.Count(24, 24, 1, 476)
+check(room == full and lie == full and math.ceil(24 / stands) == full, "a full slot stands for all of them")
+room, lie, stands = HudSteel.Count(0, 3, 1, 476)
+check(room == 3 and lie == 0 and stands == 1, "none, of three")
 shown, each = HudSteel.Slot(150, 0.19, 476)
 check(shown < 150 and shown > 20 and math.abs(shown * each - 150) < 1e-6, "a belt: each stands for several")
 
@@ -224,6 +231,61 @@ still = true
 looking.X, looking.Z = 0, 1
 frames(1, mp40)
 check(math.abs(math.abs(named.Compass.Rotation) - 180) < 1, "nothing swings for one who has the HUD still")
+
+-- ---- a pack's own d-pad (GlacierModules/PackPad, Glacier.DPad) ----
+still = false
+do
+	local Input, PackPad = loaded.Input, require("PackPad")
+	local made, over = {}, nil
+	Input.DefineCommand = function(name, def, key, padKey) made[name] = { def = def, key = key, pad = padKey } end
+	Input.Overlay = function(ways) over = ways end
+	local plain = Input.CommandOn
+	Input.CommandOn = function(key) if over and over[key] then return over[key] end return plain(key) end
+	local went, load, hot = 0, 3, false
+	local storm = nil
+	local spec = {
+		left = { command = "ice_home", label = "Go Home", key = "z", press = function() went = went + 1 end, icon = { "home", "spare" }, state = function() return load > 0, hot, load, { R = 1, G = 0, B = 0 } end },
+		down = { command = "drop" },
+		look = { sheet = 77, pieces = { icon_home = { 900, 900, 60, 60 }, chunk = { 800, 900, 30, 60 } } },
+		show = function() return { have = load, of = 12, name = "STEEL PICK", warn = load >= 3 and "low" or nil, round = "chunk", rounds = { { R = 0.1, G = 0.2, B = 0.3 }, { R = 0.4, G = 0.5, B = 0.6 }, { R = 0.7, G = 0.8, B = 0.9 } } } end,
+		middle = function() return storm end,
+	}
+	local mine = PackPad.New(Input, "Ice", spec)
+	frames(60, mp40)
+	check(over.dpadleft == "ice_home" and over.dpaddown == "drop" and over.dpadup == nil, "the two it said, and no more")
+	check(made.ice_home.key == "z" and made.ice_home.def.label == "Go Home" and made.drop == nil, "its own is a control like any other; the engine's is left as it is")
+	made.ice_home.def.onPress() check(went == 1, "pressed")
+	check(named.Instrument.Visible and named.leftIcon.Image == "rbxassetid://77" and named.leftIcon.ImageRectOffset.X == 900, "in its own pictures: " .. tostring(named.leftIcon.Image))
+	check(named.downIcon.ImageRectOffset.X == Steel.PIECES.icon_drop[1] and named.mag3.Image == "rbxassetid://77", "the rest laid out as steel.png is")
+	check(reads("mag") == "003" and reads("reserve") == "012", "it counts what the pack counts: " .. reads("mag") .. " " .. reads("reserve"))
+	check(standing() == 3, "each of them in the slot: " .. standing())
+	local tints = {}
+	for i = 1, 60 do local r = named["Round" .. i] if r and r.Visible and (r.ImageTransparency or 0) < 0.5 then table.insert(tints, r.ImageColor3.R) end end
+	check(tints[1] == 0.1 and tints[2] == 0.4 and tints[3] == 0.7, "each in its own colour: " .. table.concat(tints, " "))
+	check(named.Round1.ImageRectOffset.X == 800, "and its own picture")
+	check(named.Letter1.ImageRectOffset.X == Steel.TAPE.x + 18 % Steel.TAPE.row * Steel.TAPE.stepX, "its name on the tape, not the gun's")
+	check(named.mag3.ImageColor3.R > named.mag3.ImageColor3.G, "and says when that is running out")
+	check(named.leftCount == nil or named.leftCount.Text == "3", "a number by a key")
+	load, hot = 0, true
+	frames(60, mp40)
+	check(standing() == 0 and reads("mag") == "000" and named.mag3.ImageColor3.R == named.mag3.ImageColor3.G, "all gone")
+	storm = { till = clock + 5, colour = Color3.new(0, 1, 1) }
+	frames(3, mp40)
+	check(warned == 0, "a count down over the compass")
+	storm = { icon = "home" }
+	frames(3, mp40)
+	storm = nil
+	mine.Set("left", { command = "somebodys_own" })
+	frames(3, mp40)
+	check(over.dpadleft == "somebodys_own", "changed as it runs")
+	mine.Remove()
+	State.currentWeaponStats = mp40.stats
+	frames(60, mp40)
+	check(over == nil and named.mag3.Image == "rbxassetid://42" and reads("mag") == "005", "taken off: the engine's again: " .. reads("mag"))
+	made.ice_home.def.onPress() check(went == 1, "and its control does nothing")
+	Input.CommandOn = plain
+end
+still = true
 
 -- ---- a phone, another mode's, off, and a fault ----
 check(named.Instrument.AnchorPoint.Y == 1, "at the bottom, on a desk")

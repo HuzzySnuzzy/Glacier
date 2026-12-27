@@ -9,6 +9,11 @@
 --   d.Middle({ icon, colour })             over the compass; nil: the compass alone
 --   d.Jolt(much)                           it is knocked: the compass swings, 0 to 1
 --   d.Card                                 does nothing here
+--   d.Show(what)                           on its counters, in its slot and on its tape
+--                                          what a pack counts, in place of the gun's (nil:
+--                                          the gun's again): { have, of, name, warn = "low"
+--                                          or "out", rounds = { Color3, ... }, round = a
+--                                          piece of its look's }
 --
 -- COUNTERS: what is in the gun and what is left, on wheels that roll round to it as an
 -- odometer's do. THE SLOT under them holds the rounds themselves, of the kind the gun
@@ -19,7 +24,8 @@
 -- shot shakes it. What Burn counts down is over it, lights going out round it.
 --
 -- ITS ICONS, by name: scores, person, drop, torch, inspect, classes, bomb, spare, frag,
--- smoke; or your own, "rbxassetid://...", white on nothing.
+-- smoke; or your own, "rbxassetid://...", white on nothing. A list of them is the first
+-- there is. `skin` (SteelImages.Skin) draws all of it in other pictures.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -76,12 +82,22 @@ function HudSteel.Slot(size, shape, long)
 	return shown, size / shown, wide
 end
 
+-- ...and of things that are carried, not fired: one for each as long as they fit, and the
+-- slot full of them from there on. How many there is room for, how many are in it, and
+-- how many each of those stands for.
+function HudSteel.Count(have, of, shape, long)
+	local room = math.min(math.max(of or have, have, 1), (HudSteel.Slot(1000, shape, long)))
+	local lie = math.min(have, room)
+	return room, lie, math.max(have / room, 1)
+end
+
 -- The way round from one figure to another: the short one.
 function HudSteel.Turn(from, to)
 	return (to - from + 5) % 10 - 5
 end
 
 function HudSteel.New(G, o)
+	local SteelImages = o.skin and SteelImages.Skin(o.skin) or SteelImages
 	if not SteelImages.Has() then return nil end
 	local LAMP = o.colour or HudSteel.LAMP
 	local self = { on = false, Moved = nil, ICE = LAMP, WARN = HudDevice.WARN, BAD = RED }
@@ -201,7 +217,8 @@ function HudSteel.New(G, o)
 	local rounds = {}
 	local load = { key = nil, shown = 0, each = 1, wide = 0, feed = 0, to = 0, last = nil, filled = nil }
 	local function lay(kind, size)
-		local shown, each, wide = HudSteel.Slot(size, HudImages.Shape(kind), S[3] - 10)
+		local own = P[kind]
+		local shown, each, wide = HudSteel.Slot(size, own and own[3] / own[4] or HudImages.Shape(kind), S[3] - 10)
 		load.shown, load.each, load.wide = shown, each, wide
 		for i = 1, math.max(shown, #rounds) do
 			local round = rounds[i]
@@ -210,7 +227,8 @@ function HudSteel.New(G, o)
 				rounds[i] = round
 			end
 			if i <= shown then
-				if not HudImages.Put(round, kind) then
+				round.ImageColor3 = WHITE
+				if not (own and SteelImages.Put(round, kind)) and not HudImages.Put(round, kind) then
 					round.Image, round.BackgroundTransparency, round.BackgroundColor3 = "", 0, Color3.fromRGB(200, 152, 70)
 				end
 				round.Size = UDim2.fromScale(wide * K / W, ROUND * K / H)
@@ -342,6 +360,14 @@ function HudSteel.New(G, o)
 	local function icon(image, what)
 		image.Visible = what ~= nil
 		if what == nil then return end
+		if type(what) == "table" then
+			for i, one in ipairs(what) do
+				if i == #what or P["icon_" .. one] or P[one] or string.find(one, "^rbx") then
+					what = one
+					break
+				end
+			end
+		end
 		if SteelImages.Put(image, "icon_" .. tostring(what)) or SteelImages.Put(image, what) or HudImages.Put(image, what) then return end
 		local own = string.find(tostring(what), "^rbx") ~= nil
 		image.Image, image.ImageRectOffset, image.ImageRectSize = own and what or "", Vector2.zero, Vector2.zero
@@ -385,8 +411,33 @@ function HudSteel.New(G, o)
 	-- What the engine says is in your hands, every frame its HUD is up.
 	local seen, holding, loaded = -1, nil, nil
 	local warn = nil
+	local told = nil
+	function self.Show(what) told = what end
+	-- What a pack counts: how many there are, of how many, each in its own colour.
+	local function counted(now)
+		local have, of = math.max(math.floor(tonumber(told.have) or 0), 0), tonumber(told.of)
+		count(mag, have, told.warn == "low" and LOW or WHITE)
+		count(reserve, of, told.warn == "out" and LOW or WHITE)
+		local kind = told.round or "rifle"
+		local own = P[kind]
+		local room, lie, each = math.max(of or have, 1), have, 1
+		if told.rounds then room, lie, each = HudSteel.Count(have, of, own and own[3] / own[4] or HudImages.Shape(kind), S[3] - 10) end
+		rack(now, "told", kind, room, lie)
+		for j, colour in ipairs(told.rounds or {}) do
+			local round = rounds[load.shown - lie + math.ceil(j / each)]
+			if round and round.ImageColor3 ~= colour then round.ImageColor3 = colour end
+			if round and round.Image == "" then round.BackgroundColor3 = colour end
+		end
+		warn, holding, loaded = told.warn, nil, nil
+		label(told.name or "", now)
+	end
 	local function ammo(now, held, lethal, low, tactical)
 		seen = now
+		if told then
+			carry(1, lethal)
+			carry(2, tactical)
+			return counted(now)
+		end
 		local r = HudDevice.Read(held, low)
 		count(mag, held and held.stack or (r.gun and held.mag or nil), r.hot and LOW or WHITE)
 		count(reserve, r.gun and (held.reserve or 0) or nil, r.dry and LOW or WHITE)

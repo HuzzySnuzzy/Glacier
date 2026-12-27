@@ -59,8 +59,9 @@ While Zombies runs the d-pad is Black Ops 3's:
 
 It lies over the layout above, not in place of it: a button you gave something
 of your own keeps that, and one of these four put on another button stays
-there. A pack does the same with `Input.Overlay({ dpadup = "my_command" })`,
-and `Input.Overlay(nil)` when it is over.
+there. A pack does the same, with the instrument in the corner to match:
+`Glacier.DPad` ([PACKS.md](PACKS.md#the-d-pad-your-way)). Tycoon's are left: home,
+down: put down what you carry, right: the store.
 
 ## Changing them
 

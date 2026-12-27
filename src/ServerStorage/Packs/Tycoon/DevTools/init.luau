@@ -3,11 +3,14 @@
 -- THE TYCOON PACK'S PART OF GLACIER DEV TOOLS (its Hooks tab): a tycoon map
 -- without typing a tag.
 --
---   New map        ground, a street and as many plots as you say, each with a
---                  belt, a collector, two droppers and their buttons: it plays
---                  as it is
+--   New map        ground, as many plots as you say, each with a hopper, a belt
+--                  and the first things to buy, and ice between them to mine:
+--                  it plays as it is
+--   Ice and places something to mine, of any kind, where you look; somewhere it
+--                  melts slower, or faster
 --   This plot      the one you have something selected in (or are looking at)
---     Put down     a dropper, a belt, an upgrader... where you look
+--     Put down     a hopper, a belt, a crusher, a drone's dock, a sled, a pick...
+--                  where you look
 --     Button       makes a button for what is selected: it is bought from then on
 --     Buttons      each with its price and what it comes after, to change
 --     Copy         another like it where you look; or this one in place of
@@ -26,7 +29,7 @@ local Selection = game:GetService("Selection")
 local RunService = game:GetService("RunService")
 
 local UI, History, Maps   -- Dev Tools' kits, from ctx each time it draws
-local Rules, Read         -- the pack's own
+local Rules, Read, Ice    -- the pack's own
 
 local Tab = {}
 Tab.Title = "Tycoon"
@@ -35,7 +38,8 @@ local UP = Vector3.new(0, 1, 0)
 local SNOW, ICE, STEEL = Color3.fromRGB(232, 240, 248), Color3.fromRGB(170, 214, 240), Color3.fromRGB(92, 104, 118)
 local DARK, GOLD, RED, CYAN = Color3.fromRGB(44, 50, 58), Color3.fromRGB(255, 206, 84), Color3.fromRGB(235, 80, 66), Color3.fromRGB(110, 226, 255)
 local GREEN, GROUND = Color3.fromRGB(110, 220, 130), Color3.fromRGB(150, 160, 172)
-local WIDE, APART, STREET = 60, 12, 44     -- a plot, the room between two, the street
+local WOOD, PLANK, PALE = Color3.fromRGB(104, 74, 50), Color3.fromRGB(146, 108, 74), Color3.fromRGB(176, 188, 202)
+local WIDE, APART, FIELD = 60, 12, 96      -- a plot, the room between two, the ice between the rows
 
 local state = { newName = "", count = "6", price = "", marks = true, problems = nil, map = nil, plan = nil }
 
@@ -100,6 +104,83 @@ function MAKE.upgrader(plot, at)
 	return m
 end
 
+-- Machines: what goes through one comes out as something else, worth more.
+local function machine(name, times, makes, colour)
+	return function(plot, at)
+		local m = MAKE.upgrader(plot, at)
+		m.Name = freeName(plot, name)
+		local field = m:FindFirstChild("Field")
+		field.Color = colour
+		field:SetAttribute("Times", times)
+		field:SetAttribute("Makes", makes)
+		return m
+	end
+end
+MAKE.crusher = machine("Crusher", 1.5, "Cubes", CYAN)
+MAKE.melter = machine("Melter", 2, "Water", Color3.fromRGB(96, 186, 240))
+MAKE.sculptor = machine("Sculptor", 2.5, "Sculpture", Color3.fromRGB(236, 140, 220))
+
+-- Where a load goes in: over the start of a belt.
+function MAKE.hopper(plot, at)
+	local m = Instance.new("Model")
+	m.Name = freeName(plot, "Hopper")
+	for i, d in ipairs({ { -2.6, -2.2 }, { 2.6, -2.2 }, { -2.6, 2.2 }, { 2.6, 2.2 } }) do
+		piece(m, "Leg" .. i, at * CFrame.new(d[1], 2.5, d[2]), Vector3.new(0.6, 5, 0.6), STEEL, Enum.Material.Metal)
+	end
+	for i, d in ipairs({ { -2.4, 0, 0.5, 5.3 }, { 2.4, 0, 0.5, 5.3 }, { 0, -2.4, 4.3, 0.5 }, { 0, 2.4, 4.3, 0.5 } }) do
+		piece(m, "Side" .. i, at * CFrame.new(d[1], 6.2, d[2]), Vector3.new(d[3], 2.6, d[4]), DARK, Enum.Material.Metal)
+	end
+	tag(piece(m, "Mouth", at * CFrame.new(0, 5.2, 0), Vector3.new(3.6, 0.6, 3.6), CYAN, Enum.Material.Metal), "tycoon_hopper", { Reach = 8 })
+	m.Parent = plot
+	return m
+end
+
+-- Where a drone brings its pieces.
+function MAKE.drone(plot, at)
+	local m = MAKE.dropper(plot, at)
+	m.Name = freeName(plot, "Drone")
+	local dock = m:FindFirstChild("Chute")
+	dock:SetAttribute("Value", nil)
+	dock:SetAttribute("Every", 4)
+	dock:SetAttribute("Drone", "common")
+	return m
+end
+
+local function sled(kind, long, colour, attrs)
+	return function(plot, at)
+		local m = Instance.new("Model")
+		m.Name = freeName(plot, kind .. "Sled")
+		piece(m, "Bed", at * CFrame.new(0, 0.9, 0), Vector3.new(3.4, 0.3, long), colour, kind == "Wood" and Enum.Material.WoodPlanks or Enum.Material.Metal)
+		for i, x in ipairs({ -1.4, 1.4 }) do
+			piece(m, "Runner" .. i, at * CFrame.new(x, 0.35, 0), Vector3.new(0.3, 0.7, long + 0.8), kind == "Wood" and WOOD or DARK, Enum.Material.Metal)
+		end
+		tag(m, "tycoon_perk", attrs)
+		m:SetAttribute("Sled", kind)
+		m.Parent = plot
+		return m
+	end
+end
+MAKE.wood = sled("Wood", 4.8, PLANK, { Carry = 6 })
+MAKE.steel = sled("Steel", 5.6, STEEL, { Carry = 10, Melt = 0.7 })
+MAKE.insulated = sled("Insulated", 6.2, SNOW, { Carry = 16, Melt = 0 })
+MAKE.motor = sled("Motor", 7.4, RED, { Carry = 24, Melt = 0, Speed = 1.35 })
+
+local function pick(name, colour, attrs)
+	return function(plot, at)
+		local m = Instance.new("Model")
+		m.Name = freeName(plot, name)
+		piece(m, "Bench", at * CFrame.new(0, 1.4, 0), Vector3.new(4.4, 2.8, 1.8), WOOD, Enum.Material.Wood)
+		piece(m, "Handle", at * CFrame.new(0, 3, 0), Vector3.new(3.4, 0.3, 0.3), PLANK, Enum.Material.Wood)
+		piece(m, "Head", at * CFrame.new(1.5, 3, 0), Vector3.new(0.4, 0.4, 2.2), colour, Enum.Material.Metal)
+		tag(m, "tycoon_perk", attrs)
+		m.Parent = plot
+		return m
+	end
+end
+MAKE.steelpick = pick("SteelPick", PALE, { Pick = 2, Power = 2 })
+MAKE.strongpick = pick("ReinforcedPick", GOLD, { Pick = 3, Power = 4 })
+MAKE.crystalpick = pick("CrystalPick", CYAN, { Pick = 4, Power = 8 })
+
 function MAKE.collector(plot, at)
 	return tag(piece(plot, freeName(plot, "Collector"), at * CFrame.new(0, 2.6, 0), Vector3.new(6, 5.2, 4), STEEL, Enum.Material.Metal), "tycoon_collector")
 end
@@ -121,11 +202,23 @@ function MAKE.sign(plot, at)
 end
 
 local PIECES = {
-	{ "dropper", "Dropper", "Drops a block every so often from under it. Stand it over a belt." },
-	{ "belt", "Belt", "Carries blocks the way you are looking. End it in the collector, or over the next belt." },
-	{ "upgrader", "Upgrader", "Stand it across a belt: what goes through is worth more." },
-	{ "collector", "Collector", "The end of the line." },
-	{ "pad", "Collect pad", "Where the owner picks the money up." },
+	{ "hopper", "Hopper", "Where the owner's ice goes in. Stand it over the start of a belt." },
+	{ "belt", "Belt", "Carries what is on it the way you are looking (players too). End it in the collector, or over the next belt." },
+	{ "collector", "Collector", "The end of the line: what gets here is paid for." },
+	{ "crusher", "Crusher", "Across a belt: ice cubes, worth 1.5 times as much." },
+	{ "melter", "Melter", "Across a belt: bottled glacier water, worth twice as much." },
+	{ "sculptor", "Sculptor", "Across a belt: ice sculptures, worth 2.5 times as much." },
+	{ "drone", "Ice drone", "Over a belt: a drone flies out for ice and drops it here. Its Drone attribute is the kind of ice." },
+	{ "wood", "Wooden sled", "Its owner hauls 6 pieces at once." },
+	{ "steel", "Steel sled", "Its owner hauls 10, and they melt slower." },
+	{ "insulated", "Insulated sled", "Its owner hauls 16, and nothing on it melts." },
+	{ "motor", "Motor sled", "Its owner hauls 24, a third faster, and nothing melts." },
+	{ "steelpick", "Steel pick", "Breaks deep frost ice too, in half the blows." },
+	{ "strongpick", "Reinforced pick", "Breaks volcanic and cosmic ice too, in a quarter of the blows." },
+	{ "crystalpick", "Crystal pick", "Breaks all of it, in an eighth of the blows." },
+	{ "dropper", "Dropper", "Makes a block every so often out of nothing. Stand it over a belt." },
+	{ "upgrader", "Upgrader", "Across a belt: what goes through is worth more, and looks the same." },
+	{ "pad", "Collect pad", "With one, money waits at the collector until its owner steps on this. With none it is paid straight away." },
 	{ "auto", "Auto collector", "While it is there the money comes by itself. Make a button for it." },
 	{ "spawn", "Spawn", "Where the owner comes in, facing the way you look." },
 	{ "sign", "Sign", "The owner's name." },
@@ -136,7 +229,48 @@ local function button(plot, cf, buys, price, after, label)
 	return tag(b, "tycoon_button", { Buys = buys, Price = price, After = after, Label = label })
 end
 
--- A PLOT THAT PLAYS: `at` is its middle on the floor, its front the street's side.
+-- OUT ON THE MAP: something to mine. Its shards are what goes as it is mined.
+local LOOKS = {
+	common = { ICE, Enum.Material.Ice, 0.1, SNOW, Enum.Material.Snow },
+	uncommon = { Color3.fromRGB(60, 225, 255), Enum.Material.Neon, 0.15, Color3.fromRGB(70, 96, 120), Enum.Material.Slate },
+	rare = { Color3.fromRGB(46, 40, 52), Enum.Material.Glass, 0.05, Color3.fromRGB(40, 36, 40), Enum.Material.Basalt },
+	mythic = { Color3.fromRGB(170, 120, 255), Enum.Material.ForceField, 0, Color3.fromRGB(38, 30, 60), Enum.Material.Slate },
+}
+local function outcrop(map, at, tier)
+	local look = LOOKS[tier]
+	local m = Instance.new("Model")
+	m.Name = freeName(map, ({ common = "Ice", uncommon = "Frost", rare = "Ember", mythic = "Star" })[tier])
+	piece(m, "Rock", at * CFrame.new(0, 1.1, 0), Vector3.new(4.4, 2.6, 4.4), look[4], look[5])
+	local chunks = tier == "mythic" and 4 or 6
+	for k = 1, chunks do
+		-- (The last to go stands in the middle; the rest lean out round it.)
+		local turn = CFrame.Angles(0, k * 2.4, 0)
+		local out, high, wide, lean = 2.2, 4 + (k % 3) * 0.6, 1.8, 0.35
+		if k == 1 then out, high, wide, lean = 0, 7.2, 2.2, 0.05 end
+		piece(m, "Shard" .. k, at * turn * CFrame.new(0, high * 0.42, out) * CFrame.Angles(lean, 0, 0), Vector3.new(wide, high, wide * 0.85), look[1], look[2],
+			{ CanCollide = false, CastShadow = false, Transparency = look[3] })
+	end
+	tag(m, "tycoon_ice", { Tier = tier, Chunks = chunks, Regrow = tier == "mythic" and 12 or 7 })
+	m.Parent = map
+	return m
+end
+
+local PLACES = {
+	{ "common", "Glacier ice", "Any pick breaks it. $6 or so a piece, and it melts fast." },
+	{ "uncommon", "Deep frost", "Needs the steel pick. Melts slower." },
+	{ "rare", "Permafrost", "Needs the reinforced pick." },
+	{ "mythic", "Cosmic ice", "Needs the reinforced pick, and is only there while a blizzard blows." },
+	{ "cold", "Colder place", "Ice melts half as fast in it. Size it, and write its name in Label." },
+	{ "hot", "Hotter place", "Ice melts half as fast again in it." },
+}
+local function place(map, at, kind)
+	if LOOKS[kind] then return outcrop(map, at, kind) end
+	local cold = kind == "cold"
+	return tag(piece(map, freeName(map, cold and "Zone_Cold" or "Zone_Hot"), at * CFrame.new(0, 12, 0), Vector3.new(60, 26, 60), cold and CYAN or RED, Enum.Material.ForceField,
+		{ CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Transparency = 1 }), "tycoon_zone", { Melt = cold and 0.5 or 1.5, Label = cold and "COLD PLACE" or "HOT PLACE" })
+end
+
+-- A PLOT THAT PLAYS: `at` is its middle on the floor, its front the side the ice is on.
 local function starter(map, at, n)
 	local plot = Instance.new("Model")
 	plot.Name = "Plot" .. n
@@ -149,18 +283,23 @@ local function starter(map, at, n)
 	for i, x in ipairs({ -7.5, 7.5 }) do
 		piece(plot, "SignPost" .. i, at * CFrame.new(x, 6.5, -29), Vector3.new(1, 13, 1), STEEL, Enum.Material.Metal)
 	end
-	local belt = MAKE.belt(plot, at * CFrame.new(-16, 0, 4))
-	belt.Size = Vector3.new(4, 0.5, 36)
-	MAKE.collector(plot, at * CFrame.new(-16, 0, -15.6))
-	MAKE.pad(plot, at * CFrame.new(-16, 0, -21.5))
-	for i, z in ipairs({ 4, 12 }) do
-		local d = MAKE.dropper(plot, at * CFrame.new(-16, 0, z))
-		d.Name = "Dropper" .. i
-		button(plot, at * CFrame.new(-9, 0.1, z), d.Name, i == 1 and 0 or 50, i == 2 and "Dropper1" or nil, i == 1 and "First Dropper" or "Second Dropper")
+	-- (In at the front, where they come from with it; the machines on the way; paid at the back.)
+	local belt = MAKE.belt(plot, at * CFrame.new(16, 0, -1) * turn)
+	belt.Size = Vector3.new(4, 0.5, 46)
+	MAKE.hopper(plot, at * CFrame.new(16, 0, -20) * turn)
+	MAKE.collector(plot, at * CFrame.new(16, 0, 23.5) * turn)
+	local first = {
+		{ "wood", CFrame.new(-10, 0, -20), CFrame.new(-10, 0.1, -13.5), 40, nil, "Wooden Sled" },
+		{ "crusher", CFrame.new(16, 0, -6), CFrame.new(9, 0.1, -6), 110, "WoodSled", "Crusher x1.5" },
+		{ "steelpick", CFrame.new(-22, 0, 0) * CFrame.Angles(0, math.pi / 2, 0), CFrame.new(-17, 0.1, 0), 260, "Crusher", "Steel Pick" },
+		{ "drone", CFrame.new(16, 0, 0), CFrame.new(9, 0.1, 0), 700, "SteelPick", "Ice Drone" },
+		{ "steel", CFrame.new(-17, 0, -20), CFrame.new(-17, 0.1, -13.5), 1500, "Drone", "Steel Sled" },
+		{ "melter", CFrame.new(16, 0, 8), CFrame.new(9, 0.1, 8), 4000, "SteelSled", "Melter x2" },
+	}
+	for _, f in ipairs(first) do
+		local made = MAKE[f[1]](plot, at * f[2] * turn)
+		button(plot, at * f[3], made.Name, f[4], f[5], f[6])
 	end
-	local up = MAKE.upgrader(plot, at * CFrame.new(-16, 0, -7))
-	up.Name = "Polisher"
-	button(plot, at * CFrame.new(-9, 0.1, -7), "Polisher", 250, "Dropper2", "Polisher x1.5")
 	return plot
 end
 
@@ -245,19 +384,25 @@ local function newMap(ctx)
 		end
 		local row = math.ceil(count / 2)
 		local long = row * (WIDE + APART) + 40
-		local deep = STREET + 2 * WIDE + 60
+		local deep = FIELD + 2 * WIDE + 60
 		piece(map, "Snowfield", CFrame.new(0, -1.5, 0), Vector3.new(long, 2, deep), SNOW, Enum.Material.Snow)
 		for n = 1, count do
 			local side = n <= row and -1 or 1
 			local i = side < 0 and n or n - row
 			local x = (i - (row + 1) / 2) * (WIDE + APART)
-			-- (Its front, the way a part looks, to the street.)
-			local at = CFrame.new(x, 0, side * (STREET + WIDE) / 2)
+			-- (Its front, the way a part looks, to the ice.)
+			local at = CFrame.new(x, 0, side * (FIELD + WIDE) / 2)
 			if side < 0 then at = at * CFrame.Angles(0, math.pi, 0) end
 			starter(map, at, n)
+			-- Its own ice outside the gate.
+			for _, off in ipairs({ { -16, -44 }, { 14, -46 }, { -4, -54 } }) do outcrop(map, at * CFrame.new(off[1], -0.5, off[2]), "common") end
+		end
+		-- The better kinds along the middle, for everybody.
+		for i = 1, row * 2 do
+			outcrop(map, CFrame.new((i - row - 0.5) * (WIDE + APART) / 2, -0.5, 0), ({ "uncommon", "rare", "uncommon", "mythic" })[(i - 1) % 4 + 1])
 		end
 		for i = 1, 4 do
-			local p = piece(map, "Spawn_Any" .. i, CFrame.new((i - 2.5) * 10, -0.35, 0), Vector3.new(4, 0.3, 4), CYAN, Enum.Material.SmoothPlastic,
+			local p = piece(map, "Spawn_Any" .. i, CFrame.new((i - 2.5) * 10, -0.35, 9), Vector3.new(4, 0.3, 4), CYAN, Enum.Material.SmoothPlastic,
 				{ Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false })
 			CollectionService:AddTag(p, "spawn_any")
 		end
@@ -266,7 +411,7 @@ local function newMap(ctx)
 		tag(under, "DeathBarrier", { BarrierFor = "all", BarrierCause = "fell out of the world" })
 	end)
 	state.plot = nil
-	ctx.setStatus(("%s is open, with %d plots that play as they are. Build one up, then put it in place of the others"):format(name, count))
+	ctx.setStatus(("%s is open, with %d plots and ice to mine: it plays as it is. Build one plot up, then put it in place of the others"):format(name, count))
 	ctx.rebuild()
 end
 
@@ -283,6 +428,23 @@ local function squared(plot, position, look)
 	return CFrame.new(position) * best
 end
 
+-- On the map, square with the world: ice, a colder place, a hotter one.
+local function placeHere(ctx, map, kind, name)
+	local hit = looking(map)
+	if not hit then
+		ctx.setStatus("Look at the ground where it goes", true)
+		return
+	end
+	local made
+	if record(ctx, "put down " .. string.lower(name), function() made = place(map, CFrame.new(hit.Position), kind) end) and made then
+		Selection:Set({ made })
+		ctx.setStatus(made.Name .. " is down. Ctrl+Z takes it back")
+	end
+	ctx.rebuild()
+end
+
+local OVER = { dropper = true, upgrader = true, hopper = true, drone = true, crusher = true, melter = true, sculptor = true }     -- (they stand over a belt)
+
 local function putDown(ctx, map, plot, kind, name)
 	local hit, cam = looking(map)
 	if not hit then
@@ -293,7 +455,7 @@ local function putDown(ctx, map, plot, kind, name)
 	-- (Looked at a belt: over the middle of it, standing on what it stands on.)
 	local on = hit.Instance
 	local look = cam.CFrame.LookVector
-	if on:IsA("BasePart") and CollectionService:HasTag(on, "tycoon_conveyor") and (kind == "dropper" or kind == "upgrader") then
+	if on:IsA("BasePart") and CollectionService:HasTag(on, "tycoon_conveyor") and OVER[kind] then
 		local p = on.CFrame:PointToObjectSpace(at)
 		at = (on.CFrame * CFrame.new(0, 0, p.Z)).Position - UP * 1.75
 		look = on.CFrame.LookVector
@@ -462,7 +624,7 @@ local function upWith(plot, things, have)
 	end
 end
 
-local function checkPlot(plot, say)
+local function checkPlot(plot, say, ice)
 	local buttons = Read.Buttons(plot)
 	local things = Read.Things(plot, buttons)
 	local set = {}
@@ -471,11 +633,18 @@ local function checkPlot(plot, say)
 		if #list > 1 then say(("%s: %d things are called %s: they all come up together"):format(plot.Name, #list, name), list, false) end
 	end
 	for _, w in ipairs(Rules.Wrong(buttons, set)) do say(plot.Name .. ": " .. w[1], w[2] and { w[2].inst } or nil) end
-	for _, need in ipairs({ { "tycoon_spawn", "nowhere for its owner to come in: put a Spawn down" }, { "tycoon_dropper", "no dropper: nothing is ever made" },
+	for _, need in ipairs({ { "tycoon_spawn", "nowhere for its owner to come in: put a Spawn down" },
 		{ "tycoon_collector", "no collector: nothing is ever paid for" }, { "tycoon_button", "no buttons: there is nothing to buy" } }) do
 		if #Read.Tagged(plot, need[1]) == 0 then say(plot.Name .. ": " .. need[2]) end
 	end
-	if #Read.Tagged(plot, "tycoon_pad") == 0 then say(plot.Name .. ": no collect pad, so the money goes straight to the owner", nil, false) end
+	local hoppers = Read.Hoppers(plot)
+	if #hoppers == 0 then
+		if #ice.nodes > 0 then
+			say(plot.Name .. ": no hopper: its owner cannot sell the ice they mine")
+		elseif #Read.Tagged(plot, "tycoon_dropper") == 0 then
+			say(plot.Name .. ": no hopper and no dropper: nothing is ever made")
+		end
+	end
 	-- With all of it bought: where does each dropper's go?
 	for _, l in ipairs(Read.Lines(plot)) do
 		if l.way.ends ~= "paid" then
@@ -485,34 +654,69 @@ local function checkPlot(plot, say)
 				last and { l.inst, last } or { l.inst })
 		end
 	end
-	local function earns(have) return Read.Income(Read.Lines(plot, upWith(plot, things, have))) end
+	-- What is tipped in, with nothing bought and with everything.
+	for _, only in ipairs({ upWith(plot, things, {}), function() return true end }) do
+		for _, h in ipairs(Read.Hoppers(plot, only)) do
+			if h.way.ends ~= "paid" then
+				local last = h.way.last and h.way.last.inst
+				say(("%s: what goes into %s %s"):format(plot.Name, h.inst.Parent == plot and h.inst.Name or h.inst.Parent.Name, last and "falls off the end of " .. last.Name .. ": run it into the collector" or "lands on no belt: stand it over the start of one"),
+					last and { h.inst, last } or { h.inst })
+				break
+			end
+		end
+	end
+	for _, l in ipairs(Read.Lines(plot)) do
+		if l.tier then
+			local any = false
+			for _, n in ipairs(ice.nodes) do any = any or n.node.tier == l.tier end
+			if not any then say(("%s: %s's drone goes for %s ice, and there is none on the map"):format(plot.Name, l.inst.Parent == plot and l.inst.Name or l.inst.Parent.Name, l.tier), { l.inst }, false) end
+		end
+	end
+	local function earns(have)
+		local only = upWith(plot, things, have)
+		return Read.Income(Read.Lines(plot, only)) + (Read.ByHand(plot, only, ice))
+	end
 	local order, left = Rules.Play(buttons, earns)
 	if #left > 0 and #Rules.Wrong(buttons, set) == 0 then
-		say(("%s: nobody ever has the money for %s: the first button must be free, and buy a dropper that pays"):format(plot.Name, left[1].label), { left[1].inst })
+		say(("%s: nobody ever has the money for %s: put ice on the map and a hopper on the plot, or let the first button be free and buy a dropper that pays"):format(plot.Name, left[1].label), { left[1].inst })
 	end
 	local plan, have = {}, {}
 	for _, o in ipairs(order) do
 		for _, name in ipairs(o.button.buys) do have[name] = true end
 		table.insert(plan, { inst = o.button.inst, text = ("%d:%02d   %s   %s, then %s a second"):format(math.floor(o.at / 60), math.floor(o.at % 60), o.button.label, Rules.Money(o.button.price), Rules.Rate(earns(have))) })
 	end
-	return plan
+	return plan, Read.Perks(plot).pick
 end
 
 local function check(map)
 	local out, plan = {}, nil
 	local function say(text, parts, isBad) table.insert(out, { text = text, parts = parts or {}, bad = isBad ~= false }) end
 	local plots = plotsOf(map)
+	local ice = Read.Ice(map)
+	for _, n in ipairs(ice.nodes) do
+		local shard = string.sub(n.inst.Name, 1, 5) == "Shard"
+		for _, d in ipairs(n.inst:GetDescendants()) do shard = shard or string.sub(d.Name, 1, 5) == "Shard" end
+		if not shard then say(n.inst.Name .. ": no part of it is called Shard, so it looks the same mined or not", { n.inst }, false) end
+		if within(plots, n.inst) then say(n.inst.Name .. " is inside a plot: ice belongs out on the map", { n.inst }) end
+	end
+	if #ice.nodes == 0 then say("No ice on the map: there is nothing to mine (Ice and places)", nil, false) end
+	local hardest, soft = 1, {}
+	for _, n in ipairs(ice.nodes) do hardest = math.max(hardest, Ice.Of(n.node.tier).pick) end
 	for _, plot in ipairs(plots) do
 		if #plot:GetDescendants() == 0 then
 			say(plot.Name .. " is empty", { plot })
 		else
-			local p = checkPlot(plot, say)
+			local p, pick = checkPlot(plot, say, ice)
+			if pick < hardest then table.insert(soft, plot.Name) end
 			if plot == state.plot then plan = p end
 			local above = within(plots, plot.Parent)
 			if above then say(plot.Name .. " is inside " .. above.Name, { plot }) end
 		end
 	end
 	if #plots == 0 then say("No plots yet") end
+	if #soft > 0 then
+		say(("%s: no %s to buy, so not all of the ice on the map can be broken"):format(#soft == #plots and "Every plot" or table.concat(soft, ", "), string.lower(Ice.PICKS[hardest])), nil, false)
+	end
 	local any = false
 	for _, p in ipairs(CollectionService:GetTagged("spawn_any")) do any = any or p:IsDescendantOf(map) end
 	if not any then say("No spawn_any: with every plot taken, whoever joins has nowhere to stand (Tag tab: Spawn, anyone)", nil, false) end
@@ -616,7 +820,7 @@ local function rules(pack)
 	if not source then return false end
 	if kit.from ~= source then
 		kit.from, kit.copy = source, source:Clone()
-		Rules, Read = require(kit.copy.Rules), require(kit.copy.Read)
+		Rules, Read, Ice = require(kit.copy.Rules), require(kit.copy.Read), require(kit.copy.Ice)
 	end
 	return true
 end
@@ -653,7 +857,7 @@ function Tab.Render(body, ctx)
 		newMap(ctx)
 	end, { width = 90, kind = "go" })
 	if not map then
-		UI.Label(body, "Open a map (Maps tab), or make one here: it comes with plots that already play.", { small = true, dim = true })
+		UI.Label(body, "Open a map (Maps tab), or make one here: it comes with plots and ice that already play.", { small = true, dim = true })
 		return
 	end
 
@@ -678,6 +882,13 @@ function Tab.Render(body, ctx)
 		UI.Item(sec, (p.bad and "! " or "") .. p.text, { small = true, color = p.bad and "WarningText" or "DimmedText" },
 			#p.parts > 0 and function() Selection:Set(p.parts) end or nil)
 	end
+	local out = UI.Section(body, "Ice and places", false)
+	local spots
+	for i, k in ipairs(PLACES) do
+		if i % 3 == 1 then spots = UI.Row(out) end
+		UI.Button(spots, k[2], function() placeHere(ctx, map, k[1], k[2]) end, { width = 104, tip = k[3] })
+	end
+	UI.Label(out, "They go on the map where you look, not on a plot. Any model of yours will do for ice: tag it (Tag tab), and call the parts that go as it is mined Shard1, Shard2...", { small = true, dim = true })
 	if not plot then
 		UI.Button(sec, "Put a plot down where you look", function()
 			local hit = looking(map)
@@ -698,7 +909,7 @@ function Tab.Render(body, ctx)
 		if i % 3 == 1 then grid = UI.Row(this) end
 		UI.Button(grid, k[2], function() putDown(ctx, map, plot, k[1], k[2]) end, { width = 104, tip = k[3] })
 	end
-	UI.Label(this, "They go down where you look, square with the plot. A belt runs the way you are looking.", { small = true, dim = true })
+	UI.Label(this, "They go down where you look, square with the plot. A belt runs the way you are looking. What the owner gets by a sled, a pick or a drone is in its attributes.", { small = true, dim = true })
 
 	local rb = UI.Row(this)
 	local suggested, after = nextUp(plot)
@@ -741,7 +952,7 @@ function Tab.Render(body, ctx)
 		for _, step in ipairs(state.plan) do
 			UI.Item(plan, step.text, { small = true }, function() Selection:Set({ step.inst }) end)
 		end
-		UI.Label(plan, "Minutes and seconds with the money picked up at once, and nothing else earned.", { small = true, dim = true })
+		UI.Label(plan, "Minutes and seconds, for somebody who takes their time over it: mining the best ice their pick breaks, and what the drones and droppers bring.", { small = true, dim = true })
 	end
 
 	local copies = UI.Section(body, "Copies of it", false)

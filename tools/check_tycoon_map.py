@@ -7,10 +7,10 @@ check_depot's. (What the buttons cost and what the lines earn: tools/test_tycoon
 
 WHAT IT CHECKS, on a plot of each side, bought a button at a time, cheapest first
   - you come in in the open, looking into your plot
-  - every button that is up, the collect pad and every gun case can be walked to
+  - every button that is up, the hopper and the collect pad (if it has one) can be walked to
   - nothing that is bought comes up on top of whoever is standing on its button
 and with everything on every plot bought
-  - every plot, and everybody without one, gets to the street and to the crystals
+  - every plot, and everybody without one, gets to the field and to all the ice there is
   - no player gets out, by any jump
 """
 import json
@@ -23,6 +23,7 @@ import check_depot as walker
 from check_mp_maps import ramps, steps
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SHARES = 5           # what a plot is looked over in, at once
 MAP = os.path.join(ROOT, "src", "ServerStorage", "Packs", "Tycoon", "Maps", "TY_IceWorks.model.json")
 
 
@@ -53,7 +54,8 @@ class Plot:
         self.things = {c["name"]: parts_in(c) for c in node["children"] if c["name"] in bought}
         self.base = [p for c in node["children"] if c["name"] not in bought and "tycoon_button" not in tags_of(c) for p in parts_in(c)]
         self.spawn = next(p for p in self.base if "tycoon_spawn" in p.tags)
-        self.pad = next(p for p in self.base if "tycoon_pad" in p.tags)
+        self.pad = next((p for p in self.base if "tycoon_pad" in p.tags), None)
+        self.hoppers = [p for p in self.base if "tycoon_hopper" in p.tags]
 
     def order(self):
         """The buttons as they would be bought: the cheapest that is up."""
@@ -96,9 +98,10 @@ def overlap(b, p):
     return False
 
 
-def check_plot(plot, around):
+def check_plot(plot, around, k=0, of=1):
+    """(Every `of`-th step of its being bought, from the k-th on.)"""
     bad = []
-    for b, up, have in plot.order():
+    for b, up, have in list(plot.order())[k::of]:
         parts = around + plot.base + [p for n in have for p in plot.things.get(n, [])]
         world = walker.World(parts, "player")
         at = world.gap(plot.spawn.pos[0], 0, plot.spawn.pos[2], 1)
@@ -113,18 +116,15 @@ def check_plot(plot, around):
         for other in up:
             if not on(world, other, seen):
                 bad.append("%s: %s cannot be walked to, with %s" % (plot.name, other.name, sorted(have) or "nothing"))
-        if not on(world, plot.pad, seen):
+        for h in plot.hoppers:
+            if not any(math.dist((n[0][0] + 0.5, n[0][1] + 0.5), (h.pos[0], h.pos[2])) < h.attrs.get("Reach", 7) and world.floor(n) < 3 for n in seen):
+                bad.append("%s: nobody can get to the hopper, with %s" % (plot.name, sorted(have) or "nothing"))
+        if plot.pad and not on(world, plot.pad, seen):
             bad.append("%s: the collect pad cannot be walked to, with %s" % (plot.name, sorted(have) or "nothing"))
         for n in names(b.attrs["Buys"]):
             for p in plot.things.get(n, []):
                 if p.solid and overlap(b, p):
                     bad.append("%s: %s comes up on top of whoever is on %s (%s)" % (plot.name, n, b.name, p.name))
-    parts = around + plot.everything()
-    world = walker.World(parts, "player")
-    seen = steps(world, [world.gap(plot.spawn.pos[0], 0, plot.spawn.pos[2], 1)])
-    for p in plot.everything():
-        if "tycoon_giver" in p.tags and not beside(world, p, seen):
-            bad.append("%s: %s cannot be got to" % (plot.name, p.name))
     return bad
 
 
@@ -137,21 +137,20 @@ def check(path=MAP):
     street = [p for c in others for p in parts_in(c)]
     if not plots:
         return ["no plots"], 0, 0
-    # (The plots are one plot, put down six times: one of each side will do. Each,
-    # and the whole of it, on a processor of its own.)
+    # (The plots are one plot, put down six times: one of each side will do.)
     jobs = []
     for plot in (plots[0], plots[-1]):
         mid = plot.base[0].pos
         near = [p for p in street if abs(p.pos[0] - mid[0]) - p.half[0] < 34 and abs(p.pos[2] - mid[2]) - p.half[2] < 34]
-        jobs.append((check_plot, (plot, near)))
+        jobs += [(check_plot, (plot, near, k, SHARES)) for k in range(SHARES)]
     jobs.append((check_whole, (plots, others, street)))
-    with multiprocessing.Pool(len(jobs)) as pool:
-        first, second, (whole, walked, count) = [r.get() for r in [pool.apply_async(fn, args) for fn, args in jobs]]
-    return bad + first + second + whole, walked, count
+    with multiprocessing.Pool(max(min(len(jobs), os.cpu_count() or 1), 1)) as pool:
+        *each, (whole, walked, count) = [r.get() for r in [pool.apply_async(fn, args) for fn, args in jobs]]
+    return bad + sorted({line for list_ in each for line in list_}) + whole, walked, count
 
 
 def check_whole(plots, others, street):
-    """Everything on every plot bought: the street, the crystals, the way out."""
+    """Everything on every plot bought: the field, the ice, the way out."""
     bad = []
     parts = street + [p for plot in plots for p in plot.everything()]
     world = walker.World(parts, "player")
@@ -164,10 +163,13 @@ def check_whole(plots, others, street):
     seen = steps(world, good[:1])
     for name, node in starts.items():
         if node and node not in seen:
-            bad.append("%s cannot be walked to from the street" % name)
-    for c in others:
-        if "tycoon_bounty" in tags_of(c) and not beside(world, parts_in(c)[0], seen, 6):
+            bad.append("%s cannot be walked to from the field" % name)
+    ice = [c for c in others if "tycoon_ice" in tags_of(c)]
+    for c in ice:
+        if not beside(world, parts_in(c)[0], seen, 6):
             bad.append("%s cannot be got to" % c["name"])
+    if not ice:
+        bad.append("there is no ice to mine (tycoon_ice)")
     walls = [p for p in street if p.name.startswith("Bound_")]
     x1, z1 = max(p.pos[0] for p in walls), max(p.pos[2] for p in walls)
     out = [n for n in world.roam(good) if abs(n[0][0] + .5) > x1 or abs(n[0][1] + .5) > z1]

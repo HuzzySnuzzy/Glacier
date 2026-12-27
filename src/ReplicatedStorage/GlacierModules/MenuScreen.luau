@@ -29,6 +29,9 @@
 --   page.columns                { { title =, x =, w =, right = } }: a table
 --                               the width of the screen (shares of it)
 --   page.arg                    what Open was given
+--   page.skin                   pictures of its own (GlacierModules/UiSkin; else the
+--                               page under's): row, row_on, card, icon_<name>, logo
+--   page.logo                   true: the skin's logo in place of the title
 --   page:Add({
 --       text, value             the line, and a word at its right
 --       cells = { ... }         in a table: a text a column
@@ -41,6 +44,7 @@
 --                is not cropped to fill it }
 --       disabled, small, gap    (gap: a little room above it)
 --       mark                    a rank's emblem (Emblems) before it
+--       icon                    one of the skin's (icon_<name>), or "rbxassetid://.."
 --   })
 --   page:Back("BACK")           the line that goes back
 --
@@ -291,6 +295,8 @@ function MenuScreen.new(opts)
 		self:Back()
 	end)
 
+	self.logo = make("ImageLabel", root, { Name = "Logo", Position = UDim2.fromOffset(48, 30), Size = UDim2.fromOffset(420, 110), BackgroundTransparency = 1, Visible = false })
+
 	-- ---- a board of boxes, and what is said of one below it ----
 	self.board = make("ScrollingFrame", root, {
 		Name = "Board", Position = UDim2.fromOffset(BOARD_X - PAD, BOARD_Y - PAD), BackgroundTransparency = 1, BorderSizePixel = 0,
@@ -362,9 +368,12 @@ function MenuScreen.new(opts)
 		BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0, Visible = false,
 	})
 	self.card = card
+	-- (A skin's frame goes round it, behind what is on it: out of its list.)
+	self.cardFrame = make("ImageLabel", root, { Name = "CardFrame", BackgroundTransparency = 1, Visible = false, ZIndex = 0 })
 	self.cardStroke = make("UIStroke", card, { Thickness = 1, Transparency = 0.5 })
 	make("UIPadding", card, { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingBottom = UDim.new(0, 8) })
 	make("UIListLayout", card, { SortOrder = Enum.SortOrder.LayoutOrder })
+	card:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if self.cardFrame.Visible then self:frameCard() end end)
 	self.cardImage = make("ImageLabel", card, {
 		LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 252), BackgroundColor3 = Color3.fromRGB(14, 14, 18), BorderSizePixel = 0,
 		ScaleType = Enum.ScaleType.Crop, Image = "",
@@ -375,6 +384,11 @@ function MenuScreen.new(opts)
 	self.cardGun = viewport(card, { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 180), Visible = false })
 	self.cardMark = make("Frame", card, { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 176), BackgroundTransparency = 1, Visible = false })
 	self.cardEmblem = Emblems.Make(self.cardMark, nil, 168, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
+	-- (A large icon of the skin's, for a thing with no picture of its own: card.icon.)
+	self.cardIcon = make("Frame", card, { Name = "CardIcon", LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 148), BackgroundTransparency = 1, Visible = false })
+	self.cardIconImage = make("ImageLabel", self.cardIcon, {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.54), Size = UDim2.fromOffset(116, 116), BackgroundTransparency = 1,
+	})
 	self.cardTitle = text(card, {
 		LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 32), Text = "", TextSize = 22,
 	}, true)
@@ -579,7 +593,7 @@ function MenuScreen:Refresh()
 		local fresh = setmetatable({ items = {}, screen = self, arg = p.arg, name = p.name }, Page)
 		fresh.w, fresh.h = self:boardRoom()
 		if page then
-			fresh.title, fresh.subtitle, fresh.accent, fresh.backdrop = page.title, page.subtitle, page.accent, page.backdrop
+			fresh.title, fresh.subtitle, fresh.accent, fresh.backdrop, fresh.skin = page.title, page.subtitle, page.accent, page.backdrop, page.skin
 		end
 		local build = self.pages[p.name]
 		if build then build(fresh) end
@@ -590,7 +604,14 @@ function MenuScreen:Refresh()
 	self.items = page.items
 	self.accent = page.accent or self.opts.accent or MenuScreen.ORANGE
 	self:SetBackdrop(page.backdrop or "world")
+	self.skin = page.skin
 	self.title.Text = tostring(page.title or "")
+	local logo = page.logo and self.skin and self.skin.At("logo")
+	self.logo.Visible, self.title.Visible = logo ~= nil and logo ~= false, not logo
+	if logo then
+		self.skin.Put(self.logo, "logo")
+		self.logo.Size = UDim2.fromOffset(math.floor(110 * logo[3] / logo[4] + 0.5), 110)
+	end
 	self.subtitle.Text = tostring(page.subtitle or "")
 	self.subtitle.TextColor3 = self.accent
 	self.heading.Text = page.heading and ((#self.stack > 1 and "<   " or "") .. page.heading) or ""
@@ -873,16 +894,29 @@ function MenuScreen:build(fresh)
 			AutoButtonColor = false, Selectable = false,
 		})
 		y += h + ROW_GAP
-		local bar = make("Frame", button, {
-			Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Visible = false,
-		})
-		make("UIGradient", bar, {
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.78), NumberSequenceKeypoint.new(0.7, 0.92), NumberSequenceKeypoint.new(1, 1),
-			}),
-		})
-		make("Frame", bar, { Size = UDim2.new(0, 4, 1, 0), BackgroundColor3 = self.accent, BorderSizePixel = 0 })
-		local row = { button = button, bar = bar, labels = {}, y = y - h - ROW_GAP, h = h }
+		local skin = not item.cells and self.skin or nil
+		-- (What is written on a plate of its own keeps clear of the plate's ends.)
+		local near, far = 0, 0
+		if skin then near, far = skin.Edge("row") end
+		if skin and skin.At("row") then
+			skin.Put(make("ImageLabel", button, { Name = "Plate", Size = UDim2.fromScale(1, 1), ImageTransparency = item.disabled and 0.5 or 0 }), "row")
+		end
+		local bar
+		if skin and skin.At("row_on") then
+			bar = make("ImageLabel", button, { Name = "On", Size = UDim2.fromScale(1, 1), Visible = false })
+			skin.Put(bar, "row_on")
+		else
+			bar = make("Frame", button, {
+				Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Visible = false,
+			})
+			make("UIGradient", bar, {
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.78), NumberSequenceKeypoint.new(0.7, 0.92), NumberSequenceKeypoint.new(1, 1),
+				}),
+			})
+			make("Frame", bar, { Size = UDim2.new(0, 4, 1, 0), BackgroundColor3 = self.accent, BorderSizePixel = 0 })
+		end
+		local row = { button = button, bar = bar, labels = {}, y = y - h - ROW_GAP, h = h, plate = skin ~= nil and skin.At("row") ~= nil }
 		if item.cells then
 			for c, col in ipairs(page.columns or {}) do
 				local cell = item.cells[c]
@@ -895,18 +929,26 @@ function MenuScreen:build(fresh)
 				end
 			end
 		else
-			local from = 16
+			local from = 16 + near
 			if item.mark then
 				local size = small and 30 or 36
-				Emblems.Make(button, item.mark, size, { Name = "Mark", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0) })
-				from = size + 22
+				Emblems.Make(button, item.mark, size, { Name = "Mark", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14 + near, 0.5, 0) })
+				from = size + 22 + near
+			elseif item.icon then
+				local own = string.find(tostring(item.icon), "^rbx") ~= nil
+				if own or (skin and skin.At("icon_" .. item.icon)) then
+					local size = small and 26 or 34
+					row.icon = make("ImageLabel", button, { Name = "Icon", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14 + near, 0.5, 0), Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1 })
+					if own then row.icon.Image = item.icon else skin.Put(row.icon, "icon_" .. item.icon) end
+					from = size + 26 + near
+				end
 			end
 			row.labels[1] = text(button, {
 				Position = UDim2.fromOffset(from, 0), Size = UDim2.new(1, -from - 8, 1, 0), Text = tostring(item.text or ""), TextSize = small and 26 or 32,
 			}, true)
 			if item.value ~= nil then
 				row.value = text(button, {
-					AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.new(0.55, 0, 1, 0),
+					AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12 - far, 0, 0), Size = UDim2.new(0.55, -far, 1, 0),
 					Text = "", TextSize = 20, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd,
 				})
 			end
@@ -945,8 +987,9 @@ function MenuScreen:paint()
 		row.bar.Visible = hot
 		local colour = item.disabled and (hot and IDLE or DIM) or (hot and TEXT or IDLE)
 		for _, l in ipairs(row.labels) do l.TextColor3 = colour end
+		if row.icon then row.icon.ImageTransparency = item.disabled and 0.6 or hot and 0 or 0.25 end
 		if row.value then
-			row.value.TextColor3 = item.valueColor or (hot and (item.disabled and IDLE or self.accent) or DIM)
+			row.value.TextColor3 = item.valueColor or (hot and (item.disabled and IDLE or self.accent) or row.plate and IDLE or DIM)
 			row.value.Text = (hot and item.step and not item.disabled) and ("<  " .. tostring(item.value) .. "  >") or tostring(item.value)
 		end
 	end
@@ -956,11 +999,19 @@ function MenuScreen:paint()
 end
 
 function MenuScreen:paintCard(card)
+	local framed = self.skin ~= nil and self.skin.At("card") ~= nil
 	if not card or (self.page and self.page.columns) then
-		self.card.Visible = false
+		self.card.Visible, self.cardFrame.Visible = false, false
 		return
 	end
 	self.card.Visible = true
+	self.cardFrame.Visible = framed
+	self.cardStroke.Enabled = not framed
+	self.card.BackgroundTransparency = framed and 1 or 0.35
+	if framed then
+		self.skin.Put(self.cardFrame, "card")
+		self:frameCard()
+	end
 	if card == self.cardShown then return end
 	self.cardShown = card
 	local gun = type(card.gun) == "string" and card.gun or nil
@@ -971,6 +1022,8 @@ function MenuScreen:paintCard(card)
 		self.cardImage.ScaleType = card.whole and Enum.ScaleType.Fit or Enum.ScaleType.Crop
 		self.cardNone.Visible = self.cardImage.Image == ""
 	end
+	self.cardIcon.Visible = card.image == nil and card.icon ~= nil and self.skin ~= nil
+		and self.skin.Put(self.cardIconImage, "icon_" .. tostring(card.icon))
 	self:showGun(gun, card)
 	self.cardMark.Visible = card.mark ~= nil
 	if card.mark then Emblems.Set(self.cardEmblem, card.mark) end
@@ -998,6 +1051,13 @@ function MenuScreen:paintCard(card)
 			})
 		end
 	end
+end
+
+-- The skin's frame, as large as what is on the card and a little more.
+function MenuScreen:frameCard()
+	local k = math.max(self.scale.Scale, 0.01)
+	self.cardFrame.Position = self.card.Position - UDim2.fromOffset(22, 26)
+	self.cardFrame.Size = UDim2.fromOffset(448 + 44, self.card.AbsoluteSize.Y / k + 26 + 20)
 end
 
 -- The gun on the card, side on, swaying a little.

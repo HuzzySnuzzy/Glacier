@@ -18,6 +18,7 @@ local RunService        = game:GetService("RunService")
 local UserInputService  = game:GetService("UserInputService")
 
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Inventory    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 local ButtonIcons  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 local State        = require(script.Parent.State)
@@ -264,7 +265,7 @@ function HotbarWheel.Init()
 	started = true
 
 	Input.ActionPressed.Event:Connect(function(cmd)
-		if cmd == "+hotbarwheel" and not Input.IsModal() then setOpen(true) end
+		if cmd == "+hotbarwheel" and Config.sv_hotbar ~= false and not Input.IsModal() then setOpen(true) end
 	end)
 
 	-- Off the pad: the mouse's travel picks, as a stick would.

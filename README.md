@@ -121,8 +121,9 @@ src/
     Packs/Multiplayer/        team deathmatch, free for all, hardpoint,
                               domination, search and destroy, and two maps
                               (docs/HUB.md)
-    Packs/Tycoon/             a Roblox tycoon: a plot each, droppers, buttons, saved;
-                              no menu to join through (docs/TYCOON.md); ships off
+    Packs/Tycoon/             an ice mining tycoon: mine it, race it home before it
+                              melts, sell it, build your plot up; saved, no menu to join
+                              through (docs/TYCOON.md); ships off
     Packs/Zombies/            round-based survival: barricades, wall buys,
                               points, doors, perks, power, downs and
                               revives, companion soldiers, crawlers,
@@ -751,6 +752,7 @@ Eight pictures to upload:
 | `assets/hud/hudfont.png` | `tools/art/hudfont.py` | `GlacierModules/HudFont`, `SHEET` |
 | `assets/hud/holo.png` | `tools/art/holo.py` | `GlacierModules/HoloImages`, `SHEET` |
 | `assets/hud/steel.png` | `tools/art/steel.py` | `GlacierModules/SteelImages`, `SHEET` |
+| `assets/tycoon/dial.png`, `menu.png` | `tools/art/tycoon.py` | `Packs/Tycoon/Systems/Tycoon/Look`, `DIAL.sheet` and `MENU.sheet` |
 | `assets/hud/medals.png` | `tools/art/medals.py` | `GlacierModules/MedalImages`, `SHEET` (docs/MEDALS.md) |
 | `assets/hud/medals2.png` | the same | the same, `SHEET2` |
 | `assets/hud/buttons.png` | `tools/art/buttons.py` | `GlacierModules/ButtonIcons`, `SHEET` (docs/CONTROLLER.md) |

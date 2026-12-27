@@ -82,11 +82,33 @@ function SteelImages.Put(image, piece)
 end
 
 -- One letter of the tape: what is not on it is a gap.
-function SteelImages.Letter(image, letter)
-	if not SteelImages.Has() then return false end
+function SteelImages.Letter(image, letter, anyway)
+	if not (anyway or SteelImages.Has()) then return false end
 	local T = SteelImages.TAPE
 	local i = string.find(SteelImages.LETTERS, letter, 1, true) or #SteelImages.LETTERS
 	return put(image, T.x + (i - 1) % T.row * T.stepX, T.y + math.floor((i - 1) / T.row) * T.stepY, T.w, T.h)
+end
+
+-- THE SAME INSTRUMENT IN OTHER PICTURES (Glacier.DPad's `look`): { sheet = id, pieces }.
+-- The sheet is laid out as steel.png is (tools/art/steel.py --skin draws one); `pieces`
+-- are its own besides: more icons (icon_<name>), a round for the slot. With no id it is
+-- this one, and what is only its own is not there.
+function SteelImages.Skin(spec)
+	local sheet = tonumber(spec and spec.sheet) or 0
+	if sheet <= 0 then return SteelImages end
+	local skin = setmetatable({ SHEET = sheet, PIECES = setmetatable({}, { __index = SteelImages.PIECES }) }, { __index = SteelImages })
+	for name, at in pairs(spec.pieces or {}) do skin.PIECES[name] = at end
+	local function from(image, ok)
+		if ok then image.Image = ("rbxassetid://%.0f"):format(sheet) end
+		return ok
+	end
+	function skin.Has() return true end
+	function skin.Put(image, piece)
+		local at = skin.PIECES[piece]
+		return at ~= nil and from(image, put(image, at[1], at[2], at[3], at[4]))
+	end
+	function skin.Letter(image, letter) return from(image, SteelImages.Letter(image, letter, true)) end
+	return skin
 end
 
 return SteelImages

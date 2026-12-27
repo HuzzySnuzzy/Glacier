@@ -24,6 +24,7 @@ local Friends    = require(Modules:WaitForChild("Friends"))
 local Career     = require(Modules:WaitForChild("Career"))
 local HubLogic   = require(Modules:WaitForChild("HubLogic"))
 local MenuScreen = require(Modules:WaitForChild("MenuScreen"))
+local PackMenu   = require(Modules:WaitForChild("PackMenu"))
 local G          = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Input      = require(script.Parent:WaitForChild("Input"))
 local MyFriends  = require(script.Parent:WaitForChild("MyFriends"))
@@ -176,7 +177,10 @@ end
 
 pages.friends = function(page)
 	page.title, page.heading = "FRIENDS", "<  BACK"
-	page.accent, page.backdrop = MenuScreen.Accent(theme and theme.look or "glacier"), "world"
+	-- (Over a pack's own menu: in its colour, on its pictures.)
+	local own = PackMenu.Now()
+	page.accent, page.backdrop = own and own.accent or MenuScreen.Accent(theme and theme.look or "glacier"), "world"
+	page.skin = own and own.skin or nil
 	local asking = addInvites(page)
 	addParty(page)
 	local rows = MyFriends.Rows(true)

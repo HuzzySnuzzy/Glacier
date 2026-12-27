@@ -88,6 +88,13 @@ function Rules.Done(button, have)
 	return true
 end
 
+-- How much of all there is to buy, 0 to 100.
+function Rules.Built(buttons, have)
+	local n = 0
+	for _, b in ipairs(buttons) do if Rules.Done(b, have) then n = n + 1 end end
+	return #buttons > 0 and floor(n / #buttons * 100) or 0
+end
+
 -- Up to be bought: not had, and everything it comes after is.
 function Rules.Open(button, have)
 	if #button.buys == 0 or Rules.Done(button, have) then return false end
@@ -166,13 +173,14 @@ end
 -- { { box, speed } }; `upgraders`: { { box, times, adds } }; `collectors`: { { box } };
 -- `size`: how big the block is. Returns
 --   { points = { { at, t, fall } }, travel = seconds, ends = "paid" | "falls" | "round",
---     value = what it is worth at the end, ups = { t, ... }, last = the belt it left }
+--     value = what it is worth at the end, ups = { t, ... }, last = the belt it left,
+--     met = { { times, adds, makes }, ... } the upgraders, in the order of ups }
 -- where a point's `fall` is true if it falls to it, and points are where the
 -- block's middle is.
 function Rules.Way(dropper, belts, upgraders, collectors, size)
 	local half = (size or 1) / 2
 	local value = tonumber(dropper.value) or Rules.VALUE
-	local out = { points = {}, ups = {}, ends = "falls", value = 0 }
+	local out = { points = {}, ups = {}, met = {}, ends = "falls", value = 0 }
 	local lift = vec(0, half, 0)
 	local t = 0
 	local used = {}
@@ -199,6 +207,7 @@ function Rules.Way(dropper, belts, upgraders, collectors, size)
 			used[m.i] = true
 			value = value * (tonumber(m.u.times) or 1) + (tonumber(m.u.adds) or 0)
 			table.insert(out.ups, from + dt * m.k)
+			table.insert(out.met, { times = tonumber(m.u.times) or 1, adds = tonumber(m.u.adds) or 0, makes = m.u.makes })
 		end
 	end
 
@@ -343,8 +352,10 @@ end
 --=====================================================================
 -- SAVES
 --=====================================================================
--- section.maps[<map>] = { cash = 1250, bought = { "Saw1", "Saw2" } }: a tycoon for each
--- map. Read as if anybody had written it.
+-- section.maps[<map>] = { cash = 1250, bought = { "Saw1", "Saw2" }, stats = { sold = 12 } }: a
+-- tycoon for each map. Read as if anybody had written it.
+
+Rules.STATS = { "sold", "earned", "mined" }     -- what is counted, for ever
 
 function Rules.Read(section, map)
 	local maps = type(section) == "table" and type(section.maps) == "table" and section.maps or {}
@@ -355,16 +366,23 @@ function Rules.Read(section, map)
 	for _, name in pairs(type(s.bought) == "table" and s.bought or {}) do
 		if type(name) == "string" then have[name] = true end
 	end
-	return floor(cash), have
+	local stats = {}
+	for _, k in ipairs(Rules.STATS) do
+		local n = tonumber(type(s.stats) == "table" and s.stats[k]) or 0
+		stats[k] = n == n and n > 0 and n < math.huge and floor(n) or 0
+	end
+	return floor(cash), have, stats
 end
 
-function Rules.Write(section, map, cash, have)
+function Rules.Write(section, map, cash, have, stats)
 	if type(section) ~= "table" then return end
 	if type(section.maps) ~= "table" then section.maps = {} end
 	local list = {}
 	for name in pairs(have) do table.insert(list, name) end
 	table.sort(list)
-	section.maps[map] = { cash = floor(max(tonumber(cash) or 0, 0)), bought = list }
+	local counts = {}
+	for _, k in ipairs(Rules.STATS) do counts[k] = floor(max(tonumber(stats and stats[k]) or 0, 0)) end
+	section.maps[map] = { cash = floor(max(tonumber(cash) or 0, 0)), bought = list, stats = counts }
 end
 
 --=====================================================================

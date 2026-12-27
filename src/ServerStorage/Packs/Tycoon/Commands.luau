@@ -37,8 +37,6 @@ local function told(ok, done)
 	return false, "they have no plot"
 end
 
-local function glacier() return require(game:GetService("ReplicatedStorage"):WaitForChild("Glacier")) end
-
 return {
 	commands = {
 		tycoon_cash = {
@@ -68,15 +66,14 @@ return {
 				return told(m.Reset(plr), plr.Name .. " starts over")
 			end),
 		},
-		tycoon_pvp = {
-			help = "players can hurt each other, off their own plots, or cannot (sv_tycoon_pvp)",
-			level = "Admin",
-			run = function()
-				local G = glacier()
-				local on = G.Get("sv_tycoon_pvp") ~= true
-				G.Set("sv_tycoon_pvp", on)
-				return true, on and "players can hurt each other" or "nobody can be hurt"
-			end,
+		tycoon_blizzard = {
+			help = "a blizzard, now: tycoon_blizzard [seconds] (0: over)",
+			args = { "number?" }, level = "Admin",
+			run = on(function(m, _, seconds)
+				seconds = tonumber(seconds) or 75
+				if not m.Blizzard(seconds) then return false, "there is no ice on this map" end
+				return true, seconds > 0 and "it is coming down" or "it is over"
+			end),
 		},
 	},
 	menu = {
@@ -87,7 +84,8 @@ return {
 			{ label = "+$100,000", run = "tycoon_cash 100000" },
 			{ label = "Buy Everything", run = "tycoon_buyall" },
 			{ label = "Start My Tycoon Over", run = "tycoon_reset" },
-			{ label = "Players Can Hurt Each Other", run = "tycoon_pvp", on = function() return glacier().Get("sv_tycoon_pvp") == true end },
+			{ label = "Blizzard Now", run = "tycoon_blizzard 75" },
+			{ label = "Blizzard Over", run = "tycoon_blizzard 0" },
 		},
 	},
 }

@@ -904,6 +904,9 @@ Define("mp_slots", 4, FCVAR.REPLICATED)
 -- held. 0: every slot in play.
 Define("mp_slots_shown", 0, FCVAR.REPLICATED)
 Define("mp_slotrules", "strict", FCVAR.REPLICATED)
+-- 0: no hotbar and no wheel, whatever a player set: a mode where what is in your hands is
+-- all there is (Tycoon's pick).
+Define("sv_hotbar", true, FCVAR.REPLICATED)
 Define("cl_hotbar", true, FCVAR.CLIENT)              -- the slot bar along the bottom
 Define("cl_hotbar_fade", true, FCVAR.CLIENT)         -- ...only as you switch (it stays on touch, and past five slots)
 Define("cl_medals", true, FCVAR.CLIENT)              -- medals crossing the top of the screen (Player/MedalStrip)
@@ -1257,7 +1260,6 @@ Define("mp_warmupRespawnDelay", 1, FCVAR.REPLICATED)
 Define("mp_frozen", false, FCVAR.REPLICATED)
 
 Define("mp_map", "", FCVAR.REPLICATED)
-Define("sv_tycoon_pvp", false, FCVAR.REPLICATED)          -- the Tycoon pack: players can hurt each other, but on their own plots
 Define("mp_startmap", "Dev_Baseplate", FCVAR.REPLICATED)   -- loaded once at boot; ships in the repo
 -- The map loading screen (Player/MapLoading): the map's picture (MapImage)
 -- and a bar, shown at least this long -- a quick load still reads as one.

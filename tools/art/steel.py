@@ -40,6 +40,11 @@ AT = {                                         # what is cut out of its face: x,
     "slot": (40, 350, 486, 62), "tape": (40, 154, 420, 46), "lamp": (484, 157, 40, 40),
 }
 IVORY, RED, AMBER = (236, 229, 208), (222, 66, 40), (255, 186, 92)
+# What another dial of this shape changes (tools/art/tycoon.py): the colours of what is
+# drawn, and in DRESS what it is made of, what else is on it, and its light.
+INK = {"figure": IVORY, "wheel": (30, 32, 34), "card": (17, 19, 21), "north": RED, "cap": ((10, 11, 12), (150, 112, 58), (196, 152, 84), (60, 42, 20)),
+       "mark": (255, 176, 60), "tape": (104, 22, 20), "letter": (240, 234, 222)}
+DRESS = {}
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-./&'+() "
 
 
@@ -92,6 +97,10 @@ def build():
     brass = K.mat("steel brass", "#b98a45", 0.28, 1.0, wear=0.4)
     well = K.mat("steel well", "#07080a", 0.8)
     glass = K.mat("steel jewel", "#1a0a05", 0.10, 0.0, coat=1.0)
+    if "of" in DRESS:
+        own = DRESS["of"](K, paint)
+        drab, keyed, steel, dark, brass, well, glass = (own.get(n, m) for n, m in (
+            ("case", drab), ("key", keyed), ("steel", steel), ("dark", dark), ("brass", brass), ("well", well), ("glass", glass)))
     FLAT = (90, 0, 0)
 
     def loop(x, y, w, h, r):
@@ -175,6 +184,9 @@ def build():
     top = cz + R_OUT / 100
     tube([(cx - 0.19, 0.1, top + 0.02), (cx - 0.21, 0.1, top + 0.20), (cx, 0.1, top + 0.30), (cx + 0.21, 0.1, top + 0.20), (cx + 0.19, 0.1, top + 0.02)], 0.045, brass, None)
 
+    if "more" in DRESS:
+        DRESS["more"](K, px)
+
     # ---- light: a window up on the left, a cool sky, something warm low on the right ----
     K.world("#74797f", 0.55)
     K.area((-6, -8, 8), (-1, 0, 0), 5, 1500, "#fff4e2")
@@ -236,27 +248,27 @@ FIRST, LONG = 31, 462                          # the middle of its 0, down the s
 def wheel():
     """A wheel's figures unrolled: 0 to 9, 0 again to roll into, and what shows of the next."""
     w, h = CELL[0], LONG
-    im, d = canvas(w, h, (30, 32, 34, 255))
+    im, d = canvas(w, h, INK["wheel"] + (255,))
     for i in range(-1, 12):
-        lettered(d, str(i % 10), w / 2, FIRST + CELL[1] * i, 27, IVORY + (255,))
+        lettered(d, str(i % 10), w / 2, FIRST + CELL[1] * i, 27, INK["figure"] + (255,))
     return small(im, w, h)
 
 
 def blank():
-    im, d = canvas(32, 54, (30, 32, 34, 255))
+    im, d = canvas(32, 54, INK["wheel"] + (255,))
     return small(im, 32, 54)
 
 
 def endless():
     """No end to what is left: over all three of its wheels."""
     w, h = CELL[0] * 3, 54
-    im, d = canvas(w, h, (30, 32, 34, 255))
+    im, d = canvas(w, h, INK["wheel"] + (255,))
     pts = []
     for i in range(121):
         t = 2 * math.pi * i / 120
         s = 1 + math.sin(t) ** 2
         pts.append(((w / 2 + 25 * math.cos(t) / s) * UP, (h / 2 + 25 * math.sin(t) * math.cos(t) / s * 1.15) * UP))
-    d.line(pts, fill=IVORY + (255,), width=int(4.6 * UP), joint="curve")
+    d.line(pts, fill=INK["figure"] + (255,), width=int(4.6 * UP), joint="curve")
     return small(im, w, h)
 
 
@@ -283,23 +295,23 @@ def card():
     def at(r, deg):
         a = math.radians(deg)
         return (c + r * math.sin(a)) * UP, (c - r * math.cos(a)) * UP
-    d.ellipse([(c - R_CARD) * UP] * 2 + [(c + R_CARD) * UP] * 2, fill=(17, 19, 21, 255))
-    d.ellipse([(c - 62) * UP] * 2 + [(c + 62) * UP] * 2, outline=(236, 229, 208, 70), width=UP)
+    d.ellipse([(c - R_CARD) * UP] * 2 + [(c + R_CARD) * UP] * 2, fill=INK["card"] + (255,))
+    d.ellipse([(c - 62) * UP] * 2 + [(c + 62) * UP] * 2, outline=INK["figure"] + (70,), width=UP)
     for i in range(72):
         deg = i * 5
         big, mid = deg % 90 == 0, deg % 15 == 0
-        d.line([at(R_CARD - 7, deg), at(R_CARD - (24 if big else 19 if mid else 13), deg)], fill=IVORY + ((255,) if mid else (150,)), width=int((4.4 if big else 3 if mid else 1.8) * UP))
+        d.line([at(R_CARD - 7, deg), at(R_CARD - (24 if big else 19 if mid else 13), deg)], fill=INK["figure"] + ((255,) if mid else (150,)), width=int((4.4 if big else 3 if mid else 1.8) * UP))
     for deg, text in ((90, "E"), (180, "S"), (270, "W")):
         # (Each stands with its foot to the middle.)
         t = Image.new("RGBA", (60 * UP, 60 * UP))
-        lettered(ImageDraw.Draw(t), text, 30, 30, 27, IVORY + (255,))
+        lettered(ImageDraw.Draw(t), text, 30, 30, 27, INK["figure"] + (255,))
         t = t.rotate(-deg, Image.BICUBIC)
         x, y = at(60, deg)
         im.alpha_composite(t, (int(x - 30 * UP), int(y - 30 * UP)))
-    d.polygon([at(R_CARD - 26, 0), at(42, 27), at(48, 0), at(42, -27)], fill=RED + (255,))
+    d.polygon([at(R_CARD - 26, 0), at(42, 27), at(48, 0), at(42, -27)], fill=INK["north"] + (255,))
     # What it turns on: a brass cap.
-    for r, fill in ((13, (10, 11, 12, 255)), (11, (150, 112, 58, 255)), (8, (196, 152, 84, 255)), (3.2, (60, 42, 20, 255))):
-        d.ellipse([(c - r) * UP] * 2 + [(c + r) * UP] * 2, fill=fill)
+    for r, fill in zip((13, 11, 8, 3.2), INK["cap"]):
+        d.ellipse([(c - r) * UP] * 2 + [(c + r) * UP] * 2, fill=fill + (255,))
     return small(im, n, n)
 
 
@@ -317,7 +329,7 @@ def over_card():
     c = np.where(a > 1e-4, light / np.maximum(a, 1e-4), 0)
     im = Image.fromarray((np.clip(np.dstack([c, c, c * 0.97, a * disc]), 0, 1) * 255).astype(np.uint8), "RGBA")
     m, d = canvas(n, n)
-    d.polygon([((n / 2 + x) * UP, y * UP) for x, y in ((-11, 6), (11, 6), (0, 32))], fill=(255, 176, 60, 255), outline=(20, 14, 8, 255))
+    d.polygon([((n / 2 + x) * UP, y * UP) for x, y in ((-11, 6), (11, 6), (0, 32))], fill=INK["mark"] + (255,), outline=(20, 14, 8, 255))
     im.alpha_composite(small(m, n, n))
     return im
 
@@ -364,14 +376,14 @@ def tape(letter):
     lettered(ImageDraw.Draw(im), letter, w / 2, h / 2 + 0.3, 23, 255)
     m = np.asarray(im, np.float32) / 255
     y = (np.arange(h * UP, dtype=np.float32) + 0.5)[:, None] / (h * UP)
-    base = np.array((104, 22, 20), np.float32)[None, None] / 255 * (1.10 - 0.35 * np.abs(y - 0.35))[..., None]
+    base = np.array(INK["tape"], np.float32)[None, None] / 255 * (1.10 - 0.35 * np.abs(y - 0.35))[..., None]
     base = np.repeat(base, w * UP, 1)
     edge = np.clip((np.abs(y - 0.5) - 0.455) / 0.03, 0, 1)[..., None]
     base = base * (1 - 0.45 * edge)
     soft = ndimage.gaussian_filter(m, 1.5 * UP)
     lift = ndimage.shift(soft, (-1.0 * UP, -0.8 * UP), order=1) - ndimage.shift(soft, (1.0 * UP, 0.8 * UP), order=1)
     base = np.clip(base + lift[..., None] * 0.30, 0, 1)
-    worn = np.array((240, 234, 222), np.float32) / 255
+    worn = np.array(INK["letter"], np.float32) / 255
     rgb = base * (1 - m[..., None]) + worn * (0.90 + 0.10 * lift[..., None]) * m[..., None]
     out = np.clip(rgb, 0, 1).reshape(h, UP, w, UP, 3).mean((1, 3))
     return Image.fromarray((out * 255 + 0.5).astype(np.uint8), "RGB").convert("RGBA")
@@ -451,6 +463,26 @@ ICONS = [("scores", H.scores), ("person", H.person), ("drop", H.drop), ("torch",
 GRENADES = [("frag", frag), ("smoke", smoke)]
 
 
+def drawn(put):
+    """All that is drawn alone, where it is on the sheet (put(name, picture, x, y))."""
+    put("wheel", wheel(), 0, 562)
+    put("card", card(), 36, 562)
+    put("glass", over_card(), 252, 562)
+    put("key", key_lit(), 484, 562)
+    put("curve", curve(), 792, 562)
+    put("blank", blank(), 836, 562)
+    put("endless", endless(), 872, 562)
+    put("lamp", lamp_lit(), 792, 630)
+    put("tick", tick(), 868, 630)
+    put("tape_end", tape_end(), 912, 630)
+    for i, (name, sign) in enumerate(ICONS):
+        put("icon_" + name, H.icon(sign), 36 + i * 100, 794)
+    for i, (name, sign) in enumerate(GRENADES):
+        put(name, H.icon(sign, 64, 3), 484 + i * 68, 722)
+    for i, c in enumerate(LETTERS):
+        put("letter%d" % (i + 1), tape(c), 36 + i % 35 * 28, 894 + i // 35 * 42)
+
+
 def main():
     args = [a for a in sys.argv[1:] if a != "--draft"]
     draft = "--draft" in sys.argv
@@ -476,22 +508,7 @@ def main():
         box_ = body(draft, tmp)
         box_.save(kept)
     put("body", box_, 0, 0)
-    put("wheel", wheel(), 0, 562)
-    put("card", card(), 36, 562)
-    put("glass", over_card(), 252, 562)
-    put("key", key_lit(), 484, 562)
-    put("curve", curve(), 792, 562)
-    put("blank", blank(), 836, 562)
-    put("endless", endless(), 872, 562)
-    put("lamp", lamp_lit(), 792, 630)
-    put("tick", tick(), 868, 630)
-    put("tape_end", tape_end(), 912, 630)
-    for i, (name, sign) in enumerate(ICONS):
-        put("icon_" + name, H.icon(sign), 36 + i * 100, 794)
-    for i, (name, sign) in enumerate(GRENADES):
-        put(name, H.icon(sign, 64, 3), 484 + i * 68, 722)
-    for i, c in enumerate(LETTERS):
-        put("letter%d" % (i + 1), tape(c), 36 + i % 35 * 28, 894 + i // 35 * 42)
+    drawn(put)
     out = os.path.join(ROOT, "assets/hud/steel.png") if not draft else os.path.join(tmp, "steel.png")
     sheet.save(out, optimize=True)
 

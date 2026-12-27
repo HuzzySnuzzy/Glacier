@@ -19,7 +19,9 @@
 --
 -- What can be played, and every server in the browser, come from HubServer;
 -- this only asks (the GlacierHub remote). Packs' own buttons
--- (Glacier.AddMenuButton) are listed among the rest.
+-- (Glacier.AddMenuButton) are listed among the rest; and a pack can say what is on it
+-- at all: which of these lines, lines of its own, the card, the pictures
+-- (Glacier.FrontMenu, GlacierModules/PackMenu: the Tycoon does).
 --
 -- BEHIND IT: the moving picture and the title songs (cl_menu_music) while
 -- there is no game to look at; the game itself, circled by MenuCam, once
@@ -34,12 +36,14 @@ local Modules    = ReplicatedStorage:WaitForChild("GlacierModules")
 local ButtonIcons = require(Modules:WaitForChild("ButtonIcons"))
 local Config     = require(Modules:WaitForChild("Config"))
 local MenuScreen = require(Modules:WaitForChild("MenuScreen"))
+local PackMenu   = require(Modules:WaitForChild("PackMenu"))
 local MenuMusic  = require(Modules:WaitForChild("MenuMusic"))
 local HubLogic   = require(Modules:WaitForChild("HubLogic"))
 local ClassMenu  = require(script.Parent:WaitForChild("ClassMenu"))
 local CareerMenu = require(script.Parent:WaitForChild("CareerMenu"))
 local CardMenu   = require(script.Parent:WaitForChild("CardMenu"))
 local FriendsMenu = require(script.Parent:WaitForChild("FriendsMenu"))
+local ShopMenu   = require(script.Parent:WaitForChild("ShopMenu"))
 local MyFriends  = require(script.Parent:WaitForChild("MyFriends"))
 local MyParty    = require(script.Parent:WaitForChild("MyParty"))
 local PartyPanel = require(script.Parent:WaitForChild("PartyPanel"))
@@ -97,13 +101,38 @@ local function alive() return G.IsAlive(plr) end
 
 -- What the game's own theme makes of the gunsmith and the class editor.
 local function themeFor(look)
-	local accent = MenuScreen.Accent(look)
+	local own = PackMenu.Now()
+	local accent = own and own.accent or MenuScreen.Accent(look)
 	return {
 		name = "front_" .. look, title = "GUNSMITH", font = MenuScreen.FONT, accent = accent,
 		panel = Color3.fromRGB(8, 8, 10), row = Color3.fromRGB(24, 24, 28), chosen = accent:Lerp(Color3.new(0, 0, 0), 0.72),
 		text = Color3.fromRGB(240, 240, 240), dim = Color3.fromRGB(170, 170, 170), good = MenuScreen.GOOD, bad = Color3.fromRGB(255, 96, 84),
 		shade = 0.45, panelTransparency = 1, viewportTransparency = 0.55, flat = true, upper = true, look = look,
+		skin = own and own.skin or nil,
 	}
+end
+
+-- A line of the engine's, unless the running pack would rather not have it.
+local function has(id)
+	local own = PackMenu.Now()
+	return not (own and own.hide[id])
+end
+local function iconFor(id)
+	local own = PackMenu.Now()
+	return own and (own.icons[id] or id) or nil
+end
+
+-- The running pack's own lines.
+local function addOwnLines(page, last)
+	local own = PackMenu.Now()
+	for _, line in ipairs(own and own.lines or {}) do
+		if (line.last == true) == last and (line.shown == nil or PackMenu.Say(line.shown)) then
+			page:Add({
+				text = upper(PackMenu.Say(line.text)), desc = tostring(PackMenu.Say(line.desc) or ""), value = PackMenu.Say(line.value), icon = line.icon, card = PackMenu.Say(line.card),
+				press = function() if line.press then line.press(themeFor("glacier")) end end,
+			})
+		end
+	end
 end
 
 -- The picture and the songs, or the game behind it all.
@@ -152,14 +181,15 @@ end
 -- lines that have none of their own.
 local function addCareerLines(page, look)
 	-- (And, for Zombies, the cards: Player/CardMenu.)
-	local cards = look == "zombies" and CardMenu.Line()
+	local cards = look == "zombies" and has("cards") and CardMenu.Line()
 	if cards then
 		cards.press = function() CardMenu.Open(themeFor(look)) end
 		page:Add(cards)
 	end
 	if not MyCareer.On() then return end
-	page:Add({ text = "STORE", desc = "Weapons, and camos for all of them, for the credits you earn by playing.", press = function() CareerMenu.Open("store", themeFor(look)) end })
-	page:Add({ text = "BARRACKS", desc = "Your rank and its emblem, prestige, your clan tag, and what you have done.",
+	if has("store") then page:Add({ text = "STORE", icon = iconFor("store"), desc = "Weapons, and camos for all of them, for the credits you earn by playing.", press = function() CareerMenu.Open("store", themeFor(look)) end }) end
+	if not has("barracks") then return end
+	page:Add({ text = "BARRACKS", icon = iconFor("barracks"), desc = "Your rank and its emblem, prestige, your clan tag, and what you have done.",
 		press = function() CareerMenu.Open("barracks", themeFor(look)) end })
 	page.card = CareerMenu.Card()
 end
@@ -211,6 +241,12 @@ pages.main = function(page)
 		or string.gsub(string.gsub(name and name:IsA("TextLabel") and name.Text or "GLACIER", "<[^>]*>", ""), "%s+", " "))
 	page.backdrop = art and "glacier" or "world"
 	page.accent = MenuScreen.Accent(match and match.game == "zm" and "zombies" or "glacier")
+	local own = PackMenu.Now()
+	if own then
+		page.title = upper(PackMenu.Say(own.spec.title) or page.title)
+		page.accent, page.skin, page.logo = own.accent or page.accent, own.skin, true
+		if own.spec.backdrop and not art then page.backdrop = own.spec.backdrop end
+	end
 	local waiting, resumed = pauseLine()
 	resumed = resumed or "Back into the game."
 
@@ -221,18 +257,19 @@ pages.main = function(page)
 		if not match.ready then
 			page:Add({ text = "SETTING UP", disabled = true, desc = "The server is getting the match ready. You go in when it is." })
 		elseif alive() then
-			page:Add({ text = "RESUME", desc = resumed, press = resume })
+			page:Add({ text = "RESUME", icon = iconFor("resume"), desc = resumed, press = resume })
 		else
 			page:Add({ text = "DEPLOY", desc = "Pick a class, and into the game.", press = resume, card = match.game == "mp" and ClassMenu.CardFor(ClassMenu.Chosen()) or nil })
 		end
-		addClassLines(page, match.game == "zm" and "zombies" or "glacier")
+		if has("class") then addClassLines(page, match.game == "zm" and "zombies" or "glacier") end
 	else
 		page.subtitle = menuGui:GetAttribute("FrontSubtitle") or hub == nil and "CONNECTING" or (hub.role == "hub" or art) and "MAIN MENU" or upper(words(Config.mp_map))
 		if hub and hub.role ~= "hub" then
-			page:Add(alive() and { text = "RESUME", desc = resumed, press = resume }
-				or { text = "JOIN GAME", desc = "Into this server, on the map that is up.", press = resume })
+			page:Add(alive() and { text = "RESUME", icon = iconFor("resume"), desc = resumed, press = resume }
+				or { text = "JOIN GAME", icon = iconFor("resume"), desc = "Into this server, on the map that is up.", press = resume })
 		end
-		local where = MyParty.Elsewhere()
+		if own and PackMenu.Say(own.spec.subtitle) then page.subtitle = upper(PackMenu.Say(own.spec.subtitle)) end
+		local where = has("party") and MyParty.Elsewhere()
 		if where then
 			page:Add({ text = "JOIN YOUR PARTY", value = where, valueColor = MenuScreen.GOOD, desc = "In to the match they are in.", press = function() ask("party", "join") end })
 		end
@@ -241,35 +278,40 @@ pages.main = function(page)
 				local g = gameOf(id)
 				local modes = {}
 				for _, m in ipairs(g.modes) do table.insert(modes, m.label) end
-				page:Add({
+				if has(id) then page:Add({
 					text = GAMES[id].title, disabled = #g.modes == 0,
 					desc = #g.modes == 0 and "Its pack is not installed in this game."
 						or (id == "mp" and (table.concat(modes, ", ") .. "." ) or "Hold out against the dead, round after round: official servers, or a game of your own."),
 					press = function() screen:Open(id) end,
-				})
+				}) end
 			end
 		end
-		page:Add({ text = "CREATE A CLASS", desc = "What you go in with in multiplayer: five classes of your own. (Zombies has five more, on its own page.)",
-			press = function() ClassMenu.Open(themeFor("glacier")) end })
+		if has("class") then page:Add({ text = "CREATE A CLASS", icon = iconFor("class"), desc = "What you go in with in multiplayer: five classes of your own. (Zombies has five more, on its own page.)",
+			press = function() ClassMenu.Open(themeFor("glacier")) end }) end
 	end
 	if waiting then page.subtitle = waiting end
-	if match == nil or Config.sv_gunsmith ~= false then
-		page:Add({ text = "GUNSMITH", desc = "Your guns: attachments and a camo on each, yours whenever a game gives you one.",
+	if has("gunsmith") and (match == nil or Config.sv_gunsmith ~= false) then
+		page:Add({ text = "GUNSMITH", icon = iconFor("gunsmith"), desc = "Your guns: attachments and a camo on each, yours whenever a game gives you one.",
 			press = function() pcall(G.OpenGunsmith, "presets", themeFor("glacier")) end })
 	end
+	addOwnLines(page, false)
 	addCareerLines(page, match and match.game == "zm" and "zombies" or "glacier")
+	if own and own.spec.card then page.card = PackMenu.Say(own.spec.card) end
 	local friends = FriendsMenu.Line()
+	friends.icon = iconFor("friends")
 	friends.press = function() FriendsMenu.Open(themeFor(match and match.game == "zm" and "zombies" or "glacier")) end
-	page:Add(friends)
+	if has("friends") then page:Add(friends) end
 	addPackLines(page)
-	if hub == nil or hub.role == "open" then
-		page:Add({ text = "PACKS", desc = "What this server runs: its game mode, its map, its packs.", press = function() pcall(G.OpenPacks, nil) end })
+	addOwnLines(page, true)
+	-- (Whoever runs the place always has them.)
+	if (hub == nil or hub.role == "open") and (has("packs") or G.IsAdmin(plr)) then
+		page:Add({ text = "PACKS", icon = iconFor("packs"), desc = "What this server runs: its game mode, its map, its packs.", press = function() pcall(G.OpenPacks, nil) end })
 	end
-	page:Add({ text = "OPTIONS", desc = "Controls, sound, graphics: your own settings.", press = function() pcall(G.OpenSettings) end })
+	page:Add({ text = "OPTIONS", icon = iconFor("options"), desc = "Controls, sound, graphics: your own settings.", press = function() pcall(G.OpenSettings) end })
 	if match then
 		page:Add({ text = "LEAVE MATCH", desc = "Back to the main menu.", press = function() screen:Open("leave") end })
 	else
-		page:Add({ text = "QUIT", desc = "Leave the game.", press = function() screen:Open("quit") end })
+		page:Add({ text = "QUIT", icon = iconFor("quit"), desc = "Leave the game.", press = function() screen:Open("quit") end })
 	end
 end
 
@@ -581,7 +623,7 @@ end
 
 -- Something of the engine's is up over it.
 local function covered()
-	if ClassMenu.IsOpen() or CareerMenu.IsOpen() or CardMenu.IsOpen() or FriendsMenu.IsOpen() or G.SettingsOpen() then return true end
+	if ClassMenu.IsOpen() or CareerMenu.IsOpen() or CardMenu.IsOpen() or FriendsMenu.IsOpen() or ShopMenu.IsOpen() or G.SettingsOpen() then return true end
 	local ok, smith = pcall(G.GunsmithOpen)
 	if ok and smith then return true end
 	-- A page of the engine's or a pack's own (Glacier.AddMenuButton).
@@ -638,7 +680,7 @@ local function step()
 	if over then
 		-- Only the background behind the gunsmith, the classes and the store.
 		local ok, smith = pcall(G.GunsmithOpen)
-		bare = ClassMenu.IsOpen() or CareerMenu.IsOpen() or CardMenu.IsOpen() or FriendsMenu.IsOpen() or (ok and smith == true)
+		bare = ClassMenu.IsOpen() or CareerMenu.IsOpen() or CardMenu.IsOpen() or FriendsMenu.IsOpen() or ShopMenu.IsOpen() or (ok and smith == true)
 	end
 	screen:SetBare(bare)
 	local now, admin = alive(), G.IsAdmin(plr)
@@ -665,6 +707,8 @@ function FrontMenu.Init()
 	MyCareer.Changed.Event:Connect(refresh)
 	CardMenu.Init()
 	MyCards.Changed.Event:Connect(refresh)
+	PackMenu.Changed.Event:Connect(refresh)
+	ShopMenu.Init()
 	FriendsMenu.Init(function() return screen:Live() and screen:Current() ~= "going" and (screen.look == "zombies" and "zombies" or "glacier") or nil end)
 	MyFriends.Changed.Event:Connect(function()
 		if screen:Current() == "main" then refresh() end

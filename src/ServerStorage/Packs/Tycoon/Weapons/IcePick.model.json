@@ -1,0 +1,267 @@
+{
+ "className": "Model",
+ "children": [
+  {
+   "name": "Handle",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     0.2,
+     0.16,
+     2.6
+    ],
+    "Color": [
+     0.44,
+     0.31,
+     0.2
+    ],
+    "Material": "Wood",
+    "Anchored": true,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CFrame": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "orientation": [
+      [
+       1,
+       0,
+       0
+      ],
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       0,
+       0,
+       1
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "name": "Grip",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     0.24,
+     0.2,
+     0.7
+    ],
+    "Color": [
+     0.1,
+     0.1,
+     0.11
+    ],
+    "Material": "Fabric",
+    "Anchored": true,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CFrame": {
+     "position": [
+      0,
+      0,
+      -0.85
+     ],
+     "orientation": [
+      [
+       1,
+       0,
+       0
+      ],
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       0,
+       0,
+       1
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "name": "Collar",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     0.3,
+     0.24,
+     0.34
+    ],
+    "Color": [
+     0.45,
+     0.47,
+     0.5
+    ],
+    "Material": "Metal",
+    "Anchored": true,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CFrame": {
+     "position": [
+      0,
+      0,
+      1.1
+     ],
+     "orientation": [
+      [
+       1,
+       0,
+       0
+      ],
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       0,
+       0,
+       1
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "name": "Head",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     1.1,
+     0.18,
+     0.24
+    ],
+    "Color": [
+     0.45,
+     0.47,
+     0.5
+    ],
+    "Material": "Metal",
+    "Anchored": true,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CFrame": {
+     "position": [
+      0,
+      0,
+      1.12
+     ],
+     "orientation": [
+      [
+       1,
+       0,
+       0
+      ],
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       0,
+       0,
+       1
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "name": "Point",
+   "className": "WedgePart",
+   "properties": {
+    "Size": [
+     0.17,
+     0.24,
+     0.7
+    ],
+    "Color": [
+     0.45,
+     0.47,
+     0.5
+    ],
+    "Material": "Metal",
+    "Anchored": true,
+    "CFrame": {
+     "position": [
+      0.9,
+      0,
+      1.12
+     ],
+     "orientation": [
+      [
+       0,
+       0,
+       -1
+      ],
+      [
+       1,
+       0,
+       0
+      ],
+      [
+       0,
+       -1,
+       0
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "name": "Adze",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     0.34,
+     0.1,
+     0.34
+    ],
+    "Color": [
+     0.45,
+     0.47,
+     0.5
+    ],
+    "Material": "Metal",
+    "Anchored": true,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CFrame": {
+     "position": [
+      -0.66,
+      0,
+      1.12
+     ],
+     "orientation": [
+      [
+       1,
+       0,
+       0
+      ],
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       0,
+       0,
+       1
+      ]
+     ]
+    }
+   }
+  }
+ ]
+}

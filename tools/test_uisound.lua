@@ -130,8 +130,10 @@ uses(G .. "MenuScreen.luau", 'UiSound.Menu("move")') uses(G .. "MenuScreen.luau"
 uses("src/ServerStorage/Packs/Zombies/Systems/Zombies/Lobby.luau", '"OwnSounds", true')
 uses("src/ServerScriptService/Glacier1/Player/init.client.luau", "script.MenuSounds")
 uses("src/ServerScriptService/Glacier1/Player/Bullets.luau", "UiSound.Hit(hit)")
+local ours = {}                                   -- (packs bring keys of their own: their Sounds.luau)
+local p = assert(io.popen("grep -rhoE '^[[:space:]]*[a-z_]+ *= *\\{' '" .. ROOT .. "/src/ServerStorage/Packs' --include=Sounds.luau")) for line in p:lines() do ours[line:match("([%l_]+)")] = true end p:close()
 local p = assert(io.popen("grep -rhE '^[^-]*UiSound\\.(Play|Loop|Tick)\\(\"[a-z_]+\"' '" .. ROOT .. "/src'"))
-for line in p:lines() do local key = line:match('UiSound%.%u%l+%("([%l_]+)"') check(key:sub(-1) == "_" or SoundKeys.Defs[key], "a key there is: " .. tostring(key)) end p:close()
+for line in p:lines() do local key = line:match('UiSound%.%u%l+%("([%l_]+)"') check(key:sub(-1) == "_" or SoundKeys.Defs[key] or ours[key], "a key there is: " .. tostring(key)) end p:close()
 os.clock = real
 print(("uisound: %d checks, %d bad"):format(n, bad))
 if bad > 0 then os.exit(1) end
