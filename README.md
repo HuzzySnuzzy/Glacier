@@ -907,6 +907,20 @@ thrown, unless the pad is for `NPCs` alone. The server
 runs each pad's state (`JumpPadState`: ready, charging, active, resting,
 until `JumpPadUntil`).
 
+## Conveyors, slides and ice
+
+A part tagged `Conveyor` carries whoever stands on it the way its front
+faces, up and down slopes too: `Speed` (8 studs a second; under 0 runs it
+backwards). You keep full control: its pace is added to yours. With
+`Slide` on it's a slide -- you go prone and slip along it, and get up at the
+end. Dev Tools makes both (Tag tab, Create) and draws an arrow over each the
+way it runs. All of it: docs/MOVERS.md.
+
+Any part's own friction counts underfoot, below plastic's (0.3): the `Ice`
+material, or a part with CustomPhysicalProperties at 0, is slippery to stop
+on and slow to get going on (`sv_surfacefriction`; `mv_minSurfaceFriction`,
+0.1, is the least grip anything has).
+
 ## Power
 
 Each region can name its power grid (`Power_Grid`); every region with the

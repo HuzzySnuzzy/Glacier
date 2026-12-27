@@ -40,6 +40,7 @@ local State = require(script.Parent.State)
 local SoundSpace = require(script.Parent.SoundSpace)
 local SoundClock = require(script.Parent:WaitForChild("SoundClock"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
+local Conveyors = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Conveyors"))
 
 local Sounds = {}
 
@@ -1179,6 +1180,11 @@ function Sounds.NPCStep(puppet, position, dt)
 	-- Its drawn speed, in game units (slow motion draws it slower).
 	local flat = Vector3.new(position.X - last.X, 0, position.Z - last.Z).Magnitude / dt
 	flat /= math.max(State.timeScale or 1, 0.05)
+	-- Carried by a conveyor is not walking: what it does more than the belt.
+	if st.belt then
+		local v = Vector3.new(position.X - last.X, 0, position.Z - last.Z) / dt / math.max(State.timeScale or 1, 0.05) - st.belt
+		flat = math.min(flat, v.Magnitude)
+	end
 	st.speed += (math.min(flat, 100) - st.speed) * (1 - math.exp(-10 * dt))
 
 	-- What it stands on: a short cast down from the root, a few times a
@@ -1188,6 +1194,10 @@ function Sounds.NPCStep(puppet, position, dt)
 		npcRay.FilterDescendantsInstances = { puppet }
 		local hit = Workspace:Raycast(position, Vector3.new(0, -6, 0), npcRay)
 		st.material = hit and hit.Material or nil
+		local belt, slips = nil, nil
+		if hit then belt, slips = Conveyors.Of(hit.Instance, hit.Normal) end
+		if slips then st.material = nil end   -- (nobody walks down a slide)
+		st.belt = belt and Vector3.new(belt.X, 0, belt.Z) or nil
 	end
 
 	local run = Config.sv_maxspeed or 20
@@ -1491,7 +1501,7 @@ function Sounds.Update(deltaTime)
 	State.dbgStepPlays = playsAs
 	local body = State.playerBody
 	local moving = body ~= nil and body.Parent ~= nil and not State.inVehicle
-		and State.isGrounded and speed > 1
+		and State.isGrounded and speed > 1 and not State.sliding
 	local silent = Config.cl_silentCrouch
 		and (State.isCrouching or State.isProne or State.isWalking)
 	local volScale = math.clamp(speed / Config.sv_maxspeed, 0.3, 1) * crouchScale()

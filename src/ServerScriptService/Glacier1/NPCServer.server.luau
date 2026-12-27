@@ -1290,6 +1290,7 @@ end
 -- COLLISION BOX, as theirs is of its own (BodyBox, Player/BodyBoxes). Where
 -- the players are is looked up once a frame.
 API.BodyBox = require(ReplicatedStorage.GlacierModules:WaitForChild("BodyBox"))
+API.Conveyors = require(ReplicatedStorage.GlacierModules:WaitForChild("Conveyors"))
 local crowdFrame, crowdPlayers = -1, {}
 
 local function playersNow()
@@ -1380,6 +1381,8 @@ local function moveBody(npc, dt)
 	if npc.flung and not npc.grounded then accel = 0.4 end
 	npc.vel = npc.vel:Lerp(desired, math.clamp(accel * dt, 0, 1))
 	local delta = npc.vel * dt
+	-- On a conveyor (GlacierModules/Conveyors): its pace on top of its own.
+	if npc.belt then delta += npc.belt * dt end
 	-- (Nor does one lying there slide away from whoever comes to revive it.)
 	if not npc.downed then
 		delta = keepOffPlayers(npc, Vector3.new(delta.X, 0, delta.Z), dt) + Vector3.new(0, delta.Y, 0)
@@ -1440,7 +1443,10 @@ local function moveBody(npc, dt)
 		pos = Vector3.new(pos.X, floor.Position.Y, pos.Z)
 		npc.vy = 0
 		npc.grounded = true
+		local belt = API.Conveyors.Of(floor.Instance, floor.Normal)
+		npc.belt = belt and flat(belt) or nil
 	else
+		if npc.belt then npc.vel, npc.belt = npc.vel + npc.belt, nil end   -- off it, and still going
 		if fall > 0 and workspace:Raycast(pos + Vector3.new(0, npc.hullSize.Y, 0), Vector3.new(0, fall + 0.1, 0), solid()) then
 			npc.vy, fall = 0, 0   -- a ceiling
 		end

@@ -1,4 +1,4 @@
-# Movers, doors, lifts and triggers
+# Movers, doors, lifts, conveyors and triggers
 
 ## Movers
 
@@ -111,6 +111,41 @@ replace the door placeholders for everyone while it is installed
 `NeedsPower = true` on a door or lift: while its power grid is off it
 refuses to be used ("No power"), and a moving one stops where it is until
 the power is back. See [POWER.md](POWER.md).
+
+
+## Conveyors and slides
+
+Tag a part **`Conveyor`** and it carries whoever stands on it the way its
+**front** faces, along its surface if it slopes. Dev Tools' **Conveyor** and
+**Slide** buttons (Tag tab, Create) make one where you look, or of the parts
+you picked. While the panel is open an orange arrow stands over each, the
+way it runs, and the debug view's Conveyors layer draws arrows all along it,
+with its speed.
+
+| Attribute | |
+|-----------|---|
+| `Speed` | studs a second (8). Under 0 it runs backwards. |
+| `Slide` | true: a slide (below) |
+| `Enabled` | false: it stands still |
+
+**On a conveyor you're in full control**: walk, run, crouch, jump and shoot
+as on any floor. Its pace is on top of yours, so running its way is quicker
+and running against it slower, and standing on it you stand still. Step on
+or off and the difference is run off, not jerked away; jump off and you
+take it with you, times `mv_carryScale` as off a mover. It never pushes you
+into a wall. A part a script gave a velocity (`AssemblyLinearVelocity` on
+an anchored part, Roblox's own way to make a conveyor) carries you as well.
+
+**On a slide** (`Slide` true) you go prone and slip along it at `Speed`,
+whatever it's made of: the keys only lean you left and right, and there's
+no jumping or getting up. You can shoot. At the end you get up by yourself
+(hold crouch to stay low). It holds you even where it's steeper than a
+floor could be, up to about 70 degrees, so a chute can be put together of
+several parts, each facing on to the next; end one in a lip that slopes up
+and it throws you off. Into deep water, you swim.
+
+NPCs are carried too (they don't lie down), and so are loose things: a
+dropped gun goes along.
 
 ## Triggers
 

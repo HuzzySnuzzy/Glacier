@@ -31,6 +31,7 @@ local Regions = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitFor
 local PlayerMods = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PlayerMods"))
 local JumpPadRide = require(script.Parent:WaitForChild("JumpPadRide"))
 local BodyBoxes = require(script.Parent:WaitForChild("BodyBoxes"))
+local Conveyors = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Conveyors"))
 
 -- GRAVITY WHERE YOU ARE (a region's World_Gravity: 0.16 the Moon, 0 none),
 -- looked up a few times a second rather than every tick.
@@ -71,6 +72,9 @@ local CARRY_MAX = 25        -- studs a floor may move under you in one tick and 
 -- this, it is stopped.
 local CARRY_STILL = 0.1
 local carryClock, carryMovedAt = 0, 0
+local SLIDE_UP = 0.6        -- seconds a slide (a Conveyor with Slide) takes to have you at its speed
+local SLIDE_STEER = 7       -- studs/s you can lean across it
+local SLIDE_GRIP = 26       -- studs/s^2 that takes
 local DEPEN_EPS = 0.001      -- overlap below this is float noise
 local EPS = 1e-4
 
@@ -827,6 +831,12 @@ end
 -- MAIN LOOP
 --=====================================================================
 
+-- Ground: flat enough to stand on, or a slide's face, which holds you
+-- though it is steeper.
+local function standsOn(hit)
+	return hit.Normal.Y >= GROUND_NORMAL_Y or Conveyors.Holds(hit.Instance, hit.Normal)
+end
+
 function Physics.Update(deltaTime)
 	local hz = Config.sv_PhysicsHz or 60
 	local fixedDelta = 1 / hz
@@ -878,6 +888,7 @@ function Physics.Step(deltaTime)
 		State.isSprinting = false
 		State.lunge = nil
 		State.carryPart, State.carryCF, State.carryVel = nil, nil, Vector3.zero
+		State.beltVel, State.slideVel = nil, nil
 		return
 	end
 
@@ -895,6 +906,7 @@ function Physics.Step(deltaTime)
 	-- touch of the ground: fall damage for spawning.
 	if Physics.fallBody ~= body then
 		Physics.fallBody = body
+		State.beltVel, State.slideVel, State.sliding = nil, nil, false
 		State.fallSpeed = 0
 		State.landLockUntil = nil
 	end
@@ -985,6 +997,7 @@ function Physics.Step(deltaTime)
 		State.isProne = false
 		State.wantsStand = false
 		State.landLockUntil = nil
+		State.beltVel, State.slideVel, State.sliding = nil, nil, false
 		State.prevCrouchStance = false
 		State.isDiving, State.diveHeld, State.diveRequested = false, false, false
 		if math.abs(body.Size.Y - defaultSize.Y) > EPS then
@@ -1109,6 +1122,18 @@ function Physics.Step(deltaTime)
 		State.wantsStand = true   -- back up, as soon as there is room
 	end
 	State.isDowned = downed
+
+	-- ON A SLIDE (section 3b): flat on your front until it ends, whatever is
+	-- pressed.
+	if State.sliding and not downed then
+		State.isProne = true
+		State.isCrouching = false
+		State.wantsStand = false
+		State.wantsSprint = false
+		State.padDuckHeld = false
+		State.diveHeld, State.diveRequested = false, false
+		State.landLockUntil = nil
+	end
 
 	-- THE DIVE'S HOLD (Input): crouch held mv_diveHoldTime while sprinting
 	-- dives. Stopped sprinting first (let go of the stick, ran dry), it is
@@ -1450,16 +1475,16 @@ function Physics.Step(deltaTime)
 		-- (And asked of the hull too when something stopped the fall that is
 		-- no ground: what you may be held between, below.)
 		local wedged = false
-		if not (groundHit and groundHit.Normal.Y >= GROUND_NORMAL_Y) and (wasGrounded or State.fallHeld) then
+		if not (groundHit and standsOn(groundHit)) and (wasGrounded or State.fallHeld) then
 			local edge = Sweep(pos, hullSize, Vector3.new(0, -(0.15 * bodyScale), 0), params)
-			if edge and wasGrounded and edge.Normal.Y >= GROUND_NORMAL_Y then
+			if edge and wasGrounded and standsOn(edge) then
 				groundHit = edge
 			elseif wedgedOn(edge, pos, hullSize, vel, params) then
 				groundHit, wedged = edge, true
 			end
 		end
 
-		if groundHit and (groundHit.Normal.Y >= GROUND_NORMAL_Y or wedged) then
+		if groundHit and (wedged or standsOn(groundHit)) then
 			State.isGrounded = true
 			groundNormal = wedged and Vector3.yAxis or groundHit.Normal
 			State.groundInstance = groundHit.Instance
@@ -1536,6 +1561,52 @@ function Physics.Step(deltaTime)
 		end
 		State.carryPart, State.carryCF = nil, nil
 		State.carryVel = Vector3.zero
+	end
+
+	--------------------------------------------------------------
+	-- 3b. CONVEYORS  (GlacierModules/Conveyors)
+	--------------------------------------------------------------
+	-- A BELT carries you while your own velocity stays yours, measured
+	-- against it: standing on one you stand still, and every key does what
+	-- it does on a floor (section 7 makes its part of the move). Stepping on
+	-- or off, or from one to the next, the difference is yours to run off:
+	-- no jerk either way. Jumping off takes it along, as off anything that
+	-- moves (mv_carryScale) -- but never lower, off one running down.
+	-- A SLIDE has you: prone, and along it at its pace (section 6). Off its
+	-- end you go the way it was going -- up, off one that ends in a lip.
+	local belt, slide = nil, nil
+	if State.isGrounded and not swimming then
+		local run, slips = Conveyors.Of(State.groundInstance, groundNormal)
+		if slips and not State.isDowned then slide = run else belt = run end
+	end
+	if State.isGrounded then
+		if belt or State.beltVel then
+			local change = (State.beltVel or Vector3.zero) - (belt or Vector3.zero)
+			vel = vel + Vector3.new(change.X, 0, change.Z)
+		end
+	elseif State.beltVel then
+		local off = State.beltVel
+		if State.isJumping then
+			off = Vector3.new(off.X, math.max(off.Y, 0), off.Z) * math.max(tonumber(Config.mv_carryScale) or 1.2, 0)
+		end
+		vel = vel + off
+	elseif State.slideVel then
+		vel = vel + Vector3.new(0, State.slideVel.Y, 0)
+	end
+	State.beltVel, State.slideVel = belt, slide
+	if slide then
+		if not State.sliding then State.slideWasProne = State.isProne end
+		State.sliding = true
+	elseif State.sliding and (State.isGrounded or swimming or State.onLadder) then
+		-- Down off it, on a floor: up again (held crouch: into the crouch).
+		State.sliding = false
+		if State.isProne and not State.isDowned and not State.slideWasProne then
+			if State.cIsHeld then
+				State.isProne, State.isCrouching = false, true
+			else
+				State.wantsStand = true
+			end
+		end
 	end
 
 	if State.isGrounded and not wasGrounded then
@@ -1635,7 +1706,7 @@ function Physics.Step(deltaTime)
 	-- 5. JUMP  (outside the grounded branch, so coyote can fire)
 	--------------------------------------------------------------
 	local jumpedThisFrame = false
-	local canJump = not swimming and (State.isGrounded or (State.coyoteTimer > 0 and not State.isJumping))
+	local canJump = not swimming and not State.sliding and (State.isGrounded or (State.coyoteTimer > 0 and not State.isJumping))
 	local wantsJump = (Config.sv_autobunnyhopping and State.spaceHeld) or State.jumpBufferTimer > 0
 
 	-- Holding crouch through the jump is the crouch-jump: stay ducked, tuck
@@ -2031,6 +2102,22 @@ function Physics.Step(deltaTime)
 		verticalVel = v3.Y
 		State.dbgEdgeFriction = 1
 
+	elseif slide and not jumpedThisFrame then
+		-- DOWN A SLIDE: drawn to its pace the way it faces, whatever it is
+		-- made of; the keys only lean you across it.
+		State.dbgEdgeFriction = 1
+		local flat = Vector3.new(slide.X, 0, slide.Z)
+		local pace = flat.Magnitude
+		local way = pace > 0.01 and flat / pace or Vector3.new(0, 0, -1)
+		local side = Vector3.new(-way.Z, 0, way.X)
+		local function toward(now, want, by)
+			return now < want and math.min(now + by, want) or math.max(now - by, want)
+		end
+		local lean = (State.wishDir or Vector3.zero):Dot(side) * SLIDE_STEER
+		horizontalVel = way * toward(horizontalVel:Dot(way), pace, math.max(pace / SLIDE_UP, 10) * deltaTime)
+			+ side * toward(horizontalVel:Dot(side), lean, SLIDE_GRIP * deltaTime)
+		verticalVel = 0
+
 	elseif State.isGrounded and not jumpedThisFrame then
 		local surface = State.surfaceFriction or 1
 		local hasInput = (State.wishDir or Vector3.zero).Magnitude > 0.1
@@ -2073,7 +2160,10 @@ function Physics.Step(deltaTime)
 
 			local drop = control * activeFriction * deltaTime
 			horizontalVel = horizontalVel * (math.max(speed - drop, 0) / speed)
-		elseif speed <= 0.1 then
+		elseif speed <= 0.1 and not hasInput then
+			-- Too slow to matter: stopped. NOT while you are trying to move:
+			-- on ice one tick's push is less than this, and thrown away 240
+			-- times a second it left you standing there, stuck.
 			horizontalVel = Vector3.zero
 		end
 
@@ -2237,6 +2327,12 @@ function Physics.Step(deltaTime)
 			end
 		end
 	end
+	-- What the belt under you does (3b): moved like your own, so it takes
+	-- you up steps and slopes and never into a wall.
+	if belt then
+		pos = MoveWithStep(pos, Vector3.new(belt.X, 0, belt.Z), hullSize, deltaTime, params, op,
+			Config.sv_stepsize * bodyScale, true)
+	end
 	pos, vel = BodyBoxes.Block(pos, vel, hullSize, deltaTime, function(from, by) return Sweep(from, hullSize, by, params) end)
 
 	-- FinishGravity: the second half, after the move, where Source puts it.
@@ -2269,7 +2365,7 @@ function Physics.Step(deltaTime)
 
 		local maxDrop = Config.sv_stepsize * bodyScale * (Config.mv_stepDownFraction or 1)
 		local stick = Sweep(pos, hullSize, Vector3.new(0, -maxDrop, 0), params)
-		if stick and stick.Normal.Y >= GROUND_NORMAL_Y then
+		if stick and standsOn(stick) then
 			local drop = math.max(stick.Distance - SKIN, 0)
 			if drop > 0.01 then
 				local dropped = pos - Vector3.new(0, drop, 0)

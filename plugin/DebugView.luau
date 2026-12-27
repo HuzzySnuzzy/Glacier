@@ -22,6 +22,9 @@
 --                 what it names (pink), or dimmer to the nearest when it
 --                 names none; each named thing labelled with its name; a
 --                 name that matches nothing, in red.
+--   CONVEYORS     which way each one runs, in arrows along its top, how fast,
+--                 and whether it is a slide (red: one that faces into its
+--                 own floor, and carries nobody).
 --   CLIPS         prop brushes (PlayerClip, teal), player-only clips
 --                 (PlayerOnlyClip, blue), NPC clips (NPCClip, white).
 --
@@ -53,6 +56,7 @@ DebugView.CATEGORIES = {
 	{ key = "nclips", label = "NPC clips", colour = Color3.fromRGB(235, 235, 235) },
 	{ key = "barriers", label = "Death barriers", colour = Color3.fromRGB(255, 50, 50) },
 	{ key = "jumppads", label = "Jump pads", colour = Color3.fromRGB(80, 255, 140) },
+	{ key = "conveyors", label = "Conveyors", colour = Color3.fromRGB(255, 140, 90) },
 }
 
 local COLOURS = {
@@ -72,6 +76,7 @@ local COLOURS = {
 	barriers = Color3.fromRGB(255, 50, 50),
 	jumppads = Color3.fromRGB(80, 255, 140),
 	jumpHandles = Color3.fromRGB(40, 140, 80),
+	conveyors = Color3.fromRGB(255, 140, 90),
 }
 
 local wires = {}     -- [colour name] = WireframeHandleAdornment
@@ -617,6 +622,45 @@ local function drawJumpPad(pad, wanted)
 	wanted.labels[pad] = true
 end
 
+-- A CONVEYOR (GlacierModules/Conveyors): its top face, and arrows down the
+-- middle of it the way it runs -- the part's front, or its back with a Speed
+-- under 0. The top is whichever face looks up.
+local function drawConveyor(part, wanted)
+	if not part:IsA("BasePart") then return end
+	local speed = tonumber(part:GetAttribute("Speed")) or 8
+	local slide = part:GetAttribute("Slide") == true
+	local stopped = part:GetAttribute("Enabled") == false or speed == 0
+	local cf, s = part.CFrame, part.Size
+	local best, up, high = -2, cf.UpVector, s.Y / 2
+	for _, f in ipairs({ { cf.UpVector, s.Y / 2 }, { -cf.UpVector, s.Y / 2 }, { cf.RightVector, s.X / 2 }, { -cf.RightVector, s.X / 2 },
+		{ cf.LookVector, s.Z / 2 }, { -cf.LookVector, s.Z / 2 } }) do
+		if f[1].Y > best then best, up, high = f[1].Y, f[1], f[2] end
+	end
+	local way = cf.LookVector * (speed < 0 and -1 or 1)
+	way = way - up * way:Dot(up)
+	local dead = way.Magnitude < 0.05
+	local w = wire(dead and "locked" or "conveyors")
+	boxLines(w, cf, s)
+	if not dead then
+		way = way.Unit
+		local side = way:Cross(up).Unit
+		local wide = math.abs(side:Dot(cf.RightVector)) > 0.7 and s.X or s.Y
+		local head = math.min(wide * 0.35, 2)
+		local n = math.clamp(math.floor(s.Z / 6 + 0.5), 1, 24)
+		local top = cf.Position + up * (high + 0.1)
+		for i = 1, n do
+			local tip = top + way * ((i - 0.5) / n - 0.5) * s.Z + way * head * 0.5
+			w:AddLine(tip, tip - way * head + side * head)
+			w:AddLine(tip, tip - way * head - side * head)
+		end
+		w:AddLine(top - way * s.Z * 0.5, top + way * s.Z * 0.5)
+	end
+	local text = dead and "CONVEYOR: its front faces into the floor -- it carries nobody"
+		or ("%s %g studs/s%s"):format(slide and "SLIDE" or "CONVEYOR", math.abs(speed), stopped and " (stopped)" or "")
+	label(part, text, dead and COLOURS.locked or COLOURS.conveyors)
+	wanted.labels[part] = true
+end
+
 local function drawClipTag(tag, colourName)
 	local w = wire(colourName)
 	for _, inst in ipairs(CollectionService:GetTagged(tag)) do
@@ -696,6 +740,11 @@ function DebugView.Sync(parent, on, catsOff)
 		if cats.jumppads then
 			for _, pad in ipairs(CollectionService:GetTagged("JumpPad")) do
 				if inWorld(pad) then drawJumpPad(pad, wanted) end
+			end
+		end
+		if cats.conveyors then
+			for _, part in ipairs(CollectionService:GetTagged("Conveyor")) do
+				if inWorld(part) then drawConveyor(part, wanted) end
 			end
 		end
 		if cats.links then drawLinks(wanted) end

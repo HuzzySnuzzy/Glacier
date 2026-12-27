@@ -771,5 +771,116 @@ do
 	check(not up, "a jump is a jump")
 end
 
+--=====================================================================
+-- ICE, CONVEYORS, SLIDES
+--=====================================================================
+
+-- However slippery the floor, you get going from a standstill.
+for _, friction in ipairs({ 0.1, 0.03, 0 }) do
+	for _, how in ipairs({ "run", "crouch", "prone" }) do
+		empty()
+		parts[1].CurrentPhysicalProperties = { Friction = friction }
+		fresh(0, 2.6, 0)
+		go(0.3)
+		if how == "crouch" then crouch(true) elseif how == "prone" then prone() end
+		go(0.9)
+		way = AHEAD
+		go(0.5)
+		local half = speed()
+		go(1.5)
+		check(half > 2 and speed() > math.min(half + 1, 3.9), ("on friction %.2f, a %s from a standstill: %.1f, then %.1f"):format(friction, how, half, speed()))
+		way = V3.zero
+		go(12)
+		check(speed() == 0, ("and it stops in the end (%.2f)"):format(speed()))
+	end
+end
+
+local function belt(p, attrs)
+	p.tags, p.attrs = { Conveyor = true }, attrs
+	p.GetAttribute = function(self, k) return self.attrs[k] end
+	return p
+end
+-- A slope whose front faces from (x0, y0) to (x1, y1), 60 wide.
+local function facing(x0, y0, x1, y1, attrs)
+	local p = slope(x0, y0, x1, y1)
+	p.CFrame = CF.fromMatrix(p.Position, V3.zAxis, p.CFrame.u, V3.zAxis:Cross(p.CFrame.u))
+	p.Size = vec(p.Size.Z, p.Size.Y, p.Size.X)
+	p.half, p.axes = p.Size / 2, nil
+	return belt(p, attrs)
+end
+local function pace(axis, t) local a = body.Position[axis] go(t or 0.5) return (body.Position[axis] - a) / (t or 0.5) end
+
+-- A conveyor: 60 long, running to -z.
+do
+	local function on(z, attrs) empty() belt(box(0, 0, 0, 8, 1, 60), attrs or { Speed = 10 }) fresh(0, 3.05, z) end
+	on(20) go(0.4)
+	check(math.abs(pace("Z") + 10) < 0.3 and speed() < 0.2, "a conveyor carries you, standing still on it")
+	on(20, {}) go(0.4)
+	check(math.abs(pace("Z") + 8) < 0.3, "at 8 with no Speed")
+	on(-20, { Speed = -10 }) go(0.4)
+	check(math.abs(pace("Z") - 10) < 0.3, "backwards under 0")
+	on(0, { Speed = 10, Enabled = false }) go(0.4)
+	check(math.abs(pace("Z")) < 0.01, "not while it is off")
+	on(28) way = AHEAD go(0.6)
+	local with = -pace("Z", 0.3)
+	on(-28) way = vec(0, 0, 1) go(0.6)
+	local against = pace("Z", 0.3)
+	check(math.abs(with - against - 20) < 1 and against > 5, ("running with it %.1f, against it %.1f"):format(with, against))
+	on(10) go(0.4) jump() go(0.1)
+	check(math.abs(State.velocity.Z + 12) < 0.6 and not State.isGrounded, ("a jump off takes it along: %.1f"):format(-State.velocity.Z))
+	-- Off the end onto the floor: no jerk, and to a stop.
+	empty() box(0, 0, 0, 200, 1, 200) belt(box(0, 0.01, 0, 8, 1, 20), { Speed = 10 }) fresh(0, 3.05, 5)
+	local last, prev, jerk
+	go(3, function(at) if prev then local v = (at.Z - prev) * 60 if last and State.gameTime > 0.4 then jerk = math.max(jerk or 0, math.abs(v - last)) end last = v end prev = at.Z end)
+	check(jerk < 1.6 and body.Position.Z < -10 and body.Position.Z > -14, ("off its end you run it off: %.1f, by at most %.1f at once"):format(body.Position.Z, jerk))
+	-- Against a wall.
+	empty() belt(box(0, 0, 0, 8, 1, 40), { Speed = 20 }) box(0, 5, -20, 10, 10, 2) fresh(0, 3.05, 0) go(2)
+	check(math.abs(body.Position.Z + 18) < 0.1, "held at a wall, not pushed into it")
+	-- Up and down a slope, on your feet.
+	for _, way_ in ipairs({ 1, -1 }) do
+		empty()
+		facing(-20, 0, 20, 20, { Speed = 10 * way_ }) fresh(0, 14, 0) go(0.5)
+		local a = body.Position go(0.5)
+		local d = (body.Position - a) * 2
+		check(math.abs(d.Magnitude - 10) < 0.6 and d.X * way_ > 0 and State.isGrounded and not State.isProne, ("a slope's: %.1f along, %.1f up"):format(d.X, d.Y))
+	end
+	-- Roblox's own.
+	empty() local p = box(0, 0, 0, 40, 1, 40) p.Anchored, p.AssemblyLinearVelocity = true, vec(6, 0, 0) fresh(0, 3.05, 0) go(0.4)
+	check(math.abs(pace("X") - 6) < 0.3, "an anchored part with a velocity of its own carries you too")
+end
+
+-- A slide: flat, sloping, and steeper than you could stand on.
+for _, degrees in ipairs({ 0, 25, 60 }) do
+	empty()
+	local a = math.rad(degrees)
+	facing(-60 * math.cos(a), 60 * math.sin(a) + 0.1, 0, 0.1, { Speed = 30, Slide = true })
+	fresh(-56 * math.cos(a), 56 * math.sin(a) + 5, 0)
+	local lay, fast, off, rode = false, 0, 0, 0
+	go(6, function()
+		if State.sliding then
+			rode = rode + 1
+			lay = lay or State.isProneStance
+			fast = math.max(fast, speed())
+			if not State.isGrounded then off = off + 1 end
+			if rode == 50 then jump() end
+		end
+	end)
+	check(rode > 60 and lay and off < 8, ("a slide of %d degrees has you prone, and on it (%d of %d frames off)"):format(degrees, off, rode))
+	check(math.abs(fast - 30 * math.cos(a)) < 3, ("...at its speed: %.1f across the ground"):format(fast))
+	check(not State.sliding and not State.isProne and body.Size.Y > 4.9 and speed() == 0, "...and up again at the end")
+end
+do
+	empty() belt(box(0, 0, 0, 40, 1, 200), { Speed = 25, Slide = true })
+	fresh(0, 3.05, 90) way = RIGHT go(1.5)
+	check(math.abs(State.velocity.X - 7) < 0.5, "you can lean across a slide")
+	way = vec(0, 0, 1) go(1)
+	check(math.abs(State.velocity.Z + 25) < 0.5, "but not run back up it")
+	empty() belt(box(0, 0, 0, 40, 1, 20), { Speed = 25, Slide = true })
+	fresh(0, 3.05, 0) prone() go(2.5)
+	check(State.isProne and not State.sliding and body.Position.Z < -10, "lying down before it, you stay so after")
+	fresh(0, 3.05, 0) crouch(true) go(2.5)
+	check(State.isCrouching and not State.isProne, "with crouch held you end up crouched")
+end
+
 print(("movement: %d checks, %d failed"):format(checks, fails))
 os.exit(fails == 0 and 0 or 1)

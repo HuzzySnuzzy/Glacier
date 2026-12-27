@@ -188,6 +188,18 @@ return {
 		},
 	},
 	{
+		name = "Conveyor",
+		label = "Conveyor / slide",
+		help = "Carries whoever stands on it the way its front faces (the orange arrow over it while this panel is open; the debug view draws them all along it), along the slope if it slopes. You walk, run and jump on it as anywhere, its pace on top of yours; NPCs and loose things go along too. With Slide on, whoever steps on goes prone and slips down it, and gets up at the end.",
+		system = "Player/Physics, NPCServer, ConveyorServer",
+		classes = { "BasePart" },
+		attributes = {
+			{ name = "Speed", type = "number", default = 8, help = "Studs a second. Under 0: backwards. A run is about 23." },
+			{ name = "Slide", type = "boolean", help = "true: a slide. Prone, along it at Speed, leaning left and right only, no jumping. It may be steeper than a floor." },
+			{ name = "Enabled", type = "boolean", help = "false: it stands still -- a script can switch it on later." },
+		},
+	},
+	{
 		name = "Trigger",
 		label = "Trigger (volume that runs code)",
 		help = "A box that does something while someone is in it: its Behavior's OnEnter / OnStay / OnLeave (server, and client for the player's own screen), and built in a hazard's hurt and a message. Invisible in play. Players by default; NPCs too with TriggerFor.",

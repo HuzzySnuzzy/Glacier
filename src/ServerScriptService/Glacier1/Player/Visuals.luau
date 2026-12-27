@@ -1011,7 +1011,7 @@ local function updateLocomotion(speed, isMoving)
 		local since = (State.gameTime or 0) - (State.jumpStartTime or -math.huge)
 		targetState = (tracks.Jump and since >= 0 and since < JUMP_POSE_TIME) and "Jump" or "Fall"
 	elseif State.isProne then
-		targetState = isMoving and "ProneMove" or "Prone"
+		targetState = (isMoving and not State.sliding) and "ProneMove" or "Prone"   -- (on a slide it lies still)
 	elseif State.isCrouching then
 		targetState = isMoving and "CrouchWalk" or "CrouchIdle"
 	elseif isMoving then

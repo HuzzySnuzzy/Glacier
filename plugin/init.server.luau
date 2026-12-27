@@ -43,7 +43,7 @@
 -- Tag tab adds one from a template.
 --
 -- Over the world while the panel is open: an arrow on every spawn showing
--- which way players will face, every region's box with its name, and (a
+-- which way players will face and on every conveyor the way it runs, every region's box with its name, and (a
 -- toggle on the Tag tab) a label on
 -- everything carrying a tag the engine or a pack reads.
 --
@@ -433,6 +433,14 @@ local function renderTag()
 	end)
 	UI.Button(grid, "New jump pad", function()
 		report(Create.JumpPad())
+		renderTagList()
+	end)
+	UI.Button(grid, "Conveyor", function()
+		report(Create.Conveyor(false))
+		renderTagList()
+	end)
+	UI.Button(grid, "Slide", function()
+		report(Create.Conveyor(true))
 		renderTagList()
 	end)
 	UI.Button(grid, "Make door", function()

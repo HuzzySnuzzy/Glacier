@@ -29,6 +29,8 @@ function Plot.New(model, kit, store)
 		self.home[b.inst] = b.inst.Parent
 		b.box = Read.Box(b.inst)
 	end
+	-- Its belts carry players as well (the engine's Conveyor tag, same Speed).
+	for _, belt in ipairs(Read.Tagged(model, "tycoon_conveyor")) do game:GetService("CollectionService"):AddTag(belt, "Conveyor") end
 	self:clear()
 	return self
 end

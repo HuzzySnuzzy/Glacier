@@ -173,6 +173,48 @@ function Create.JumpPad()
 		.. "to shape the flight (Debug view: Jump pads draws it); Who, Time, Charge, ActiveFor and Cooldown are in the Tag tab."
 end
 
+-- A CONVEYOR (GlacierModules/Conveyors), or a slide: the selected parts, or
+-- a new one in front of the camera, running the way you look.
+function Create.Conveyor(slide)
+	local list = {}
+	for _, inst in ipairs(Selection:Get()) do
+		if inst:IsA("BasePart") then table.insert(list, inst) end
+	end
+	local n = #list
+	local ok, err = History.Record(slide and "Slide" or "Conveyor", function()
+		if n == 0 then
+			local cam = workspace.CurrentCamera
+			local look = cam and cam.CFrame.LookVector or Vector3.new(0, 0, -1)
+			local flat = Vector3.new(look.X, 0, look.Z)
+			if flat.Magnitude < 1e-3 then flat = Vector3.new(0, 0, -1) end
+			local at = cam and (cam.CFrame * CFrame.new(0, 0, -24)).Position or Vector3.new(0, 4, 0)
+			local part = Instance.new("Part")
+			part.Name = slide and "Slide" or "Conveyor"
+			part.Size = Vector3.new(6, 1, 24)
+			part.CFrame = CFrame.lookAt(at, at + flat.Unit)
+			-- (A slide goes down, a quarter of the way to straight.)
+			if slide then part.CFrame = part.CFrame * CFrame.Angles(math.rad(-22), 0, 0) end
+			part.Material = slide and Enum.Material.Ice or Enum.Material.DiamondPlate
+			part.Color = slide and Color3.fromRGB(150, 210, 235) or Color3.fromRGB(60, 62, 68)
+			part.TopSurface = Enum.SurfaceType.Smooth
+			part.Parent = parentFor()
+			list = { part }
+		end
+		for _, part in ipairs(list) do
+			part.Anchored = true
+			CollectionService:AddTag(part, "Conveyor")
+			if part:GetAttribute("Speed") == nil then part:SetAttribute("Speed", slide and 30 or 8) end
+			part:SetAttribute("Slide", slide == true)
+		end
+	end)
+	if not ok then return false, err end
+	Selection:Set(list)
+	local how = slide and "Whoever steps on goes prone and slips the way the arrow points, at Speed."
+		or "It carries whoever stands on it the way the arrow points, at Speed."
+	return true, nil, (n > 0 and ("Made %d part(s) %s. "):format(n, slide and "slides" or "conveyors") or ("Made a %s in front of the camera. "):format(slide and "slide" or "conveyor"))
+		.. how .. " Turn the part to turn it, or a Speed under 0 for backwards."
+end
+
 -- Each selected part or model: a sliding door, its width to one side,
 -- opened and closed with +use, and left as players leave it (SaveState).
 function Create.Door()

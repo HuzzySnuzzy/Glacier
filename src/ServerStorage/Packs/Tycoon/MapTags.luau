@@ -32,7 +32,7 @@ return {
 	},
 	{
 		name = "tycoon_conveyor", label = "Tycoon: a conveyor", system = "Tycoon", classes = { "BasePart" },
-		help = "Blocks on it go to its front (the way an arrow on it points in the markers), and drop onto whatever is next.",
+		help = "Blocks on it go to its front (the way an arrow on it points in the markers), and drop onto whatever is next. It carries players the same way.",
 		attributes = { { name = "Speed", type = "number", help = "Studs a second. 8 when left out." } },
 	},
 	{

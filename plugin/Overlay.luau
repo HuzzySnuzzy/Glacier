@@ -3,7 +3,8 @@
 -- What the plugin draws over the world while its panel is open:
 --
 --   SPAWN ARROWS  over every spawn (and NPC spawner), pointing where players
---                 (NPCs) will face -- the part's LookVector, which
+--                 (NPCs) will face, and over every conveyor, the way it
+--                 runs -- the part's LookVector, which
 --                 nothing in the part itself shows. A stick with a ball on the
 --                 far end, so which end is the front cannot be misread.
 --   REGIONS       every region's box (Regions tab), as a wireframe with its
@@ -32,7 +33,7 @@ local Overlay = {}
 
 local SPAWN_PREFIX = "spawn_"
 -- Other tags whose part's front is the way something will face.
-local FACING_TAGS = { NPCSpawner = true }
+local FACING_TAGS = { NPCSpawner = true, Conveyor = true }
 local LENGTH = 6
 local LIFT = 2
 local ARROW = Color3.fromRGB(255, 150, 60)
@@ -115,9 +116,11 @@ end
 -- Adornment CFrames are relative to the part, whose front is -Z.
 local function pose(mark, part)
 	local up = part.Size.Y / 2 + LIFT
+	-- (A conveyor with a Speed under 0 runs backwards.)
+	local way = CollectionService:HasTag(part, "Conveyor") and (tonumber(part:GetAttribute("Speed")) or 1) < 0 and 1 or -1
 	mark.stick.Size = Vector3.new(0.35, 0.35, LENGTH)
-	mark.stick.CFrame = CFrame.new(0, up, -LENGTH / 2)
-	mark.ball.CFrame = CFrame.new(0, up, -LENGTH)
+	mark.stick.CFrame = CFrame.new(0, up, way * LENGTH / 2)
+	mark.ball.CFrame = CFrame.new(0, up, way * LENGTH)
 end
 
 local function inWorld(inst)

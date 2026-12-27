@@ -77,7 +77,7 @@ plot's Model.
 | `tycoon_plot` | the plot's Model | `Order`: which is given out first |
 | `tycoon_button` | a part | `Buys`: the Name of what it buys (several with commas), `Price`, `After`: what has to be bought first, `Label` |
 | `tycoon_dropper` | what blocks fall from | `Value` (5), `Every` seconds (2), `BlockSize`, `BlockColor`, `BlockMaterial` |
-| `tycoon_conveyor` | a part; blocks go to its front | `Speed` (8) |
+| `tycoon_conveyor` | a part; blocks go to its front, and so does whoever stands on it (the engine's `Conveyor`, docs/MOVERS.md) | `Speed` (8) |
 | `tycoon_upgrader` | a part across a belt | `Times`, `Adds` |
 | `tycoon_collector` | the end of the line | |
 | `tycoon_pad` | where the owner picks it up; none: paid straight away | |

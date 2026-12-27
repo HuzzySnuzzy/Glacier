@@ -70,6 +70,10 @@ return {
 	diveSwallow = false,     -- the crouch that dived: its release does nothing (you stay prone)
 	proneOnLanding = false,  -- prone pressed in the air: lie down on landing (Physics)
 	wasProne = false,        -- lying down as of the last tick on the ground (Physics)
+	beltVel = nil,           -- the conveyor under you: what it carries you at (Physics, GlacierModules/Conveyors)
+	slideVel = nil,          -- the slide under you: the way it takes you
+	sliding = false,         -- on a slide, or off its end and still in the air: prone until you land
+	slideWasProne = false,   -- you were lying down before it: you stay so after
 	landFlat = nil,          -- the pace of a fall that just met a floor (Physics)
 	hopGain = 0,             -- speed a jump right now would take off the slope landed on (Physics)
 	hopAt = 0,               -- gameTime of that landing
