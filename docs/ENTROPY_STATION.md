@@ -32,8 +32,9 @@ round you (`cl_menu_blur`, `cl_menu_cinematic`; see the README). For the
 join screen, before anyone has spawned, put a part tagged **MenuCamera**
 where the shot should be -- the camera circles that instead.
 
-While it is loaded Shift sprints and Alt sneaks (`sv_entropy_shiftsprint 0`
-leaves the keys alone), and sprinting works crouched too
+While it is loaded Shift sprints and Alt walks slowly, even for someone who
+had them the other way round (`sv_entropy_shiftsprint 0` leaves the keys
+alone), and sprinting works crouched too
 (`sv_entropy_crouchsprint 0` turns that back off).
 
 | Key | |
@@ -43,7 +44,7 @@ leaves the keys alone), and sprinting works crouched too
 | 1-9, 0 | hotbar slots 1 to 10; mouse wheel as well, and Q (Triangle / Y) goes round your guns |
 | left click | with food or medicine in hand: use one (it takes a second) |
 | left click / R / right click | holding something to build: put it down / turn it / pack up the build you aim at (see **Building**) |
-| Alt / Shift | sprint / sneak -- or the other way round with `cl_shiftsprint 1` (Options > Controls > Shift sprints), which is how most survival games have it |
+| Shift / Alt | sprint / walk slowly (the other way round: turn off Shift sprints in Settings > Keys, `cl_shiftsprint 0`) |
 
 **The hotbar** has ten slots while this pack is loaded (it sets `mp_slots
 10` and `mp_slotrules free` on start; `sv_entropy_hotbar 0` leaves the
@@ -331,7 +332,7 @@ using one). A placed item can be `place = { bed = true, restRate = 2 }` or
 | `sv_entropy_breath_refill` | 3 | seconds from empty to full, out of the water |
 | `sv_entropy_drown_damage` | 10 | every second out of breath under water |
 | `sv_entropy_hotbar` | 1 | ten free hotbar slots with stacks (sets `mp_slots` / `mp_slotrules`) |
-| `sv_entropy_shiftsprint` | 1 | Shift sprints, Alt sneaks (sets each player's `cl_shiftsprint`) |
+| `sv_entropy_shiftsprint` | 1 | Shift sprints, Alt walks slowly (sets each player's `cl_shiftsprint`) |
 | `sv_entropy_crouchsprint` | 1 | sprinting works crouched (sets `mv_crouchSprint`) |
 | `sv_entropy_groundstrafe` | 0 | keep ground strafing -- ducking lifting you for a split second (sets `mv_groundStrafe`) |
 | `cl_entropy_playercards` | 1 | the name and level card over other players' heads (each player's own setting) |

@@ -1125,7 +1125,7 @@ local function bindRow(entry)
 
 			if key then
 				local before = Input.GetBind(key, entry.set)
-				local ok, why = Input.Bind(key, entry.command)
+				local ok, why = Input.BindByHand(key, entry.command)
 				if not ok then
 					notify(tostring(why), C.warn)
 				elseif before == entry.command then
@@ -1304,10 +1304,10 @@ toggle("m_filter", "Mouse filter", "Averages each movement with the one before. 
 newPage("keys", "Keys", "What each key does. Every action can have several keys, keyboard and controller alike.")
 section("How keys behave")
 toggle("cl_shiftsprint", "Shift sprints",
-	"On: Shift sprints and Alt sneaks, as in Half-Life 2. Off: Shift sneaks and Alt sprints, as in CS. Moves the keys below.",
-	{ keywords = "walk run" })
+	"On: Shift sprints and Alt walks slowly. Off: Shift walks and Alt sprints, as in CS. Moves the keys below.",
+	{ keywords = "walk run sneak alt" })
 toggle("mv_sprintKeyToggle", "Press to sprint", "Press once to sprint; stopping ends it. Off: hold the key.", { keywords = "toggle hold" })
-toggle("mv_walkKeyToggle", "Press to sneak", "Press once to sneak, again to stop. Off: hold the key.", { keywords = "toggle walk hold" })
+toggle("mv_walkKeyToggle", "Press to slow walk", "Press once to walk slowly, again to stop. Off: hold the key.", { keywords = "toggle sneak hold" })
 toggle("mv_crouchHold", "Hold to crouch", "Off: press to crouch and press again to stand.", { keywords = "duck toggle" })
 if Input then
 	local current = nil

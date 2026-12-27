@@ -1591,7 +1591,7 @@ classic Call of Duty zombies, and puts every value back when it stops:
 
 | Cvar | Zombies | Engine default | |
 |---|---|---|---|
-| `mp_shiftsprint` | 1 | -1 (each player's choice) | Shift sprints, Alt sneaks, for everyone |
+| `mp_shiftsprint` | 1 | -1 (each player's choice) | Shift sprints, Alt walks slowly, for everyone |
 | `sv_movescale` | 0.8 | 1 | a run at about 200 units, not CS's 250 |
 | `sv_sprintspeed` | 34 | 29.1 | sprint 1.5 times a run |
 | `sv_sprint_time` | 4 | 0 (no limit) | seconds of sprint before you're winded |

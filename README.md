@@ -515,7 +515,9 @@ width, so they go round corners rather than into them.
 
 **For a game mode's feel:**
 - `mp_shiftsprint`: 1 makes Shift sprint for everyone while the mode runs,
-  0 makes it sneak, -1 leaves it to each player.
+  0 makes it the slow walk, -1 leaves it to each player. Theirs is
+  `cl_shiftsprint` (Settings > Keys > Shift sprints): on as shipped, so Shift
+  sprints and Alt walks slowly in every mode; off is CS's way round.
 - `sv_movescale` scales everyone's pace.
 - `sv_sprint_time` limits a sprint to so many seconds, Call of Duty style,
   with `sv_sprint_recharge` and `sv_sprint_min`. The `SprintTime` modifier

@@ -214,7 +214,7 @@ local COMMANDS = {
 	-- nothing in toggle mode, so letting go on a menu opening is safe -- and
 	-- in hold mode it is NEEDED, or a walk held while the menu opened stays
 	-- on after it closes, with no key down.
-	["+speed"]  = { order = 7, label = "Walk / Sneak", button = true },
+	["+speed"]  = { order = 7, label = "Slow walk", button = true },
 	-- Half-Life 2's sprint, under its own name: CS (and this engine) already
 	-- call the walk key +speed, and a pasted CS cfg must still land on walk.
 	["+sprint"] = { order = 7.5, label = "Sprint", button = true },
@@ -317,6 +317,8 @@ COMMANDS["+showscores"] = { order = 16.5, label = "Scoreboard", button = true }
 -- Ordered so bind_defaults and a fresh config write out predictably.
 local DEFAULT_BINDS = {
 	{ "w", "+forward" }, { "s", "+back" }, { "a", "+moveleft" }, { "d", "+moveright" },
+	-- SHIFT SPRINTS AND ALT WALKS SLOWLY as shipped: these two are CS's way
+	-- round, and cl_shiftsprint (on) trades them (shiftSwapped).
 	{ "space", "+jump" }, { "c", "+duck" }, { "shift", "+speed" }, { "alt", "+sprint" },
 	{ "x", "prone" }, { "ctrl", "dive" },
 	{ "mouse1", "+attack" }, { "mouse2", "+attack2" }, { "r", "+reload" },
@@ -1119,13 +1121,13 @@ local extraDefaults = {   -- { key, command }, in definition order
 	{ "mouse3", "flashlight" },
 }
 
--- SHIFT: SNEAK OR SPRINT (cl_shiftsprint). Walk and sprint trade keys, so
+-- SHIFT: SPRINT OR WALK (cl_shiftsprint, on by default). Walk and sprint trade keys, so
 -- every default that names one of them names the other while it is on --
 -- bind_defaults, a row's Reset and a newly added default all agree with it.
 local SHIFT_PAIR = { ["+speed"] = "+sprint", ["+sprint"] = "+speed" }
 
 -- Whether Shift sprints: the player's choice, unless the game mode running
--- has a say (mp_shiftsprint: 1 sprints, 0 sneaks, -1 the player's).
+-- has a say (mp_shiftsprint: 1 sprints, 0 walks, -1 the player's).
 local function shiftSprints()
 	local forced = tonumber(Config.Values.mp_shiftsprint) or -1
 	if forced == 1 then return true end
@@ -1312,6 +1314,20 @@ Config.OnChange("cl_shiftsprint", function() applyShiftSprint() end)
 -- A game mode taking it over, or handing it back (Zombies: Shift sprints).
 Config.OnChange("mp_shiftsprint", function() applyShiftSprint(true) end)
 Input.ApplyShiftSprint = applyShiftSprint
+
+-- A KEY THE PLAYER SET BY HAND (the Keys page, `bind`): put on walk or
+-- sprint, Shift is their choice of cl_shiftsprint too, or the next join would
+-- trade the two back. Not while a game mode has the say.
+function Input.BindByHand(key, command)
+	local ok, reason = Input.Bind(key, command)
+	if ok ~= false and normalizeKey(key) == "shift" and (tonumber(Config.Values.mp_shiftsprint) or -1) == -1 then
+		local now = Input.GetBind("shift")
+		if SHIFT_PAIR[now] and (now == "+sprint") ~= (Config.cl_shiftsprint == true) then
+			Config.Set("cl_shiftsprint", now == "+sprint")
+		end
+	end
+	return ok, reason
+end
 
 -- Put one command back to its shipped keys. Returns the keys it now has.
 --
@@ -2416,7 +2432,7 @@ Config.Command("bind", {
 			return
 		end
 
-		local ok, reason = Input.Bind(keyName, command)
+		local ok, reason = Input.BindByHand(keyName, command)
 		if not ok then return false, reason end
 		ctx.reply(('bind %s "%s"'):format(keyName, command))
 	end,

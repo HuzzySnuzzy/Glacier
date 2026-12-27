@@ -180,13 +180,14 @@ Define("mv_walkKeyToggle", false, FCVAR.CLIENT)           -- false = hold to wal
 Define("mv_crouchSprint", false, FCVAR.REPLICATED)        -- the sprint key works crouched too (crouch speed x sprint/run)
 Define("cl_sprintFov", 6, FCVAR.CLIENT)                  -- degrees the view widens at full sprint speed; 0 = none
 Define("mv_sprintKeyToggle", false, FCVAR.CLIENT)         -- false = hold to sprint; true = press once, stops when you stop
--- WHICH ONE SHIFT IS. 0: Shift walks (sneaks) and Alt sprints, as CS has it.
--- 1: Shift sprints and Alt sneaks, as Half-Life 2 and most survival games
--- have it. Changing it SWAPS THE KEYS of +speed and +sprint (Player/Input),
--- so the Controls page always shows what each key really does.
-Define("cl_shiftsprint", false, FCVAR.CLIENT)
+-- WHICH ONE SHIFT IS. 1, the norm in every mode: Shift sprints and Alt walks
+-- slowly, as Half-Life 2, Call of Duty and most games have it. 0: Shift walks
+-- and Alt sprints, as CS has it. Changing it SWAPS THE KEYS of +speed and
+-- +sprint (Player/Input), so the Controls page always shows what each key
+-- really does.
+Define("cl_shiftsprint", true, FCVAR.CLIENT)
 -- THE GAME MODE'S SAY over that, for everyone while it runs: -1 leaves it
--- to each player (cl_shiftsprint), 1 makes Shift sprint, 0 makes it sneak.
+-- to each player (cl_shiftsprint), 1 makes Shift sprint, 0 makes it walk.
 -- A mode sets it in Start and puts it back in Stop (Zombies: 1).
 Define("mp_shiftsprint", -1, FCVAR.REPLICATED)
 -- SPRINT TIME, as Call of Duty has it: seconds of sprint before you run
