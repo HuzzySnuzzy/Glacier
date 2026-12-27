@@ -27,7 +27,7 @@ to its plots (six on Ice Works).
 | **Buying** | step on a button. Its name and price are over it, green when you can pay. What it buys goes up at once |
 | **Drones** | fetch ice by themselves, one kind each, and keep at it while you are out |
 | **A blizzard** | every six minutes, for 75 seconds: everything melts half as fast, and cosmic ice is out in the middle of the map |
-| **The first minutes** | a line at the top says what to do next, until you have bought a thing or two |
+| **The first minutes** | a line low on the screen says what to do next, until you have bought a thing or two |
 | **Dying** | three seconds, then back on your plot, whatever brought you back; what you carried is gone. **Respawn** in Roblox's own menu (Esc) works here too (`roblox_allowrespawn`) |
 | **Everybody's look** | their own R15 avatar, moving with its own animations (`roblox_r15`, `roblox_avataranims`: [R15.md](R15.md)). For Roblox Plus spawn effects as well, set `roblox_spawneffects 1` |
 | **Leaving** | the plot is empty again for the next player. Money and everything bought are saved, for each map, and are back on whichever plot you get next time |
