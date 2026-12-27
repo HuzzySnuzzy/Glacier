@@ -9,8 +9,6 @@
 --   return {
 --       name = "Red Dot",
 --       slot = "optic",          -- optic | mag | grip | stock | rail | charm
---       fits = { "ak47", "ar" }, -- guns (or ammo types) it goes on; none: any
---                                -- gun with a place for it
 --       stats = {                -- what it does to the gun
 --           scale = { ["recoil.scale"] = 0.85 },   -- times
 --           add   = { magSize = 10 },              -- plus
@@ -21,7 +19,8 @@
 --       --         scope: a weapon's `scope` table, picture and all)
 --       -- rail:   laser = { color = {255,40,40}, range = 250, width = 0.04, dot = 0.12 }
 --       --         flashlight = { range = 70, angle = 28, brightness = 2.6, color = {255,240,218} }
---       -- charm:  image = "rbxassetid://..", size = 0.35, chain = 0.45, links = 4
+--       -- charm:  image = "rbxassetid://..", size = 0.35, chain = 0.45, links = 4,
+--       --         fits = { "ak47", "ar" } (only these guns, or ammo types)
 --   }
 --
 -- Its model: a `Mount` Attachment where it meets the gun. An optic's sight
@@ -29,16 +28,20 @@
 -- light comes out of an `Emitter` Attachment, pointing the way it shines. A
 -- keychain has no model: it is drawn from its image, on a chain.
 --
--- WHERE THEY GO ON A GUN: Attachments on the gun's model named Optic, Grip,
--- Stock, Rail and Charm (and Mag; else the gun's own magazine, found as the
--- mag drop finds it). A slot with no point takes nothing. The weapon's
--- module can say more: `attachments = false` (none at all), or
--- `attachments = { optic = false, mag = { "AK_Drum" } }` (no optic; only
--- that mag).
+-- WHICH GUNS IT GOES ON, AND WHERE: an attachment goes on a gun that has a
+-- point for it on its model, an Attachment named after the slot and it
+-- (Optic_RedDot), and on no other. Its Mount goes there. Dev Tools writes it
+-- (the Gunsmith tab: Put it on, Place it by hand, Take it off).
 --
--- ONE ATTACHMENT'S OWN PLACE ON ONE GUN: a point on the gun's model named
--- after both, Optic_RedDot. Its Mount goes on that one rather than on the
--- gun's Optic, on this gun only (Dev Tools' Gunsmith tab, Place on).
+-- THE GUN'S OWN POINTS, Optic, Grip, Stock and Rail (and Mag; else the gun's
+-- own magazine, found as the mag drop finds it): where an attachment starts
+-- when it is placed, and the way the gun faces when aimed by an optic. A
+-- keychain has no place of its own: it hangs from Charm, on every gun with
+-- one.
+--
+-- The weapon's module can still say no: `attachments = false` (none at
+-- all), or `attachments = { optic = false, mag = { "AK_Drum" } }` (no optic;
+-- only that mag).
 --
 -- A CAMO is a ModuleScript in a pack's Camos folder:
 --
@@ -206,17 +209,6 @@ function Gunsmith.Attachment(name)
 	return nil
 end
 
--- What is still there of what was on a gun ({ [slot] = name }, from a save):
--- one taken out of the game since is left out.
-function Gunsmith.Known(attached)
-	local out = {}
-	for slot, name in pairs(type(attached) == "table" and attached or {}) do
-		local a = Gunsmith.Attachment(name)
-		if a and a.slot == slot then out[slot] = a.name end
-	end
-	return out
-end
-
 -- A camo IN SEVERAL COLOURS (`colors = { { name = "Red", color = {...} },
 -- ... }`; anything else in one is over the camo's own): each is a camo by
 -- itself, Name_Red, of that `family`. Its flash and tracers are in its colour
@@ -372,15 +364,14 @@ end
 
 -- Where a slot goes on a gun's model: its point (an Attachment), or for a
 -- mag the gun's own magazine (a part). With an attachment's name: that one's
--- own place on this gun (Optic_RedDot) if it has one there. A gun with no
--- point for the slot takes nothing on it, whatever own places it has.
+-- place on this gun (Optic_RedDot); without one (a keychain, or a mode that
+-- puts it on all the same) the slot's.
 function Gunsmith.PointOf(model, slot, attachment)
 	if not model then return nil end
 	local pname = Gunsmith.POINT[slot]
 	if not pname then return nil end
-	local point = pointNamed(model, pname) or (slot == "mag" and magPartOf(model)) or nil
-	if point and attachment then return pointNamed(model, pname .. "_" .. attachment) or point end
-	return point
+	return attachment and pointNamed(model, pname .. "_" .. attachment)
+		or pointNamed(model, pname) or (slot == "mag" and magPartOf(model)) or nil
 end
 
 local function isGun(stats)
@@ -405,59 +396,97 @@ function Gunsmith.StateOf(class)
 	return { base = base, attached = attached, camo = camo }
 end
 
--- The slots a gun has: [slot] = true, or the list of what alone goes there.
-function Gunsmith.SlotsFor(class)
+-- What says whether an attachment goes on a gun: the gun, its module's own
+-- rule and the points on its model, looked at once for all of them.
+local function lookAt(class)
 	local reg = registry()
 	local state = Gunsmith.StateOf(class)
-	if not state then return {} end
+	if not state then return nil end
 	local stats = reg.Stats(state.base)
-	if not isGun(stats) or stats.attachments == false then return {} end
+	if not isGun(stats) then return nil end
+	local points = {}
 	local model = reg.HeldModel(state.base)
-	local out = {}
-	for _, slot in ipairs(Gunsmith.SLOTS) do
-		local rule = type(stats.attachments) == "table" and stats.attachments[slot] or nil
-		if rule ~= false and Gunsmith.PointOf(model, slot) then
-			out[slot] = type(rule) == "table" and rule or true
+	for _, d in ipairs(model and model:GetDescendants() or {}) do
+		if d:IsA("Attachment") and not points[d.Name] and not insidePiece(d, model) then points[d.Name] = true end
+	end
+	return { base = state.base, stats = stats, points = points,
+		name = type(stats.name) == "string" and stats.name or state.base }
+end
+
+-- The gun's module on a slot: false (none), a list (only those), or nil.
+local function ruleOf(gun, slot)
+	local rule = gun.stats.attachments
+	if type(rule) == "table" then rule = rule[slot] end
+	if rule == false or type(rule) == "table" then return rule end
+	return nil
+end
+
+local function goesOn(gun, a)
+	local rule = ruleOf(gun, a.slot)
+	if rule == false or (rule and not listHas(rule, a.name) and not listHas(rule, a.label)) then
+		return false, ("the %s doesn't take the %s"):format(gun.name, a.label)
+	end
+	if a.slot ~= "charm" then
+		if gun.points[Gunsmith.POINT[a.slot] .. "_" .. a.name] then return true end
+		return false, ("the %s doesn't go on the %s"):format(a.label, gun.name)
+	end
+	if not gun.points[Gunsmith.POINT.charm] then return false, ("the %s has nowhere for a keychain"):format(gun.name) end
+	local fits = a.def.fits
+	if type(fits) == "table" and #fits > 0 then
+		local root = registry().BaseOf(gun.base) or gun.base
+		if not (listHas(fits, gun.base) or listHas(fits, root) or listHas(fits, gun.stats.ammoType) or listHas(fits, gun.name)) then
+			return false, ("the %s doesn't go on the %s"):format(a.label, gun.name)
 		end
+	end
+	return true
+end
+
+-- The slots a gun has something for: [slot] = true, or the list of what
+-- alone goes there. (A keychain's: it has the point.)
+function Gunsmith.SlotsFor(class)
+	local out = {}
+	local gun = lookAt(class)
+	if not gun then return out end
+	for _, a in ipairs(Gunsmith.Attachments()) do
+		if not out[a.slot] and goesOn(gun, a) then out[a.slot] = ruleOf(gun, a.slot) or true end
 	end
 	return out
 end
 
 -- Whether an attachment goes on a gun: ok, or false and why (plain words).
 function Gunsmith.Fits(class, attachmentName)
-	local reg = registry()
 	local a = Gunsmith.Attachment(attachmentName)
 	if not a then return false, ("there is no attachment called %s"):format(tostring(attachmentName)) end
-	local state = Gunsmith.StateOf(class)
-	if not state then return false, "that is not a gun" end
-	local stats = reg.Stats(state.base) or {}
-	local gunName = type(stats.name) == "string" and stats.name or state.base
-	local rule = Gunsmith.SlotsFor(class)[a.slot]
-	if not rule then
-		return false, ("the %s has nowhere for a %s"):format(gunName, string.lower(Gunsmith.SLOT_LABEL[a.slot] or a.slot))
-	end
-	if type(rule) == "table" and not listHas(rule, a.name) and not listHas(rule, a.label) then
-		return false, ("the %s doesn't take the %s"):format(gunName, a.label)
-	end
-	local fits = a.def.fits
-	if type(fits) == "table" and #fits > 0 then
-		local root = reg.BaseOf(state.base) or state.base
-		if not (listHas(fits, state.base) or listHas(fits, root) or listHas(fits, stats.ammoType)
-			or listHas(fits, gunName)) then
-			return false, ("the %s doesn't fit the %s"):format(a.label, gunName)
-		end
-	end
-	return true
+	local gun = lookAt(class)
+	if not gun then return false, "that is not a gun" end
+	return goesOn(gun, a)
 end
 
 -- Every attachment that goes on a gun, by slot: { [slot] = { attachment, ... } }.
 function Gunsmith.OptionsFor(class)
 	local out = {}
+	local gun = lookAt(class)
+	if not gun then return out end
 	for _, a in ipairs(Gunsmith.Attachments()) do
-		if Gunsmith.Fits(class, a.name) then
+		if goesOn(gun, a) then
 			out[a.slot] = out[a.slot] or {}
 			table.insert(out[a.slot], a)
 		end
+	end
+	return out
+end
+
+-- What is still there of what was on a gun ({ [slot] = name }, from a save):
+-- one taken out of the game since, or that no longer goes on `class`, is
+-- left out. (No class: only what is in the game.)
+function Gunsmith.Known(attached, class)
+	local out = {}
+	if type(attached) ~= "table" or next(attached) == nil then return out end
+	local gun = class and lookAt(class) or nil
+	if class and not gun then return out end
+	for slot, name in pairs(attached) do
+		local a = Gunsmith.Attachment(name)
+		if a and a.slot == slot and (not gun or goesOn(gun, a)) then out[slot] = a.name end
 	end
 	return out
 end

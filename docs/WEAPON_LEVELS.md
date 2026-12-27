@@ -66,7 +66,8 @@ Arctic 5, Digital 7, Tiger 9, Hex Grid 10, Carbon Fibre 11, Tide 13, Damascus
 14, Code Rain 15, Prism 16, Magma 17, Galaxy 18, Gold 20. It has no
 attachments of its own. A camo with a `price` is on
 no ladder: credits buy it, for every gun at once ([CAREER.md](CAREER.md)). A pack's own attachments are open from level 1 until a
-list names them (with `unlisted = "open"`).
+list names them (with `unlisted = "open"`). A gun unlocks, and announces, only
+those that go on it ([ATTACHMENTS.md](ATTACHMENTS.md)).
 
 ## Dev Tools
 

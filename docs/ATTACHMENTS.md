@@ -11,8 +11,8 @@ camos.
 
 - **N opens the gunsmith** (`gunsmith`; Escape, Backspace or B closes it).
   It shows the gun in your hands:
-  - **Left:** the slots the gun has a place for, plus Camo, each with what's
-    on it now.
+  - **Left:** the slots something goes on, on this gun, plus Camo, each with
+    what's on it now.
   - **Middle:** the gun as it would be. Drag it to turn it.
   - **Right:** what goes in the chosen slot.
   - **Bottom:** what that does to the gun's numbers.
@@ -20,7 +20,7 @@ camos.
   Picking one puts it on at once. The gun is swapped in your hands and keeps
   its rounds, up to what its magazine holds now.
 - **The console:**
-  - `attachments` lists what fits the gun in your hands, and the camos.
+  - `attachments` lists what goes on the gun in your hands, and the camos.
   - `attach RedDot` puts one on.
   - `attach none optic` takes one off (`attach none` takes them all off).
   - `camo HexGrid` and `camo none`.
@@ -52,39 +52,53 @@ gun before them) and `camo`. `ItemRegistry.BaseOf(class)` goes back to the
 gun it all started as. A wall buy uses that to sell ammo to its gun however
 it has been changed.
 
-## Places on a gun
+## Which guns an attachment goes on
 
-Each slot goes on an **Attachment on the gun's model** with the slot's name:
+**An attachment goes only on the guns it has been given a place on.** A gun
+can have the Red Dot when its model has a point named after the slot and the
+attachment, `Optic_RedDot`: that is both the leave to put it on and the place
+it sits. No other gun is offered it, and the server refuses it there. So a
+drum magazine goes on the rifles you put it on and never on a sniper.
+
+Dev Tools' **Gunsmith** tab does it (below): pick the attachment, pick a gun,
+**Put it on** or **Place it by hand**. The point is on the gun's model, so a
+copy of the gun (an upgraded one) has it too. Its name is the attachment's
+module: rename the module, or change its slot, and it has to be put on its
+guns again.
+
+What a player had saved on a gun it doesn't go on (a class, a preset) is left
+off that gun. A slot nothing goes on isn't listed for it in the menus.
+
+**The gun's own points.** Each slot also has an **Attachment on the gun's
+model** with the slot's name: where an attachment starts when it is put on.
+By themselves they let nothing on:
 
 | Slot | Point | |
 |---|---|---|
-| optic | `Optic` | on top, where a sight sits |
+| optic | `Optic` | on top, where a sight sits. It is also the way the gun faces when it is aimed by an optic |
 | mag | `Mag` | or, with none, the gun's own magazine (found the way the mag drop finds it). The attachment takes its place, the gun's own is hidden, and a dropped mag is the new one |
 | grip | `Grip` | under the front |
 | stock | `Stock` | at the back |
 | rail | `Rail` | where a laser or light clamps on |
 | charm | `Charm` | where a keychain hangs from |
 
-**One attachment's own place on one gun.** An attachment sits in the same
-place against that point on every gun. Where that is wrong for one gun (a
-rail that is higher, a shorter handguard), the gun's model has a point named
-after both, `Optic_RedDot`: that attachment goes there instead, on that gun
-only. Dev Tools writes it (**Place on**, below). It is on the gun's model, so
-a copy of the gun has it too, and the name is the attachment's module: rename
-the module and the point has to be renamed with it. The gun still needs the
-slot's own point to take anything there.
-
 Each point is turned the way the gun is: **-Z (its LookVector) points down
 the barrel** and **+Y is the gun's up**, whatever the slot (a grip's point,
-under the gun, still has +Y up). A slot with no point takes nothing. Dev
-Tools places the points (below) and can guess them from the gun's shape.
+under the gun, still has +Y up). Dev Tools places the points (below) and can
+guess them from the gun's shape.
 
-The weapon's module can narrow it:
+**Keychains** have no model and no place of their own: every gun with a
+`Charm` point takes any of them, unless the keychain's `fits` names its guns.
+
+The weapon's module can still say no to what was put on it:
 
 ```lua
 attachments = false,                                -- none at all
 attachments = { optic = false, mag = { "AK_Drum" } }, -- no optic; only that mag
 ```
+
+A game mode can put anything on a gun all the same (`Glacier.GunWith`): with
+no place for it there, it goes on the gun's own point.
 
 ## Making an attachment
 
@@ -97,7 +111,6 @@ return {
     name = "Red Dot",
     slot = "optic",           -- optic | mag | grip | stock | rail | charm
     desc = "A dot to aim by", -- said in the gunsmith
-    fits = { "ak47", "ar" },  -- the guns (or ammo types) it goes on; none: any with the place
     stats = {
         scale = { ["recoil.scale"] = 0.85 },   -- times
         add   = { magSize = 10 },              -- plus
@@ -109,7 +122,8 @@ return {
     --        scope = { ... } (a whole scope: a weapon's `scope`, picture and all)
     -- rail:  laser = { color = { 255, 40, 40 }, range = 250, width = 0.035, dot = 0.12 }
     --        flashlight = { range = 75, angle = 26, brightness = 2.8, color = { 255, 244, 228 } }
-    -- charm: image = "rbxassetid://...", back = "rbxassetid://...", size = 0.3, chain = 0.4, links = 4
+    -- charm: image = "rbxassetid://...", back = "rbxassetid://...", size = 0.3, chain = 0.4, links = 4,
+    --        fits = { "ak47", "ar" } (only these guns, or ammo types)
 }
 ```
 
@@ -119,7 +133,7 @@ A gun without a number is not given one by `scale`.
 **Its model:**
 
 - A `Mount` Attachment where it meets the gun, turned the same way as the
-  gun's point.
+  gun's point. It goes on its place on the gun.
 - **An optic:** an `AimPoint` Attachment on its sight line. Aimed, the gun is
   lined up by it and not by the gun's Aim animation, which knows nothing of
   the optic: turned by the gun's own axes (its `Optic` point), so it sits
@@ -142,47 +156,44 @@ section):
 - **Place by hand** shows each point as a coloured marker on a copy of the gun:
   pick one, move and turn it with Studio's tools, **Save** writes them back
   into the gun's model.
-- Per slot: **Any**, **None**, or only some (type their names, with
-  commas), written to the module's `attachments`.
-- Under a slot, the attachments with a place of their own on this gun, each
-  with **As on any gun** to take that away.
+- Per slot, of what was put on the gun: **Any**, **None**, or only some (type
+  their names, with commas), written to the module's `attachments`.
+- Under a slot, the attachments that go on this gun, each with **Take it
+  off**. They stay where they were put when the slot's own point moves.
 
 **The Gunsmith tab** lists every attachment and camo (each pack's, this
 place's own, and the engine's camos):
 
-- **An attachment:** its name, slot, what it says, what it fits, the parts it
+- **An attachment:** its name, slot, what it says, the parts it
   hides; what it does to the numbers, a row each: times, plus or instead,
   picked from a drop-down list of every weapon number with what it means
   (type to narrow it, or Enter a path of your own); an optic's aimed view, aim time and full scope; a laser and a light
   with their colours and sizes; a keychain's picture, back, card size, chain
   and links. **Use selected** makes the selected Model its model.
-- **Place on (a gun)** puts it where it goes by hand: the gun picked under
-  Preview on and the attachment go into a black room far above the map,
-  the attachment where it is on that gun (or on the gun's point, with no
-  Mount yet). Move and turn it with Studio's Move and Rotate until it sits
-  right, then:
-  - **Save on** that gun keeps it for **that gun alone** (its own point,
-    `Optic_RedDot`). Every other gun stays as it was. Left where it goes on
-    any gun, it needs no point of its own, and one it had is taken away.
-  - **Save for every gun** works its Mount out from where it sits, so it
-    moves on all of them -- but the guns with a place of their own for it
-    keep that.
-  - The first time an attachment is placed there is one **Save**: that makes
-    its Mount.
+- **Guns it goes on:** every gun, the ones that can have it marked ✓. Pick
+  one: the preview shows it there (one that can't have it yet, where it would
+  sit), and then
+  - **Put it on** lets that gun have it, sitting on the gun's own point for
+    the slot (guessed from its shape if it has none);
+  - **Place it by hand** (**Move it by hand** once it is on) puts the gun and
+    it in a black room far above the map. Move and turn it with Studio's Move
+    and Rotate until it sits right. **Save on** that gun lets it have it,
+    right there; no other gun changes. Once it is on several, **Save, and
+    move it the same on the others** moves it by as much on all of them;
+  - **Take it off:** that gun can't have it any more.
 
   An optic's **AimPoint** (the sight line) and a rail's **Emitter** are
-  markers to move too, the same on every gun. The gun's own point can be
-  moved as well: it is saved with either, and when it was only a guess
-  because the gun had none. Each is one Ctrl+Z.
-  **Guess points** puts them by its shape instead (a gun with a place of its
-  own keeps it), and **as on any gun** takes a gun's own place away.
+  markers to move in the room too, the same on every gun, and so is the gun's
+  own point. Each save is one Ctrl+Z. If the gun's module refuses it
+  (`attachments`), it says so here.
+- **Guess points** puts its Mount, AimPoint and Emitter by its shape. On the
+  guns it goes on it stays where it is.
 - **A camo:** its picture, tile, tint, see-through, the gun's colour and
   material under it, meshes' own texture or tiled, and how it moves (scroll,
   frames, rainbow, pulse).
 - **The preview** (bottom right of the 3D view) puts it on any gun you pick,
-  placed by the gun's points as the game places it; a laser draws its beam,
-  a keychain hangs its card, a moving camo moves. A gun without the slot's
-  point says so.
+  placed as the game places it; a laser draws its beam, a keychain hangs its
+  card, a moving camo moves.
 - **Save** writes the module (one Ctrl+Z). **New** makes one in a pack (or
   this place), an attachment with a box to replace.
 

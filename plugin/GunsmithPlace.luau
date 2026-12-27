@@ -1,15 +1,16 @@
 -- ModuleScript: GunsmithPlace
--- WHERE AN ATTACHMENT GOES, ON ONE GUN OR ON ALL OF THEM (the Gunsmith tab's
--- Place on; ReplicatedStorage.GlacierModules.Gunsmith; docs/ATTACHMENTS.md).
+-- WHICH GUNS AN ATTACHMENT GOES ON, AND WHERE (the Gunsmith tab;
+-- ReplicatedStorage.GlacierModules.Gunsmith; docs/ATTACHMENTS.md).
 --
---   ON EVERY GUN  its Mount, in its own model: that goes on a gun's point for
---                 its slot (Optic, Grip...). Move it and it moves on every gun.
---   ON ONE GUN    a point of its own on that gun's model, named after both:
---                 Optic_RedDot. Its Mount goes there instead, on that gun only.
+-- It goes on a gun whose model has a point named after the slot and it,
+-- Optic_RedDot, with its Mount on that point; on a gun without one it can't
+-- be put. So giving it a place on a gun is what lets that gun have it.
 --
--- Save writes what the placing room (GunsmithTab) was left with: for the gun
--- it was placed on, or for every gun -- and then a gun with a place of its own
--- for it is written again too, so that it stays where it was put there.
+--   PutOn     its point made where the gun's own for the slot is
+--   Save      its point made or moved to where the placing room (GunsmithTab)
+--             was left; or its Mount moved, which moves it the same way on
+--             every gun it goes on
+--   TakeOff   its point taken away
 --
 -- Plain Lua 5.1 (the plugin's rule).
 
@@ -37,12 +38,12 @@ function Place.Name(pointName, attachment)
 	return pointName .. "_" .. attachment
 end
 
--- Its own point on a gun's model, or nil.
+-- Its point on a gun's model, or nil: it doesn't go on it.
 function Place.Own(gunModel, pointName, attachment)
 	return Points.PointOf(gunModel, Place.Name(pointName, attachment))
 end
 
--- The guns, of these models, with a place of their own for it.
+-- The guns, of these models, it goes on.
 function Place.Guns(models, pointName, attachment)
 	local out = {}
 	for _, m in ipairs(models) do
@@ -51,7 +52,7 @@ function Place.Guns(models, pointName, attachment)
 	return out
 end
 
--- What a gun's model has a place of its own for, on one point: { name, ... }.
+-- What goes on a gun's model at one point (Optic): { name, ... }.
 function Place.On(gunModel, pointName)
 	local out, seen = {}, {}
 	local head = pointName .. "_"
@@ -66,12 +67,36 @@ function Place.On(gunModel, pointName)
 	return out
 end
 
--- That gun's own place for it taken away: it sits as on any other gun again.
-function Place.Clear(gunModel, pointName, attachment)
+-- PUT ON a gun as it is: its point made where the gun's own for the slot is
+-- (or on its magazine, or a guess, which is kept as the gun's). Returns ok,
+-- and whether it was a guess; or false and why.
+function Place.PutOn(gunModel, pointName, attachment)
+	if Place.Own(gunModel, pointName, attachment) then return false, "it goes on it already" end
+	local point = Points.PointOf(gunModel, pointName)
+	local mag = pointName == "Mag" and Points.MagPart(gunModel) or nil
+	local world, onPart, guessed = nil, nil, false
+	if point then
+		world, onPart = point.WorldCFrame, point.Parent
+	elseif mag then
+		world, onPart = mag.CFrame, mag
+	else
+		local places = Points.Guess(gunModel)
+		world, guessed = places and places[pointName], true
+	end
+	if not world then return false, gunModel.Name .. " has no " .. pointName .. " point, and none can be guessed from its shape" end
+	local ok, err = History.Record("Glacier: " .. attachment .. " on " .. gunModel.Name, function()
+		if guessed then Points.Put(gunModel, pointName, world) end
+		Points.Put(gunModel, Place.Name(pointName, attachment), world, onPart)
+	end)
+	if not ok then return false, err end
+	return true, guessed
+end
+
+-- TAKEN OFF it: its point goes, and it can't be put on that gun any more.
+function Place.TakeOff(gunModel, pointName, attachment)
 	local own = Place.Own(gunModel, pointName, attachment)
-	if not own then return false, "it has no place of its own there" end
-	return History.Record("Glacier: " .. attachment .. " on " .. gunModel.Name .. " as on any gun",
-		function() own.Parent = nil end)
+	if not own then return false, "it doesn't go on it" end
+	return History.Record("Glacier: " .. attachment .. " off " .. gunModel.Name, function() own.Parent = nil end)
 end
 
 -- Where its Mount is in its own model, in the world; nil with none.
@@ -80,8 +105,8 @@ function Place.MountAt(source)
 	return m and worldOf(m) or nil
 end
 
--- Its Mount went from `was` to `now` (both MountAt): the guns with a place of
--- their own for it, theirs moved along so that it stays where it was on them.
+-- Its Mount went from `was` to `now` (both MountAt): its point on each gun
+-- moved along, so that it stays where it was on them.
 -- (Inside a History.Record.)
 function Place.KeepOwn(models, pointName, attachment, was, now)
 	local kept = {}
@@ -105,14 +130,13 @@ end
 --   guessed    the gun had none: it was put by its shape
 --   onMag      it had none, but a magazine, whose place that is
 --   biggest    the copy's biggest part: where a Mount goes that is not there yet
--- every: for every gun, not only this one. models: every gun's model.
--- Returns { wrote, own = whether this gun has its own place now, kept = guns
--- left with theirs }, or nil and why.
+-- every: moved the same on every other gun it goes on, too. models: every
+-- gun's model.
+-- Returns { wrote, moved = the other guns it moved on }, or nil and why.
 function Place.Save(p, every, models)
 	local at = p.point.WorldCFrame
+	local ownName = Place.Name(p.pointName, p.name)
 	local mount = pointIn(p.source, "Mount")
-	-- With no Mount there is no place on every gun yet: this makes it.
-	every = every or mount == nil
 	local srcHost, host
 	if mount then
 		srcHost, host = mount.Parent, Points.Counterpart(p.source, p.piece, mount.Parent)
@@ -124,17 +148,16 @@ function Place.Save(p, every, models)
 
 	-- The sight line and the beam are the attachment's, the same on any gun:
 	-- written if they were moved, or made.
-	local moved = {}
+	local lines = {}
 	for _, name in ipairs({ "AimPoint", "Emitter" }) do
 		local a, was = pointIn(p.piece, name), pointIn(p.source, name)
 		local part = a and Points.Counterpart(p.piece, p.source, a.Parent)
 		if part and not (was and was.Parent == part and same(was.CFrame, a.CFrame)) then
-			table.insert(moved, { name = name, part = part, cf = a.CFrame, inst = was })
+			table.insert(lines, { name = name, part = part, cf = a.CFrame, inst = was })
 		end
 	end
 
-	local out = { wrote = {}, own = false, kept = {} }
-	local ownName = Place.Name(p.pointName, p.name)
+	local out = { wrote = {}, moved = {} }
 	local gunMoved = not same(p.from, at)
 	local function onGun(world) return p.gunModel:GetPivot() * p.gun:GetPivot():ToObjectSpace(world) end
 	local ok, err = History.Record("Glacier: place " .. p.name .. " on " .. p.gunModel.Name, function()
@@ -144,35 +167,34 @@ function Place.Save(p, every, models)
 			Points.Put(p.gunModel, p.pointName, onGun(at), onPart)
 			table.insert(out.wrote, p.gunModel.Name .. "'s " .. p.pointName .. " point")
 		end
-		local own = Points.PointOf(p.gunModel, ownName)
-		if every then
-			local was = Place.MountAt(p.source)
+		-- Its Mount goes on its point on this gun. Which of the two is
+		-- written: the point, for this gun alone; the Mount, for all of them
+		-- (or when it has none yet).
+		local sits
+		if mount and not every then
+			sits = host.CFrame * mount.CFrame
+		else
+			local was = Points.PointOf(p.gun, ownName)
+			sits = was and was.WorldCFrame or at
 			local m = mount or Instance.new("Attachment")
 			m.Name = "Mount"
 			m.Parent = srcHost
-			m.CFrame = host.CFrame:ToObjectSpace(at)
-			if own then own.Parent = nil end
-			out.kept = Place.KeepOwn(models, p.pointName, p.name, was, Place.MountAt(p.source))
-			table.insert(out.wrote, "its place on every gun")
-		else
-			local sits = host.CFrame * mount.CFrame
-			if same(sits, at) then
-				-- Where it goes on any gun: no place of its own needed.
-				if own then own.Parent = nil end
-				table.insert(out.wrote, "its place on " .. p.gunModel.Name .. " (as on any gun)")
-			else
-				local onPart = p.onMag and Points.MagPart(p.gunModel) or Points.Counterpart(p.gun, p.gunModel, p.point.Parent)
-				Points.Put(p.gunModel, ownName, onGun(sits), onPart)
-				out.own = true
-				table.insert(out.wrote, "its place on " .. p.gunModel.Name .. " alone")
+			m.CFrame = host.CFrame:ToObjectSpace(sits)
+			if every then
+				for _, g in ipairs(Place.Guns(models, p.pointName, p.name)) do
+					if g ~= p.gunModel then table.insert(out.moved, g) end
+				end
 			end
 		end
-		for _, m in ipairs(moved) do
-			local a = m.inst or Instance.new("Attachment")
-			a.Name = m.name
-			a.Parent = m.part
-			a.CFrame = m.cf
-			table.insert(out.wrote, "its " .. m.name .. " (every gun)")
+		local onPart = p.onMag and Points.MagPart(p.gunModel) or Points.Counterpart(p.gun, p.gunModel, p.point.Parent)
+		Points.Put(p.gunModel, ownName, onGun(sits), onPart)
+		table.insert(out.wrote, "its place on " .. p.gunModel.Name)
+		for _, l in ipairs(lines) do
+			local a = l.inst or Instance.new("Attachment")
+			a.Name = l.name
+			a.Parent = l.part
+			a.CFrame = l.cf
+			table.insert(out.wrote, "its " .. l.name .. " (every gun)")
 		end
 	end)
 	if not ok then return nil, err end

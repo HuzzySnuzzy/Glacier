@@ -1912,7 +1912,8 @@ end
 --                                       name | false }, camo: name | false |
 --                                       nil (as it is). Packs' own rules (an
 --                                       unlock) go in front; this checks only
---                                       that each fits.
+--                                       that each goes on that gun (it was
+--                                       given a place there, in Dev Tools).
 function Glacier.GunWith(gun, attached, camo)
 	requireServer("GunWith")
 	return resolve("Gunsmith").GunWith(gun, attached, camo)

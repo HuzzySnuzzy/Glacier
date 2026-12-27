@@ -2,14 +2,14 @@
 -- THE GUNSMITH TAB: every attachment and camo (each pack's Attachments and
 -- Camos, this place's own, the engine's camos), made, changed and seen here (ReplicatedStorage.GlacierModules.Gunsmith; docs/ATTACHMENTS.md).
 --
---   Attachments  pick one: its name, slot, what it says, the guns it fits,
---                what it does to the numbers (times / plus / instead, by
---                path), the gun's parts it hides; an optic's zoom and aim
---                time; a laser and a light; a keychain's picture, size and
---                chain. Its model: Use selected (the selected Model, copied
---                in), and its points (Mount, AimPoint, Emitter) guessed from
---                its shape, or placed by hand on a gun: for that gun alone or
---                for every gun (GunsmithPlace).
+--   Attachments  pick one: the guns it goes on (it can be put on no
+--                other) and where on each, by hand (GunsmithPlace); its
+--                name, slot, what it says, what it does to the numbers
+--                (times / plus / instead, by path), the gun's parts it
+--                hides; an optic's zoom and aim time; a laser and a light; a
+--                keychain's picture, size and chain. Its model: Use selected
+--                (the selected Model, copied in), and its points (Mount,
+--                AimPoint, Emitter) guessed from its shape.
 --   Camos        pick one: its picture, tile, tint, the gun's colour and
 --                material under it, and how it moves (scroll, frames, the
 --                rainbow, a pulse).
@@ -444,7 +444,8 @@ local function neonBit(parent, size, cf, colour)
 end
 
 -- The gun with `def` on it (an attachment: slot and model; a camo). `name`:
--- the attachment's, for its own place on this gun.
+-- the attachment's, for its place on this gun (without one, on the gun's
+-- own point).
 local function buildPreview(gunModel, def, attModel, kind, name)
 	local gun = gunModel:Clone()
 	for _, d in ipairs(gun:GetDescendants()) do
@@ -456,14 +457,13 @@ local function buildPreview(gunModel, def, attModel, kind, name)
 		return gun, nil
 	end
 	local slot = def.slot
-	local point = GunsmithPoints.PointOf(gun, POINT[slot] or "")
-	if not point and slot == "mag" then point = GunsmithPoints.MagPart(gun) end
-	if not point then
-		return gun, ("%s has no %s point -- put one in the Weapons tab (4. Attachment points)"):format(gunModel.Name, POINT[slot] or "?")
-	end
-	local own = name and slot ~= "charm" and GunsmithPlace.Own(gun, POINT[slot] or "", name) or nil
 	local magPart = slot == "mag" and GunsmithPoints.MagPart(gun) or nil
-	local held = own or point
+	local held = name and slot ~= "charm" and GunsmithPlace.Own(gun, POINT[slot] or "", name)
+		or GunsmithPoints.PointOf(gun, POINT[slot] or "") or magPart
+	if not held then
+		return gun, ("%s has no %s point yet: "):format(gunModel.Name, POINT[slot] or "?")
+			.. (slot == "charm" and "put one in the Weapons tab (4. Attachment points)" or "put it on, and one is guessed")
+	end
 	local target = held:IsA("Attachment") and held.WorldCFrame or held.CFrame
 	if attModel then
 		local piece = attModel:Clone()
@@ -758,7 +758,7 @@ local function guessPoints(module, slot)
 			att.Parent = biggest
 			att.CFrame = biggest.CFrame:ToObjectSpace(pivot * CFrame.new(p))
 		end
-		-- (Where it was put by hand on a gun, it stays.)
+		-- (On the guns it goes on it stays where it is.)
 		GunsmithPlace.KeepOwn(models, POINT[slot], module.Name, was, GunsmithPlace.MountAt(model))
 	end)
 end
@@ -767,10 +767,10 @@ end
 -- PLACING IT ON A GUN BY HAND
 --=====================================================================
 -- A copy of the gun and one of the attachment, in a black room far above
--- the map. The attachment sits where it is on that gun: its own place there,
--- else where its Mount puts it (or on the gun's point, with none yet). Move
--- and turn it with Studio's tools until it sits right. Save keeps that for
--- this gun alone; Save for every gun makes it its Mount (GunsmithPlace).
+-- the map. The attachment sits where it is on that gun, else on the gun's
+-- own point for its slot. Move and turn it with Studio's tools until it sits
+-- right. Save keeps that for this gun, which can have it from then on; or
+-- moves it the same way on every gun it goes on (GunsmithPlace).
 -- An optic's AimPoint and a rail's Emitter are markers to move too, the same
 -- on every gun. The gun's own point can be moved here as well (or is a
 -- guess, when it has none): saved with it.
@@ -850,7 +850,7 @@ local function startPlace(module, def, gunModule)
 	local source = module:FindFirstChildWhichIsA("Model")
 	if not source then return false, "it has no model yet: select one and Use selected first" end
 	local gunModel = gunModule and modelFor(gunModule)
-	if not gunModel then return false, "pick a gun with a model under Preview on first" end
+	if not gunModel then return false, "pick a gun with a model first" end
 	local slot = def.slot
 	local pointName = POINT[slot]
 	if not pointName or slot == "charm" then return false, "a keychain hangs from the gun's Charm point: place that in the Weapons tab" end
@@ -954,7 +954,7 @@ local function startPlace(module, def, gunModule)
 	return true, guessed
 end
 
--- Kept for the gun it is on, or for every gun. Returns what GunsmithPlace.Save
+-- Kept for the gun it is on, or every one it goes on. Returns what GunsmithPlace.Save
 -- does, or nil and why.
 local function savePlace(every)
 	local p = place
@@ -1083,7 +1083,9 @@ local function attachmentForm(body, ctx, f)
 		end, { active = f.slot == slot })
 	end
 	textRow(sec, ctx, "Says", f.desc, function(v) f.desc = v ~= "" and v or nil end, "a few words")
-	textRow(sec, ctx, "Fits", listText(f.fits), function(v) f.fits = listOf(v) end, "guns or ammo types; blank: any")
+	if f.slot == "charm" then
+		textRow(sec, ctx, "Only on", listText(f.fits), function(v) f.fits = listOf(v) end, "guns or ammo types; blank: any with the point")
+	end
 	textRow(sec, ctx, "Hides", listText(f.hides), function(v) f.hides = listOf(v) end, "the gun's parts, by name")
 
 	local st = UI.Section(body, "What it does", false)
@@ -1260,53 +1262,12 @@ local function attachmentForm(body, ctx, f)
 				if a and a:IsA("Attachment") then table.insert(names, n) end
 			end
 			UI.Label(m, ("%s, with %s"):format(model.Name, #names > 0 and table.concat(names, ", ")
-				or "no points yet: Place on a gun to put it where it goes"),
+				or "no points yet: Guess points, or place it on a gun by hand"),
 				{ small = true, color = #names > 0 and "BrightText" or "WarningText" })
 		else
 			UI.Label(m, "No model yet: select one in the Explorer and Use selected.", { small = true, color = "WarningText" })
 		end
-		local gunName = state.gun and state.gun.Name or "a gun"
-		if place and place.module == state.module then
-			local on = place.gunModel.Name
-			UI.Label(m, ("Placing on %s, in the black room: move and turn %s with Studio's Move and Rotate (Ctrl+2, Ctrl+4) "
-				.. "until it sits right on the gun. The %s marker is the gun's point%s.%s %s")
-				:format(on, state.module.Name, place.pointName,
-					place.guessed and " (a guess: it has none yet, and it is saved with this)" or "",
-					f.slot == "optic" and " The AimPoint marker is the sight line: put it where the eye looks through (the same on every gun)."
-						or (f.slot == "rail" and " The Emitter marker is where the beam or light comes out, pointing the way it shines (the same on every gun)." or ""),
-					place.first and "It has never been placed: Save makes this its place on every gun, and after that each gun can have its own."
-						or ("Save on " .. on .. " changes this gun only; Save for every gun moves it on all of them but those with a place of their own.")),
-				{ small = true, color = "BrightText" })
-			local pr = UI.Row(m)
-			local function saver(every)
-				return function()
-					local out, why = savePlace(every)
-					if out then
-						ctx.setStatus("Saved " .. table.concat(out.wrote, ", ")
-							.. (#out.kept > 0 and ("; " .. namesOf(out.kept) .. " kept their own") or "") .. " (one Ctrl+Z)")
-					else
-						ctx.setStatus(tostring(why), true)
-					end
-					ctx.rebuild()
-				end
-			end
-			if place.first then
-				UI.Button(pr, "Save", saver(true), { width = 70, active = true })
-			else
-				UI.Button(pr, "Save on " .. on, saver(false), { width = 130, active = true })
-				UI.Button(pr, "Save for every gun", saver(true), { width = 130 })
-			end
-			UI.Button(pr, "Cancel", function()
-				stopPlace()
-				ctx.rebuild()
-			end, { width = 70 })
-			local sr = UI.Row(m)
-			UI.Button(sr, "Select it", function() selectInPlace("piece") end, { width = 80 })
-			if f.slot == "optic" then UI.Button(sr, "AimPoint", function() selectInPlace("AimPoint") end, { width = 80 }) end
-			if f.slot == "rail" then UI.Button(sr, "Emitter", function() selectInPlace("Emitter") end, { width = 80 }) end
-			UI.Button(sr, "Gun's " .. place.pointName, function() selectInPlace("gun") end, { width = 100 })
-			return
-		end
+		if place and place.module == state.module then return end   -- (its model is out: the guns' section has it)
 		local mr = UI.Row(m)
 		UI.Button(mr, "Use selected", function()
 			local sel = Selection:Get()[1]
@@ -1329,42 +1290,145 @@ local function attachmentForm(body, ctx, f)
 			if ok then ctx.setStatus("Its model is a copy of " .. sel.Name .. " now -- Guess points next") else ctx.setStatus(tostring(err), true) end
 			ctx.rebuild()
 		end, { width = 100, active = true })
-		UI.Button(mr, "Place on " .. gunName, function()
-			local ok, res = startPlace(state.module, f, state.gun)
-			if ok then
-				ctx.setStatus(res and ("Placing: " .. gunName .. " has no " .. POINT[f.slot] .. " point yet, so it is a guess (saved with it)")
-					or ("Placing on " .. gunName .. ": move it, then Save"))
-			else
-				ctx.setStatus(tostring(res), true)
-			end
-			ctx.rebuild()
-		end, { width = 130, active = model ~= nil })
 		UI.Button(mr, "Guess points", function()
 			local ok, err = guessPoints(state.module, f.slot)
 			if ok then ctx.setStatus("Points put by its shape (its pivot's front is -Z): check them with Move and Rotate")
 			else ctx.setStatus(tostring(err), true) end
 			ctx.rebuild()
 		end, { width = 100 })
-		if model then
-			local point = POINT[f.slot]
-			local with = GunsmithPlace.Guns(gunModels(), point, state.module.Name)
-			local gunModel = state.gun and modelFor(state.gun)
-			local own = gunModel and GunsmithPlace.Own(gunModel, point, state.module.Name) ~= nil
-			UI.Label(m, #with == 0 and ("The same place on every gun: its Mount on the gun's " .. point .. " point. Place it on a gun and Save to give that one its own.")
-				or ("Guns with a place of their own for it: " .. namesOf(with) .. ". On the rest: its Mount on the gun's " .. point .. " point."),
-				{ small = true, color = #with > 0 and "BrightText" or nil })
-			if own then
-				UI.Button(m, "On " .. gunName .. ": as on any gun", function()
-					local ok, why = GunsmithPlace.Clear(gunModel, point, state.module.Name)
-					if ok then ctx.setStatus(state.module.Name .. " goes on " .. gunName .. "'s " .. point .. " point again (one Ctrl+Z)")
-					else ctx.setStatus(tostring(why), true) end
-					ctx.rebuild()
-				end)
-			end
-		end
 		UI.Label(m, "Mount: where it meets the gun, turned as the gun's point is (down the barrel, top up). "
 			.. "An optic's AimPoint is the sight line; a rail's Emitter points the way it shines.", { dim = true, small = true })
 		camoPartsSection(body, ctx, model, "Which of its parts take a camo")
+	end
+end
+
+-- WHICH GUNS IT GOES ON: every gun, those it goes on marked; and for the one
+-- picked (the preview shows it there) put on, placed by hand, taken off.
+local function gunsSection(body, ctx, f, list)
+	local placing = place ~= nil and place.module == state.module
+	local sec = UI.Section(body, "Guns it goes on", false, placing)
+	local point, name = POINT[f.slot], state.module.Name
+	local charm = f.slot == "charm"
+	if placing then
+		local on = place.gunModel.Name
+		UI.Label(sec, ("Placing on %s, in the black room: move and turn %s with Studio's Move and Rotate (Ctrl+2, Ctrl+4) "
+			.. "until it sits right, then Save. The %s marker is the gun's own point%s.%s")
+			:format(on, name, place.pointName, place.guessed and " (a guess: it has none yet, and it is saved with this)" or "",
+				f.slot == "optic" and " The AimPoint marker is the sight line: put it where the eye looks through (the same on every gun)."
+					or (f.slot == "rail" and " The Emitter marker is where the beam or light comes out, pointing the way it shines (the same on every gun)." or "")),
+			{ small = true, color = "BrightText" })
+		local others = 0
+		for _, m in ipairs(GunsmithPlace.Guns(gunModels(), point, name)) do
+			if m ~= place.gunModel then others = others + 1 end
+		end
+		local function saver(every)
+			return function()
+				local out, why = savePlace(every)
+				if out then
+					ctx.setStatus("Saved " .. table.concat(out.wrote, ", ") .. ": " .. on .. " can have it now"
+						.. (#out.moved > 0 and ("; moved the same on " .. namesOf(out.moved)) or "") .. " (one Ctrl+Z)")
+				else
+					ctx.setStatus(tostring(why), true)
+				end
+				ctx.rebuild()
+			end
+		end
+		local pr = UI.Row(sec)
+		UI.Button(pr, "Save on " .. on, saver(false), { width = 150, active = true })
+		UI.Button(pr, "Cancel", function()
+			stopPlace()
+			ctx.rebuild()
+		end, { width = 70 })
+		if others > 0 and not place.first then
+			UI.Button(sec, ("Save, and move it the same on the other %d"):format(others), saver(true))
+		end
+		local sr = UI.Row(sec)
+		UI.Button(sr, "Select it", function() selectInPlace("piece") end, { width = 80 })
+		if f.slot == "optic" then UI.Button(sr, "AimPoint", function() selectInPlace("AimPoint") end, { width = 80 }) end
+		if f.slot == "rail" then UI.Button(sr, "Emitter", function() selectInPlace("Emitter") end, { width = 80 }) end
+		UI.Button(sr, "Gun's " .. place.pointName, function() selectInPlace("gun") end, { width = 100 })
+		return
+	end
+
+	-- (A keychain: the guns with the point it hangs from.)
+	local function goesOn(model)
+		if not model then return false end
+		if charm then return GunsmithPoints.PointOf(model, point) ~= nil end
+		return GunsmithPlace.Own(model, point, name) ~= nil
+	end
+	local count, marked = 0, {}
+	for _, g in ipairs(list) do
+		if goesOn(modelFor(g.module)) then
+			count = count + 1
+			marked[g] = true
+		end
+	end
+	UI.Label(sec, charm and ("On %d of %d guns: a keychain hangs from the gun's Charm point (Weapons tab, 4. Attachment points)."):format(count, #list)
+		or ("On %d of %d guns, the ones marked ✓. No other gun can have it: put it on, or place it by hand. Pick a gun to see it there."):format(count, #list),
+		{ small = true, color = count > 0 and "BrightText" or "WarningText" })
+	local grid = UI.Grid(sec, 120, 22)
+	for _, g in ipairs(list) do
+		UI.Button(grid, (marked[g] and "✓ " or "") .. g.module.Name, function()
+			state.gun = g.module
+			ctx.rebuild()
+		end, { active = state.gun == g.module })
+	end
+	if #list == 0 then UI.Label(sec, "No gun modules in the packs here.", { dim = true, small = true }) end
+	local gun = state.gun
+	if not gun then return end
+	local gunModel = modelFor(gun)
+	if not gunModel then
+		UI.Label(sec, gun.Name .. " has no model to put it on.", { small = true, color = "WarningText" })
+		return
+	end
+
+	-- What the gun's module says goes over it.
+	local takes = (load(gun) or {}).attachments
+	local rule = takes
+	if type(takes) == "table" then rule = takes[f.slot] end
+	local refused = rule == false
+	if type(rule) == "table" then
+		refused = true
+		for _, x in ipairs(rule) do
+			local want = string.lower(tostring(x))
+			if want == string.lower(name) or want == string.lower(tostring(f.name or name)) then refused = false end
+		end
+	end
+	if refused then
+		UI.Label(sec, ("%s's module says it doesn't take it, whatever is put on here (Weapons tab, 4. Attachment points)."):format(gun.Name),
+			{ small = true, color = "WarningText" })
+	end
+	if charm then return end
+
+	local model = state.module:FindFirstChildWhichIsA("Model")
+	local on = goesOn(gunModel)
+	UI.Label(sec, on and (gun.Name .. " can have it.") or (gun.Name .. " can't have it yet; the preview shows where it would sit."), { small = true })
+	local row = UI.Row(sec)
+	if not on then
+		UI.Button(row, "Put it on " .. gun.Name, function()
+			local ok, res = GunsmithPlace.PutOn(gunModel, point, name)
+			if ok then ctx.setStatus(gun.Name .. " can have " .. name .. " now" .. (res and (". It had no " .. point .. " point: it is a guess, check it") or "") .. " (one Ctrl+Z)")
+			else ctx.setStatus(tostring(res), true) end
+			ctx.rebuild()
+		end, { width = 150, active = true })
+	end
+	UI.Button(row, on and "Move it by hand" or "Place it by hand", function()
+		local ok, res = startPlace(state.module, f, gun)
+		if ok then
+			ctx.setStatus(res and ("Placing: " .. gun.Name .. " has no " .. point .. " point yet, so it is a guess (saved with it)")
+				or ("Placing on " .. gun.Name .. ": move it, then Save"))
+		else
+			ctx.setStatus(tostring(res), true)
+		end
+		ctx.rebuild()
+	end, { width = 120, active = on and model ~= nil })
+	if on then
+		UI.Button(row, "Take it off " .. gun.Name, function()
+			local ok, why = GunsmithPlace.TakeOff(gunModel, point, name)
+			if ok then ctx.setStatus(gun.Name .. " can't have " .. name .. " any more (one Ctrl+Z)")
+			else ctx.setStatus(tostring(why), true) end
+			ctx.rebuild()
+		end, { width = 150 })
 	end
 end
 
@@ -1748,7 +1812,7 @@ end
 
 function GunsmithTab.Render(body, ctx)
 	UI.Label(body, "Attachments and camos for guns (docs/ATTACHMENTS.md). Pick one to change it; the preview puts it on a gun. "
-		.. "Where a gun takes them: Weapons tab, 4. Attachment points.", { dim = true, small = true })
+		.. "An attachment goes only on the guns it is put on here.", { dim = true, small = true })
 	local top = UI.Row(body)
 	UI.Button(top, "Attachments", function()
 		state.kind = "attachments"
@@ -1786,17 +1850,22 @@ function GunsmithTab.Render(body, ctx)
 	end
 	if #list == 0 then UI.Label(ls, "None yet: make one below.", { dim = true, small = true }) end
 
-	-- The gun the preview puts it on.
-	local gs = UI.Section(body, "Preview on", true)
+	-- The gun the preview puts it on; an attachment's, and which it goes on.
 	local gl = guns()
-	local grid = UI.Grid(gs, 120, 22)
-	for _, g in ipairs(gl) do
-		UI.Button(grid, g.module.Name, function()
-			state.gun = g.module
-			ctx.rebuild()
-		end, { active = state.gun == g.module })
+	if not (state.gun and state.gun.Parent) then state.gun = gl[1] and gl[1].module or nil end
+	if state.kind == "attachments" and state.module and state.module.Parent and state.form then
+		gunsSection(body, ctx, state.form, gl)
+	else
+		local gs = UI.Section(body, "Preview on", true)
+		local grid = UI.Grid(gs, 120, 22)
+		for _, g in ipairs(gl) do
+			UI.Button(grid, g.module.Name, function()
+				state.gun = g.module
+				ctx.rebuild()
+			end, { active = state.gun == g.module })
+		end
+		if #gl == 0 then UI.Label(gs, "No gun modules in the packs here.", { dim = true, small = true }) end
 	end
-	if #gl == 0 then UI.Label(gs, "No gun modules in the packs here.", { dim = true, small = true }) end
 
 	if state.module and state.module.Parent and state.form then
 		if state.kind == "camos" then

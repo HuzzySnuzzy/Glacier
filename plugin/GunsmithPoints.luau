@@ -2,7 +2,8 @@
 -- WHERE A GUN TAKES ATTACHMENTS (ReplicatedStorage.GlacierModules.Gunsmith;
 -- docs/ATTACHMENTS.md): the Attachments on the weapon's model named Optic,
 -- Mag, Grip, Stock, Rail and Charm, each turned as the gun is -- its
--- LookVector down the barrel, its top up. An attachment's Mount goes on it.
+-- LookVector down the barrel, its top up. An attachment starts there when it
+-- is put on the gun; a keychain hangs from Charm.
 --
 -- GUESS puts them by the gun's shape, held as the hands hold it
 -- (GripAttachment; ShotTest.Held): the optic on top just ahead of the grip,
@@ -15,11 +16,10 @@
 -- and Rotate tools move them, and Save copies them back onto the weapon's
 -- own model. Every change is one Ctrl+Z.
 --
--- ONE ATTACHMENT'S OWN PLACE on the gun is a point too, named after both
--- (Optic_RedDot; GunsmithPlace): listed under its slot, to take away.
---
--- WHAT EACH SLOT TAKES: the weapon module's `attachments` -- any (left
--- out), none (false), or only some by name.
+-- WHICH ATTACHMENTS GO ON IT: those with a point of their own there, named
+-- after the slot and it (Optic_RedDot; GunsmithPlace, the Gunsmith tab):
+-- listed under their slot, to take off. The weapon module's `attachments` can
+-- still say no: any of them (left out), none (false), or only some by name.
 --
 -- Plain Lua 5.1 (the plugin's rule).
 
@@ -477,9 +477,9 @@ end
 -- api: { setField(path, literal), removeField(path) }
 function GunsmithPoints.Section(body, ctx, model, stats, api)
 	local sec = UI.Section(body, "4. Attachment points", true)
-	UI.Label(sec, "Where this gun takes attachments: Attachments on its model named Optic, Mag, Grip, Stock, Rail "
-		.. "and Charm, each facing down the barrel (its LookVector) with its top up. An attachment's Mount goes on it. "
-		.. "A slot with no point takes nothing. See the Gunsmith tab for the attachments themselves.",
+	UI.Label(sec, "Which attachments go on this gun, and the points they start from: Attachments on its model named "
+		.. "Optic, Mag, Grip, Stock, Rail and Charm, each facing down the barrel (its LookVector) with its top up. An "
+		.. "attachment goes on it only once it is put on it, in the Gunsmith tab. Keychains go on any gun with a Charm point.",
 		{ dim = true, small = true })
 	if not model then
 		UI.Label(sec, "It has no model beside it (a Model of the same name) to put them on.", { color = "ErrorText", small = true })
@@ -520,22 +520,7 @@ function GunsmithPoints.Section(body, ctx, model, stats, api)
 	for _, p in ipairs(POINTS) do
 		local name, slot, label = p[1], p[2], p[3]
 		local att = pointOf(model, name)
-		local text
-		if att then
-			text = ("%s: on %s"):format(label, att.Parent and att.Parent.Name or "?")
-		elseif slot == "mag" and mag then
-			text = ("%s: its own magazine (%s)"):format(label, mag.Name)
-		else
-			text = ("%s: no point -- takes none"):format(label)
-		end
-		local r = rules[slot]
-		if r == "none" then
-			text = text .. "  [none allowed]"
-		elseif type(r) == "table" then
-			text = text .. "  [only " .. table.concat(r, ", ") .. "]"
-		end
-		UI.Label(sec, text, { small = true, color = (att or (slot == "mag" and mag)) and "BrightText" or "WarningText" })
-		-- The attachments with a place of their own on this gun (GunsmithPlace).
+		-- The attachments that go on it (GunsmithPlace).
 		local head, own = name .. "_", {}
 		for _, d in ipairs(model:GetDescendants()) do
 			if d:IsA("Attachment") and string.sub(d.Name, 1, #head) == head and pointOf(model, d.Name) == d then
@@ -543,12 +528,32 @@ function GunsmithPoints.Section(body, ctx, model, stats, api)
 			end
 		end
 		table.sort(own)
+		local text
+		if att then
+			text = ("%s: point on %s"):format(label, att.Parent and att.Parent.Name or "?")
+		elseif slot == "mag" and mag then
+			text = ("%s: its own magazine (%s)"):format(label, mag.Name)
+		else
+			text = ("%s: no point"):format(label)
+		end
+		if slot == "charm" then
+			text = text .. (att and ", takes any" or ", takes none")
+		else
+			text = text .. (#own > 0 and (", takes " .. #own) or ", nothing put on it yet")
+		end
+		local r = rules[slot]
+		if r == "none" then
+			text = text .. "  [none allowed]"
+		elseif type(r) == "table" then
+			text = text .. "  [only " .. table.concat(r, ", ") .. "]"
+		end
+		UI.Label(sec, text, { small = true, color = (#own > 0 or (slot == "charm" and att)) and "BrightText" or "WarningText" })
 		for _, ownName in ipairs(own) do
 			local ownRow = UI.Row(sec)
-			UI.Label(ownRow, ("%s: a place of its own here"):format(string.sub(ownName, #head + 1)), { small = true, dim = true, width = UDim.new(0, 200) })
-			UI.Button(ownRow, "As on any gun", function()
+			UI.Label(ownRow, "   " .. string.sub(ownName, #head + 1), { small = true, width = UDim.new(0, 200) })
+			UI.Button(ownRow, "Take it off", function()
 				GunsmithPoints.Remove(model, ownName)
-				ctx.setStatus(string.sub(ownName, #head + 1) .. " goes on " .. model.Name .. "'s " .. name .. " point again (Ctrl+Z brings its own place back)")
+				ctx.setStatus(model.Name .. " can't have " .. string.sub(ownName, #head + 1) .. " any more (Ctrl+Z brings it back)")
 				ctx.rebuild()
 			end, { width = 100 })
 		end
@@ -605,8 +610,9 @@ function GunsmithPoints.Section(body, ctx, model, stats, api)
 		end
 		ctx.rebuild()
 	end)
-	UI.Label(sec, "Guess replaces where a point is now (one Ctrl+Z undoes it). Any / None / only: what that slot takes "
-		.. "(the module's `attachments`). The mag's point is optional while the gun has a magazine of its own.",
+	UI.Label(sec, "Guess replaces where a point is now (one Ctrl+Z undoes it); what is on the gun stays where it was put. "
+		.. "Any / None / only: of those put on it, the ones that slot takes (the module's `attachments`). The mag's point is "
+		.. "optional while the gun has a magazine of its own.",
 		{ dim = true, small = true })
 end
 

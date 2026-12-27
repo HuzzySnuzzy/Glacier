@@ -1,8 +1,8 @@
--- tools/test_attachplace.lua: where an attachment goes on a gun -- on every
--- gun by its Mount, on one gun by a place of its own -- as Dev Tools writes it
--- (plugin/GunsmithPlace, GunsmithPoints) and as the game builds the gun from
--- that (GlacierModules/Gunsmith), outside Roblox, on stand-ins. Run by
--- tools/check_place.py; prints FAIL: lines.
+-- tools/test_attachplace.lua: which guns an attachment goes on (the ones with
+-- a place for it, and no other), and where on each -- as Dev Tools writes it
+-- (plugin/GunsmithPlace, GunsmithPoints, the Gunsmith tab's own buttons) and
+-- as the game takes it (GlacierModules/Gunsmith: what fits, the gun built),
+-- outside Roblox, on stand-ins. Run by tools/check_place.py; prints FAIL: lines.
 --
 --   lua5.1 tools/test_attachplace.lua <repo root>
 
@@ -52,6 +52,8 @@ local function angles(x, y, z)
 	end
 	return about(1, x) * about(2, y) * about(3, z)
 end
+function C.PointToWorldSpace(c, v) return c * v end
+function C.PointToObjectSpace(c, v) return c:Inverse() * v end
 local function near(a, b)
 	return (a.Position - b.Position).Magnitude < 1e-6 and (a.r - b.r).Magnitude < 1e-6 and (a.UpVector - b.UpVector).Magnitude < 1e-6
 end
@@ -132,7 +134,9 @@ mods.ItemRegistry = {
 mods.History = { Record = function(what, fn) table.insert(recorded, what) fn() return true end }
 mods.UI, mods.ShotTest, mods.Backdrop = {}, {}, {}
 script = { Parent = setmetatable({}, { __index = function(_, k) return k end }) }
-require = function(what) return DEFS[what] or assert(mods[what], "no stand-in for " .. tostring(what)) end
+require = function(what)
+	return DEFS[what] or type(what) == "table" and DEFS[what.Name] or assert(mods[what], "no stand-in for " .. tostring(what))
+end
 local function load(path) return assert(loadstring(read(path), "@" .. path))() end
 local Gunsmith = load("src/ReplicatedStorage/GlacierModules/Gunsmith.luau")
 mods.GunsmithPoints = load("plugin/GunsmithPoints.luau")
@@ -145,7 +149,7 @@ local function gun(name, at, opticAt)
 	make("Part", "Handle", m, { CFrame = at, Size = Vector3.new(0.3, 0.6, 2) })
 	local top = make("Part", "Receiver", m, { CFrame = at * CFrame.new(0, 0.4, -0.5) * angles(0, 0.3, 0), Size = Vector3.new(0.2, 0.2, 1) })
 	make("Attachment", "Optic", top, { CFrame = opticAt })
-	HELD[name], STATS[name] = m, { name = name, fireRate = 600 }
+	HELD[name], STATS[name] = m, { name = name, fireRate = 600, slot = "primary" }
 	return m
 end
 local ak = gun("ak47", CFrame.new(3, 8, -2) * angles(0.2, 1.1, -0.4), CFrame.new(0, 0.1, 0) * angles(0, -0.3, 0))
@@ -197,64 +201,89 @@ local function room(gunModel, nudge, opts)
 		copy:GetPivot():ToObjectSpace(piece:GetPivot())
 end
 
+-- What the game lets a gun have: "RedDot Holo", in the menu's order.
+local function takes(class)
+	local out = {}
+	for _, slot in ipairs(Gunsmith.SLOTS) do
+		for _, a in ipairs(Gunsmith.OptionsFor(class)[slot] or {}) do
+			table.insert(out, a.name)
+			check(Gunsmith.Fits(class, a.name), a.name .. " offered for the " .. class .. " fits it")
+			check(Gunsmith.SlotsFor(class)[slot] == true, "and its slot is one the " .. class .. " has")
+		end
+	end
+	return table.concat(out, " ")
+end
+
 --=====================================================================
--- THE FIRST PLACING: its Mount, on every gun
+-- NOWHERE until it is put on a gun
+--=====================================================================
+check(takes("ak47") == "" and takes("mp40") == "" and next(Gunsmith.SlotsFor("ak47")) == nil,
+	"a gun with an Optic point takes no sight that was not put on it")
+local ok, why = Gunsmith.Fits("ak47", "RedDot")
+check(ok == false and why == "the RedDot doesn't go on the ak47", "and says so: " .. tostring(why))
+check(next(Gunsmith.Known({ optic = "RedDot" }, "ak47")) == nil and Gunsmith.Known({ optic = "RedDot" }).optic == "RedDot",
+	"one saved on that gun before is left off it")
+
+--=====================================================================
+-- PLACED BY HAND ON ONE GUN: that gun can have it
 --=====================================================================
 local p, seen = room(ak, CFrame.new(0.02, 0.15, -0.1) * angles(0, 0.1, 0))
 local out = assert(Place.Save(p, false, all))
-check(source:FindFirstChild("Mount", true) ~= nil and out.own == false, "placed for the first time: its Mount is made")
-check(#Place.Guns(all, "Optic", "RedDot") == 0, "and no gun has a place of its own")
+check(source:FindFirstChild("Mount", true) ~= nil, "placed for the first time: its Mount is made")
+check(Place.Own(ak, "Optic", "RedDot").Name == "Optic_RedDot" and #Place.Guns(all, "Optic", "RedDot") == 1, "and its place on that gun: " .. table.concat(out.wrote, ", "))
 check(near(onBuilt("ak47"), seen), "it sits on the AK in the game as it did in the room")
-local mpFirst, m4First = onBuilt("mp40"), onBuilt("M4A1")
+check(takes("ak47") == "RedDot" and takes("mp40") == "" and takes("M4A1") == "", "the AK can have it, no other gun")
+check(Gunsmith.Known({ optic = "RedDot" }, "ak47").optic == "RedDot" and next(Gunsmith.Known({ optic = "RedDot" }, "mp40")) == nil, "a saved one too")
 
---=====================================================================
--- ONE GUN ALONE
---=====================================================================
 p, seen = room(mp, CFrame.new(0, 0.3, 0.25) * angles(0.05, 0, 0.02))
-local mountWas = source:FindFirstChild("Mount", true).CFrame
+local mountWas, akFirst = source:FindFirstChild("Mount", true).CFrame, onBuilt("ak47")
 out = assert(Place.Save(p, false, all))
-check(out.own and Place.Own(mp, "Optic", "RedDot").Name == "Optic_RedDot", "saved on the MP40: a place of its own, " .. table.concat(out.wrote, ", "))
-check(near(onBuilt("mp40"), seen), "it sits on the MP40 as it did in the room")
-check(near(source:FindFirstChild("Mount", true).CFrame, mountWas), "its Mount is not touched")
-local akFirst = onBuilt("ak47")
-check(near(onBuilt("M4A1"), m4First), "nor the M4A1")
+check(near(onBuilt("mp40"), seen) and takes("mp40") == "RedDot", "then on the MP40: as it was in the room")
+check(near(source:FindFirstChild("Mount", true).CFrame, mountWas) and near(onBuilt("ak47"), akFirst), "its Mount is not touched, nor the AK's")
 p, seen = room(ak, CFrame.new(-0.05, 0, 0.4))
 assert(Place.Save(p, false, all))
 local mpOwn = onBuilt("mp40")
-check(near(onBuilt("ak47"), seen) and not near(onBuilt("ak47"), akFirst), "then the AK gets its own")
-check(#Place.Guns(all, "Optic", "RedDot") == 2, "two guns, each with its own")
+check(near(onBuilt("ak47"), seen) and not near(onBuilt("ak47"), akFirst), "moved on the AK alone")
 -- Placed again, it starts from where it was left.
 p, seen = room(ak)
-check(near(seen, (onBuilt("ak47"))), "placed again: it starts from its own place")
+check(near(seen, (onBuilt("ak47"))), "placed again: it starts from its place")
 assert(Place.Save(p, false, all))
 check(near(onBuilt("ak47"), seen), "and saved unmoved it stays")
+-- Left where the gun's point has it, it is still placed.
+p, seen = room(m4)
+out = assert(Place.Save(p, false, all))
+check(Place.Own(m4, "Optic", "RedDot") ~= nil and takes("M4A1") == "RedDot" and near(onBuilt("M4A1"), seen), "saved unmoved on the M4A1: it can have it too")
 
 --=====================================================================
--- EVERY GUN, but those with their own
+-- MOVED THE SAME ON EVERY GUN IT GOES ON
 --=====================================================================
-p, seen = room(m4, CFrame.new(0.4, 0.1, 0.2) * angles(0, 0.6, 0.3))
-local akOwn = onBuilt("ak47")
+local nudge = CFrame.new(0.4, 0.1, 0.2) * angles(0, 0.6, 0.3)
+local before = { ak = onBuilt("ak47"), mp = onBuilt("mp40"), m4 = onBuilt("M4A1") }
+p, seen = room(m4, nudge)
 out = assert(Place.Save(p, true, all))
 check(near(onBuilt("M4A1"), seen), "for every gun, from the M4A1: as it was in the room")
-check(Place.Own(m4, "Optic", "RedDot") == nil, "which needs no place of its own")
-check(near(onBuilt("ak47"), akOwn) and near(onBuilt("mp40"), mpOwn), "the AK's and the MP40's stay where they were put")
-check(#out.kept == 2, "and it says so")
--- Every gun, from one with its own: that one's goes.
-p, seen = room(mp, CFrame.new(0, 0.05, 0))
+check(near(onBuilt("ak47"), before.ak * nudge) and near(onBuilt("mp40"), before.mp * nudge), "the AK's and the MP40's moved the same way from where they were")
+check(#out.moved == 2, "and it says which")
+p = room(m4, nudge:Inverse())
 assert(Place.Save(p, true, all))
-check(Place.Own(mp, "Optic", "RedDot") == nil and near(onBuilt("mp40"), seen), "for every gun, from the MP40: it has the common place now")
-check(near(onBuilt("ak47"), akOwn), "the AK's still stays")
--- Put back where it goes on any gun, by hand or by the button.
-check(Place.Clear(ak, "Optic", "RedDot") and Place.Own(ak, "Optic", "RedDot") == nil, "taken away")
-check(not near(onBuilt("ak47"), akOwn) and not Place.Clear(ak, "Optic", "RedDot"), "as on any gun again")
-p = room(ak)
-out = assert(Place.Save(p, false, all))
-check(not out.own and Place.Own(ak, "Optic", "RedDot") == nil, "saved unmoved: no point is made for it")
+check(near(onBuilt("ak47"), before.ak) and near(onBuilt("M4A1"), before.m4), "and back")
+
+--=====================================================================
+-- PUT ON AND TAKEN OFF, without the room
+--=====================================================================
+check(Place.TakeOff(ak, "Optic", "RedDot") and Place.Own(ak, "Optic", "RedDot") == nil, "taken off the AK")
+check(takes("ak47") == "" and takes("mp40") == "RedDot" and not Place.TakeOff(ak, "Optic", "RedDot"), "which can't have it any more")
+p, seen = room(ak)
+check(Place.PutOn(ak, "Optic", "RedDot") and takes("ak47") == "RedDot", "put on: it can")
+check(near(onBuilt("ak47"), seen), "where the gun's own point has it")
+check(not Place.PutOn(ak, "Optic", "RedDot"), "once")
+check(near(onBuilt("mp40"), mpOwn), "the MP40's stays where it was put")
 
 --=====================================================================
 -- THE GUN'S OWN POINT MOVED, the sight line, another attachment
 --=====================================================================
 local opticWas = Points.PointOf(ak, "Optic").CFrame
+Place.TakeOff(ak, "Optic", "RedDot")
 p, seen = room(ak, nil, { movePoint = CFrame.new(0, 0, 0.3) })
 assert(Place.Save(p, false, all))
 check(not near(Points.PointOf(ak, "Optic").CFrame, opticWas) and near(onBuilt("ak47"), seen), "the gun's point moved under it: saved, and it stays where it was seen")
@@ -270,16 +299,24 @@ out = assert(Place.Save(p, false, all))
 check(near(onBuilt("M4A1", "Holo"), seen) and near(onBuilt("M4A1"), dot), "two sights on one gun, each in its own place")
 check(holo:FindFirstChild("AimPoint", true).CFrame.Position.Y == 0.05 and source:FindFirstChild("AimPoint", true).CFrame.Position.Y == 0,
 	"a sight line moved is that sight's")
-check(table.concat(Place.On(m4, "Optic"), ",") == "Holo", "the gun lists what has a place of its own on it: " .. table.concat(Place.On(m4, "Optic"), ","))
+check(table.concat(Place.On(m4, "Optic"), ",") == "Holo,RedDot" and takes("M4A1") == "Holo RedDot" and takes("ak47") == "RedDot",
+	"the M4A1 takes both, the AK the one: " .. table.concat(Place.On(m4, "Optic"), ","))
 local _, built = onBuilt("M4A1", "Holo")
 local n0 = 0
 for _, d in ipairs(built:GetDescendants()) do if d.Name == "AimPoint" then n0 = n0 + 1 end end
 check(n0 == 1 and Points.PointOf(built, "Optic") ~= nil, "built, the gun has its one sight and its Optic point (its axes, aimed)")
+-- A new model for it, with no Mount: placed on one gun, it is right on the
+-- others as far as it was before.
+local dotAt = Place.Own(mp, "Optic", "RedDot").CFrame
+source:FindFirstChild("Mount", true):Destroy()
+p, seen = room(ak, CFrame.new(0.1, 0, 0))
+assert(Place.Save(p, false, all))
+check(near(onBuilt("ak47"), seen) and near(Place.Own(mp, "Optic", "RedDot").CFrame, dotAt), "a new model placed on the AK: right there, the MP40's place kept")
 -- Its model changed under the room.
 p = room(ak)
 make("Part", "Extra", source, { CFrame = CFrame.new(0, 0, 0), Size = Vector3.new(1, 1, 1) })
-local none, why = Place.Save(p, false, all)
-check(none == nil and tostring(why):find("place it again") ~= nil, "a model changed meanwhile is not written to: " .. tostring(why))
+local none, whyNot = Place.Save(p, false, all)
+check(none == nil and tostring(whyNot):find("place it again") ~= nil, "a model changed meanwhile is not written to: " .. tostring(whyNot))
 source:FindFirstChild("Extra"):Destroy()
 
 --=====================================================================
@@ -290,8 +327,11 @@ local body = make("Part", "Body", drum, { CFrame = CFrame.new(7, 7, 7), Size = V
 make("Attachment", "Mount", body, { CFrame = CFrame.new(0, 0.2, 0) })
 attachment("Drum", "mag", drum)
 local clip = make("Part", "Magazine", ak, { CFrame = ak:GetPivot() * CFrame.new(0, -0.6, -0.4), Size = Vector3.new(0.1, 0.6, 0.2) })
+make("Part", "Magazine", m4, { CFrame = m4:GetPivot() * CFrame.new(0, -0.6, -0.4), Size = Vector3.new(0.1, 0.6, 0.2) })
+check(takes("ak47") == "RedDot" and not Gunsmith.Fits("M4A1", "Drum"), "a gun with a magazine takes no drum by that alone")
+check(Place.PutOn(ak, "Mag", "Drum") and takes("ak47") == "RedDot Drum" and takes("M4A1") == "Holo RedDot", "put on the AK: the AK's, not the M4A1's")
 local at, gunBuilt, piece = onBuilt("ak47", "Drum", "mag")
-check(piece.Parent.Name == "Magazine" and piece.Parent.Transparency == 1 and clip.Transparency == 0, "with no Mag point: on the magazine, which is hidden")
+check(piece.Parent.Name == "Magazine" and piece.Parent.Transparency == 1 and clip.Transparency == 0, "on the magazine, which is hidden")
 local copy = ak:Clone()
 copy:PivotTo(ROOM)
 local magPart = Points.MagPart(copy)
@@ -302,21 +342,123 @@ seen = copy:GetPivot():ToObjectSpace(piece:GetPivot())
 out = assert(Place.Save({ name = "Drum", source = drum, piece = piece, gunModel = ak, gun = copy, pointName = "Mag", point = point,
 	from = point.WorldCFrame, guessed = false, onMag = true, biggest = piece:FindFirstChildWhichIsA("BasePart", true) }, false, all))
 at, gunBuilt, piece = onBuilt("ak47", "Drum", "mag")
-check(out.own and near(at, seen), "a mag's own place on one gun")
+check(near(at, seen), "moved by hand on that gun")
 check(piece.Parent.Name == "Magazine" and piece.Parent.Transparency == 1, "still on the gun's magazine, still in its place: a dropped mag is it")
 check(Points.PointOf(ak, "Mag") == nil, "and no Mag point is needed for that")
 
 --=====================================================================
--- WHAT A GUN TAKES; one that is no longer in the game
+-- THE GUN'S MODULE CAN STILL SAY NO; keychains; what is gone from the game
 --=====================================================================
-check(Gunsmith.PointOf(ak, "optic", "Nothing").Name == "Optic", "one with no place of its own: the gun's point")
+STATS.ak47.attachments = { optic = false }
+check(takes("ak47") == "Drum" and select(2, Gunsmith.Fits("ak47", "RedDot")) == "the ak47 doesn't take the RedDot", "optic = false: no sight, whatever was put on")
+STATS.ak47.attachments = false
+check(takes("ak47") == "", "attachments = false: nothing")
+STATS.ak47.attachments = nil
+STATS.M4A1.attachments = { optic = { "Holo" } }
+check(Gunsmith.SlotsFor("M4A1").optic[1] == "Holo" and Gunsmith.Fits("M4A1", "Holo") and not Gunsmith.Fits("M4A1", "RedDot"), "only the ones it names")
+STATS.M4A1.attachments = nil
+attachment("Skull", "charm")
+check(not Gunsmith.Fits("ak47", "Skull") and select(2, Gunsmith.Fits("ak47", "Skull")) == "the ak47 has nowhere for a keychain", "a keychain needs the gun's Charm point")
+for _, m in ipairs({ ak, mp }) do make("Attachment", "Charm", m:FindFirstChild("Handle"), { CFrame = CFrame.new(0, 0, 0) }) end
+check(takes("ak47") == "RedDot Drum Skull" and takes("mp40") == "RedDot Skull", "and goes on every gun with one, with nothing to place")
+DEFS[attachments:FindFirstChild("Skull")].fits = { "MP40" }
+check(takes("ak47") == "RedDot Drum" and takes("mp40") == "RedDot Skull", "or only on those it names")
+DEFS[attachments:FindFirstChild("RedDot")].fits = { "M4A1" }
+check(takes("ak47") == "RedDot Drum", "(another kind's `fits` says nothing: where it was put does)")
+check(Gunsmith.PointOf(ak, "optic", "Nothing").Name == "Optic", "one a mode puts on all the same: on the gun's point")
 Points.PointOf(mp, "Optic"):Destroy()
-make("Attachment", "Optic_RedDot", mp:FindFirstChild("Receiver"), { CFrame = CFrame.new(0, 0, 0) })
-check(Gunsmith.PointOf(mp, "optic", "RedDot") == nil and next(Gunsmith.SlotsFor("mp40")) == nil, "a gun with no Optic point takes no optic")
+check(Gunsmith.PointOf(mp, "optic", "RedDot").Name == "Optic_RedDot" and takes("mp40") == "RedDot Skull", "without the gun's own point, what was put on it still goes")
 local known = Gunsmith.Known({ optic = "RedDot", mag = "ExtendedMag", grip = "Drum", rail = 4 })
 check(known.optic == "RedDot" and known.mag == nil and known.grip == nil and known.rail == nil, "a saved gun keeps only what there is, in its slot")
+known = Gunsmith.Known({ optic = "Holo", mag = "Drum" }, "ak47")
+check(known.optic == nil and known.mag == "Drum" and next(Gunsmith.Known({ mag = "Drum" }, "gone")) == nil, "and what goes on it")
 check(next(Gunsmith.Known(nil)) == nil and next(Gunsmith.Known("x")) == nil, "nothing on it")
+check(Gunsmith.Fits("gone", "RedDot") == false and next(Gunsmith.OptionsFor("gone")) == nil and next(Gunsmith.SlotsFor("gone")) == nil, "no such gun")
+STATS.sword = { name = "sword", fireRate = 90, slot = "melee" }
+check(Gunsmith.Fits("sword", "RedDot") == false, "nor a blade")
 check(#recorded > 10, "every save is one Ctrl+Z")
+
+--=====================================================================
+-- THE GUNSMITH TAB: its own buttons, pressed
+--=====================================================================
+-- (The packs' folder: the three guns, module and model side by side.)
+local packs = make("Folder", "Packs")
+local weapons = make("Folder", "Weapons", make("Folder", "Base", packs))
+for _, m in ipairs(all) do
+	make("ModuleScript", m.Name, weapons)
+	m.Parent = weapons
+	DEFS[m.Name] = STATS[m.Name]
+end
+for _, m in ipairs(attachments:GetChildren()) do DEFS[m.Name] = DEFS[m] end
+local pressed, texts, status, selected = {}, {}, nil, {}
+local function widget() return make("Frame", "Widget", nil, { FocusLost = { Connect = function() end }, Text = "" }) end
+mods.UI = {
+	Section = function(_, title) table.insert(texts, title) return widget() end, Row = widget, Grid = widget,
+	Label = function(_, text) table.insert(texts, text) return widget() end,
+	Button = function(_, text, press, opts) pressed[text] = { press = press, active = opts and opts.active } return widget() end,
+	Item = function(_, text, _, press) pressed[text] = { press = press } return widget() end,
+	TextBox = widget, Color = function() return nil end,
+}
+mods.Registry = { PacksFolder = function() return packs end }
+local shown
+mods.ScenePreview = { Show = function(_, model) shown = model and model:Clone() or nil end, Hide = function() end, Owner = function() return "gunsmith" end, Copy = function() return shown end }
+mods.ShotTest = { Held = function() return CFrame.new(0, 0, 0) end }
+mods.Backdrop = { Around = function() end }
+mods.Balance = { FIELDS = {} }
+mods.GunsmithPlace = Place
+Points.Guess = function(model) return { Optic = model:GetPivot() * CFrame.new(0, 1, 0), Mag = model:GetPivot(), Grip = model:GetPivot() } end
+Points.Marker = function() return make("Folder", "Marker"), {} end
+Points.StopEdit = function() end
+M.GetBoundingBox = function(self) return self:GetPivot(), Vector3.new(1, 1, 1) end
+M.GetAttribute = function() return nil end
+CFrame.lookAt = function(a) return CFrame.new(a) end
+UDim = { new = function() return {} end }
+UDim2 = { fromOffset = UDim.new, new = UDim.new, fromScale = UDim.new }
+workspace = make("Folder", "Workspace")
+workspace.CurrentCamera = { CFrame = CFrame.new(0, 0, 0), Focus = CFrame.new(0, 0, 0) }
+local services = {
+	Selection = { Get = function() return selected end, Set = function(_, l) selected = l end },
+	RunService = { Heartbeat = { Connect = function() return { Disconnect = function() end } end } },
+	CollectionService = { HasTag = function() return false end },
+	CoreGui = make("Folder", "CoreGui"), AssetService = {},
+}
+game.GetService = function(_, name) return name == "ReplicatedStorage" and RS or services[name] or {} end
+local Tab = load("plugin/GunsmithTab.luau")
+local ctx = {}
+function ctx.setStatus(text) status = text end
+function ctx.rebuild() pressed, texts = {}, {} Tab.Render(make("Frame", "Body"), ctx) end
+local function press(text) assert(pressed[text], "no button " .. text).press() end
+local function said(part) for _, t in ipairs(texts) do if string.find(t, part, 1, true) then return true end end return false end
+local HAS = "✓ "
+ctx.rebuild()
+press("Holo  (Optic, engine)")
+check(said("On 1 of 3 guns") and pressed[HAS .. "M4A1"] and pressed["ak47"] and pressed["mp40"], "the tab: the Holo goes on the M4A1 alone, and is marked there")
+check(pressed["Put it on ak47"] and not pressed["Take it off ak47"] and said("ak47 can't have it yet"), "the first gun picked can't have it yet")
+check(shown and shown:FindFirstChild("Gunsmith_optic", true) ~= nil, "the preview shows it there all the same")
+press("Put it on ak47")
+check(Gunsmith.Fits("ak47", "Holo") and pressed[HAS .. "ak47"] and said("On 2 of 3 guns"), "Put it on: the game lets the AK have it; " .. tostring(status))
+press("Take it off ak47")
+check(not Gunsmith.Fits("ak47", "Holo") and pressed["ak47"] ~= nil, "Take it off: it can't; " .. tostring(status))
+press("mp40")
+press("Place it by hand")
+check(pressed["Save on mp40"] and pressed["Cancel"] and pressed["Gun's Optic"] and said("a guess"), "by hand on the MP40, which has no Optic point now: a guess")
+check(pressed["Save, and move it the same on the other 1"] ~= nil, "or moved the same on the M4A1 with it")
+check(selected[1] and selected[1].Name == "Holo", "it is what is selected, to move")
+selected[1]:PivotTo(selected[1]:GetPivot() * CFrame.new(0, 0.25, 0))
+seen = selected[1].Parent:FindFirstChild("mp40"):GetPivot():ToObjectSpace(selected[1]:GetPivot())
+press("Save on mp40")
+check(Gunsmith.Fits("mp40", "Holo") and near(onBuilt("mp40", "Holo"), seen), "saved: the MP40 can have it, where it was put; " .. tostring(status))
+check(Points.PointOf(mp, "Optic") ~= nil and not pressed["Save on mp40"] and workspace:FindFirstChild("GlacierPlaceAttachment") == nil, "its Optic point is kept, the room is gone")
+press("Move it by hand")
+press("Cancel")
+check(near(onBuilt("mp40", "Holo"), seen), "cancelled: nothing changed")
+STATS.mp40.attachments = { optic = false }
+ctx.rebuild()
+check(said("mp40's module says it doesn't take it"), "a gun whose module says no: the tab says so")
+STATS.mp40.attachments = nil
+press("Skull  (Keychain, engine)")
+check(said("a keychain hangs from the gun's Charm point") and pressed[HAS .. "ak47"] and not pressed["Take it off ak47"] and not pressed["Place it by hand"],
+	"a keychain: the guns with the point, nothing to place")
 
 print(("attachment places: %d checks, %d bad"):format(n, bad))
 os.exit(bad == 0 and 0 or 1)

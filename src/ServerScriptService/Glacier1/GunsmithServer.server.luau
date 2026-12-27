@@ -241,13 +241,14 @@ local function allowedOn(plr, gun, kind, name)
 end
 
 -- Their preset for a gun: { attached = { [slot] = name }, camo = name|nil },
--- or nil. (An attachment that is no longer in the game is left out.)
+-- or nil. (An attachment that is no longer in the game, or no longer goes on
+-- that gun, is left out.)
 function API.Preset(plr, gun)
 	local key = presetKey(gun)
 	local all = key and presetsOf(plr)
 	local p = all and all[key]
 	if type(p) ~= "table" then return nil end
-	return { attached = Gunsmith.Known(p.attached), camo = p.camo }
+	return { attached = Gunsmith.Known(p.attached, key), camo = p.camo }
 end
 
 -- Every preset of theirs: { [gun] = { attached, camo } }.
@@ -255,7 +256,7 @@ function API.Presets(plr)
 	local out = {}
 	for gun, p in pairs(presetsOf(plr) or {}) do
 		if type(p) == "table" then
-			out[gun] = { attached = Gunsmith.Known(p.attached), camo = p.camo }
+			out[gun] = { attached = Gunsmith.Known(p.attached, gun), camo = p.camo }
 		end
 	end
 	return out
@@ -315,9 +316,8 @@ function API.Kitted(plr, class, opts)
 	local attached = table.clone(state.attached)
 	local camo = state.camo
 	if preset then
-		local slots = Gunsmith.SlotsFor(state.base)
 		for slot, name in pairs(preset.attached) do
-			if slots[slot] and allowedOn(plr, state.base, "attachment", name) then attached[slot] = name end
+			if allowedOn(plr, state.base, "attachment", name) then attached[slot] = name end
 		end
 		-- Not over a hidden one it came with (an upgraded gun's).
 		if preset.camo and not (camo and Gunsmith.Hidden(camo)) and allowedOn(plr, state.base, "camo", preset.camo) then
@@ -436,9 +436,10 @@ Config.Command("attachments", {
 				end
 				reply(ctx, ("%s%s: %s"):format(Gunsmith.SLOT_LABEL[slot],
 					state.attached[slot] and (" [" .. state.attached[slot] .. "]") or "",
-					#names > 0 and table.concat(names, ", ") or "(none fit)"))
+					#names > 0 and table.concat(names, ", ") or "(none)"))
 			end
 		end
+		if next(slots) == nil then reply(ctx, "No attachments go on this gun") end
 		local camos = {}
 		for _, c in ipairs(Gunsmith.Camos()) do
 			if OnlyFor.Allows(plr, c.def) and not Gunsmith.Hidden(c) then table.insert(camos, c.name) end

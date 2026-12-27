@@ -16,6 +16,7 @@ local TweenService      = game:GetService("TweenService")
 local Config       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local UiSound      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UiSound"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local Gunsmith     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Gunsmith"))
 local Rules        = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("WeaponXP"))
 local OnlyFor      = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("OnlyFor"))
 local Abilities    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Abilities"))
@@ -121,8 +122,10 @@ local function build()
 	})
 end
 
--- Its name to show, or nil when it is not for you (OnlyFor) or not here.
-local function labelOf(u)
+-- Its name to show, or nil when it is not for you (OnlyFor), not here, or an
+-- attachment that does not go on this gun (every gun's list has them all).
+local function labelOf(u, gun)
+	if u.kind ~= "camo" and not Gunsmith.Fits(gun, u.name) then return nil end
 	local folder = Content.Folder(u.kind == "camo" and "Camos" or "Attachments")
 	local module = folder and folder:FindFirstChild(u.name, true)
 	if not (module and module:IsA("ModuleScript")) then return nil end
@@ -166,7 +169,7 @@ local function leveledUp(gun, from, to)
 		local unlocks = {}
 		if Config.sv_weapon_unlocks ~= false then
 			for _, u in ipairs(Rules.UnlocksAt(gun, level)) do
-				local label = labelOf(u)
+				local label = labelOf(u, gun)
 				if label then table.insert(unlocks, label) end
 			end
 		end
