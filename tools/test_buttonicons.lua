@@ -151,7 +151,7 @@ local list = io.popen('grep -rlE "KeyMark|\\.Mark\\(|mark\\(" "' .. root .. '/sr
 for path in list:lines() do
 	local text = read(path:sub(#root + 2))
 	if not path:find("ButtonIcons.luau") and not path:find("Input.luau") and (text:find("KeyMark") or text:find("ButtonIcons")) then
-		check(text:find("ButtonIcons%.Write") or text:find("icons%.Write") or text:find("hint = function%(pad%)"), path .. " writes its marks with Write")
+		check(text:find("ButtonIcons%.Write") or text:find("icons%.Write") or text:find("hint = function%(pad%)") or text:find("AmmoHud%.Update"), path .. " writes its marks with Write")
 		check(not text:find("%.Text = [^\n]*KeyMark") and not text:find("%.Text = [^\n]*ButtonIcons%.Mark"), path .. " puts no mark in a plain Text")
 	end
 end

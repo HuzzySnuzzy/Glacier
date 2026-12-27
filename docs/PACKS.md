@@ -988,8 +988,16 @@ it stops; the console and Dev Tools can too. All take effect at once.
 | `roblox_animspeed` | 1 | how fast those play: 0.8 slower legs, 1.2 quicker ones |
 | `roblox_spawneffects` | 0 | 1: a player's own spawn effect (Roblox Plus) plays as they come in and come back; the place needs it on in Avatar Settings too |
 
-`sv_hotbar 0` is for a mode with one thing in hand: no slot bar along the bottom and no wheel on
-a controller, whatever a player has set. Tycoon's.
+**What you carry**, along the bottom (README, The HUD), is a mode's to shape too:
+
+| Cvar | Default | |
+|---|---|---|
+| `mp_slots`, `mp_slotrules` | 4, strict | how many slots there are; `free`: anything in any of them |
+| `sv_hotbar` | 1 | 0: no slot bar and no wheel on a controller, for a mode with one thing in hand |
+| `sv_hotbar_keep` | 0 | 1: the bar is always up, not only as you switch. Tycoon's |
+| `mp_slots_toggle` | 0 | 1: a slot's own key again puts it away. Tycoon's |
+
+It takes your pack's accent colour (`Glacier.FrontMenu`).
 
 ### The main menu, your way
 

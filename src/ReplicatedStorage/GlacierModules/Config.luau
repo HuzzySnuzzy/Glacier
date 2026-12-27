@@ -846,6 +846,7 @@ Define("cl_crosshair_thirdperson_max", 1.5, FCVAR.CLIENT) -- ...nor bigger than 
 Define("sv_camera_zoom", false, FCVAR.REPLICATED)       -- the wheel zooms the camera in and out, in place of changing weapon
 Define("sv_camera_zoom_max", 45, FCVAR.REPLICATED)      -- ...studs, the furthest out
 Define("cl_camera_zoom_wheel", true, FCVAR.CLIENT)      -- ...0: your wheel goes on changing weapon (zoomin and zoomout can go on keys)
+Define("cl_camera_zoom_stick", true, FCVAR.CLIENT)      -- ...a controller's right stick pressed in goes round Roblox's zoom levels, in place of the quick melee (0: it is the melee there too)
 Define("cl_camera_zoom_speed", 1, FCVAR.CLIENT)         -- ...how far a notch goes, times this
 Define("cl_camera_zoom_rush", true, FCVAR.CLIENT)       -- ...the view opens as it flies out and closes as it dives in
 Define("cl_thirdperson_collide", true, FCVAR.CLIENT)    -- the third-person camera stops short of walls; 0 goes through them
@@ -911,8 +912,14 @@ Define("mp_slots", 4, FCVAR.REPLICATED)
 Define("mp_slots_shown", 0, FCVAR.REPLICATED)
 Define("mp_slotrules", "strict", FCVAR.REPLICATED)
 -- 0: no hotbar and no wheel, whatever a player set: a mode where what is in your hands is
--- all there is (Tycoon's pick).
+-- all there is.
 Define("sv_hotbar", true, FCVAR.REPLICATED)
+-- 1: it is always up, whatever cl_hotbar_fade says: a mode where what you carry is things to
+-- pick up and put away rather than guns (Tycoon).
+Define("sv_hotbar_keep", false, FCVAR.REPLICATED)
+-- 1: the key of the slot you are holding puts it away, and takes it up again -- as Roblox's
+-- own backpack does.
+Define("mp_slots_toggle", false, FCVAR.REPLICATED)
 Define("cl_hotbar", true, FCVAR.CLIENT)              -- the slot bar along the bottom
 Define("cl_hotbar_fade", true, FCVAR.CLIENT)         -- ...only as you switch (it stays on touch, and past five slots)
 Define("cl_medals", true, FCVAR.CLIENT)              -- medals crossing the top of the screen (Player/MedalStrip)

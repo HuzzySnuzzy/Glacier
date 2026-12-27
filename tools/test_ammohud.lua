@@ -19,12 +19,15 @@ ColorSequenceKeypoint = { new = function(...) return { ... } end }
 NumberSequenceKeypoint = ColorSequenceKeypoint
 Enum = setmetatable({}, { __index = function(t, k) local e = setmetatable({}, { __index = function(_, n) return n end }) rawset(t, k, e) return e end })
 local made = {}
-Instance = { new = function(class) local o = { ClassName = class, Visible = true } made[#made + 1] = o return o end }
+Instance = { new = function(class) local o = { ClassName = class, Visible = true, SetAttribute = function() end } made[#made + 1] = o return o end }
 local Images = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/HudImages.luau"))()
 local Icons = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/ButtonIcons.luau"))()
 Icons.SHEET = 0
 game = { GetService = function() return { WaitForChild = function() return { WaitForChild = function(_, k) return k end } end } end }
-require = function(k) return k == "ButtonIcons" and Icons or Images end
+local Kit = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/HudKit.luau"))()
+local Touch = { Now = function() return nil end }
+script = { Parent = { WaitForChild = function(_, k) return k end } }
+require = function(k) return k == "ButtonIcons" and Icons or k == "HudKit" and Kit or k == "TouchHud" and Touch or Images end
 local function fresh()
 	made = {}
 	return assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/AmmoHud.luau"))()

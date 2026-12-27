@@ -15,6 +15,7 @@ table.clear = function(t) for k in pairs(t) do t[k] = nil end end
 local src = read("ServerScriptService/Glacier1/Player/Input.luau")
 local code = table.concat({
 	"local Input, COMMANDS, SYNCED, RELEASED = {}, {}, 0, 0",
+	"local Config, ZOOM = {}, false local ZoomCam = { On = function() return ZOOM end }",
 	"local normalizeKey = function(k) return string.lower(k) end",
 	cut(src, "local GAMEPAD_DEFAULTS = {", "\n}\n"),
 	cut(src, "local function isPadKey(keyName)", "\nend\n"),
@@ -27,7 +28,7 @@ local code = table.concat({
 	cut(src, "function Input.Overlay(map)", "\nend\n"),
 	cut(src, "function Input.GetKeysFor(command, own)", "\nend\n"),
 	"return { Input = Input, binds = binds, vehicle = vehicleBinds, commandFor = commandFor, sync = syncActionBindings,",
-	"	context = function(c) activeSet = c end, counts = function() return SYNCED, RELEASED end }",
+	"	zoom = function(on, stick) ZOOM = on Config.cl_camera_zoom_stick = stick end, context = function(c) activeSet = c end, counts = function() return SYNCED, RELEASED end }",
 }, "\n")
 local t = assert(loadstring(code, "=overlay"))()
 local pad = read("ServerStorage/Packs/Zombies/Systems/Zombies/Pad.luau")
@@ -58,6 +59,18 @@ Input.Overlay(nil)
 check(go("dpadup") == "+showscores" and go("dpaddown") == "drop" and #Input.GetKeysFor("zombies_gear") == 0, "the mode over: as they were")
 Input.Overlay({ q = "x", dpadup = 5 })
 check(go("q") == nil and go("dpadup") == "+showscores", "a controller's buttons only")
+-- THE CAMERA'S ZOOM on the right stick pressed in, where a mode has it on, over the melee.
+ship() b.buttonr3, b.v = "+melee", "+melee" t.sync()
+check(go("buttonr3") == "+melee", "no zoom: the melee")
+t.zoom(true) t.sync()
+check(go("buttonr3") == "zoomlevel" and go("v") == "+melee" and b.buttonr3 == "+melee", "zoom: R3 is the camera's, V the melee's")
+Input.Overlay(OVERLAY)
+check(go("buttonr3") == "zoomlevel" and go("dpadup") == "+zombies_card", "with a mode's own d-pad as well")
+Input.Overlay({ buttonr3 = "mine" }) check(go("buttonr3") == "mine", "unless the mode wants it") Input.Overlay(nil)
+t.zoom(true, false) t.sync() check(go("buttonr3") == "+melee", "turned off: the melee")
+t.zoom(true) b.buttonr3 = "+duck" t.sync() check(go("buttonr3") == "+duck", "yours, if you put something on it")
+ship() b.buttonr3, b.buttonl1 = "+melee", "zoomlevel" t.sync() check(go("buttonr3") == "+melee", "or the zoom somewhere else")
+t.zoom(false) t.sync()
 -- A PROFILE FROM BEFORE inspect went onto the reload key: F and d-pad left are free.
 do
 	local k = {}

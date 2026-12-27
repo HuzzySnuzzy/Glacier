@@ -74,12 +74,14 @@ function MineHud.New(kit)
 end
 
 -- What there is to say of it: words, colour, and whether a swing gets anything.
--- (pick: the best they have; full: no room; reach: a swing gets to it; left: pieces.)
-function MineHud.Word(tier, pick, full, reach, left, swing)
+-- (pick: the best they have; full: no room; reach: a swing gets to it; left: pieces; take:
+-- the pick is not in their hands, and this is how it gets there.)
+function MineHud.Word(tier, pick, full, reach, left, swing, take)
 	local t = Ice.Of(tier)
 	if left <= 0 then return "MINED OUT: IT GROWS BACK", "dim", false end
 	if pick < t.pick then return ("NEEDS A %s"):format(Ice.PICKS[t.pick]), "bad", false end
 	if not reach then return "COME CLOSER", "dim", false end
+	if take then return take, "warn", false end
 	if full then return "NO ROOM: RUN IT HOME", "warn", true end
 	return swing, "good", true
 end
@@ -92,7 +94,7 @@ end
 
 -- `at`: their place in the world, nil for none (dead); `look`: which way they look.
 -- `list`: what they carry; `room`: how much of it they can.
-function MineHud:Step(dt, at, look, eye, have, room, swing)
+function MineHud:Step(dt, at, look, eye, have, room, swing, take)
 	self:float(dt)
 	local t = os.clock()
 	if t - self.lookedAt >= EVERY then
@@ -123,7 +125,7 @@ function MineHud:Step(dt, at, look, eye, have, room, swing)
 	local left = math.clamp(tonumber(inst:GetAttribute("Left")) or of, 0, of)
 	local hurt = left > 0 and math.clamp(tonumber(inst:GetAttribute("Hurt")) or 0, 0, 1) or 1
 	local pick = tonumber(self.kit.plr:GetAttribute("TycoonPick")) or 1
-	local words, kind = MineHud.Word(tier, pick, have >= room, self.reach, left, swing)
+	local words, kind = MineHud.Word(tier, pick, have >= room, self.reach, left, swing, take)
 	local colour = self:colour(kind)
 
 	-- (On its near side, over your head, so it is seen past your own body from behind it; in

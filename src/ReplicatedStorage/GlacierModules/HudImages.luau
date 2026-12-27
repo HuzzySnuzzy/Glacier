@@ -77,16 +77,23 @@ HudImages.Look = {
 	blood = Color3.fromRGB(118, 8, 6),
 }
 
--- What text sits on: a smear (or `piece`; black, or `colour`) behind everything else in
--- `parent`; without the sheet, a shade thinning to the left.
+-- What text sits on, behind everything else in `parent`: HudKit's strip of dark glass,
+-- gone at its left; or a `piece` of this sheet (a brush smear, blood: Zombies'), black or
+-- `colour`. Without the sheet, a shade thinning to the left.
 function HudImages.Back(parent, props, colour, piece)
+	if not piece then
+		local plate = require(script.Parent:WaitForChild("HudKit")).Plate(parent, "strip", { Name = "Back", ZIndex = 0 })
+		plate.ImageTransparency = 0.12
+		for key, value in pairs(props or {}) do plate[key] = value end
+		return plate
+	end
 	local image = Instance.new("ImageLabel")
 	image.Name = "Back"
 	image.ZIndex = 0
 	image.BorderSizePixel = 0
 	image.BackgroundTransparency = 1
 	image.ImageTransparency = 0.5
-	if not HudImages.Put(image, piece or "smear", colour or Color3.new(0, 0, 0)) then
+	if not HudImages.Put(image, piece, colour or Color3.new(0, 0, 0)) then
 		image.BackgroundColor3 = colour or Color3.new(0, 0, 0)
 		image.BackgroundTransparency = 0.6
 		local fade = Instance.new("UIGradient")

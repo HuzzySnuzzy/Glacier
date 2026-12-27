@@ -719,6 +719,8 @@ function Weapons.ServerSlot(slot, heard, moved)
 		and State.activeSlot ~= slot and Inventory.Get(State, State.activeSlot) then
 		return
 	end
+	-- (Hands put away on purpose, slot 0: they stay so until the server moves you.)
+	if not moved and State.activeSlot == 0 then return end
 	Input.HoldSlot(slot)
 	-- (A report still on its way would leave the server on that one: said again.)
 	lastReportedSlot = not behind and slot or nil

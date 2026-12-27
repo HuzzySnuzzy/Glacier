@@ -18,6 +18,9 @@ return {
 	holdLike = Knife,
 	-- Where along its handle your hand closes: in the wrapping (first person).
 	holdAt = Vector3.new(0, 0, -0.9),
+	-- Where the arms and it are in your view: straight ahead of you, not off to the left. (The
+	-- engine's viewmodel_offset_x is -0.8, and this goes on top: 0 between them.)
+	viewmodelOffset = CFrame.new(0.8, 0, 0),
 	-- In a body's hand (yours from behind, everybody else's): by the grip, the head up and
 	-- a little forward, the point ahead.
 	bodyGrip = CFrame.fromMatrix(Vector3.new(0, -0.22, -0.82), Vector3.new(0, 0.966, -0.259), Vector3.new(1, 0, 0), Vector3.new(0, -0.259, -0.966)),

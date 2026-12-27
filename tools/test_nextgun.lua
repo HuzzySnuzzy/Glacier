@@ -168,6 +168,12 @@ for _, late in ipairs({ 0, 0.04, 0.15 }) do
 	check(c.State.activeSlot == 2, "the one in hand gone: the server's" .. tag)
 	c.press() check(c.State.activeSlot == 3, "and round again past the gap" .. tag) frames(c, 40)
 	c.press() check(c.State.activeSlot == 2, "") frames(c, 40)
+	-- Hands put away on purpose (slot 0): nothing the server says of ammo or stacks puts a gun
+	-- back in them, but being given one does.
+	c.select(0, true) s.push("me") frames(c, 40) s.push("me") frames(c, 40)
+	check(c.State.activeSlot == 0, "put away, and it stays away" .. tag .. ": " .. c.State.activeSlot)
+	give(s, 3, "MP40") frames(c, 40)
+	check(c.State.activeSlot == 3, "until a gun is put in them" .. tag) frames(c, 40) c.select(2) frames(c, 40)
 	-- Last slot is still a command of its own.
 	c.press("lastinv") check(c.State.activeSlot == 3, "lastinv: the slot before" .. tag)
 end

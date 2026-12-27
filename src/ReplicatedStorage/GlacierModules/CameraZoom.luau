@@ -25,6 +25,7 @@ CameraZoom.FAR = 45          -- as far out as it goes, unless sv_camera_zoom_max
 CameraZoom.STEP = 1.22       -- a notch out is this many times as far
 CameraZoom.QUICK = 0.14      -- seconds: notches closer together than this pile up
 CameraZoom.EYE = 0.7         -- nearer than this, going in: it is your eyes'
+CameraZoom.LEVELS = { 0, 10, 20 }     -- Roblox's own, for a controller's right stick pressed in
 CameraZoom.STOPS = { 0, 7, 16, 32 }   -- what a button steps through (a controller has no wheel)
 
 local SPRING, DAMP = 13, 0.86     -- how briskly it goes there; under 1 it runs a touch past
@@ -88,6 +89,20 @@ function CameraZoom.Next(z, limit)
 		end
 	end
 	z.want = 0
+end
+
+-- THE RIGHT STICK PRESSED IN, round Roblox's own three levels the way its camera goes:
+-- from your eyes to the furthest, then half way, then your eyes again; from anywhere
+-- else, on from the nearest of them.
+function CameraZoom.Cycle(z, limit)
+	local eyes, middle, far = CameraZoom.LEVELS[1], CameraZoom.LEVELS[2], CameraZoom.LEVELS[3]
+	if z.want > (middle + far) / 2 then
+		CameraZoom.To(z, middle, limit)
+	elseif z.want > (eyes + middle) / 2 then
+		CameraZoom.To(z, eyes, limit)
+	else
+		CameraZoom.To(z, far, limit)
+	end
 end
 
 -- One frame. True while the camera is outside you (third person).

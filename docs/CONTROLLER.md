@@ -19,11 +19,15 @@ just picking the other one up.
 | RB | throw a grenade (hold to cook) | |
 | LB | hotbar wheel (hold, right stick picks) | |
 | L3 | sprint (click; lasts until you stop) | |
-| R3 | quick melee (`+melee`) | |
+| R3 | quick melee (`+melee`); where a mode has scroll to zoom on, the camera's zoom | |
 | D-pad up / down / right / left | scores / drop / third person / torch (Multiplayer: left is your classes; Zombies has its own, below). The instrument bottom right shows them | |
 | View (Back) | menu | |
 
-**Where a mode has scroll to zoom on** (Tycoon; `sv_camera_zoom`), the third-person
+**Where a mode has scroll to zoom on** (Tycoon; `sv_camera_zoom`), pressing the right
+stick in (R3) goes round Roblox's own zoom levels, in Roblox's own order: from your eyes
+out to 20 studs, in to 10, and back into your eyes. It is there in place of the quick melee, unless you
+put something of your own on R3, or bound `zoomlevel` to another button, or turned it off
+(`cl_camera_zoom_stick 0`; Settings: Right stick press zooms). The third-person
 button steps the camera out: close, middle, far, then back into your own eyes
 ([TYCOON.md](TYCOON.md#scroll-to-zoom)).
 

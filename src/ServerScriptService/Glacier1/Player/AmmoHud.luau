@@ -24,6 +24,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HudImages = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudImages"))
+local HudKit = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HudKit"))
 local TouchHud = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
 local ButtonIcons = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 
@@ -162,7 +163,7 @@ function AmmoHud.Init(right, gui)
 		one.AnchorPoint = Vector2.new(1, 0.5)
 		one.BorderSizePixel = 0
 		one.Visible = false
-		if HudImages.Put(one, "grenade", LOOK.text) then
+		if HudKit.Icon(one, "grenade", LOOK.text) or HudImages.Put(one, "grenade", LOOK.text) then
 			one.Position = UDim2.new(1, -(i - 1) * 24, 0.5, 0)
 			one.Size = UDim2.fromOffset(26, 26)
 		else

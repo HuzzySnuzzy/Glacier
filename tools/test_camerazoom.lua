@@ -120,6 +120,16 @@ Zoom.To(z, 0)
 for _ = 1, 240 do Zoom.Step(z, 1 / 60) least2 = math.min(least2, Zoom.Push(z)) end
 ok(least2 < -1 and least2 >= -7 and Zoom.Push(z) == 0, "closes: " .. least2)
 
+-- A CONTROLLER'S STICK PRESSED IN: Roblox's levels, in Roblox's order, from anywhere.
+z = Zoom.New()
+local seen = {}
+for i = 1, 6 do Zoom.Cycle(z) seen[i] = z.want end
+ok(table.concat(seen, " ") == "20 10 0 20 10 0", "round Roblox's levels: " .. table.concat(seen, " "))
+Zoom.To(z, 60, 60) Zoom.Cycle(z, 60) ok(z.want == 10, "from far out on the wheel, in")
+Zoom.To(z, 12) Zoom.Cycle(z) ok(z.want == 0, "from about half way, into your eyes")
+Zoom.To(z, 4) Zoom.Cycle(z) ok(z.want == 20, "from the shoulder, out")
+Zoom.To(z, 0) Zoom.Cycle(z, 14) ok(z.want == 14, "no further than the mode lets it")
+
 -- Nonsense from settings.
 z = Zoom.New()
 Zoom.Notch(z, true, 0, "x", "y")

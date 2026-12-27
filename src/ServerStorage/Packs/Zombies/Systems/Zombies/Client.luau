@@ -423,7 +423,7 @@ function Client.Start(ctx)
 			})
 			HudImages.Back(l, {
 				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 24, 1, 14),
-			}, Color3.new(0, 0, 0))
+			}, Color3.new(0, 0, 0), "smear")
 			r = { label = l, name = name }
 			running[id] = r
 		end

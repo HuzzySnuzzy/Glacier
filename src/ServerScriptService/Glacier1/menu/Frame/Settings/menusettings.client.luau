@@ -1496,6 +1496,7 @@ slider("cl_bobamt_lat", "Side to side (Source)", "How far it bobs sideways, Sour
 toggle("cl_nearview", "See through what is too close", "Your own arms and body go see-through while an animation has them right at the camera, in first person and third.", { keywords = "transparent arm camera clip sleeve near" })
 section("Third person")
 toggle("cl_camera_zoom_wheel", "Scroll to zoom", "In modes that allow it, the mouse wheel takes the camera out of your eyes and back in. Off: the wheel changes weapon there too.", { keywords = "zoom wheel scroll camera third person" })
+toggle("cl_camera_zoom_stick", "Right stick press zooms", "In modes that allow it, pressing the right stick in (R3) goes round the camera's zoom levels, as Roblox's own does. Off: it is the quick melee there too.", { keywords = "zoom r3 controller gamepad stick camera melee knife" })
 slider("cl_camera_zoom_speed", "Zoom speed", "How far each notch of the wheel goes.", 0.25, 3, 0.05, times, { needs = "cl_camera_zoom_wheel", keywords = "zoom wheel scroll camera" })
 toggle("cl_camera_zoom_rush", "Zoom rush", "The view opens as the camera flies out and closes as it dives in. Turn it off if the motion bothers you.", { keywords = "zoom fov motion sickness" })
 toggle("cl_thirdperson_collide", "Camera stops at walls", "The camera pulls in rather than going through what is behind you.")

@@ -1,8 +1,9 @@
 -- ModuleScript: Player/ZoomCam -- the camera's zoom (GlacierModules/CameraZoom), yours.
 --
 -- On where the server says so (sv_camera_zoom, which a mode sets while it runs): the
--- wheel then zooms in place of changing weapon, a pinch does on a touch screen, and the
--- third-person button goes out a stop at a time on a controller. Off, third person
+-- wheel then zooms in place of changing weapon, a pinch does on a touch screen, and on a
+-- controller the right stick pressed in goes round Roblox's zoom levels (in place of the
+-- quick melee: Input lays it over that) and the third-person button out a stop at a time. Off, third person
 -- is as it always was. State.isThirdPerson still says which you are in, for all
 -- that asks: this sets it as the camera leaves your eyes and comes back into them.
 
@@ -58,6 +59,14 @@ function ZoomCam.Button(pad)
 	if not pad or not free() then return false end
 	follow()
 	CameraZoom.Next(z, limit())
+	return true
+end
+
+-- The right stick pressed in: the next of Roblox's own levels.
+function ZoomCam.Stick()
+	if not free() or State.scopeFov then return false end
+	follow()
+	CameraZoom.Cycle(z, limit())
 	return true
 end
 

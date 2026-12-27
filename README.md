@@ -686,17 +686,30 @@ Settings > HUD and Settings > Effects have each of them.
 
 ## The HUD
 
-After World at War's. Bottom right is the engine's **instrument** (The device,
+Bottom right is the engine's **instrument** (The device,
 below) wherever no game mode has one of its own; until its picture has an id, or
 with it switched off, the magazine is drawn there round by round (rifle rounds, pistol rounds, shells, a rocket), one gone as each is fired and back
 as you reload; the count, red as it runs low; rounds you pick up; your grenades; and the gun's
 name, ammo and level for a moment as you take it up. Low, it says so under
 the crosshair: Press R to reload, Low ammo, No ammo. Bottom left, health and
-armour. The hotbar comes up as you switch and goes again (`cl_hotbar_fade 0`
-keeps it up; it stays on a touch screen and with more than five slots).
+armour. Along the bottom, **what you carry** (`Player/Hotbar`): a box for each slot with the
+thing itself in it, its own 3D model, whatever weapon or item it is; its key, its
+rounds or how many; the one in your hands lit and raised, its name over it. It comes up
+as you switch and goes again (`cl_hotbar_fade 0`
+keeps it up; it stays on a touch screen, with more than five slots, and where a mode sets
+`sv_hotbar_keep`).
 Prompts read "Hold F to open the crate  [Cost: 950]".
 
-Its brush strokes, blood, rounds and figures are one picture,
+**Its pictures are plain ones, for any game** (`GlacierModules/HudKit`,
+`assets/hud/kit.png`): dark glass with a light edge for slots, panels, bars, key caps and
+what words lie on, and 36 icons (hand, pick, guns, knife, grenade, shield, helmet, heart,
+torch, medkit, food, tool, box, key, flask, dynamite, sled, drone, coin, gear, map pin, lock,
+star ...). `HudKit.Plate(parent, "slot", props, colour)` and `HudKit.Icon(image, "flask")` draw
+them in a pack's own HUD. An item shows one of the icons in place of its model with
+`icon = "flask"` in its module, or an uploaded picture with `icon = 1234567`. Until the sheet
+is uploaded, plain shapes much like it stand in.
+
+Zombies keeps its brush strokes and blood; those, the rounds and the figures are another picture,
 `assets/hud/hud.png` (`tools/make_hud_texture.py` draws it): upload it and
 put its id in `GlacierModules/HudImages` (`SHEET`). At 0, plain shapes stand
 in. The same module has its font and colours (`Look`), which the Zombies HUD
@@ -743,10 +756,11 @@ paint on steel.
 Settings > HUD > Instrument (`cl_hud_dial`) puts the plain ammo back. Tested by
 `tools/test_hudsteel.lua`.
 
-Eight pictures to upload:
+Nine pictures to upload:
 
 | Picture | Drawn by | Its id goes in |
 | --- | --- | --- |
+| `assets/hud/kit.png` | `tools/art/kit.py` | `GlacierModules/HudKit`, `SHEET` |
 | `assets/hud/dial.png` | `tools/art/dial.py` | `GlacierModules/DialImages`, `SHEET` |
 | `assets/hud/core.png` | `tools/art/core.py` | `GlacierModules/DialImages`, `CORE` |
 | `assets/hud/hudfont.png` | `tools/art/hudfont.py` | `GlacierModules/HudFont`, `SHEET` |
@@ -1378,6 +1392,9 @@ empty hands and the last one comes back. The view holds still while the
 wheel is up. The controller's shoulders used to
 cycle weapons; a profile still on that layout moves to R1 grenade, L1
 wheel, with drop on the d-pad's down.
+
+`mp_slots_toggle 1` makes the key of the slot you are holding put it away, and take it
+up again, as Roblox's own backpack does (a mode's to set; Tycoon does).
 
 ## R15 bodies
 

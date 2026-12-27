@@ -34,6 +34,7 @@ local function thing(class)
 	if class == "TextLabel" then o.Text = "Label" labels[#labels + 1] = o end
 	function o:Destroy() self.gone = true end
 	function o:GetAttribute(k) return self.attributes[k] end
+	function o:SetAttribute(k, v) self.attributes[k] = v end
 	function o:WaitForChild(k) return k end
 	function o:FindFirstChild() return nil end
 	return o
@@ -76,15 +77,20 @@ game.GetService = function(_, name)
 	if name == "Players" then return { LocalPlayer = thing("Player") } end
 	return { WaitForChild = function(_, k) return k == "GlacierModules" and gameModules or k end, FindFirstChild = function() return nil end }
 end
-local here = setmetatable({}, { __index = function(_, k) return k end })
+local here = setmetatable({ WaitForChild = function(_, k) return k end }, { __index = function(_, k) return k end })
 script = { Parent = here }
 require = function(name) return assert(loaded[name], name) end
 loaded.HudImages = assert(loadstring(read("ReplicatedStorage/GlacierModules/HudImages.luau")))()
+loaded.HudKit = assert(loadstring(read("ReplicatedStorage/GlacierModules/HudKit.luau")))()
+-- (No model to look at here: it says the name.)
+loaded.ItemPicture = { Make = function(parent) local p = thing("ImageLabel") p.Parent = parent return { inst = p, seen = false, Fade = function() end, Destroy = function() p:Destroy() end } end }
+loaded.PackMenu = { Now = function() return nil end }
 loaded.ButtonIcons = assert(loadstring(read("ReplicatedStorage/GlacierModules/ButtonIcons.luau")))()
 loaded.ButtonIcons.SHEET = 0
 local TouchHud, onPhone = assert(loadfile(root .. "/tools/phone_standin.lua"))()(root)
 loaded.TouchHud = TouchHud
 loaded.AmmoHud = assert(loadstring(read("ServerScriptService/Glacier1/Player/AmmoHud.luau")))()
+loaded.Hotbar = assert(loadstring(read("ServerScriptService/Glacier1/Player/Hotbar.luau")))()
 local Hud = assert(loadstring(read("ServerScriptService/Glacier1/Player/Hud.luau")))()
 
 local function said(text)
@@ -111,7 +117,7 @@ frame("nothing in hand")
 State.slots = { { class = "mp40", usesAmmo = true, ammo = 32, reserve = 160 }, { class = "usp", usesAmmo = true, ammo = 12, reserve = 72 }, { class = "Bayonet" } }
 State.currentWeaponStats, State.currentAmmo, State.reserveAmmo = guns.mp40, 32, 160
 frame("a gun")
-check(said("32<font") and said("160</font>") and said("32 / 160") and said("USP") and said("12 / 72"), "its rounds, and the slots")
+check(said("32<font") and said("160</font>") and said("32/160") and said("USP") and said("12/72"), "its rounds, and the slots")
 check(said("MP40  ") and said("LV 3"), "its name and level")
 State.currentAmmo = 5
 frame("low")

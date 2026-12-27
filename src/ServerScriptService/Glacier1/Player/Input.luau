@@ -311,6 +311,8 @@ COMMANDS["lastinv"] = { order = 15.3, label = "Last slot", button = false }
 -- The camera's zoom, for a key (the wheel has it by itself, where a mode turns it on).
 COMMANDS["zoomin"] = { order = 17.2, label = "Zoom in", button = false }
 COMMANDS["zoomout"] = { order = 17.3, label = "Zoom out", button = false }
+-- (`raw`: pressed from raw input too, should its action miss it: a stick's press.)
+COMMANDS["zoomlevel"] = { order = 17.4, label = "Next zoom level", button = false, raw = true }
 -- The leaderboard (Player/Leaderboard), held on Tab as Source holds its
 -- scoreboard. Let go, like every held key, when a menu opens.
 COMMANDS["+showscores"] = { order = 16.5, label = "Scoreboard", button = true }
@@ -431,6 +433,9 @@ end
 -- have on another; and your binds are not touched, so the next game has them
 -- as they were.
 local overlay = nil       -- { [keyName] = command }: what was asked
+-- THE ENGINE'S OWN, under a mode's: where the camera zooms (sv_camera_zoom), the right
+-- stick pressed in goes round its levels, as it does in Roblox, in place of the quick melee.
+local ZOOM_KEYS = { buttonr3 = "zoomlevel" }
 local overlaid = {}       -- and what of it holds, over your binds as they are
 
 local function ownPad(command)
@@ -442,7 +447,12 @@ end
 
 local function layOver()
 	table.clear(overlaid)
-	for keyName, command in pairs(overlay or {}) do
+	local asked = {}
+	if ZoomCam.On() and Config.cl_camera_zoom_stick ~= false then
+		for keyName, command in pairs(ZOOM_KEYS) do asked[keyName] = command end
+	end
+	for keyName, command in pairs(overlay or {}) do asked[keyName] = command end
+	for keyName, command in pairs(asked) do
 		local now, shipped = binds[keyName], binds[keyName] == nil
 		for _, pair in ipairs(GAMEPAD_DEFAULTS) do
 			if pair[1] == keyName and pair[2] == now then shipped = true end
@@ -641,6 +651,8 @@ local function applyPressInner(name)
 		-- does nothing, nor Zombies' 5 (its grenade pocket).
 		local index = tonumber(string.match(name, "%d+"))
 		if index and index >= 1 and index <= Inventory.ShownCount() then
+			-- (mp_slots_toggle: its own key again puts it away. An empty slot is none.)
+			if Config.mp_slots_toggle == true and index == State.activeSlot then index = 0 end
 			selectSlot(index)
 		end
 
@@ -690,6 +702,8 @@ local function applyPressInner(name)
 		if not ZoomCam.Button(Gamepad.UsingPad()) then State.isThirdPerson = not State.isThirdPerson end
 	elseif name == "zoomin" or name == "zoomout" then
 		ZoomCam.Notch(name == "zoomout")
+	elseif name == "zoomlevel" then
+		ZoomCam.Stick()
 	elseif name == "flashlight" then
 		State.flashlightRequested = true   -- Player/Flashlight, this frame
 	elseif name == "+melee" then
@@ -859,8 +873,8 @@ local actionPressedAt = {}   -- [held command] = os.clock() its InputAction last
 local rawPadHeld = {}        -- [KeyCode] = the held command a pad button pressed from raw input
 
 local function pressCommand(cmd, def)
+	if def and (def.exec or def.raw) then lastFired[cmd] = os.clock() end
 	if def and def.exec then
-		lastFired[cmd] = os.clock()
 		-- A pack's command (an inventory key) can be claimed like any other:
 		-- the mod menu borrows the d-pad, whatever a pack put on it.
 		local claim = claims[cmd]
@@ -1763,7 +1777,7 @@ local function bindRawDispatch()
 			-- a pack's backpack key): its InputAction should have fired; if a
 			-- moment later it has not, it runs from here. Never twice: the
 			-- action's own press is what this waits to see.
-			if def.exec and not Typing.Now() then
+			if (def.exec or def.raw) and not Typing.Now() then
 				local at = os.clock()
 				task.delay(0.08, function()
 					if (lastFired[cmd] or 0) < at - 0.02 and not modalActive then
@@ -2348,6 +2362,14 @@ function Input.Init()
 
 	Input.BindDefaults()
 	Input.Refresh()
+	-- A mode with the camera's zoom starting or stopping: what the right stick's press does.
+	-- (What was held is let go first, as for a mode's own buttons.)
+	for _, key in ipairs({ "sv_camera_zoom", "cl_camera_zoom_stick" }) do
+		table.insert(conns, { Disconnect = Config.OnChange(key, function()
+			releaseHardwareButtons()
+			syncActionBindings()
+		end) })
+	end
 
 	-- POLLED HERE, by Input, every frame.
 	--

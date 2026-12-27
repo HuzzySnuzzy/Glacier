@@ -97,7 +97,7 @@ function CraftHud.Start(gui, G)
 		})
 		HudImages.Back(frame, {
 			Position = UDim2.fromOffset(-30, -10), Size = UDim2.new(1, 50, 1, 24), Rotation = 180,
-		}, Color3.new(0, 0, 0))
+		}, Color3.new(0, 0, 0), "smear")
 		-- (Seen only as it flashes.)
 		local stroke = make("UIStroke", frame, { Color = GOLD, Thickness = 1, Transparency = 1 })
 		local title = text(frame, {

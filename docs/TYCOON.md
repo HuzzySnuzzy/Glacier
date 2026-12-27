@@ -202,7 +202,8 @@ Tycoon does; Multiplayer and Zombies leave it off, so the wheel changes weapon t
 - **Aiming a gun** (sights or scope) is from your eye, then back out to where you were.
 - **Weapons** are on their number keys and Q while the wheel zooms. A wheel bound to
   something else (jump, say) stays bound to that.
-- **On a controller** the third-person button steps out: close, middle, far, then your
+- **On a controller** press the right stick in (R3): out to 20 studs, in to 10, into your
+  eyes, as Roblox's own camera does. It takes the quick melee's place while the zoom is on. The third-person button steps out: close, middle, far, then your
   own eyes. **On a phone**, pinch on the right of the screen, or **VIEW**.
 - **Keys:** `bind equal zoomin`, `bind minus zoomout`.
 
@@ -211,6 +212,7 @@ Tycoon does; Multiplayer and Zombies leave it off, so the wheel changes weapon t
 | `sv_camera_zoom` | 0 | on, for everyone |
 | `sv_camera_zoom_max` | 45 | studs, the furthest (Tycoon: 60) |
 | `cl_camera_zoom_wheel` | 1 | 0: your wheel goes on changing weapon (Settings: Scroll to zoom) |
+| `cl_camera_zoom_stick` | 1 | 0: R3 goes on being the quick melee (Settings: Right stick press zooms) |
 | `cl_camera_zoom_speed` | 1 | how far a notch goes |
 | `cl_camera_zoom_rush` | 1 | the view opening and closing as it flies |
 

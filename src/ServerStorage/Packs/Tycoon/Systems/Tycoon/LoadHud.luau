@@ -19,6 +19,7 @@ local LoadHud = {}
 LoadHud.__index = LoadHud
 
 local W, H = 440, 40            -- (a phone's place for it: TouchHud's `second`)
+local ABOVE = 126               -- ...and on a monitor: clear of what you carry (Player/Hotbar)
 local CELLS = 24
 local STAYS = 3.2               -- seconds what it sold for is up
 local SOON = 12                 -- seconds before the first piece goes that it is said in red
@@ -30,7 +31,7 @@ local SLEDS = { Wood = "WOODEN SLED", Steel = "STEEL SLED", Insulated = "INSULAT
 function LoadHud.New(kit)
 	local self = setmetatable({ kit = kit, cells = {}, load = Ice.Load(0, 1), raw = nil, soldTill = 0, n = 0 }, LoadHud)
 	local make, label = kit.make, kit.label
-	local root = make("Frame", kit.under, { Name = "Load", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -84), Size = UDim2.fromOffset(W, H), BackgroundTransparency = 1, Visible = false })
+	local root = make("Frame", kit.under, { Name = "Load", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -ABOVE), Size = UDim2.fromOffset(W, H), BackgroundTransparency = 1, Visible = false })
 	self.root, self.fit = root, make("UIScale", root, { Scale = 1 })
 	kit.back(root, { Position = UDim2.fromOffset(-30, -10), Size = UDim2.fromOffset(W + 60, H + 22), ImageTransparency = 0.35 }).ZIndex = 0
 	self.count = label(root, { Name = "Count", Position = UDim2.fromOffset(0, 20), Size = UDim2.fromOffset(150, 20), TextSize = 17, TextXAlignment = Enum.TextXAlignment.Left })
@@ -46,7 +47,7 @@ function LoadHud.New(kit)
 		self.cells[i] = { frame = cell, fill = fill }
 	end
 
-	local guide = make("Frame", kit.under, { Name = "Guide", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -140), Size = UDim2.fromOffset(W, 52), BackgroundTransparency = 1, Visible = false })
+	local guide = make("Frame", kit.under, { Name = "Guide", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -ABOVE - 56), Size = UDim2.fromOffset(W, 52), BackgroundTransparency = 1, Visible = false })
 	self.guide, self.guideFit = guide, make("UIScale", guide, { Scale = 1 })
 	kit.shade(guide)
 	self.step = label(guide, { Name = "Step", Size = UDim2.new(1, 0, 0, 28), TextSize = 25, TextColor3 = Look.ICE })
@@ -186,8 +187,8 @@ function LoadHud:Layout(plan, TouchHud)
 		return
 	end
 	for _, fit in ipairs({ self.fit, self.guideFit, self.stormFit }) do fit.Scale = 1 end
-	self.root.AnchorPoint, self.root.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -84)
-	self.guide.AnchorPoint, self.guide.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -140)
+	self.root.AnchorPoint, self.root.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -ABOVE)
+	self.guide.AnchorPoint, self.guide.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -ABOVE - 56)
 	self.storm.AnchorPoint, self.storm.Position = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 22)
 	self.storm.Size, self.stormUnder.Visible, self.stormText.TextSize = UDim2.fromOffset(300, 44), true, 28
 	self.stormText.Size = UDim2.new(1, 0, 0, 30)

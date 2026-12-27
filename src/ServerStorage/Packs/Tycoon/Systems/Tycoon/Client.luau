@@ -475,6 +475,15 @@ function Client.Start(ctx)
 	ReplicatedStorage.ChildAdded:Connect(function(c) if c.Name == "TycoonGame" then look() end end)
 	ReplicatedStorage.ChildRemoved:Connect(function(c) if c.Name == "TycoonGame" then look() end end)
 
+	-- How to get the pick into your hands, if it is not there (put away, or something else is).
+	local function takeUp()
+		local held = G.State and G.State.currentWeaponStats
+		if type(held) == "table" and Ice.IsPick((string.gsub(tostring(held.name), " ", ""))) then return nil end
+		if TouchHud.Now() then return "TAP YOUR PICK" end
+		local key = Input and Input.KeyLabel("slot1", true)
+		return key and ("TAKE UP YOUR PICK: " .. string.upper(key)) or "TAKE UP YOUR PICK"
+	end
+
 	local shown, rateWas, carried = 0, nil, 0
 	local function draw(dt)
 		local cash = tonumber(plr:GetAttribute("TycoonCash")) or 0
@@ -500,7 +509,7 @@ function Client.Start(ctx)
 			if #list > carried then UiSound.Play("ty_take") end
 			carried = #list
 			local camera = workspace.CurrentCamera
-			pit:Step(dt, G.IsAlive(plr) and haul:Me() or nil, camera.CFrame.LookVector, camera.CFrame.Position, #list, room, string.upper(swing))
+			pit:Step(dt, G.IsAlive(plr) and haul:Me() or nil, camera.CFrame.LookVector, camera.CFrame.Position, #list, room, string.upper(swing), takeUp())
 		end
 		load:drawGuide(list, pit and pit:Near(), {
 			swing = swing,

@@ -131,7 +131,7 @@ function Mine:arm(plr)
 		end
 		return
 	end
-	G.GiveLoadout(plr, { melee = class })
+	G.GiveLoadout(plr, { primary = class })
 end
 
 function Mine:zoneAt(at)

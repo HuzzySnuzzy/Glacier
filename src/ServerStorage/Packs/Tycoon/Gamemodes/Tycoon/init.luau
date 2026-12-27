@@ -59,7 +59,9 @@ local SETTINGS = {
 	sv_melee = false,              -- (the pick is for the ice)
 	sv_career = false,             -- no ranks, no credits, no armoury: a tycoon has its own
 	mp_slotrules = "free",
-	sv_hotbar = false,             -- (one pick in hand: nothing to change to)
+	mp_slots = 4, mp_slots_shown = 0,
+	sv_hotbar = true, sv_hotbar_keep = true,      -- what you carry, along the bottom, always up
+	mp_slots_toggle = true,        -- (its key again puts it away, as in any Roblox game)
 	sv_camera_zoom = true,         -- the wheel: out of your eyes and up over the plot
 	sv_camera_zoom_max = 60,
 	roblox_allowrespawn = true,    -- Esc > Respawn, as in any tycoon: back on your plot
