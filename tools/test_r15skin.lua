@@ -298,12 +298,6 @@ do
 end
 
 do
-	local w, r, rate = M.Cycle(4)
-	check(w == 1 and r == 0 and rate > 0.6 and rate < 0.65, "a slow walk is a walk")
-	w, r, rate = M.Cycle(16)
-	check(w == 0 and r == 1 and math.abs(rate - 1.25) < 1e-6, "sixteen a second is a run")
-	w, r = M.Cycle(9.6)
-	check(math.abs(w - 0.5) < 1e-6 and math.abs(r - 0.5) < 1e-6, "in between is some of both")
 	local turn, way = M.Way(0, -10)
 	check(math.abs(turn) < 1e-6 and way == 1, "straight ahead")
 	turn, way = M.Way(0, 10)

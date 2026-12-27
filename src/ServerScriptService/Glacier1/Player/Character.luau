@@ -3,6 +3,7 @@
 	local LocalHide = require(script.Parent.LocalHide)
 	local Knife = require(script.Parent.Knife)
 	local CardHand = require(script.Parent.CardHand)
+	local ArmsClear = require(script.Parent.ArmsClear)
 	local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Config"))
 	local Character = {}
 	local Inventory = require(game.ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
@@ -126,7 +127,7 @@
 	-- marked held after it arrived is noticed by its mark alone -- no
 	-- looking the whole body over on a timer, which was a stutter. It is
 	-- only written when what is shown changes.
-	local seenBody = { puppet = nil, dirty = true, conns = {}, list = nil, effects = nil, key = nil, held = nil }
+	local seenBody = { puppet = nil, dirty = true, conns = {}, list = nil, effects = nil, key = nil, held = nil, limbs = {} }
 
 	local function matters(d)
 		return d:IsA("BasePart") or d:IsA("Decal") or d:IsA("Model") or LocalHide.IsEffect(d)
@@ -155,7 +156,7 @@
 				else
 					role = "core"   -- head, torso
 				end
-				table.insert(list, { child, role })
+				table.insert(list, { child, role, limb = ARM_PARTS[child.Name] == true and role == "arm" })
 			elseif child:IsA("Decal") and child.Name == "face" then
 				table.insert(list, { child, "face" })
 			elseif child:IsA("Decal") then
@@ -208,7 +209,19 @@
 			seenBody.held = held
 			lookOver(puppet)
 		end
-		local key = (whole and "w" or "-") .. (showArms and "a" or "-") .. (showLegs and "l" or "-") .. fade
+		-- Your own arms right at your eyes, in first person: see-through (ArmsClear).
+		local now = os.clock()
+		local dt = math.min(now - (seenBody.at or now), 0.1)
+		seenBody.at = now
+		local limbs = seenBody.limbs
+		table.clear(limbs)
+		if showArms and not whole then
+			for _, e in ipairs(seenBody.list) do
+				if e.limb and e[1].Transparency < 1 then table.insert(limbs, e[1]) end
+			end
+		end
+		local clear = ArmsClear.Body(limbs, dt)
+		local key = (whole and "w" or "-") .. (showArms and "a" or "-") .. (showLegs and "l" or "-") .. fade .. "/" .. clear
 		if relook or key ~= seenBody.key then
 			seenBody.key = key
 			local shown = whole and fade or 0
@@ -216,14 +229,43 @@
 			for _, e in ipairs(seenBody.list) do
 				local inst, role = e[1], e[2]
 				if role == "face" then
-					inst.LocalTransparencyModifier = whole and fade or 1
+					e.seen = whole and fade or 1
+					inst.LocalTransparencyModifier = e.seen
 				elseif role == "decal" then
 					local part = inst.Parent
 					if part and part:IsA("BasePart") then
-						inst.LocalTransparencyModifier = part.LocalTransparencyModifier
+						e.seen = part.LocalTransparencyModifier
+						inst.LocalTransparencyModifier = e.seen
 					end
 				else
-					inst.LocalTransparencyModifier = show[role] and shown or 1
+					e.base = show[role] and (e.limb and math.max(shown, clear) or shown) or 1
+					e.seen = e.base
+					inst.LocalTransparencyModifier = e.base
+				end
+			end
+		end
+		-- From outside, whatever of you is right at the camera -- an arm swung past it, a
+		-- hat -- by itself, however see-through the rest is.
+		local eye = workspace.CurrentCamera.CFrame.Position
+		local root = puppet.PrimaryPart
+		local near = State.isThirdPerson and State.inVehicle ~= true and State.menuShot ~= true
+			and Config.cl_nearview ~= false and root ~= nil and (root.Position - eye).Magnitude < 9
+		if near or seenBody.near then
+			seenBody.near = near
+			for _, e in ipairs(seenBody.list) do
+				local inst, role = e[1], e[2]
+				if role == "face" or role == "decal" then
+					local part = inst.Parent
+					if part and part:IsA("BasePart") and e.seen ~= part.LocalTransparencyModifier then
+						e.seen = part.LocalTransparencyModifier
+						inst.LocalTransparencyModifier = e.seen
+					end
+				else
+					local want = math.max(e.base or 0, near and ArmsClear.Part(inst, eye) or 0)
+					if want ~= e.seen then
+						e.seen = want
+						inst.LocalTransparencyModifier = want
+					end
 				end
 			end
 		end

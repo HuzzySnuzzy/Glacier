@@ -974,6 +974,7 @@ it stops; the console and Dev Tools can too. All take effect at once.
 | `roblox_allowrespawn` | 0 | 1: the Respawn button in Roblox's menu (Esc) works: the player dies where they stand and your mode brings them back as it does anybody. 0: it is greyed out. Tycoon turns it on |
 | `roblox_r15` | 0 | 1: every body in the world is seen on R15, playing your R6 animations ([R15.md](R15.md)). `roblox_r15_npcs 0` keeps NPCs R6. Tycoon turns it on |
 | `roblox_avataranims` | 0 | 1: on R15, players stand, walk, run, jump and swim with their own avatar's animations. Tycoon turns it on |
+| `roblox_animspeed` | 1 | how fast those play: 0.8 slower legs, 1.2 quicker ones |
 | `roblox_spawneffects` | 0 | 1: a player's own spawn effect (Roblox Plus) plays as they come in and come back; the place needs it on in Avatar Settings too |
 
 `sv_hotbar 0` is for a mode with one thing in hand: no slot bar along the bottom and no wheel on

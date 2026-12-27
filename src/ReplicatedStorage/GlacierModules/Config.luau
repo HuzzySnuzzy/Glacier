@@ -649,6 +649,9 @@ Define("vm_pushbackMargin", 0.25)   -- clearance the muzzle keeps off the surfac
 Define("vm_pushbackRadius", 0.3)    -- spherecast radius; handles corners/edges
 Define("vm_pushbackInSpeed", 30)    -- retract rate (fast)
 Define("vm_pushbackOutSpeed", 12)   -- return rate (slower, CS-ish)
+-- Swinging something: an arm that would come right past your eyes moves the lot off from
+-- them, at most this many studs (Player/ArmsClear; 0 never). Guns stay where they aim.
+Define("vm_armclear", 0.8)
 Define("vm_pushbackRotate", 28)     -- deg the gun tips muzzle-down at full push (past a third of the way back); 0: it only slides back
 Define("wp_wallBlock", 0.6, FCVAR.REPLICATED)   -- share of the full push-back at which a gun against a wall will not fire; 1: always fires
 
@@ -659,6 +662,9 @@ Define("cl_showViewmodelMode", 0, FCVAR.CLIENT)           -- 0 show, 1 hide, 2 s
 -- then, crouching and walking as the body does. Head, torso and accessories
 -- never: the camera is inside them.
 Define("cl_firstPersonBody", 3, FCVAR.CLIENT)
+-- What of your own body or arms comes right up to the camera goes see-through, in first
+-- person and third (GlacierModules/NearView).
+Define("cl_nearview", true, FCVAR.CLIENT)
 Define("cl_sharedWeaponAnims", true, FCVAR.CLIENT)        -- puppet reuses viewmodel weapon poses
 Define("cl_lookPose", true, FCVAR.CLIENT)                -- players' arms and heads aim with their view (Player/LookPose)
 Define("cl_plantFeet", true, FCVAR.CLIENT)               -- your body's feet stand on the floor in whatever pose plays (a shallow crouch no longer floats)
@@ -940,6 +946,9 @@ Define("roblox_allowrespawn", false, FCVAR.REPLICATED)
 Define("roblox_r15", false, FCVAR.REPLICATED)
 Define("roblox_r15_npcs", true, FCVAR.REPLICATED)
 Define("roblox_avataranims", false, FCVAR.REPLICATED)
+-- roblox_animspeed: times how fast those play. 1: as fast as they are measured to need for
+-- the ground they cover (GlacierModules/Stride); 0.8: slower legs, 1.2: quicker ones.
+Define("roblox_animspeed", 1, FCVAR.REPLICATED)
 -- roblox_spawneffects 1: a player's own spawn effect (Roblox Plus) plays as they come in and
 -- come back. The place needs it on too: Studio, File > Avatar Settings (docs/R15.md).
 Define("roblox_spawneffects", false, FCVAR.REPLICATED)

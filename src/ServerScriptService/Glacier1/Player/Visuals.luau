@@ -48,6 +48,7 @@ local CardHand = require(script.Parent.CardHand)
 local ViewHold = require(script.Parent.ViewHold)
 local LocalHide = require(script.Parent.LocalHide)
 local WallPush = require(ReplicatedStorage.GlacierModules:WaitForChild("WallPush"))
+local ArmsClear = require(script.Parent:WaitForChild("ArmsClear"))
 local EyeHeight = require(script.Parent.EyeHeight)
 local Lying = require(script.Parent.Lying)
 local ZoomCam = require(script.Parent:WaitForChild("ZoomCam"))
@@ -2317,6 +2318,8 @@ local function updateViewmodel(viewPunch, deltaTime)
 		final = final * CFrame.new(0, -0.35 * lower, 0) * CFrame.Angles(math.rad(-rot * lower), 0, 0)
 	end
 	State.gunBlocked = blocked
+	-- An arm swung past your eyes: off from them, and see-through (ArmsClear).
+	final = ArmsClear.Place(vm, final, State.currentWeaponStats, ads, deltaTime)
 
 	vm:PivotTo(final)
 	updateViewmodelWeapon(vm)
@@ -2338,6 +2341,7 @@ local function updateViewmodel(viewPunch, deltaTime)
 			end
 		end
 	end
+	ArmsClear.Show(vm, hide or ViewHold.Of(State.currentWeaponStats) ~= nil)
 end
 
 --=====================================================================

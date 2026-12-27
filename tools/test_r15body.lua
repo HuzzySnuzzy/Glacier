@@ -113,6 +113,7 @@ local function set(k, v) V[k] = v if heard[k] then heard[k](v) end end
 local state, seen, scale, busy = {}, { on = true, far = 5 }, 1, false
 local LookPose = {}
 local mods = { Config = Config, R15Skin = T.M, GameClock = { Scale = function() return scale end },
+	Stride = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/Stride.luau"))(),
 	BodyDetail = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/BodyDetail.luau"))(),
 	InView = { Look = function() end, Of = function() return seen.on, seen.far, seen.far end }, LookPose = LookPose,
 	BodyPose = { StateOf = function(p) return state[p] end, Busy = function() return busy end } }
@@ -362,6 +363,58 @@ do
 	state[m] = "Walk"
 	run(1)
 	check(tracks.Walk.IsPlaying and tracks.Walk.speed < 0, "backward, played backward")
+	-- HOW FAST ITS LEGS GO: a pack whose run covers 19 studs a second, not Roblox's 12.8.
+	-- It is measured off the feet of the first one seen running, and known from then on.
+	state[m] = "Sprint"
+	go = vec(0, 0, -22.7)
+	local phase = 0
+	local function runs(seconds, pace)
+		for _ = 1, math.ceil(seconds * 60) do
+			phase = phase + (tracks.Run.IsPlaying and tracks.Run.speed or 0) / 60
+			for i, side in ipairs({ "Left", "Right" }) do
+				local p = (phase / 0.7 + i / 2) % 1
+				local half, y, z = pace * 0.35 * 0.7 / 2, 0, 0
+				if p < 0.35 then z = -half + 2 * half * p / 0.35 else
+					local q = (p - 0.35) / 0.65
+					y, z = 1.2 * math.sin(q * math.pi), half - 2 * half * q * q * (3 - 2 * q)
+				end
+				jointOf(skin, side .. "Foot").Transform = CFrame.new(vec(0, y, z))
+			end
+			run(1 / 60)
+		end
+	end
+	runs(0.3, 19)
+	local wound = tracks.Run.speed
+	check(math.abs(wound - (1.25 + (22.7 / 12.8 - 1.25) * 0.4)) < 0.03, ("not known yet: %.3f, eased, not 1.77"):format(wound))
+	runs(6, 19)
+	check(math.abs(tracks.Run.speed - 22.7 / 19) < 0.06, ("known: %.3f for %.3f, its feet on the ground as it goes over it"):format(tracks.Run.speed, 22.7 / 19))
+	go = vec(0, 0, -11)
+	runs(2, 19)
+	check(tracks.Walk.IsPlaying and tracks.Run.IsPlaying and math.abs(tracks.Run.speed - 1) < 0.01 and tracks.Walk.weight > tracks.Run.weight, "slower: more walk than run")
+	go = vec(0, 0, -22.7)
+	runs(2, 19)
+	V.roblox_animspeed = 0.8
+	runs(1, 19)
+	check(math.abs(tracks.Run.speed - 0.8 * 22.7 / 19) < 0.06, "the setting slows them: " .. tracks.Run.speed)
+	V.roblox_animspeed = nil
+	-- The two of them step together.
+	go = vec(0, 0, -6)
+	runs(2, 19)
+	check(not tracks.Run.IsPlaying, "a walk")
+	tracks.Walk.Length, tracks.Walk.TimePosition, tracks.Run.Length = 1, 0.25, 0.8
+	go = vec(0, 0, -11)
+	runs(1, 19)
+	check(tracks.Run.IsPlaying and math.abs((tracks.Run.TimePosition or -1) - 0.2) < 1e-6, "the run comes in at the same step")
+	for _, side in ipairs({ "Left", "Right" }) do jointOf(skin, side .. "Foot").Transform = CFrame.new() end
+	-- Up a ladder, and swimming: not wound up either.
+	state[m] = "Climb"
+	go = vec(0, 18.2, 0)
+	run(1)
+	check(tracks.Climb == nil or tracks.Climb.speed < 2.4, "a ladder")
+	go = vec(0, -18.2, 0)
+	run(1)
+	check(tracks.Climb == nil or tracks.Climb.speed < 0, "and down it")
+	check(#warned == 1, "nothing went wrong: " .. tostring(warned[2]))
 	-- Empty handed: all of it its own.
 	m:FindFirstChild("Holding"):Destroy()
 	go = vec(0, 0, 0)

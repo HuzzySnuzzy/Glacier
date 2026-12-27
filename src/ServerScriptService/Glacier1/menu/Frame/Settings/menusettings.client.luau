@@ -613,7 +613,7 @@ for _, cvar in ipairs({
 	"wp_autoReloadOnEmpty", "cl_scope_hold", "cl_ads_hold",
 	"cl_vehicle_sensitivity", "cl_vehicle_camdist",
 	-- Camera, crosshair, HUD
-	"fov", "cl_showViewmodelMode", "cl_firstPersonBody", "cl_bobEnabled",
+	"fov", "cl_showViewmodelMode", "cl_firstPersonBody", "cl_nearview", "cl_bobEnabled",
 	"cl_crosshair", "cl_dynamiccrosshair", "cl_crosshairsize", "cl_crosshairgap", "cl_crosshairthickness",
 	"cl_crosshairdot", "cl_crosshaircolor", "cl_crosshairHitMarker",
 	"cl_hud", "cl_hud_motion", "cl_hud_dial", "cl_hud_device_size", "cl_hotbar", "cl_medals", "cl_scoreboard", "cl_minimap", "cl_names", "cl_names_friends", "cl_lowhealth", "cl_chat", "cl_chat_size",
@@ -1493,6 +1493,7 @@ toggle("cl_bob_sync", "In step with your legs", "Bob at the pace of your body's 
 slider("cl_bob_rate", "Stride pace", "Quicker or slower steps than the legs (modern).", 0.5, 1.5, 0.05, times, { needs = "cl_bobEnabled", keywords = "bob rate pace stride speed" })
 slider("cl_bobamt_vert", "Up and down (Source)", "How far it bobs vertically, Source style.", 0, 8, 0.1, two, { needs = "cl_bobEnabled" })
 slider("cl_bobamt_lat", "Side to side (Source)", "How far it bobs sideways, Source style.", 0, 8, 0.1, two, { needs = "cl_bobEnabled" })
+toggle("cl_nearview", "See through what is too close", "Your own arms and body go see-through while an animation has them right at the camera, in first person and third.", { keywords = "transparent arm camera clip sleeve near" })
 section("Third person")
 toggle("cl_camera_zoom_wheel", "Scroll to zoom", "In modes that allow it, the mouse wheel takes the camera out of your eyes and back in. Off: the wheel changes weapon there too.", { keywords = "zoom wheel scroll camera third person" })
 slider("cl_camera_zoom_speed", "Zoom speed", "How far each notch of the wheel goes.", 0.25, 3, 0.05, times, { needs = "cl_camera_zoom_wheel", keywords = "zoom wheel scroll camera" })

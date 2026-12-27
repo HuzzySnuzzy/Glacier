@@ -13,7 +13,8 @@
 -- jump, a fall, a ladder, swimming -- as their avatar does it anywhere on Roblox. With
 -- something in their hands, or their hands busy, only the legs: the rest is the
 -- engine's, or a gun would point wherever an idle has the arm. What Roblox has no
--- animation for (crouched, lying, downed, sitting) is the engine's as well.
+-- animation for (crouched, lying, downed, sitting) is the engine's as well. How fast
+-- they play: Stride, by how long a step each of them turns out to have.
 --
 -- Those off the screen are left as they are, and far ones done less often (BodyDetail).
 
@@ -23,6 +24,7 @@ local CollectionService = game:GetService("CollectionService")
 local Modules    = ReplicatedStorage:WaitForChild("GlacierModules")
 local Config     = require(Modules:WaitForChild("Config"))
 local R15Skin    = require(Modules:WaitForChild("R15Skin"))
+local Stride     = require(Modules:WaitForChild("Stride"))
 local BodyDetail = require(Modules:WaitForChild("BodyDetail"))
 local GameClock  = require(Modules:WaitForChild("GameClock"))
 local InView     = require(script.Parent:WaitForChild("InView"))
@@ -68,8 +70,52 @@ local function trackOf(rec, name)
 	if not (ok and track) then return nil end
 	track.Priority = Enum.AnimationPriority.Core
 	track.Looped = LOOPS[name] == true
-	rec.tracks[name] = track
+	rec.tracks[name], rec.ids[name] = track, anim.AnimationId
 	return track
+end
+
+-- THE STEP OF EACH, measured on the first body near enough that has it playing by itself,
+-- and known for everybody's from then on.
+local steps = {}             -- [animation id] = leg lengths a second at rate 1; false: it has no step
+local measuring = {}         -- [animation id] = { by, m, at }
+local NEAR = 60              -- studs: nearer than this
+local SETTLED = 0.3          -- seconds by itself first: nothing else still fading out of its legs
+
+local function measure(rec, dt, distance)
+	local name = rec.alone
+	local t, id = name and rec.tracks[name], name and rec.ids[name]
+	if not (t and id) or steps[id] ~= nil or distance > NEAR then return end
+	rec.aloneFor = rec.aloneFor + dt
+	if rec.aloneFor < SETTLED or (t.WeightCurrent or 1) < 0.95 then return end
+	local now, one = os.clock(), measuring[id]
+	if one and one.by ~= rec and now - one.at < 1 then return end        -- (somebody else's is being)
+	if not one or one.by ~= rec then
+		one = { by = rec, m = Stride.New(), at = now }
+		measuring[id] = one
+	end
+	if now - one.at > 0.2 then one.m.at, one.m.owed = nil, 0 end
+	one.at = now
+	local got = Stride.Feed(one.m, dt, rec.rate, R15Skin.Feet(rec.rig))
+	if got ~= nil then
+		steps[id] = got and got / rec.rig.leg
+		measuring[id] = nil
+	end
+end
+
+-- What a walk or a run of theirs goes at rate 1, once that is known; got used to, not
+-- jumped to.
+local function goes(rec, name, usual, dt)
+	local id = rec.ids[name]
+	local step = id and steps[id]
+	rec.step[name] = toward(rec.step[name] or usual, step and step * rec.rig.leg or usual, dt, 3)
+	return rec.step[name]
+end
+
+-- Two of them mixed swing their legs together, not one against the other.
+local function together(t, other)
+	if not (other and other.IsPlaying) then return end
+	local long, theirs = t.Length or 0, other.Length or 0
+	if long > 0 and theirs > 0 then t.TimePosition = other.TimePosition % theirs / theirs * long end
 end
 
 local function silence(rec, but)
@@ -79,11 +125,13 @@ local function silence(rec, but)
 end
 
 -- The tracks for `does`, playing; whether there is anything to show.
-local function play(rec, does, scale)
+local function play(rec, does, scale, dt)
 	local want, rate = {}, 1
+	local times = math.clamp(tonumber(Config.Values.roblox_animspeed) or 1, 0.2, 3)
 	if does == "Go" then
-		local walk, run, pace = R15Skin.Cycle(rec.speed)
 		local w, r = trackOf(rec, "Walk"), trackOf(rec, "Run")
+		local _, run, pace = Stride.Cycle(rec.speed, goes(rec, "Walk", Stride.WALK, dt), goes(rec, "Run", Stride.RUN, dt), times)
+		local walk
 		if not w then run = 1 elseif not r then run = 0 end
 		walk = 1 - run
 		if w and walk > 0 then want.Walk = walk end
@@ -94,10 +142,10 @@ local function play(rec, does, scale)
 		local name = rec.speed > 1.5 and "Swim" or "SwimIdle"
 		if not trackOf(rec, name) then name = "Swim" end
 		if trackOf(rec, name) then want[name] = 1 end
-		rate = name == "Swim" and math.max(rec.speed / 10, 0.4) or scale
+		rate = name == "Swim" and math.max(Stride.Calm(rec.speed / 10), 0.4) * times or scale
 	elseif does == "Climb" then
 		if trackOf(rec, "Climb") then want.Climb = 1 end
-		rate = rec.rise / 5
+		rate = Stride.Calm(math.abs(rec.rise) / 5) * times * (rec.rise < 0 and -1 or 1)
 	else
 		if trackOf(rec, does) then want[does] = 1 end
 		rate = scale
@@ -106,12 +154,19 @@ local function play(rec, does, scale)
 	silence(rec, want)
 	for name, weight in pairs(want) do
 		local t = rec.tracks[name]
-		if not t.IsPlaying and not (rec.was == does and not t.Looped) then t:Play(0.15, weight, rate) end
+		if not t.IsPlaying and not (rec.was == does and not t.Looped) then
+			t:Play(0.15, weight, rate)
+			if does == "Go" then together(t, rec.tracks[name == "Run" and "Walk" or "Run"]) end
+		end
 		if t.IsPlaying then
 			t:AdjustWeight(math.max(weight, 0.001), 0.1)
 			t:AdjustSpeed(rate)
 		end
 	end
+	-- (Which of the two is playing by itself: the one whose step can be seen.)
+	local alone = does == "Go" and not (want.Walk and want.Run) and next(want) or nil
+	if alone ~= rec.alone then rec.alone, rec.aloneFor = alone, 0 end
+	rec.rate = rate
 	-- (A jump once over: its last moment, until it falls.)
 	rec.was = does
 	return true
@@ -175,13 +230,21 @@ local function step(rec, dt)
 		local angle, way = R15Skin.Way(rec.vx, rec.vz)
 		rec.way = does == "Go" and way or 1
 		rec.turn = toward(rec.turn, does == "Go" and angle or 0, ease)
-		if not play(rec, does, scale) then does = nil end
+		local before = rec.rate
+		if not play(rec, does, scale, since) then does = nil end
+		if does == "Go" and rec.alone and before then
+			-- (What is on its legs now was played at the last frame's rate.)
+			local now = rec.rate
+			rec.rate = before
+			measure(rec, since, distance)
+			rec.rate = now
+		end
 	else
 		does = nil
 	end
 	if not does and rec.was then
 		silence(rec)
-		rec.was = nil
+		rec.was, rec.alone = nil, nil
 	end
 	local whole = does ~= nil and not holding and not BodyPose.Busy(puppet)
 	-- (A ladder is climbed with the hands, whatever hangs from them.)
@@ -223,7 +286,7 @@ local function add(skin)
 	local body = puppet.Parent
 	bodies[skin] = {
 		skin = skin, puppet = puppet, npc = not (body and string.match(body.Name, "^%-?%d+RawBody$")),
-		owed = {}, tracks = {}, lift = { Left = 0, Right = 0 }, ahead = {}, own = {}, opts = {}, show = {},
+		owed = {}, tracks = {}, ids = {}, step = {}, aloneFor = 0, lift = { Left = 0, Right = 0 }, ahead = {}, own = {}, opts = {}, show = {},
 		vx = 0, vz = 0, rise = 0, speed = 0, way = 1, turn = 0, legs = 0, arms = 0, grip = 0,
 	}
 	bodies[skin].opts.lift = bodies[skin].lift

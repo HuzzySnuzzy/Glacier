@@ -21,7 +21,7 @@
 --   R15Skin.HideLimbs(skin, names)  R6 names: those limbs gone from sight
 --   R15Skin.Rig(puppet, skin)     the two, ready to pose; or nil, what is missing
 --   R15Skin.Pose(rig, opts)       this frame's pose, written on the R15 joints
---   R15Skin.Cycle(speed)          the share of the walk and the run, and their rate
+--   R15Skin.Feet(rig)             where its animation has its feet, before it is posed
 --   R15Skin.Way(x, z)             how far the hips turn the way it goes, and 1 or -1
 --
 -- Who does what: the server puts them on (Skins), each screen poses the ones it
@@ -133,7 +133,7 @@ end
 -- `joints` of each: { [the part it moves] = its Motor6D } (anything with C0, C1 and
 -- a Transform); `sizes`: { [part] = Vector3 }.
 function R15Skin.RigOf(joints6, sizes6, joints15, sizes15)
-	local rig = { j6 = joints6, j15 = joints15, limbs = {} }
+	local rig = { j6 = joints6, j15 = joints15, limbs = {}, sole = {}, leg = 0 }
 	local waist, neck = joints15.UpperTorso, joints15.Head
 	rig.lower = atRest(joints15.LowerTorso)
 	local chest = rig.lower * atRest(waist)
@@ -162,6 +162,7 @@ function R15Skin.RigOf(joints6, sizes6, joints15, sizes15)
 			local rest6 = atRest(joints6.Torso) * atRest(g.r6) * g.bottom
 			g.off = V3(rest.X - rest6.X, g.arm and rest.Y - rest6.Y or 0, rest.Z - rest6.Z)
 			table.insert(rig.limbs, g)
+			if not g.arm then rig.sole[side], rig.leg = g.half, rig.leg + (g.a + g.b + g.half) / 2 end
 		end
 	end
 	return rig
@@ -367,19 +368,21 @@ end
 -- THE AVATAR'S OWN ANIMATIONS
 --=====================================================================
 
--- As Roblox's own Animate script has it, for `speed` studs a second: the share of
--- the walk, the share of the run, and how fast they play.
-function R15Skin.Cycle(speed)
-	local n = math.max(speed, 0) * 1.25 / 16
-	if n <= 0.5 then return 1, 0, n / 0.5 end
-	if n < 1 then
-		local run = (n - 0.5) / 0.5
-		return 1 - run, run, 1
+-- Where its animation has its feet, before it is posed: how high and how far back each
+-- sole is, in its root's space (left, then right). What Stride measures a step by.
+function R15Skin.Feet(rig)
+	local j, out = rig.j15, {}
+	local hips = placed(j.LowerTorso)
+	for _, side in ipairs({ "Left", "Right" }) do
+		local foot = hips * placed(j[side .. "UpperLeg"]) * placed(j[side .. "LowerLeg"]) * placed(j[side .. "Foot"])
+		local at = foot * V3(0, -rig.sole[side], 0)
+		table.insert(out, at.Y)
+		table.insert(out, at.Z)
 	end
-	return 0, 1, n
+	return out[1], out[2], out[3], out[4]
 end
 
--- Those only run forward; here one also steps sideways and back with its eyes on
+-- An avatar's own animations (how fast: Stride) only run forward; here one also steps sideways and back with its eyes on
 -- something else. `x`, `z`: how it moves in its own space (-z forward). The hips
 -- turned that way (radians, left positive), and -1 where it is played backward.
 local MOST = math.rad(60)
