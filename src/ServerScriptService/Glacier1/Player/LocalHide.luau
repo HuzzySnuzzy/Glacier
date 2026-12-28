@@ -19,6 +19,8 @@
 
 local LocalHide = {}
 
+LocalHide.AWAY = "PutAway"      -- on a part put out of sight by its Transparency (Player/HandsFull)
+
 local INVISIBLE = NumberSequence.new(1)
 local saved = setmetatable({}, { __mode = "k" })   -- [effect] = what it had
 
@@ -66,7 +68,7 @@ end
 -- Hidden with the part it hangs from: its LocalTransparencyModifier, as set.
 function LocalHide.WithPart(inst)
 	local part = inst:FindFirstAncestorWhichIsA("BasePart")
-	LocalHide.Set(inst, part ~= nil and part.LocalTransparencyModifier > 0.99)
+	LocalHide.Set(inst, part ~= nil and (part.LocalTransparencyModifier > 0.99 or part:GetAttribute(LocalHide.AWAY) == true))
 end
 
 return LocalHide

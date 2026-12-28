@@ -24,7 +24,7 @@ local CollectionService = game:GetService("CollectionService")
 local Modules = ReplicatedStorage:WaitForChild("GlacierModules")
 local Config  = require(Modules:WaitForChild("Config"))
 local R15Skin = require(Modules:WaitForChild("R15Skin"))
-local TailMarks = require(script.Parent:WaitForChild("TailMarks"))    -- the tails among what it wears
+local WornMarks = require(script.Parent:WaitForChild("WornMarks"))    -- the tails, ears and handhelds among what it wears
 
 local Skins = {}
 
@@ -162,7 +162,7 @@ local function build(desc)
 			model:Destroy()
 			return nil, "no HumanoidRootPart or Humanoid on it"
 		end
-		TailMarks.Ids(from)
+		WornMarks.Ids(from)
 		if made[key] then
 			from:Destroy()         -- (another of the same was built meanwhile)
 			from = made[key]
@@ -320,7 +320,7 @@ function Skins.Wear(puppet, desc, npc)
 	weld.Parent = skin.PrimaryPart
 	skin.Parent = puppet
 	cover(puppet, skin, own)
-	TailMarks.Mark(skin)
+	WornMarks.Mark(skin)
 	return true
 end
 

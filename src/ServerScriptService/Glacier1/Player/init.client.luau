@@ -60,7 +60,8 @@ local Cutscene = require(script.Cutscene)
 local Flashlight = require(script.Flashlight)
 local WeaponGear = require(script.WeaponGear)        -- lasers, keychains, moving camos
 local GearJiggle = require(script.GearJiggle)        -- slung guns and worn gear swing and rattle
-local TailSway   = require(script.TailSway)          -- tails sway
+local WornSway   = require(script.WornSway)          -- tails sway, ears move
+local HandsFull  = require(script.HandsFull)         -- nothing worn in a hand that holds something
 local HolsterDraw = require(script.HolsterDraw)      -- a gun swapped on a body: stowed, then drawn
 local GunsmithMenu = require(script.GunsmithMenu)    -- N: attachments and camo
 local MyCareer = require(script.MyCareer)            -- your credits, rank and what you own, the PROMOTED banner
@@ -152,7 +153,8 @@ Leaderboard.Init()
 Chat.Init()
 RobloxMenu.Init()
 require(script.R15Drive).Start()       -- the R15 bodies over the R6 ones (roblox_r15)
-TailSway.Start()
+WornSway.Start()
+HandsFull.Start()
 require(script.SpawnGuard).Start()     -- a Roblox character comes in for a moment (roblox_spawneffects)
 PacksPage.Init()
 MapLoading.Init()
@@ -561,7 +563,8 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	draw(WeaponGear.Update, deltaTime)
 	draw(GearJiggle.Update, deltaTime)
 	draw(HolsterDraw.Update, deltaTime)   -- after GearJiggle: a gun being carried is ours this frame
-	draw(TailSway.Update, deltaTime)      -- tails people wear
+	draw(HandsFull.Update)
+	draw(WornSway.Update, deltaTime)      -- tails and ears people wear
 	Weather.Update(deltaTime)       -- the fog over the region's, before the frame is drawn
 	draw(Wetness.Update, deltaTime, Weather.Cold())   -- what is out in its rain, or its frost
 	draw(FrostEdge.Update, deltaTime)

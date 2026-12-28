@@ -40,6 +40,7 @@ local CollectionService = game:GetService("CollectionService")
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 local AssetId = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("AssetId"))
+local HandHeld = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HandHeld"))
 local KnifeTrail = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("KnifeTrail"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local State = require(script.Parent:WaitForChild("State"))
@@ -227,6 +228,7 @@ local function bareRig(name)
 	local template = Content.Find("viewmodel")
 	if not template then return nil end
 	local rig = template:Clone()
+	HandHeld.Strip(rig)
 	rig.Name = name
 	local animate = rig:FindFirstChild("Animate")
 	if animate then animate:Destroy() end

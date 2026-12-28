@@ -26,7 +26,7 @@ local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Health = require(script.Parent:WaitForChild("Health"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 local Skins = require(script.Parent:WaitForChild("Skins"))   -- the R15 body over it (roblox_r15)
-local TailMarks = require(script.Parent:WaitForChild("TailMarks"))   -- a tail they wear, for screens to sway
+local WornMarks = require(script.Parent:WaitForChild("WornMarks"))   -- a tail they wear, ears, a sword in the hand, for screens to see to
 local SpawnEffects = require(script.Parent:WaitForChild("SpawnEffects"))   -- roblox_spawneffects
 local Inventory = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 
@@ -594,7 +594,7 @@ local function createPuppet(plr, preferredModel)
 		Puppet.HumanoidRootPart.Transparency = 1
 		task.spawn(Skins.Wear, Puppet, wearing)
 	end
-	TailMarks.Mark(Puppet)      -- (a pack's own model may wear one too)
+	WornMarks.Mark(Puppet)      -- (a pack's own model may wear one too)
 
 	-- No SetNetworkOwner here: anchored parts can't have one, and the puppet
 	-- is driven by PuppetSync anyway.

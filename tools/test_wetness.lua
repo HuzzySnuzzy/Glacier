@@ -166,6 +166,8 @@ end }
 script = { Parent = finder() }
 require = function(n) return assert(stubs[n], "no stand-in for " .. tostring(n)) end
 
+stubs.HandHeld = { TAG = "GlacierHandHeld" }
+function M:HasTag(k) return self.attrs["tag:" .. k] == true end
 stubs.R15Skin = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/R15Skin.luau"))()
 local Wet = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/Wetness.luau"))()
 local function run(s) for _ = 1, math.ceil(s / 0.1) do clock = clock + 0.1 Wet.Update(0.1, cold) end end
@@ -252,6 +254,14 @@ do
 	run(10)
 	check(chest.Color.G < 0.36 and chest.Reflectance > 0.12 and skin:FindFirstChild("Shirt").Color3.R < 0.7, "an R15 body over one gets wet")
 	check(count(skin, "GlacierWet") > 0 and chest:FindFirstChild("GlacierWetDrip").Rate > 1, "beads and drips on it")
+	-- (What it wears in its hand: put away as it holds something, so left dry.)
+	PROPS.Accessory = {}
+	local cup, hat = make("Accessory", "Cup", skin, {}), make("Accessory", "Hat", skin, {})
+	cup.attrs["tag:GlacierHandHeld"] = true
+	make("Part", "Handle", cup, { Position = vec(9, 5, 0) })
+	make("Part", "Handle", hat, { Position = vec(9, 5, 0) })
+	run(3)
+	check(count(cup:FindFirstChild("Handle"), "GlacierWet") == 0 and count(hat:FindFirstChild("Handle"), "GlacierWet") > 0, "a hat gets wet, not what is worn in the hand")
 	for _, name in ipairs({ "Torso", "Left Arm", "Head" }) do check(count(m:FindFirstChild(name), "GlacierWet") == 0, "none on the hidden " .. name) end
 	check(m:FindFirstChild("Torso").Reflectance == 0.05, "which is left as it was")
 	over:Destroy()

@@ -887,9 +887,26 @@ players, bots and NPCs, R6 and R15. Nothing to set up: the name is the
 accessory's own or the catalog's (a ponytail or a tailcoat is no tail).
 Any other accessory a pack puts on a body does the same with the attribute
 `Sway` (1 as much as a tail, 0.5 half; 0 keeps a tail still), given before
-the body is dressed or with `TailMarks.Mark(body)` after. `cl_tail_sway`
+the body is dressed or with `WornMarks.Mark(body)` after. `cl_tail_sway`
 (Settings, Bodies: Tails sway) is how much each player sees, 0 to 2.
-(`GlacierModules/Tails`, `Glacier1/TailMarks`, `Player/TailSway`.)
+(`GlacierModules/Tails`, `Glacier1/WornMarks`, `Player/WornSway`.)
+
+**Ears.** An accessory called "Ears" worn on the head (cat ears, fox ears,
+bunny ears) moves: flicks now and then, one side lower than the other, pricks
+up while standing, lies back at a run, bounces at a landing and comes round
+late when the head turns. A pair is mostly one mesh and moves as one; a hat or
+hair with ears on it moves whole, so only a third as much. Earrings and
+earmuffs are none, nor are gears or teddy bears. `cl_ear_move` (Settings,
+Bodies: Ears move), 0 to 2. (`GlacierModules/Ears`.)
+
+**Held in the hand.** An accessory an avatar carries in its hand (a sword, a
+cup, a plush) is out of sight while the body holds a weapon or an item, and
+back when its hands are empty; first person arms never wear one. It is known
+by where it hangs and its shape: on an arm, about the hand, and more than a
+glove, a sleeve or a bracelet is; and by its name, its own or the catalog's.
+Wrong about one? The attribute `HandHeld` on the accessory, true or false.
+`sv_hide_handheld 0` leaves them all in view. (`GlacierModules/HandHeld`,
+`Player/HandsFull`.)
 
 **Held in view, not in the hand.** A weapon with `viewHold = { at, arms,
 jab, raise }` -- a shield -- is put in first person where `at` says (a

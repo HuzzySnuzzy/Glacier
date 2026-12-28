@@ -206,6 +206,11 @@ local CollectionService = {
 		tagged[o][t] = true
 		if o:IsDescendantOf(workspace) then told("added", t):Fire(o) end
 	end,
+	RemoveTag = function(_, o, t)
+		if not (tagged[o] and tagged[o][t]) then return end
+		tagged[o][t] = nil
+		if o:IsDescendantOf(workspace) then told("removed", t):Fire(o) end
+	end,
 	HasTag = function(_, o, t) return tagged[o] ~= nil and tagged[o][t] == true end,
 	GetTagged = function(_, tag) local t = {} for o, on in pairs(tagged) do if on[tag] and o:IsDescendantOf(workspace) then t[#t + 1] = o end end return t end,
 	GetInstanceAddedSignal = function(_, t) return told("added", t) end, GetInstanceRemovedSignal = function(_, t) return told("removed", t) end,
@@ -218,11 +223,21 @@ local Market = { GetProductInfo = function(_, id)
 	if not catalog[id] then error("HTTP 500") end
 	return { Name = catalog[id] }
 end }
-game = { GetService = function(_, s) return s == "Players" and Players or s == "CollectionService" and CollectionService or s == "MarketplaceService" and Market or any end }
+local batches, batchDown = {}, false
+local Avatars = { GetBatchItemDetailsAsync = function(_, ids)
+	table.insert(batches, #ids)
+	if batchDown then error("HTTP 429") end
+	local out = {}
+	for _, id in ipairs(ids) do if catalog[id] then table.insert(out, { Id = id, Name = catalog[id], ItemType = "Asset" }) end end
+	return out
+end }
+game = { GetService = function(_, s) return s == "AvatarEditorService" and Avatars or s == "Players" and Players or s == "CollectionService" and CollectionService or s == "MarketplaceService" and Market or any end }
 script = { Parent = any }
 require = function(name) return assert(mods[name], name) end
 mods.Tails = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/Tails.luau"))()
-mods.TailMarks = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/TailMarks.luau"))()
+mods.Ears = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/Ears.luau"))()
+mods.HandHeld = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/HandHeld.luau"))()
+mods.WornMarks = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/WornMarks.luau"))()
 local Skins = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Skins.luau"))()
 local Drive = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/R15Drive.luau"))()
 Drive.Start()
@@ -604,13 +619,13 @@ do
 end
 
 --=====================================================================
--- TAILS (Glacier1/TailMarks and Player/TailSway, the real ones)
+-- TAILS (Glacier1/WornMarks and Player/WornSway, the real ones)
 --=====================================================================
 do
 	V.cl_tail_sway = 1
 	local clock = 100
 	os.clock = function() return clock end
-	local Sway = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/TailSway.luau"))()
+	local Sway = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/WornSway.luau"))()
 	Sway.Start()
 	local function mine(o) return tagged[o.Parent] ~= nil and tagged[o.Parent][mods.Tails.TAG] == true end
 	-- What an avatar wears: a tail on the hip named only in the catalog, wings on the back,
@@ -634,7 +649,7 @@ do
 	local m, parts = puppet("21RawBody")
 	parts.Torso.CFrame = CFrame.new(vec(0, 3, 0))
 	local six = wear(m, parts, "Torso", "Torso")
-	mods.TailMarks.Mark(m)
+	mods.WornMarks.Mark(m)
 	check(mine(six.fox) and mine(six.cat), "a tail by the catalog's name, and one by its own")
 	check(not mine(six.wings) and not mine(six.pony), "wings are not, nor a ponytail")
 	check(looked == 2, "the catalog asked once for each: " .. looked)
@@ -710,7 +725,7 @@ do
 	local cape = accessory("Cape", m, parts.Torso, "Unknown", CFrame.new(vec(0, 0.8, 0.5)), CFrame.new(vec(0, 1, 0)))
 	cape.Parent:SetAttribute("Sway", 0.5)
 	six.pony.Parent:SetAttribute("Sway", 0)
-	mods.TailMarks.Mark(m)
+	mods.WornMarks.Mark(m)
 	check(mine(cape) and mine(six.pony), "a pack's own say")
 	run(2, 20)
 	check(weldOf(cape).C1.UpVector.Y < 0.999, "its cape sways")
@@ -740,12 +755,12 @@ do
 	local own, on = tail:FindFirstChild("WaistBackAttachment"), skin:FindFirstChild("LowerTorso"):FindFirstChild("WaistBackAttachment")
 	check(T.M.HeldBy(tail) == skin:FindFirstChild("LowerTorso"), "held by neither yet: the limb is known by the attachment")
 	run(0.2, 0)
-	check(tail:FindFirstChild("TailWeld") == nil, "nothing to swing by yet")
+	check(tail:FindFirstChild("SwayWeld") == nil, "nothing to swing by yet")
 	local function hold() return new("RigidConstraint", "AccessoryRigidConstraint", tail, { Attachment0 = on, Attachment1 = own, Enabled = true }) end
 	local held = hold()
 	check(T.M.HeldBy(tail) == skin:FindFirstChild("LowerTorso"), "and by the constraint")
 	run(1, 0)
-	local weld = tail:FindFirstChild("TailWeld")
+	local weld = tail:FindFirstChild("SwayWeld")
 	check(weld ~= nil and weld.Part0 == tail and weld.Part1 == skin:FindFirstChild("LowerTorso") and held.Enabled == false, "a weld in the constraint's place")
 	rest = on.CFrame
 	local function apart() local _, a = (rest:Inverse() * weld.C1):ToAxisAngle() return math.deg(a) end
@@ -779,6 +794,213 @@ do
 	m.Parent:Destroy()
 	run(0.2, 20)
 	check(#warned == 1, "gone, and nothing said: " .. tostring(warned[2]))
+end
+
+--=====================================================================
+-- EARS, AND WHAT IS HELD IN THE HAND (WornMarks, WornSway and Player/HandsFull)
+--=====================================================================
+do
+	IS.ParticleEmitter, IS.PointLight, IS.SpecialMesh = { Effect = 1 }, { Light = 1 }, {}
+	NumberSequence = { new = function(v) return { v } end }
+	function M:FindFirstAncestorWhichIsA(c) local a = self.p.Parent while a do if a:IsA(c) then return a end a = a.p.Parent end end
+	mods.LocalHide = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/LocalHide.luau"))()
+	V.cl_ear_move, V.sv_hide_handheld = 1, true
+	local clock = 500
+	os.clock = function() return clock end
+	local function sway() local s = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/WornSway.luau"))() s.Start() return s end
+	local Sway = sway()
+	local Hands = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/HandsFull.luau"))()
+	Hands.Start()
+	local said = #warned
+	local waited = 0
+	task.wait = function() waited = waited + 1 end
+	local function is(h, tag) return tagged[h.Parent] ~= nil and tagged[h.Parent][tag] == true end
+	local EARS, HELD = mods.Ears.TAG, mods.HandHeld.TAG
+
+	-- An avatar with ears named only in the catalog, a beanie with ears, a hat; in its right
+	-- hand a sword, on its left a glove and what its shape would have for a thing in the hand
+	-- and its name says is a gauntlet.
+	catalog = { [21] = "White Fox Ears", [22] = "Cat Ears Beanie", [23] = "Top Hat", [24] = "Accessory of Doom", [25] = "Cosy Mittens", [26] = "Huge Iron Gauntlet" }
+	local hand = CFrame.new(vec(0, -0.9, 0))
+	local function wear(m, limbs, _, _, arms)
+		arms = arms or { "RightUpperArm", "LeftUpperArm" }
+		if arms[1] == "RightUpperArm" then hand = CFrame.new(vec(0, -1.22, 0)) else hand = CFrame.new(vec(0, -0.9, 0)) end
+		local d = new("HumanoidDescription", nil, m:FindFirstChildOfClass("Humanoid"))
+		local list = {
+			ears = accessory("Accessory", m, limbs.Head, "Hat", CFrame.new(vec(0, 0.6, 0)), CFrame.new(vec(0, -0.4, 0))),
+			beanie = accessory("MeshPartAccessory", m, limbs.Head, "Hat", CFrame.new(vec(0, 0.6, 0))),
+			hat = accessory("Accessory", m, limbs.Head, "Hat"),
+			sword = accessory("Accessory", m, limbs[arms[1]], "Shoulder", hand * CFrame.new(vec(0, 0, -1.6))),
+			glove = accessory("Accessory", m, limbs[arms[2]], "Shoulder", hand),
+			fist = accessory("Accessory", m, limbs[arms[2]], "Shoulder", hand * CFrame.new(vec(0, 0, -0.5))),
+		}
+		list.glove.Size, list.fist.Size, list.sword.Size = vec(1.1, 0.8, 1.1), vec(1.6, 1.4, 1.6), vec(0.4, 0.5, 4)
+		new("Decal", "Shine", list.sword, { Transparency = 0.25 })
+		new("ParticleEmitter", "Glow", list.sword, { Transparency = "its own" })
+		new("PointLight", "Light", list.sword, { Enabled = true })
+		for id, h in pairs({ [21] = list.ears, [22] = list.beanie, [23] = list.hat, [24] = list.sword, [25] = list.glove, [26] = list.fist }) do
+			new("AccessoryDescription", nil, d, { AssetId = id, AccessoryType = h.Parent.AccessoryType }).p.GetAppliedInstance = function() return h.Parent end
+		end
+		return list
+	end
+	local ones = looked
+	local m, parts = puppet("31RawBody")
+	parts.Torso.CFrame, parts.Head.CFrame = CFrame.new(vec(0, 3, 0)), CFrame.new(vec(0, 4.5, 0))
+	local six = wear(m, parts, nil, nil, { "Right Arm", "Left Arm" })
+	batches = {}
+	mods.WornMarks.Mark(m)
+	check(is(six.ears, EARS) and is(six.beanie, EARS) and not is(six.hat, EARS), "ears by the catalog's name, and a beanie's; not a hat")
+	check(six.ears.Parent:GetAttribute("EarsMuch") == 1 and six.beanie.Parent:GetAttribute("EarsMuch") < 0.5, "the beanie moves less")
+	check(is(six.sword, HELD) and not is(six.glove, HELD) and not is(six.fist, HELD), "a sword in the hand; not a glove, nor what the catalog calls a gauntlet")
+	check(looked - ones <= 6 and #batches <= 2, ("asked once each: %d alone, %d at once"):format(looked - ones, #batches))
+	-- A roomful at once: together, or one by one with a breath between if that is refused.
+	local function crowd(first, name)
+		local body, limbs = puppet(name)
+		local d = new("HumanoidDescription", nil, body:FindFirstChildOfClass("Humanoid"))
+		for i = 1, 5 do
+			catalog[first + i] = i == 3 and "Bunny Ears" or "Cap"
+			local h = accessory("Accessory", body, limbs.Head, "Hat")
+			new("AccessoryDescription", nil, d, { AssetId = first + i, AccessoryType = h.Parent.AccessoryType }).p.GetAppliedInstance = function() return h.Parent end
+		end
+		return body
+	end
+	local function eared(body) local c = 0 for _, a in ipairs(body:GetChildren()) do if a:IsA("Accessory") and is(a:FindFirstChild("Handle"), EARS) then c = c + 1 end end return c end
+	-- (The first of them on the way while the rest are asked for, as it goes in Roblox.)
+	local get, out = Market.GetProductInfo, nil
+	Market.GetProductInfo = function(...) out = outer coroutine.yield() return get(...) end
+	batches, ones = {}, looked
+	local one = crowd(100, "32RawBody")
+	mods.WornMarks.Mark(one)
+	Market.GetProductInfo = get
+	coroutine.resume(out)
+	check(eared(one) == 1 and #batches == 1 and batches[1] == 4 and looked - ones == 1, ("four at once: %d, %s, %d"):format(eared(one), tostring(batches[1]), looked - ones))
+	batchDown, waited = true, 0
+	Market.GetProductInfo = function(...) out = outer coroutine.yield() return get(...) end
+	local two = crowd(200, "33RawBody")
+	mods.WornMarks.Mark(two)
+	Market.GetProductInfo = get
+	coroutine.resume(out)
+	check(eared(two) == 1 and waited == 3, ("refused, one by one with a breath between: %d, %d"):format(eared(two), waited))
+	batchDown = false
+	-- Not answered now: asked again, and marked then; never answered: let be.
+	later, catalog[301] = {}, nil
+	local three = crowd(300, "34RawBody")
+	catalog[303] = nil
+	mods.WornMarks.Mark(three)
+	check(eared(three) == 0, "not answered")
+	catalog[303] = "Bunny Ears"
+	local again = later later = {}
+	for _, f in ipairs(again) do f() end
+	check(eared(three) == 1, "asked again, a while on")
+	for _, b in ipairs({ one, two, three }) do b.Parent:Destroy() end
+
+	-- THE HANDS FULL, on the R6 body.
+	local function pass(t) for _ = 1, math.floor(t * 60 + 0.5) do clock = clock + 1 / 60 Hands.Update() end end
+	local function shown(h)
+		return h.Transparency == 0 and h:FindFirstChild("Shine").Transparency == 0.25 and h:FindFirstChild("Glow").Transparency == "its own" and h:FindFirstChild("Light").Enabled == true
+	end
+	local function hidden(h)
+		return h.Transparency == 1 and h:FindFirstChild("Shine").Transparency == 1 and h:FindFirstChild("Glow").Transparency ~= "its own" and h:FindFirstChild("Light").Enabled == false
+	end
+	pass(1)
+	check(shown(six.sword), "nothing in hand: seen")
+	local gun = new("Model", "Holding", m)
+	pass(1 / 60)
+	check(hidden(six.sword) and six.glove.Transparency == 0 and six.hat.Transparency == 0, "a gun in hand: gone at once, and nothing else is")
+	mods.LocalHide.WithPart(six.sword:FindFirstChild("Glow"))
+	check(hidden(six.sword), "and stays so when the body is shown to its own eyes")
+	-- Another gun: not seen in between.
+	gun:Destroy()
+	pass(0.2)
+	check(hidden(six.sword), "a swap does not show it")
+	gun = new("Model", "Holding", m)
+	pass(0.5)
+	gun:Destroy()
+	pass(0.5)
+	check(shown(six.sword), "hands empty: back, all as it was")
+	-- Shown again by the server, or more put on it, while it is away.
+	gun = new("Model", "Holding", m)
+	pass(0.1)
+	six.sword.Transparency = 0.5
+	pass(1 / 60)
+	check(six.sword.Transparency == 1, "shown again by somebody: gone again")
+	local gem = new("Part", "Gem", six.sword, { Transparency = 0 })
+	pass(0.6)
+	check(gem.Transparency == 1, "what is put on it later too")
+	set("sv_hide_handheld", false)
+	pass(1 / 60)
+	check(six.sword.Transparency == 0.5 and gem.Transparency == 0, "turned off: seen, gun or not")
+	set("sv_hide_handheld", true)
+	pass(1 / 60)
+	check(six.sword.Transparency == 1, "and on")
+	-- It was none after all.
+	mods.WornMarks.Mark(m)
+	check(is(six.sword, HELD), "marked still")
+	six.sword.Parent:SetAttribute("HandHeld", false)
+	mods.WornMarks.Mark(m)
+	check(not is(six.sword, HELD) and six.sword.Transparency == 0.5, "a pack says no: seen, and let be")
+	six.sword.Parent:SetAttribute("HandHeld", nil)
+	six.sword.Transparency, gem.Transparency = 0, 0
+	mods.WornMarks.Mark(m)
+	pass(1 / 60)
+	check(is(six.sword, HELD) and six.sword.Transparency == 1, "and yes")
+
+	-- AN R15 BODY OVER IT: its own sword goes; the one under it stays gone when the hands empty.
+	local wears = description("armed")
+	wears.wears = wear
+	check(Skins.Wear(m, wears) == true, "dressed in R15")
+	local skin = T.M.Of(m)
+	local on = {}
+	for _, a in ipairs(skin:GetChildren()) do if a:IsA("Accessory") then on[a:GetAttribute("CatalogId") or 0] = a:FindFirstChild("Handle") end end
+	check(is(on[21], EARS) and is(on[22], EARS) and not is(on[23], EARS) and is(on[24], HELD) and not is(on[25], HELD) and not is(on[26], HELD), "the same ones on it")
+	pass(1 / 60)
+	check(hidden(on[24]) and on[26].Transparency == 0, "its sword away")
+	gun:Destroy()
+	pass(1)
+	check(shown(on[24]), "hands empty: its sword back")
+	check(six.sword.Transparency == 1, "the one under it not")
+	gun = new("Model", "Holding", m)
+	pass(0.1)
+	check(hidden(on[24]), "and away again")
+
+	-- THE EARS GO, at a run and by themselves; as much as is asked.
+	local z = 0
+	local function run(seconds, speed)
+		local most = 0
+		local weld = on[21]:FindFirstChild("AccessoryWeld")
+		for _ = 1, math.ceil(seconds * 60) do
+			clock, z = clock + 1 / 60, z - speed / 60
+			skin:FindFirstChild("Head").CFrame, parts.Head.CFrame = CFrame.new(vec(0, 4.5, z)), CFrame.new(vec(0, 4.5, z))
+			Sway.Update(1 / 60)
+			local _, a = weld.C1:ToAxisAngle()
+			most = math.max(most, math.deg(math.abs(a)))
+		end
+		return most
+	end
+	seen.on = true
+	run(1, 0)
+	check(run(2, 20) > 8, "they lie back at a run")
+	local base = on[22]:FindFirstChild("AccessoryWeld").C1
+	local _, little = base:ToAxisAngle()
+	check(math.deg(math.abs(little)) < 9 and math.deg(math.abs(little)) > 0.5, ("a beanie a little: %.1f"):format(math.deg(math.abs(little))))
+	run(1, 0)
+	check(run(12, 0) > 3, "a flick, standing still")
+	check(six.ears:FindFirstChild("AccessoryWeld").C1.UpVector.Y == 1, "the ones under an R15 body are left alone")
+	V.cl_ear_move = 0
+	run(0.1, 20)
+	check(run(0.5, 20) < 1e-3, "turned off: still")
+	V.cl_ear_move = 1
+	-- A pack's own say, for ears of its own.
+	local own = accessory("DragonEars", skin, skin:FindFirstChild("Head"), "Hat")
+	own.Parent:SetAttribute("Sway", 0)
+	mods.WornMarks.Mark(skin)
+	check(is(own, EARS) and not is(own, mods.Tails.TAG), "ears, not a tail")
+	run(1, 20)
+	check(own:FindFirstChild("AccessoryWeld").C1.UpVector.Y == 1, "told to keep still, they do")
+	m.Parent:Destroy()
+	pass(0.1)
+	run(0.1, 0)
+	check(#warned == said, "nothing wrong said: " .. tostring(warned[said + 1]))
 end
 
 print(("r15 body: %d checks, %d failed"):format(n, bad))

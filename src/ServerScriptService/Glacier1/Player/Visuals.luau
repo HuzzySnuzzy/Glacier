@@ -25,6 +25,7 @@ local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
 local Config   = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local AnimDefs = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("AnimDefs"))
 local R15Skin = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("R15Skin"))
+local HandHeld = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HandHeld"))
 local AssetId = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("AssetId"))
 local State    = require(script.Parent.State)
 local Sounds   = require(script.Parent.Sounds)
@@ -2018,6 +2019,7 @@ local function buildViewmodel()
 	end
 
 	local vm = template:Clone()
+	HandHeld.Strip(vm)      -- (arms made from an avatar with a sword in its hand)
 	if not vm.PrimaryPart then
 		vm.PrimaryPart = vm:FindFirstChild("Torso")
 		if not vm.PrimaryPart then

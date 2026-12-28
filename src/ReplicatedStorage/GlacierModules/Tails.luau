@@ -3,7 +3,7 @@
 --
 -- TAILS THAT SWAY: what a body wears on its hip (Waist) or its back (Back) that is
 -- called "Tail". The server finds them as a body is dressed and marks them
--- (Glacier1/TailMarks); each screen moves the ones it can see (Player/TailSway).
+-- (Glacier1/WornMarks); each screen moves the ones it can see (Player/WornSway).
 -- Here: which they are, where one is held, and the sums.
 --
 --   Tails.Called(name)              whether a name says it is a tail
@@ -28,6 +28,7 @@ local Tails = {}
 Tails.TAG = "GlacierTail"
 Tails.SWAY = "Sway"
 Tails.ID = "CatalogId"         -- on an accessory: what it is in the catalog
+Tails.VAR = "cl_tail_sway"
 
 local V3 = Vector3.new
 

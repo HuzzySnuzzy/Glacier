@@ -589,7 +589,7 @@ function Ragdoll.Become(original, info, opts)
 			d:Destroy()
 		elseif kind == "rigid" then
 			-- (What an avatar wears, now: an attachment on it held to one on the limb. One
-			-- that is off holds nothing: a tail's, TailSway.)
+			-- that is off holds nothing: a tail's, WornSway.)
 			local a0, a1 = d.Attachment0, d.Attachment1
 			local p0, p1 = a0 and a0.Parent, a1 and a1.Parent
 			if not (d.Enabled and p0 and p1 and known(p0) and known(p1)) or p0 == root or p1 == root then

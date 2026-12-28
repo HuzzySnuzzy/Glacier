@@ -58,6 +58,7 @@ local Modules = ReplicatedStorage:WaitForChild("GlacierModules")
 local Config = require(Modules:WaitForChild("Config"))
 local Gunsmith = require(Modules:WaitForChild("Gunsmith"))
 local R15Skin = require(Modules:WaitForChild("R15Skin"))
+local HandHeld = require(Modules:WaitForChild("HandHeld"))
 local State = require(script.Parent.State)
 local Rain = require(script.Parent:WaitForChild("Rain"))
 local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
@@ -266,8 +267,10 @@ local function lookOver(model, rec)
 			-- (One already wet stays so: a barrel glowing hot looks like glass.)
 			if (kind == "part" and Gunsmith.IsGlass(d)) or (kind == "mesh" and d.TextureId == "") then kind = nil end
 		end
-		-- (Nor what an R15 body is over: beads would hang in the air beside it.)
-		if (kind == "part" and d or d.Parent):GetAttribute(R15Skin.HID) ~= nil then kind = nil end
+		-- (Nor what an R15 body is over, nor what is worn in the hand and put away as it
+		-- holds something: beads would hang in the air there.)
+		local on = kind == "part" and d or d.Parent
+		if on:GetAttribute(R15Skin.HID) ~= nil or on.Name == "Handle" and on.Parent:HasTag(HandHeld.TAG) then kind = nil end
 		if kind then
 			local holder = d.Parent
 			if not item or item.on ~= holder then
