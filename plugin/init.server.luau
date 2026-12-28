@@ -420,7 +420,8 @@ local function renderTag()
 	local create = UI.Section(body, "CREATE", true)
 	UI.Label(create, "A trigger runs code while someone is in it (a hazard, a message). A death barrier kills "
 		.. "whoever touches it (with parts selected, it is made of those). A jump pad throws "
-		.. "whoever steps on it along an arc you shape. Door and Lift make the selection a mover; a call button sends a selected mover.",
+		.. "whoever steps on it along an arc you shape. Walk on mesh makes the selected meshes solid to players by their own shape. "
+		.. "Door and Lift make the selection a mover; a call button sends a selected mover.",
 		{ dim = true, small = true })
 	local grid = UI.Grid(create, 120, 24)
 	UI.Button(grid, "New trigger", function()
@@ -441,6 +442,10 @@ local function renderTag()
 	end)
 	UI.Button(grid, "Slide", function()
 		report(Create.Conveyor(true))
+		renderTagList()
+	end)
+	UI.Button(grid, "Walk on mesh", function()
+		report(Create.WalkMesh())
 		renderTagList()
 	end)
 	UI.Button(grid, "Make door", function()

@@ -1251,9 +1251,15 @@ local function sweep(npc, delta, bottom, clip)
 	local center = npc.pos + Vector3.new(0, bottom + height / 2, 0)
 	local out = Vector3.zero
 	local remaining = delta
-	for _ = 1, 3 do
+	for bump = 1, 4 do
 		if remaining.Magnitude < 1e-4 then break end
 		local hit = workspace:Blockcast(CFrame.new(center + out), size, remaining, solid())
+		-- Along a wall, the edge of its next panel or triangle is no wall.
+		if hit and npc.slidOn and os.clock() - npc.slidAt < 0.2 then
+			local at
+			hit, at = HullCollision.PastSeam(hit, center + out, size, remaining, npc.slidOn, solid())
+			out = at - center
+		end
 		if not hit then
 			out += remaining
 			break
@@ -1268,6 +1274,15 @@ local function sweep(npc, delta, bottom, clip)
 		local n = flat(hit.Normal)
 		if n.Magnitude < 1e-3 then break end
 		n = n.Unit
+		if into < 0.35 then npc.slidOn, npc.slidAt = n, os.clock() end
+		-- The gap given back where the want of it stops them: along one
+		-- triangle of a mesh, into the next a degree round (Player/Physics).
+		local gap = hit.Distance * math.max(into, 0)
+		if bump > 1 and move.Magnitude < 1e-3 and gap < HullCollision.SKIN * 0.5 then
+			local off = n * (HullCollision.SKIN - gap)
+			local met = workspace:Blockcast(CFrame.new(center + out), size, off, solid())
+			out += met and n * (met.Distance * 0.5) or off
+		end
 		local left = remaining - move
 		-- Round a corner it only clips, as a player goes (mv_cornerSlide),
 		-- keeping its pace. (No way round: not looked for again at once.)

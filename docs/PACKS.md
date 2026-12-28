@@ -333,6 +333,11 @@ same cone.
 as rounds do (`BulletPath.CastPastClips`); PlayerOnlyClip and NPCClip
 parts are never met by them at all.
 
+**Maps made of meshes** (1.3.0): tag a mesh, or the model or folder it is in,
+`WalkMesh` (Dev Tools: *Walk on mesh*) and players and NPCs meet its own shape;
+without it they go through meshes and need boxes. A script may tag one it makes
+while the game runs. See *What players walk on* in the README.
+
 **Animation and sound ids:** the Weapons tab's **Animations & sounds**
 lists the module's `viewmodelAnims` and `sounds`, a row each: paste an id
 (a number, `rbxassetid://...`, or a link) and press Enter -- only that id

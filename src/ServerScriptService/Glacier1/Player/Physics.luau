@@ -394,6 +394,14 @@ local function reportStop(reason, before, after, planeCount)
 		:format(reason, flatBefore, flatAfter, planeCount))
 end
 
+-- The face slid along last, and when: what is met right after it may be only
+-- the edge of the next one (HullCollision.PastSeam).
+local slidOn, slidAt = nil, -math.huge
+local function PastSeam(hit, pos, size, displacement, params)
+	if not slidOn or (State.gameTime or 0) - slidAt > 0.1 then return hit, pos end
+	return HullCollision.PastSeam(hit, pos, size, displacement, slidOn, params)
+end
+
 local function MoveAndSlide(pos, vel, size, dt, params, noUp)
 	local remaining = dt
 	local planes = {}
@@ -405,11 +413,12 @@ local function MoveAndSlide(pos, vel, size, dt, params, noUp)
 	local overbounce = Config.mv_surfOverbounce or 1.0
 	local boostFix = Config.mv_slopeBoostFix
 
-	for _ = 1, MAX_BUMPS do
+	for bump = 1, MAX_BUMPS do
 		if vel.Magnitude < 0.001 or remaining <= 0 then break end
 
 		local displacement = vel * remaining
 		local hit = Sweep(pos, size, displacement, params)
+		if hit then hit, pos = PastSeam(hit, pos, size, displacement, params) end
 
 		if not hit then
 			pos = pos + displacement
@@ -434,6 +443,21 @@ local function MoveAndSlide(pos, vel, size, dt, params, noUp)
 		pos = pos + vel.Unit * travel
 		remaining = remaining - (travel / vel.Magnitude)
 
+		-- AND GIVEN BACK where the want of it stops you. Going along one
+		-- triangle of a mesh uses up the gap to the next, a degree or two
+		-- round from it; with none left the way along that one is stopped at
+		-- nothing too, and so on: no way at all, along a face you should be
+		-- sliding on. Not at the first thing met: pressed to a wall or a ramp
+		-- you are against it every tick, and surfing is that.
+		local gap = hit.Distance * math.max(into, 0)
+		if bump > 1 and travel < 0.001 and gap < SKIN * 0.5 then
+			local off = hit.Normal * (SKIN - gap)
+			local met = Sweep(pos, size, off, params)
+			pos = pos + (met and off.Unit * (met.Distance * 0.5) or off)
+		end
+
+		if into < 0.35 then slidOn, slidAt = hit.Normal, State.gameTime or 0 end
+
 		-- Walkable surface while grounded: step-up owns it. Clipping here
 		-- bleeds speed into +Y, and where two walkable planes meet -- a ramp
 		-- crest -- the seam projection would zero us out entirely.
@@ -441,9 +465,20 @@ local function MoveAndSlide(pos, vel, size, dt, params, noUp)
 
 		-- Skip planes we already know, or the cross product below runs on two
 		-- copies of the same normal and freezes us.
+		--
+		-- THE LATER ONE COUNTS, of two as near as that. They need not be one
+		-- face: the triangles of a mesh's wall, or of a ramp, are a degree or
+		-- two apart, and going along the first is still going into the next.
+		-- With the first kept, that next one was met again and again, with
+		-- nothing to slide along it by: a wall scraped at a sprint, a ramp
+		-- surfed, and you hung there at full speed, going nowhere.
 		local duplicate = false
-		for _, p in ipairs(planes) do
-			if p:Dot(hit.Normal) > 0.999 then duplicate = true break end
+		for i, p in ipairs(planes) do
+			if p:Dot(hit.Normal) > 0.999 then
+				planes[i] = hit.Normal
+				duplicate = true
+				break
+			end
 		end
 		if not duplicate then table.insert(planes, hit.Normal) end
 
@@ -588,6 +623,18 @@ local function MoveWithStep(pos, vel, size, dt, params, op, maxStep, grounded)
 
 	local upHit = Sweep(pos, size, Vector3.new(0, maxStep, 0), params)
 	local upDist = upHit and math.max(upHit.Distance - SKIN, 0) or maxStep
+	-- Held down by the wall beside you: one that leans over you by a hair, and
+	-- no gap left to it (a mesh's walls do; upright ones never come into it).
+	-- Asked again from the gap you should have, or the floor's next rise there
+	-- is a dead end.
+	if upHit and upDist <= 0.01 and math.abs(upHit.Normal.Y) < UPRIGHT_Y then
+		local off = upHit.Normal * SKIN
+		if not Sweep(pos, size, off, params) then
+			upHit = Sweep(pos + off, size, Vector3.new(0, maxStep, 0), params)
+			upDist = upHit and math.max(upHit.Distance - SKIN, 0) or maxStep
+			pos = pos + off
+		end
+	end
 	if upDist <= 0.01 then return flatPos, flatVel, wall end
 
 	local stepPos = pos + Vector3.new(0, upDist, 0)
@@ -2458,12 +2505,20 @@ function Physics.Step(deltaTime)
 	end
 
 	--------------------------------------------------------------
-	-- 8b. NEVER THROUGH THE TERRAIN
+	-- 8b. NEVER THROUGH THE TERRAIN, NOR A WALL
 	--------------------------------------------------------------
-	-- Whatever the sweeps made of it, the middle of you does not go through its
+	-- Whatever the sweeps made of it, the middle of you does not go through a
 	-- face: back to where this tick began, with what was going into it gone.
+	-- (A box swept from inside a part does not meet that part, anywhere. In a
+	-- room built of blocks that is one wall; in one that is a single mesh, a
+	-- hair in the floor and there are no walls. So this asks by a ray, from
+	-- your middle: it starts outside. A wall you were let through on purpose --
+	-- noclip, an unstick -- is not asked about: those end before here.)
 	do
 		local through = TerrainHull.Crossed(clearOf, pos)
+		if not through and (pos - clearOf).Magnitude > 1e-3 then
+			through = workspace:Raycast(clearOf, pos - clearOf, params)
+		end
 		if through then
 			pos = clearOf
 			local into = vel:Dot(through.Normal)

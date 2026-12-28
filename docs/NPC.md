@@ -220,7 +220,8 @@ kind has a look (above).
   walls by the player's own collision code (`ReplicatedStorage.GlacierModules.HullCollision`,
   shared with `Player/Physics`). That code tests the real shape of wedges and
   meshes and pushes the hull out of anything it ends up inside, so a wall that
-  stops a player stops an NPC too.
+  stops a player stops an NPC too. Meshes in the map are only met where they are
+  tagged `WalkMesh` (Dev Tools, *Walk on mesh*; README, *What players walk on*).
 - **Animation:** the server sends each NPC's state to clients (`NPCSync`):
   root, look pitch, animation state (Idle / Walk / Sprint / Jump / Fall) and
   speed. That is what a player's client sends for its own body. What it is

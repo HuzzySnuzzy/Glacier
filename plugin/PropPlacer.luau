@@ -18,18 +18,21 @@
 -- with its own boxes (parts named PlayerClip, Collision or Hull, or with the
 -- attribute) keeps those instead. A lone mesh is put in a Model with its
 -- box, so they move together. "Add boxes to selected" does the same to
--- what is already in the map.
+-- what is already in the map. Or (Collision: the mesh itself) its meshes are
+-- walked on by their own shape: the WalkMesh tag (Create.KeepMesh).
 --
 -- Each one put down is one Ctrl+Z. It goes into the folder selected in the
 -- workspace, else the map being edited (its Props folder, if it has one),
 -- else the workspace -- with the attribute PropAsset saying where it came
 -- from (Pack/Props/Warehouse/Crate).
 
+local CollectionService = game:GetService("CollectionService")
 local Selection = game:GetService("Selection")
 local RunService = game:GetService("RunService")
 
 local UI = require(script.Parent.UI)
 local History = require(script.Parent.History)
+local Create = require(script.Parent.Create)
 local Packs = require(script.Parent.Packs)
 local Maps = require(script.Parent.Maps)
 local PropEditor = require(script.Parent.PropEditor)
@@ -49,7 +52,7 @@ local state = {
 	step = 90,
 	anchor = true,
 	stamp = false,       -- false: one put down, then selected; true: keep putting them down
-	collision = "box",   -- "box": boxes for meshes; "mesh": as it is; "none"
+	collision = "box",   -- "box": boxes for meshes; "mesh": its own shape (Create.KeepMesh); "none"
 }
 local placing = nil  -- { folder, ghost, conns, yaw, template }
 
@@ -176,7 +179,7 @@ end
 --=====================================================================
 
 local COLLISIONS = { "box", "mesh", "none" }
-local COLLISION_LABEL = { box = "boxes for meshes", mesh = "the meshes' own", none = "none" }
+local COLLISION_LABEL = { box = "boxes for meshes", mesh = "the mesh itself", none = "none" }
 local CLIP_NAMES = { PlayerClip = true, Collision = true, Hull = true }
 
 local function partsIn(inst)
@@ -193,7 +196,7 @@ end
 
 local function clipify(part)
 	part:SetAttribute("PlayerClip", true)
-	game:GetService("CollectionService"):AddTag(part, "PlayerClip")   -- for the debug view
+	CollectionService:AddTag(part, "PlayerClip")   -- for the debug view
 	part.Transparency = 1
 	part.CanCollide = true
 	part.CanTouch = false
@@ -204,7 +207,10 @@ end
 -- `inst` given collision bodies can walk on (see the top). Returns what is
 -- now the prop (a Model, for a lone mesh) and how many boxes it has.
 function PropPlacer.Collide(inst, mode)
-	if mode == "mesh" then return inst, 0 end
+	if mode == "mesh" then
+		Create.KeepMesh(inst)
+		return inst, 0
+	end
 	local parts = partsIn(inst)
 	local own = {}
 	for _, part in ipairs(parts) do
@@ -250,7 +256,9 @@ function PropPlacer.Collide(inst, mode)
 		clipify(box)
 		box.Parent = mesh.Parent == holder and holder or (mesh.Parent or holder)
 		mesh.CanCollide = false
+		CollectionService:RemoveTag(mesh, "WalkMesh")
 	end
+	CollectionService:RemoveTag(holder, "WalkMesh")
 	return holder, #meshes
 end
 
@@ -592,12 +600,13 @@ function PropPlacer.Render(body, ctx)
 	UI.Label(sec, ({
 		box = "Each mesh gets an invisible box to be walked on (rounds go through it, to the mesh); a prop with its own "
 			.. "PlayerClip / Collision / Hull parts keeps those.",
-		mesh = "Left as it is: the movement walks on boxes, so a mesh's own shape won't hold a player well.",
+		mesh = "Walked on by its own shape (the WalkMesh tag), doorways and hollows open. Good for buildings and rocks; "
+			.. "for small clutter boxes are cheaper, and smoother to slide past.",
 		none = "Nothing collides: players walk through it (rounds still hit it).",
 	})[state.collision], { dim = true, small = true })
 	UI.Label(sec, "Players walk through meshes. For meshes ALREADY in the map (put there by hand, or before this): select "
-		.. "them and press below -- each gets an invisible box of its size that players stand on and bump into. "
-		.. "Bullets still hit the mesh itself.", { dim = true, small = true })
+		.. "them and press one of these. Boxes: each gets an invisible box of its size that players stand on and bump into. "
+		.. "Walk on: players meet the mesh's own shape. Bullets hit the mesh itself either way.", { dim = true, small = true })
 	local r5 = UI.Row(sec)
 	UI.Button(r5, "Add collision boxes to selected meshes", function()
 		local done, boxes = 0, 0
@@ -619,6 +628,12 @@ function PropPlacer.Render(body, ctx)
 		else
 			ctx.setStatus(("%d box(es) on %d thing(s): its meshes stop colliding, players walk on the boxes"):format(boxes, done))
 		end
+		ctx.rebuild()
+	end, { width = 280 })
+	local r7 = UI.Row(sec)
+	UI.Button(r7, "Walk on the selected meshes", function()
+		local ok, err, said = Create.WalkMesh()
+		ctx.setStatus(ok and said or tostring(err), not ok)
 		ctx.rebuild()
 	end, { width = 280 })
 	local r6 = UI.Row(sec)

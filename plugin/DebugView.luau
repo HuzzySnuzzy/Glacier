@@ -27,6 +27,7 @@
 --                 own floor, and carries nobody).
 --   CLIPS         prop brushes (PlayerClip, teal), player-only clips
 --                 (PlayerOnlyClip, blue), NPC clips (NPCClip, white).
+--   WALKED-ON MESHES  every mesh players meet by its own shape (WalkMesh).
 --
 -- Worked out here from the attributes, as the engine works them out
 -- (ReplicatedStorage.GlacierModules.Movers) -- not by requiring the engine, whose clock
@@ -57,6 +58,7 @@ DebugView.CATEGORIES = {
 	{ key = "barriers", label = "Death barriers", colour = Color3.fromRGB(255, 50, 50) },
 	{ key = "jumppads", label = "Jump pads", colour = Color3.fromRGB(80, 255, 140) },
 	{ key = "conveyors", label = "Conveyors", colour = Color3.fromRGB(255, 140, 90) },
+	{ key = "meshes", label = "Walked-on meshes", colour = Color3.fromRGB(190, 255, 110) },
 }
 
 local COLOURS = {
@@ -73,6 +75,7 @@ local COLOURS = {
 	linkNear = Color3.fromRGB(150, 90, 135),
 	pclips = Color3.fromRGB(130, 150, 255),
 	nclips = Color3.fromRGB(235, 235, 235),
+	meshes = Color3.fromRGB(190, 255, 110),
 	barriers = Color3.fromRGB(255, 50, 50),
 	jumppads = Color3.fromRGB(80, 255, 140),
 	jumpHandles = Color3.fromRGB(40, 140, 80),
@@ -661,7 +664,8 @@ local function drawConveyor(part, wanted)
 	wanted.labels[part] = true
 end
 
-local function drawClipTag(tag, colourName)
+-- (`only`: of the parts in it, those this says yes to.)
+local function drawClipTag(tag, colourName, only)
 	local w = wire(colourName)
 	for _, inst in ipairs(CollectionService:GetTagged(tag)) do
 		if inWorld(inst) then
@@ -669,7 +673,7 @@ local function drawClipTag(tag, colourName)
 				boxLines(w, inst.CFrame, inst.Size)
 			else
 				for _, d in ipairs(inst:GetDescendants()) do
-					if d:IsA("BasePart") then boxLines(w, d.CFrame, d.Size) end
+					if d:IsA("BasePart") and (not only or only(d)) then boxLines(w, d.CFrame, d.Size) end
 				end
 			end
 		end
@@ -737,6 +741,11 @@ function DebugView.Sync(parent, on, catsOff)
 		if cats.pclips then drawClipTag("PlayerOnlyClip", "pclips") end
 		if cats.nclips then drawClipTag("NPCClip", "nclips") end
 		if cats.barriers then drawClipTag("DeathBarrier", "barriers") end
+		if cats.meshes then
+			drawClipTag("WalkMesh", "meshes", function(d)
+				return (d:IsA("MeshPart") or d:IsA("PartOperation")) and d.CanCollide
+			end)
+		end
 		if cats.jumppads then
 			for _, pad in ipairs(CollectionService:GetTagged("JumpPad")) do
 				if inWorld(pad) then drawJumpPad(pad, wanted) end

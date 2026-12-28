@@ -356,14 +356,16 @@ Define("mv_respectCanCollide", true, FCVAR.REPLICATED + FCVAR.CHEAT)
 -- box every tick, which is why surf stopped working. A MeshPart is bounded by
 -- its bounding box, so an arch or a pipe is a crate.
 --
--- On costs six swept casts per part the bounding box says you are inside AND
--- that is not a box -- in ordinary play, none of them. Left as a cvar because
--- it changes what is solid, and a map built against the boxes is a map that
--- will feel different.
+-- On costs, for each part the bounding box says you are inside AND that is not
+-- a box, one question how near it is, and a cast or two where it is near: none
+-- in a map of blocks, a handful in a room that is one mesh. Left as a cvar
+-- because it changes what is solid, and a map built against the boxes is a map
+-- that will feel different.
 Define("mv_collisionFidelity", true, FCVAR.REPLICATED)
 -- What the movement walks on: boxes and brushes. Meshes and unions, and
 -- wedges, lying in the map are left out of the movement's queries (players'
 -- and NPCs'); Roblox's own physics still meets them (ReplicatedStorage.GlacierModules.MoveShapes).
+-- Not those tagged WalkMesh: Dev Tools, "Walk on mesh". 0: every mesh is walked on.
 Define("mv_ignoreMeshes", true, FCVAR.REPLICATED)
 Define("mv_ignoreWedges", true, FCVAR.REPLICATED)
 -- Other bodies in a player's way: each its collision box (a player's RawBody,

@@ -215,6 +215,90 @@ function Create.Conveyor(slide)
 		.. how .. " Turn the part to turn it, or a Speed under 0 for backwards."
 end
 
+-- WALKED ON AS IT IS: a mesh, or every one in a model or folder, that
+-- players and NPCs meet by its own shape (the WalkMesh tag, MoveShapes) --
+-- and that shape true to the look, doorways open: CollisionFidelity is
+-- PreciseConvexDecomposition, unless it is finer already (Tunable). One picked
+-- by itself is made solid; in a model, what does not collide is left so
+-- (leaves, a sign) -- but a mesh boxed before (PropPlacer) is walked on
+-- instead of its box, which goes.
+-- Returns how many shapes there are, and how many of them do not collide.
+local ROUGH = { Default = true, Hull = true, Box = true }
+local function isShape(part)
+	return part:IsA("MeshPart") or part:IsA("PartOperation")
+		or part:IsA("WedgePart") or part:IsA("CornerWedgePart")
+end
+local function rough(part)
+	if not (part:IsA("MeshPart") or part:IsA("PartOperation")) then return false end
+	local ok, name = pcall(function() return part.CollisionFidelity.Name end)
+	return ok and ROUGH[name] == true
+end
+-- The box PropPlacer put round this mesh: beside it, its size, its place.
+local function boxOf(mesh)
+	for _, p in ipairs(mesh.Parent and mesh.Parent:GetChildren() or {}) do
+		if p.Name == "PlayerClip" and p.ClassName == "Part" and p:GetAttribute("PlayerClip") == true
+			and (p.Size - mesh.Size).Magnitude < 0.01 and (p.Position - mesh.Position).Magnitude < 0.01 then return p end
+	end
+	return nil
+end
+function Create.KeepMesh(inst)
+	local shapes, through = 0, 0
+	local parts = inst:GetDescendants()
+	table.insert(parts, 1, inst)
+	for _, part in ipairs(parts) do
+		if part:IsA("BasePart") and isShape(part) then
+			shapes = shapes + 1
+			local box = not part.CanCollide and boxOf(part) or nil
+			if box then box.Parent = nil end
+			if part == inst or box then part.CanCollide = true end
+			if not part.CanCollide then through = through + 1 end
+			if rough(part) then
+				pcall(function() part.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition end)
+			end
+		end
+	end
+	if shapes > 0 then CollectionService:AddTag(inst, "WalkMesh") end
+	return shapes, through
+end
+
+-- The selected meshes, models and folders walked on; or, if they all are, and
+-- by their true shape, no longer.
+function Create.WalkMesh()
+	local list = {}
+	for _, inst in ipairs(Selection:Get()) do
+		if inst:IsA("BasePart") or inst:IsA("Model") or inst:IsA("Folder") then table.insert(list, inst) end
+	end
+	if #list == 0 then return false, "select the meshes to walk on, or a model or folder of them" end
+	local off = true
+	for _, inst in ipairs(list) do
+		if not CollectionService:HasTag(inst, "WalkMesh") then off = false end
+		local parts = inst:GetDescendants()
+		table.insert(parts, inst)
+		for _, part in ipairs(parts) do
+			if part:IsA("BasePart") and part.CanCollide and rough(part) then off = false end
+		end
+	end
+	local shapes, through = 0, 0
+	local ok, err = History.Record(off and "Not walked on" or "Walk on mesh", function()
+		for _, inst in ipairs(list) do
+			if off then
+				CollectionService:RemoveTag(inst, "WalkMesh")
+			else
+				local n, t = Create.KeepMesh(inst)
+				shapes, through = shapes + n, through + t
+			end
+		end
+	end)
+	if not ok then return false, err end
+	if off then return true, nil, ("%d thing(s): players go through the meshes again. Ctrl+Z, or press again, to walk on them."):format(#list) end
+	if shapes == 0 then return false, "nothing selected is a mesh, a union or a wedge: plain parts are walked on already" end
+	local said = ("Players and NPCs walk on %d mesh(es), by their own shape. Press again to undo."):format(shapes)
+	if through > 0 then
+		said = said .. (" %d of them do not collide (CanCollide is off) and were left so."):format(through)
+	end
+	return true, nil, said
+end
+
 -- Each selected part or model: a sliding door, its width to one side,
 -- opened and closed with +use, and left as players leave it (SaveState).
 function Create.Door()

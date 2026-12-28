@@ -12,7 +12,8 @@
 --           can spawn in, spawns for teams that do not exist, loose parts
 --   TAGS    everything in the place carrying a tag the engine or a pack
 --           reads: on the wrong kind of thing, or missing an attribute the
---           tag needs, or holding a value it does not take
+--           tag needs, or holding a value it does not take; and meshes
+--           walked on (WalkMesh) whose collision fills their doorways in
 --   CODE    Behavior modules: a Script where a ModuleScript is needed, one
 --           returning nothing, one in something no tag runs it for
 
@@ -305,6 +306,35 @@ local function checkTags(out)
 	end
 end
 
+-- MESHES WALKED ON (the tag WalkMesh), by a shape that is not theirs: as a
+-- box or a hull a doorway is a wall; Roblox's default is near, but closes
+-- small gaps. Walk on mesh (Tag tab), pressed on them, sets it right.
+local function checkWalkMeshes(out)
+	local filled, near, seen = {}, {}, {}
+	local function look(part)
+		if seen[part] or not (part:IsA("MeshPart") or part:IsA("PartOperation")) or not part.CanCollide then return end
+		seen[part] = true
+		local ok, name = pcall(function() return part.CollisionFidelity.Name end)
+		if not ok then return end
+		if name == "Box" or name == "Hull" then table.insert(filled, part)
+		elseif name == "Default" then table.insert(near, part) end
+	end
+	for _, inst in ipairs(CollectionService:GetTagged("WalkMesh")) do
+		if inPlace(inst) then
+			look(inst)
+			for _, d in ipairs(inst:GetDescendants()) do look(d) end
+		end
+	end
+	if #filled > 0 then
+		add(out, "warn", ("WalkMesh: %d mesh(es) collide as a box or a hull, so doorways, arches and hollows in them are solid. Select them and press Walk on mesh (Tag tab) to open them; a plain box or rock is all right as it is")
+			:format(#filled), filled)
+	end
+	if #near > 0 then
+		add(out, "info", ("WalkMesh: %d mesh(es) on Roblox's default collision, which is only near their shape: PreciseConvexDecomposition is true to it")
+			:format(#near), near)
+	end
+end
+
 --=====================================================================
 -- BEHAVIORS
 --=====================================================================
@@ -368,6 +398,7 @@ function Check.Run()
 	if open then checkMap(out, open, "open, " .. Maps.Home(open)) end
 
 	checkTags(out)
+	checkWalkMeshes(out)
 	checkBehaviors(out)
 
 	-- Errors first; within a level, in the order found.

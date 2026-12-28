@@ -14,7 +14,11 @@
 -- Left as they are: anything not anchored (it moves: a vehicle, a drop), a
 -- Mover's parts (a mesh door still shuts), anything with a Humanoid,
 -- anything in workspace.Vehicles, a part in a collision group of its own,
--- and anything with the attribute KeepCollision on it or a model above it.
+-- and anything KEPT: tagged WalkMesh, on it or a model or folder above it
+-- (Dev Tools, "Walk on mesh"), or with the attribute KeepCollision there.
+-- A kept mesh is walked, surfed and stood in as the shape it has -- how
+-- true that is, its CollisionFidelity says: PreciseConvexDecomposition for
+-- anything with a doorway or a hollow in it (Box and Hull fill them in).
 --
 --   mv_ignoreMeshes   1   meshes and unions are left out
 --   mv_ignoreWedges   1   wedges (and corner wedges) are left out -- give a
@@ -28,6 +32,7 @@ local MoveShapes = {}
 MoveShapes.SKIP_GROUP = "GlacierNoMove"
 MoveShapes.MOVE_GROUP = "GlacierMovement"
 MoveShapes.MARK = "GlacierNoMove"   -- attribute on a part put in SKIP_GROUP here
+MoveShapes.KEEP_TAG = "WalkMesh"    -- on a mesh, or what holds it: met as it is
 
 -- CLIPS, as Source has them (MoveShapesServer, tags of the same name): a
 -- part tagged PlayerOnlyClip stops players and nothing else -- NPCs walk through

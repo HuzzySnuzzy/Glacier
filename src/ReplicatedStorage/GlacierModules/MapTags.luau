@@ -90,6 +90,13 @@ return {
 		classes = { "WedgePart" },
 	},
 	{
+		name = "WalkMesh",
+		label = "Walk on mesh",
+		help = "On a mesh or union, or a model or folder of them: players and NPCs walk, surf and bump into its own shape. Without it they go through meshes and need boxes (Props tab). Its CollisionFidelity must be PreciseConvexDecomposition for doorways and hollows to be open: CREATE's Walk on mesh sets both. Best for buildings, rocks and terrain; small clutter is cheaper on boxes.",
+		system = "MoveShapes",
+		classes = { "BasePart", "Model", "Folder" },
+	},
+	{
 		name = "Ladder",
 		label = "Ladder",
 		help = "A climbable volume, best a thin slab (0.6 deep) against the wall. It does not need to collide. You climb its broad faces, never its top; make its top level with the floor it leads to -- climbing out over it carries you onto that floor, and one sticking up past the floor can be climbed from behind.",

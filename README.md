@@ -574,11 +574,27 @@ the flush brush a wedge tagged `slope` gets. Roblox's own physics
 (ragdolls, shells, drops, vehicles), rounds and +use still meet the meshes
 and wedges. Left as they are: anything unanchored, a Mover's parts,
 anything with a Humanoid or in `workspace.Vehicles`, a part in a collision
-group of its own, and anything with the attribute `KeepCollision` (on it or
-a model above it). A ramp made of a wedge needs the `slope` tag to be
+group of its own, and anything tagged `WalkMesh` or with the attribute
+`KeepCollision` (on it or a model above it). A ramp made of a wedge needs the `slope` tag to be
 walked on. The wedge then stays as the look, with no collision of its own;
 one put in unanchored (Studio's default) is anchored in play, or it would
 fall out of the map, leaving only its brush.
+
+**Or on the mesh itself.** Select a building, a rock, a whole imported map (or
+the model or folder it is in) and press **Walk on mesh** in Dev Tools (Tag tab,
+CREATE; the Props tab has it too): players and NPCs then walk, surf, hop and
+bump into its own shape, stairs, arches and rooms included. Press it again to
+undo. It sets two things you can also set by hand: the tag `WalkMesh`, and
+`CollisionFidelity` to `PreciseConvexDecomposition` -- as a `Box` or `Hull`
+Roblox fills doorways in, and the Check tab says so. `mv_ignoreMeshes 0` does it
+to every mesh in the map, as they are. Worth knowing:
+
+- Faces steeper than about 41 degrees are not stood on, as with parts. Bumps
+  and steps up to `sv_stepsize` are walked over; spikes steeper than that stop you.
+- Boxes stay the cheapest and the smoothest: use them for clutter (chairs, pipes,
+  plants), and for a jump or a surf ramp that has to be exact.
+- A mesh of a whole map is better cut into rooms or halls: a player is only
+  checked against the ones whose box they are in.
 
 ## Regions
 
