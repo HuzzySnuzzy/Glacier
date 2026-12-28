@@ -48,7 +48,7 @@ mode it is played as. When the pack installs at Play, the engine starts that
 mode instead of the default (Custom). It is the first such pack in install
 order, and a place that set `mp_gamemode` itself keeps its own.
 `mp_packmode 0`, or the pack's Autoload off, keeps Custom. The Zombies pack
-ships this way. So does the Tycoon pack ([TYCOON.md](TYCOON.md)), which starts with
+ships this way. So does the Tycoon pack ([TYCOON.md](https://github.com/HuzzySnuzzy/Glacier-Tycoon/blob/main/docs/TYCOON.md)), which starts with
 no menu at all, and has a menu of its own ([below](#the-main-menu-your-way)).
 
 **A pack can be on the main menu.** `Hub` in its PackInfo lists its modes
@@ -684,8 +684,8 @@ runs and leave the modules alone -- `Glacier.ApplyWeaponBalance(source,
 on the server (and every screen, late joiners too, and any upgraded or
 kitted copy of those guns, scaled as the copy is), and
 `Glacier.ClearWeaponBalance(source)` to put the modules' back. Zombies
-keeps its own in `Gamemodes/Zombies/Balance` (docs/ZOMBIES.md, Weapon
-balance), and Multiplayer in `Gamemodes/TeamDeathmatch/Balance` (docs/HUB.md),
+keeps its own in `Gamemodes/Zombies/Balance` ([ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/ZOMBIES.md), Weapon
+balance), and Multiplayer in `Gamemodes/TeamDeathmatch/Balance` ([MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Multiplayer/blob/main/docs/MULTIPLAYER.md)),
 edited in Dev Tools' Balance with the pack picked (one set for all of a
 pack's modes, kept in the mode its PackInfo names as `Gamemode`). The sheet lists
 every stat that changes how a weapon fights (`plugin/Balance.luau`, FIELDS):
@@ -901,9 +901,8 @@ a normal spawn (`sv_pack_respawn 0` leaves players where they are).
 A system replaced by a later pack before it starts is simply the later one.
 One that has already started keeps running until the server restarts.
 
-The Entropy Station pack (`src/ServerStorage/Packs/Entropy_Station/`,
-[ENTROPY_STATION.md](ENTROPY_STATION.md)) is a complete example. The Zombies
-pack ([ZOMBIES.md](ZOMBIES.md)) is the other kind: its rules are a **game
+The Entropy Station pack ([ENTROPY_STATION.md](https://github.com/HuzzySnuzzy/Glacier-Entropy-Station/blob/main/docs/ENTROPY_STATION.md)) is a complete example. The Zombies
+pack ([ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/ZOMBIES.md)) is the other kind: its rules are a **game
 mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
 (the screen before a game, in place of the main menu: `Glacier.CoverMenu`).
 
@@ -944,10 +943,10 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
 - **`Glacier.ThirdPerson(on, studs)`** (client): into third person, or back to
   first, for a mode that starts in it. The player's own key goes on working.
   With `sv_camera_zoom` on (scroll to zoom, any mode can turn it on:
-  [TYCOON.md](CAMERA.md)), `studs` is how far out.
+  [CAMERA.md](CAMERA.md)), `studs` is how far out.
 - **`Glacier.Look()`** (client): the way what you do goes, a unit Vector3 from your eyes.
   The camera's look -- or, scrolled out with the camera loose
-  ([TYCOON.md](CAMERA.md#round-your-avatar)), towards the cursor or straight ahead of you.
+  ([CAMERA.md](CAMERA.md#round-your-avatar)), towards the cursor or straight ahead of you.
   Use it instead of the camera's own look for anything a pack aims itself.
 - **`Glacier.AmmoFace(face)`** (client): your own ammo HUD in place of the
   engine's magazine, count and grenades. `face.draw(now, held, grenades, low)`
@@ -1127,7 +1126,7 @@ pad.Remove()
   `warn = "low"` or `"out"`, and `rounds`, a colour for each. **`middle`** is what stands over the
   compass: `{ icon, colour }`, or `{ till, long, colour }` to count down.
 - **`look`** is the instrument in your own pictures: a sheet with the pieces of
-  `assets/hud/steel.png` redrawn (`GlacierModules/SteelImages` lists them, `tools/art/tycoon.py`
+  `assets/hud/steel.png` redrawn (`GlacierModules/SteelImages` lists them, Glacier-Tycoon's `tools/art/tycoon.py`
   draws the Tycoon's from the same shapes). What is not in `pieces` is where it is on that one.
 
 ### The shop
@@ -1170,7 +1169,7 @@ if Glacier.HasPass(plr, "double") then ... end                  -- on a client t
 
 ### The device in the corner, in your own mode
 
-Ammo, d-pad, a ball of energy and a card pouch in one (docs/ZOMBIES.md, The
+Ammo, d-pad, a ball of energy and a card pouch in one ([ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/ZOMBIES.md), The
 d-pad, shows what Zombies has on it). It draws the ammo, the gun's name and the
 grenades by itself; the four plates, the ball and the pouch are yours. In your
 pack's client module:
@@ -1392,9 +1391,9 @@ asset ID when a server starts, and can be updated on its own -- overwrite
 the asset and every new server has the new version, with no place
 publish. To move a repo pack onto Roblox:
 
-1. **Build it**: `python3 tools/build_packs.py Zombies` writes
-   `build/packs/Zombies.rbxm` (no name: every pack in
-   `src/ServerStorage/Packs/` and `packs/`).
+1. **Build it**: `python3 ../Glacier/tools/build_packs.py .` in the pack's own
+   folder writes `build/packs/<Name>.rbxm` there (`python3 tools/build_packs.py MyPack`
+   for one in Glacier's `src/ServerStorage/Packs/` or `packs/`).
 2. **Upload it**: in Studio, File > Insert from File, pick the `.rbxm`
    (a Folder named for the pack arrives), right-click it > **Save to
    Roblox** as a Model owned by the game's owner (the account or group --
@@ -1429,6 +1428,33 @@ src/ServerStorage/Packs/MyPack/
     m16.luau             the module
     m16.rbxm             its Model
 ```
+
+## Packs in repositories of their own
+
+Zombies, Multiplayer, Tycoon and Entropy Station are not in Glacier's repository: each has its
+own, in a folder **beside** Glacier's. Inside, everything is where it would be in Glacier
+(`src/ServerStorage/Packs/<Name>`, `docs`, `tools`, `art`, `assets`), so the two can be laid on top
+of each other.
+
+- **Its `default.project.json`** is Glacier's with the pack in, both read from where they are
+  (`../Glacier/src/...`). `rojo serve` there is Glacier and that game, live, and a change to
+  either shows.
+- **`all.project.json` and `online.project.json`**, in Glacier, are Glacier with all four, and
+  with the two on the main menu. For another choice:
+  `python3 tools/packs.py project mine.project.json ../Glacier-Zombies ../Glacier-Tycoon`.
+- **When Glacier's own `default.project.json` changes**, the others have to follow:
+  `python3 tools/packs.py refresh all.project.json ../Glacier-Tycoon/default.project.json`. The
+  checks say so if you forget.
+- **Checking**: `python3 ../Glacier/tools/packs.py check .` in the pack's folder builds the game and
+  runs Glacier's tests and the pack's on the two together. GitHub does it for every push to the
+  pack, with Glacier as it is that day. A push to Glacier checks Glacier alone, so after a
+  change that packs could notice: `python3 tools/packs.py check ../Glacier-*`.
+- **Something new in Glacier that a pack is to use**: push Glacier first (its middle number up, in
+  `GlacierModules/Version`), then the pack, with that number as its `Glacier`.
+- **A new one**: a folder beside Glacier with `src/ServerStorage/Packs/MyPack/PackInfo.luau` in it, then
+  `python3 tools/packs.py setup ../My-Pack` gives it the project, the GitHub check and the rest.
+- **A tool that wants both** (one that draws a pack's screen, say) runs in a folder made of the two:
+  `python3 tools/packs.py join ../joined ../Glacier-Zombies`.
 
 ## When things happen
 

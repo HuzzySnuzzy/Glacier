@@ -935,7 +935,7 @@ Who can be hurt is Health's to say, as for any round: an NPC on your side
 never is, and other players only with `mp_friendlyfire` or on another team.
 `chain` and `shock` work on hitscan rounds, flying rounds and projectiles alike.
 Zombies makes its special weapons from installed guns with these
-(docs/ZOMBIES.md, Special weapons); a gun made from one that was itself
+([ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/ZOMBIES.md), Special weapons); a gun made from one that was itself
 made (an upgraded special) keeps both sets of changes.
 
 ## Settings

@@ -10,7 +10,7 @@
 -- Times are in seconds. `reach`: how long until the nearest thing after it
 -- is at arm's length (math.huge: nothing is; 0: someone is shooting at it).
 --
--- Plain Lua (no Luau-only syntax), so tools/test_soldier_sense.lua can run it.
+-- Plain Lua (no Luau-only syntax), so Zombies' tools/test_soldier_sense.lua can run it.
 
 local GunSense = {}
 

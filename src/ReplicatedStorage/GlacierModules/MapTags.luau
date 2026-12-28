@@ -7,7 +7,7 @@
 -- line here and the plugin offers it, without being rebuilt.
 --
 -- A PACK lists its own tags the same way, in a `MapTags` module at its top
--- level (Packs/Entropy_Station/MapTags.luau is one); the plugin reads both.
+-- level (Entropy Station's is one); the plugin reads both.
 --
 --   name        the tag. Ending in "*" makes a family: "spawn_*" means
 --               spawn_<TeamName>, offered once per team the place has.

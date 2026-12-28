@@ -78,7 +78,7 @@ whose muzzle is under water too. `sv_water_noguns 0` lets everything fire.
 
 The engine has no breath of its own: a pack adds it if it wants it. Entropy
 Station does: a breath bar that empties over 15 seconds with your head under,
-then you drown (ENTROPY_STATION.md).
+then you drown ([ENTROPY_STATION.md](https://github.com/HuzzySnuzzy/Glacier-Entropy-Station/blob/main/docs/ENTROPY_STATION.md)).
 
 ## Settings
 

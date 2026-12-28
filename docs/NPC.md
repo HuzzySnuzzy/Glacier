@@ -397,7 +397,7 @@ behaviour, and hits it where it was seen. What is different:
    folder. Each row shows what it has; paste a published id into a row's box
    for the live game (`none` takes it out).
    (One made for R15 does nothing to a person-shaped NPC: Dev Tools' **Anims**
-   tab makes an R6 one from it, see [PACKS.md](PACKS.md#r15-animations).)
+   tab makes an R6 one from it, see [R15.md](R15.md).)
 6. **Make the kind**, as for a person-shaped one. Make its animations
    *before*: the kind's body is a copy, and the editor saves under the
    model's own name.
@@ -598,7 +598,7 @@ seconds and is as big as `PoseActHeight` studs. Bodies in an act are not foot-pl
   puts the NPC among who a dead player spectates (after the players), named
   by its `SpectateName` attribute. Zombies' companion soldiers are. Seen in
   first person with their aim, up and down as well. A number in `SpectateId`
-  is for `SpectateOnly` (docs/HUB.md, Dead).
+  is for `SpectateOnly` ([MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Multiplayer/blob/main/docs/MULTIPLAYER.md#dead)).
 - A game mode can also set `reloadScale` and `fireScale` on the NPC's table
   (the second thing `SpawnNPC` returns): 0.5 reloads in half the time, or
   fires twice as often.
@@ -617,7 +617,7 @@ knife and blasts don't hurt those players, nor theirs it.
 **`sides = true`** in its definition goes by team alone, for NPCs that play
 in a match: its own team's players and NPCs are friends, whatever their
 kind, and everyone else is not (on the team `FFA`, everyone). Multiplayer's
-bots have it (docs/HUB.md). `Glacier.SideOf(x)` is the side a player or an
+bots have it ([MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Multiplayer/blob/main/docs/MULTIPLAYER.md#bots)). `Glacier.SideOf(x)` is the side a player or an
 NPC's body is on, and `Glacier.SameSide(a, b)` whether two share one.
 `Glacier.Friendly(a, b)` is what to ask before picking a target: the same side, two
 players in a co-op game, or an NPC that is nobody's enemy.
@@ -698,7 +698,7 @@ errors is warned about once and the engine's mind carries on.
 opens the behaviour the kind runs, or (**Add behaviour**) makes one from a
 template in the kind's pack and opens it.
 
-**The Zombies pack's zombies** run `Packs/Zombies/Behaviors/Zombie`:
+**The Zombies pack's zombies** run `Behaviors/Zombie` of [that pack](https://github.com/HuzzySnuzzy/Glacier-Zombies):
 walking to their window, tearing the boards, swiping through the gap,
 climbing in one at a time, then hunting, climbing back out when there is
 nobody to get to, plus growls and being sent back when stuck. The mode hands each one its record and a `world` (the
