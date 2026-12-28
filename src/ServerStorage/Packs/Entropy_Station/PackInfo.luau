@@ -7,6 +7,7 @@ return {
 	Name = "Entropy_Station",
 	Author = "Glacier",
 	Version = "1",
+	Glacier = "1.2.0",   -- the oldest one it works with (GlacierModules/Version)
 	-- Off until `pack_load Entropy_Station`: it changes the hotbar (ten free
 	-- slots), which a plain CS-style server does not want.
 	Enabled = false,

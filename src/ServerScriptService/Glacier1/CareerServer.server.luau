@@ -179,7 +179,8 @@ local function mates(a, b)
 end
 
 -- KILLS AND DEATHS (Career.Ratio): a player's or a match's bot's, by another of
--- them; and in a multiplayer match, dying is dying, whatever of.
+-- them; and in a match of players against players (Hub.Versus in the pack's
+-- PackInfo), dying is dying, whatever of.
 local function versus(plr, what)
 	local c = on() and careerOf(plr)
 	if not c then return end
@@ -189,7 +190,7 @@ end
 local function isBot(x) return typeof(x) == "Instance" and not x:IsA("Player") and x:GetAttribute("CareerPay") == "bot" end
 local function inMatch()
 	local m = Registry.Hub and Registry.Hub.Match and Registry.Hub.Match()
-	return m ~= nil and m.game == "mp"
+	return m ~= nil and m.versus == true
 end
 
 Health.Killed.Event:Connect(function(model, attacker, group)

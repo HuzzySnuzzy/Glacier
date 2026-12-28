@@ -2,15 +2,12 @@
 -- once, whatever pick you have.
 -- Used, it asks the mode (Gamemodes/Tycoon/Mine: Mine:use), which says how long until the
 -- next. The model is made by tools/build_picks.py: put yours in its place.
-local ServerScriptService = game:GetService("ServerScriptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- (The server's; looked up as it is used: this file is read on every client as well.)
 local function use(plr)
-	local glacier = ServerScriptService:FindFirstChild("Glacier1")
-	local folder = glacier and glacier:FindFirstChild("Gamemode")
-	local module = folder and folder:FindFirstChild("Tycoon")
-	local ok, mode = pcall(function() return module and require(module) end)
-	if not ok or type(mode) ~= "table" or type(mode.UseItem) ~= "function" then return false end
+	local mode = require(ReplicatedStorage:WaitForChild("Glacier")).ModeModule("Tycoon")
+	if not mode or type(mode.UseItem) ~= "function" then return false end
 	return mode.UseItem(plr, "Dynamite")
 end
 

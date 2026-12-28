@@ -40,8 +40,8 @@ Every server knows what it is from its first line (`HubRole`):
 `sv_hub` decides whether the place has a hub: `auto` (the default), `on` or
 `off`. **`auto` turns it off when the place plays something of its own**:
 `mp_gamemode` set, or a pack that brings a game mode ticked to load at Play
-(Dev Tools > Packs > Autoload). So for the hub, **leave Zombies and
-Multiplayer unticked**: a match installs what it needs.
+(Dev Tools > Packs > Autoload), or no pack in it with a game for the menu. So
+for the hub, **leave the packs with games unticked**: a match installs what it needs.
 
 `ReplicatedStorage`'s `GlacierRole` attribute says which it is, as
 `Glacier.ServerRole()` does.
@@ -529,13 +529,23 @@ The two maps are made by `tools/build_mp_maps.py`, checked by
 the other side), and drawn by `tools/art/map_render.py` and
 `tools/art/mp_topdown.py` (`art/maps/`).
 
-## A pack's modes on the menu
+## A pack's game on the menu
 
-`Hub` in a pack's PackInfo:
+The menu knows no game of its own: every line on it, and every server behind it,
+comes from `Hub` in a pack's PackInfo. With the pack in the place its game is on
+the menu; without it, it is not.
 
 ```lua
 Hub = {
-	Game = "mp",                       -- MULTIPLAYER; "zm": ZOMBIES
+	Game = "infection",                -- its name in here: letters, figures and _
+	Title = "INFECTION",               -- its line on the menu, and its page's title
+	Desc = "Outlast the infected.",
+	Order = 40,                        -- where in the list (Multiplayer 10, Zombies 20, the Tycoon 30)
+	Accent = Color3.fromRGB(120, 230, 120),
+	Find = "mode",                     -- FIND A MATCH: "mode" picks a mode, "map" a map, "now" goes straight in
+	Class = "mp",                      -- played with the engine's classes: "mp" or "zombies"; left out: none
+	Versus = true,                     -- players against players: deaths count in a K/D
+	Tips = { "The infected cannot swim." },  -- on the loading screen on the way there
 	Modes = {
 		{ Mode = "Infection",          -- its module in Gamemodes
 			Name = "Infection", Desc = "One of you has it.",
@@ -547,9 +557,12 @@ Hub = {
 },
 ```
 
+The top of `Glacier1/HubCatalog` has every field. Two packs with the same `Game`
+share it: a pack with nothing but `Game = "mp"` and its `Modes` adds them to
+Multiplayer.
+
 `Rules` are cvars, set for the match and put back after it. `AddOn = true`
-in PackInfo offers a pack in Zombies' custom games even though it has
-systems of its own.
+in PackInfo offers a pack in custom games even though it has systems of its own.
 
 The mode can ask what it is part of, and say how it is going:
 
@@ -590,8 +603,8 @@ says where to: "HARDPOINT / ICEBREAKER".
 
 - **`ReplicatedFirst/LoadLook`** is all of how it looks, and what to change:
   `PICTURE` and `LOGO` (image ids; 0: a plain night sky, and `NAME` in
-  letters), `NAME`, and `TIPS` -- a line each, `"mp"` or `"zm"` for one shown
-  only on the way to that game.
+  letters), `NAME`, and `TIPS` -- a line each, shown on the way to any game. A
+  game's own are `Tips` in its pack's `Hub`.
 - **`ReplicatedFirst/LoadScreen`** shows it on joining. Roblox carries the
   screen from the last server into the next, and this one takes it over
   there, so nothing flashes in between.

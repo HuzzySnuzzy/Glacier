@@ -227,7 +227,7 @@ screenSize = vec(1600, 900)
 --=====================================================================
 server(11, 12)
 travel.Going("LOOKING FOR A GAME", nil, nil)
-travel.Going("JOINING", "HARDPOINT  /  ICEBREAKER", "mp")
+travel.Going("JOINING", "HARDPOINT  /  ICEBREAKER", "mp", { "Hold the point.", "Watch the door." })
 local gui = given[#given]
 check(gui and gui == given[1] and gui.Name == "GlacierLoadScreen", "Roblox is given ours to show")
 check(gui.Back.Over.Status.Text == "JOINING" and gui.Back.Over.Where.Text == "HARDPOINT  /  ICEBREAKER", "with where to")
@@ -243,7 +243,13 @@ onTeleport:Fire(Enum.TeleportState.InProgress)
 run(6.8)
 check(up() == gui and beat:Live() == 1, "the next try: the same one")
 local tip, flake, where = gui.Back.Over.Tip.Text, gui.Back.Over.Snow["3"].Position, gui.Back.Over.Where.Text
-for _, t in ipairs(look.TIPS) do if t[1] == tip then check(t[2] ~= "zm", "a tip for the game it is going to") end end
+do
+	local seen, own = {}, { ["Hold the point."] = true, ["Watch the door."] = true }
+	for _, t in ipairs(look.TIPS) do own[t] = true end
+	for t in string.gmatch(gui:GetAttribute("Tips") or "", "[^\n]+") do seen[t] = true end
+	check(own[tip], "a tip there is: " .. tostring(tip))
+	check(seen["Hold the point."] and seen["Watch the door."], "the game's own tips go along with the screen")
+end
 -- There: a fresh client, with what came along.
 gui.Parent = nil
 server(11, 12)
@@ -284,7 +290,7 @@ travel.Going("STARTING HERE (STUDIO)", "X", "zm")
 check(#given == 0, "in Studio nobody is sent anywhere")
 
 -- The tips fit on their line (about 100 letters of it).
-for _, t in ipairs(look.TIPS) do check(#t[1] <= 92 and (t[2] == nil or t[2] == "mp" or t[2] == "zm"), "too long, or for no game: " .. t[1]) end
+for _, t in ipairs(look.TIPS) do check(type(t) == "string" and #t <= 92, "too long: " .. tostring(t)) end
 
 print(("loading screen: %d checks, %d bad"):format(n, bad))
 os.exit(bad == 0 and 0 or 1)

@@ -57,11 +57,6 @@ local FrontMenu = {}
 
 local plr = Players.LocalPlayer
 
-local GAMES = {
-	mp = { title = "MULTIPLAYER", look = "glacier" },
-	zm = { title = "ZOMBIES", look = "zombies" },
-}
-
 local menuGui = nil        -- PlayerGui.menu
 local screen = nil
 local remote = nil
@@ -88,10 +83,24 @@ local function upper(s) return string.upper(tostring(s or "")) end
 -- A module's name, as words.
 local function words(s) return (string.gsub(tostring(s or ""), "_", " ")) end
 
+-- A game of the menu's (HubCatalog: what its pack says of it).
+local NONE = { title = "GAME", look = "glacier", find = "mode", modes = {}, maps = {}, packs = {} }
 local function gameOf(id)
-	local c = hub and hub.catalog and hub.catalog[id]
-	return c or { modes = {}, maps = {}, packs = {} }
+	return id ~= nil and hub and hub.catalog and hub.catalog[id] or NONE
 end
+
+-- All there are, in the menu's order.
+local function games()
+	local list = {}
+	for _, g in pairs(hub and hub.catalog or {}) do table.insert(list, g) end
+	table.sort(list, function(a, b)
+		if a.order ~= b.order then return a.order < b.order end
+		return a.title < b.title
+	end)
+	return list
+end
+
+local function accentOf(g) return g.accent or MenuScreen.Accent(g.look) end
 
 local function labelOf(list, name)
 	local found = HubLogic.Find(list, name)
@@ -162,8 +171,7 @@ local function search(gameId, mode, maps)
 	ask("find", gameId, mode, maps)
 end
 
-local function addClassLines(page, look)
-	local set = look == "zombies" and "zombies" or "mp"
+local function addClassLines(page, set)
 	local list = ClassMenu.Classes(set)
 	local at = ClassMenu.Chosen(set)
 	local class = list[at]
@@ -174,15 +182,15 @@ local function addClassLines(page, look)
 		text = "CLASS", value = upper(class.name), card = ClassMenu.CardFor(at, set),
 		desc = mayEdit and "The class you go in with next. Pick it to change what is in it." or "The class you go in with next. What is in it is changed in the lobby.",
 		step = function(by) ClassMenu.Choose((at - 1 + by) % #list + 1, set) end,
-		press = mayEdit and function() ClassMenu.Open(themeFor(look)) end or nil,
+		press = mayEdit and function() ClassMenu.Open(themeFor("glacier")) end or nil,
 	})
 end
 
 -- The store and the barracks (Player/CareerMenu), and your card beside the
 -- lines that have none of their own.
-local function addCareerLines(page, look)
-	-- (And, for Zombies, the cards: Player/CardMenu.)
-	local cards = look == "zombies" and has("cards") and CardMenu.Line()
+local function addCareerLines(page, look, withCards)
+	-- (And, for a game that has them, the cards: Player/CardMenu.)
+	local cards = withCards and has("cards") and CardMenu.Line()
 	if cards then
 		cards.press = function() CardMenu.Open(themeFor(look)) end
 		page:Add(cards)
@@ -241,7 +249,8 @@ pages.main = function(page)
 	page.title = upper(menuGui:GetAttribute("FrontTitle")
 		or string.gsub(string.gsub(name and name:IsA("TextLabel") and name.Text or "GLACIER", "<[^>]*>", ""), "%s+", " "))
 	page.backdrop = art and "glacier" or "world"
-	page.accent = MenuScreen.Accent(match and match.game == "zm" and "zombies" or "glacier")
+	local playing = gameOf(match and match.game)     -- (NONE with no match on)
+	page.accent = accentOf(playing)
 	local own = PackMenu.Now()
 	if own then
 		page.title = upper(PackMenu.Say(own.spec.title) or page.title)
@@ -252,7 +261,7 @@ pages.main = function(page)
 	resumed = resumed or "Back into the game."
 
 	if match then
-		page.title = upper(match.label or GAMES[match.game or "mp"].title)
+		page.title = upper(match.label or playing.title)
 		page.subtitle = ("%s  /  %s"):format(match.kind == "custom" and ("%s'S GAME"):format(upper(match.host or "?")) or "OFFICIAL SERVER",
 			upper(labelOf(gameOf(match.game).maps, match.map)))
 		if not match.ready then
@@ -260,9 +269,9 @@ pages.main = function(page)
 		elseif alive() then
 			page:Add({ text = "RESUME", icon = iconFor("resume"), desc = resumed, press = resume })
 		else
-			page:Add({ text = "DEPLOY", desc = "Pick a class, and into the game.", press = resume, card = match.game == "mp" and ClassMenu.CardFor(ClassMenu.Chosen()) or nil })
+			page:Add({ text = "DEPLOY", desc = "Pick a class, and into the game.", press = resume, card = playing.class == "mp" and ClassMenu.CardFor(ClassMenu.Chosen()) or nil })
 		end
-		if has("class") then addClassLines(page, match.game == "zm" and "zombies" or "glacier") end
+		if has("class") and playing.class then addClassLines(page, playing.class) end
 	else
 		page.subtitle = menuGui:GetAttribute("FrontSubtitle") or hub == nil and "CONNECTING" or (hub.role == "hub" or art) and "MAIN MENU" or upper(words(Config.mp_map))
 		if hub and hub.role ~= "hub" then
@@ -275,19 +284,21 @@ pages.main = function(page)
 			page:Add({ text = "JOIN YOUR PARTY", value = where, valueColor = MenuScreen.GOOD, desc = "In to the match they are in.", press = function() ask("party", "join") end })
 		end
 		if hub and hub.offered then
-			for _, id in ipairs({ "mp", "zm" }) do
-				local g = gameOf(id)
+			local all = games()
+			for _, g in ipairs(has("games") and all or {}) do
 				local modes = {}
 				for _, m in ipairs(g.modes) do table.insert(modes, m.label) end
-				if has(id) then page:Add({
-					text = GAMES[id].title, disabled = #g.modes == 0,
-					desc = #g.modes == 0 and "Its pack is not installed in this game."
-						or (id == "mp" and (table.concat(modes, ", ") .. "." ) or "Hold out against the dead, round after round: official servers, or a game of your own."),
-					press = function() screen:Open(id) end,
+				if has(g.id) then page:Add({
+					text = upper(g.title), disabled = #g.modes == 0,
+					desc = #g.modes == 0 and (g.blocked or "It has no modes to play.") or g.desc or table.concat(modes, ", ") .. ".",
+					press = function() screen:Open("game", g.id) end,
 				}) end
 			end
+			if #all == 0 and hub.role == "hub" then
+				page:Add({ text = "NO GAMES YET", disabled = true, desc = "No pack that brings one is installed in this place." })
+			end
 		end
-		if has("class") then page:Add({ text = "CREATE A CLASS", icon = iconFor("class"), desc = "What you go in with in multiplayer: five classes of your own. (Zombies has five more, on its own page.)",
+		if has("class") then page:Add({ text = "CREATE A CLASS", icon = iconFor("class"), desc = "What you go in with: five classes of your own, each with its guns, a blade, a grenade and an ability.",
 			press = function() ClassMenu.Open(themeFor("glacier")) end }) end
 	end
 	if waiting then page.subtitle = waiting end
@@ -296,11 +307,11 @@ pages.main = function(page)
 			press = function() pcall(G.OpenGunsmith, "presets", themeFor("glacier")) end })
 	end
 	addOwnLines(page, false)
-	addCareerLines(page, match and match.game == "zm" and "zombies" or "glacier")
+	addCareerLines(page, playing.look, playing.cards)
 	if own and own.spec.card then page.card = PackMenu.Say(own.spec.card) end
 	local friends = FriendsMenu.Line()
 	friends.icon = iconFor("friends")
-	friends.press = function() FriendsMenu.Open(themeFor(match and match.game == "zm" and "zombies" or "glacier")) end
+	friends.press = function() FriendsMenu.Open(themeFor(playing.look)) end
 	if has("friends") then page:Add(friends) end
 	addPackLines(page)
 	addOwnLines(page, true)
@@ -344,8 +355,8 @@ end
 
 -- "HARDPOINT  /  ICEBREAKER", and which game that is; nil for anywhere else.
 local function whereTo(g)
-	for id in pairs(GAMES) do
-		if g.map and HubLogic.Find(gameOf(id).maps, g.map) then
+	for id in pairs(hub and hub.catalog or {}) do
+		if g.map and HubLogic.Find(gameOf(id).maps, g.map) and (g.mode == nil or HubLogic.Find(gameOf(id).modes, g.mode)) then
 			return ("%s  /  %s"):format(upper(labelOf(gameOf(id).modes, g.mode)), upper(labelOf(gameOf(id).maps, g.map))), id
 		end
 	end
@@ -369,41 +380,44 @@ pages.going = function(page)
 	end })
 end
 
--- MULTIPLAYER, and ZOMBIES' own main menu.
-local function frontOf(id)
-	return function(page)
-		local info = GAMES[id]
-		page.title, page.backdrop, page.accent = info.title, page.backdrop == "world" and "world" or info.look, MenuScreen.Accent(info.look)
-		page.subtitle = "OFFICIAL SERVERS AND CUSTOM GAMES"
-		page.heading = "MAIN MENU"
-		-- What a party plays is its leader's to pick.
-		local led = not MyParty.Leads()
-		local why = "Your party's leader picks what you play. Leave the party (FRIENDS) to go on your own."
-		page:Add({ text = "FIND A MATCH", disabled = led, why = "Your party's leader picks",
-			desc = led and why or (id == "mp" and "Quick play, or the mode you want." or "Pick a map, and be sent to a match on it.") .. (MyParty.Now() and " Your party comes too." or ""),
-			press = function() screen:Open(id == "mp" and "match" or "map", id) end })
-		if hub and not hub.here then
-			page:Add({ text = "SERVER BROWSER", gap = true, disabled = led, why = "Your party's leader picks",
-				desc = led and why or "Every game being played: official servers, and those players have made.",
-				press = function()
-					screen:Open("browser", id)
-					ask("list", id)
-				end })
-		end
-		page:Add({ text = "CUSTOM GAME", disabled = led, why = "Your party's leader picks", desc = led and why or (id == "mp" and "A game of your own: the mode, the map, the packs, and who can join."
-				or "A game of your own: the map, more packs with maps and guns, and who can join. The rules are set in its lobby.") .. pays(),
-			press = function() screen:Open("custom", id) end })
-		page:Add({ text = "CREATE A CLASS", desc = id == "mp" and "What you go in with: guns with their attachments and camos, a blade, a grenade and an ability."
-				or "What you start with: a pistol with its attachments and camo, and an ability.",
-			press = function() ClassMenu.Open(themeFor(info.look)) end })
+-- A GAME'S OWN PAGE: MULTIPLAYER, ZOMBIES, or any other pack's (Hub in its
+-- PackInfo: Glacier1/HubCatalog).
+local FIND = { mode = "Quick play, or the mode you want.", map = "Pick a map, and be sent to a match on it.", now = "Straight into the fullest game with room, or a new one." }
+pages.game = function(page)
+	local id = page.arg
+	local info = gameOf(id)
+	page.title, page.backdrop, page.accent = upper(info.title), page.backdrop == "world" and "world" or info.look, accentOf(info)
+	page.subtitle = "OFFICIAL SERVERS AND CUSTOM GAMES"
+	page.heading = "MAIN MENU"
+	-- What a party plays is its leader's to pick.
+	local led = not MyParty.Leads()
+	local why = "Your party's leader picks what you play. Leave the party (FRIENDS) to go on your own."
+	page:Add({ text = "FIND A MATCH", disabled = led, why = "Your party's leader picks",
+		desc = led and why or (info.findDesc or FIND[info.find] or FIND.mode) .. (MyParty.Now() and " Your party comes too." or ""),
+		press = function()
+			if info.find == "now" then return search(id, nil, nil) end
+			screen:Open(info.find == "map" and "map" or "match", id)
+		end })
+	if hub and not hub.here then
+		page:Add({ text = "SERVER BROWSER", gap = true, disabled = led, why = "Your party's leader picks",
+			desc = led and why or "Every game being played: official servers, and those players have made.",
+			press = function()
+				screen:Open("browser", id)
+				ask("list", id)
+			end })
+	end
+	page:Add({ text = "CUSTOM GAME", disabled = led, why = "Your party's leader picks",
+		desc = led and why or (info.customDesc or "A game of your own: the map, the packs, and who can join.") .. pays(),
+		press = function() screen:Open("custom", id) end })
+	if info.class then
+		page:Add({ text = "CREATE A CLASS", desc = info.classDesc or "What you go in with: guns with their attachments and camos, a blade, a grenade and an ability.",
+			press = function() ClassMenu.Open(themeFor(info.class == "zombies" and "zombies" or "glacier")) end })
 		page:Add({ text = "GUNSMITH", desc = "Your guns: attachments and a camo on each.",
 			press = function() pcall(G.OpenGunsmith, "presets", themeFor(info.look)) end })
-		addCareerLines(page, info.look)
-		page:Back("BACK", "Back to the main menu.")
 	end
+	if info.career then addCareerLines(page, info.look, info.cards) end
+	page:Back("BACK", "Back to the main menu.")
 end
-pages.mp = frontOf("mp")
-pages.zm = frontOf("zm")
 
 -- FIND A MATCH: any mode, or one of them.
 pages.match = function(page)
@@ -422,9 +436,9 @@ pages.match = function(page)
 	page:Back()
 end
 
--- ZOMBIES' FIND A MATCH: on which map. A match on it that has not got far is
--- joined (sv_zombies_late_round), or else a new one is made, whose lobby others
--- are sent to; the map is not changed in there.
+-- FIND A MATCH BY MAP (Hub.Find = "map": Zombies). A match on it that has not got
+-- far is joined (Glacier.MatchStatus: late), or else a new one is made, whose lobby
+-- others are sent to; the map is not changed in there.
 pages.map = function(page)
 	local id = page.arg
 	page.heading = "SELECT A MAP"
@@ -441,7 +455,7 @@ pages.map = function(page)
 	if #maps > 1 then
 		page:Add({ text = "ANY MAP", gap = true, small = true, desc = "Whichever has a match with room, the fullest first.", press = function() search(id, nil, nil) end })
 	elseif #maps == 0 then
-		page:Add({ text = "NO MAP TO PLAY ON", disabled = true, desc = "No official Zombies map is installed." })
+		page:Add({ text = "NO MAP TO PLAY ON", disabled = true, desc = "No official map for it is installed." })
 	end
 	page:Back()
 end
@@ -550,7 +564,7 @@ pages.custom = function(page)
 		local on = 0
 		for _, v in pairs(c.packs) do if v then on += 1 end end
 		page:Add({ text = "PACKS", small = true, value = on == 0 and "NONE" or tostring(on),
-			desc = id == "zm" and "More maps, guns and camos to play zombies with." or "What else is in the game: guns, items, whole packs of them.",
+			desc = g.packsDesc or "What else is in the game: maps, guns, items, whole packs of them.",
 			press = function() screen:Open("packs", id) end })
 	end
 	page:Add({ text = "WHO CAN JOIN", small = true, value = HubLogic.JOIN_NAMES[c.join],
@@ -661,16 +675,18 @@ local function sync()
 		screen:Show("main")
 		panel:Draw()
 		ask("state")
-		-- Back from a match: the page they went in by.
-		if FrontMenu.page then
-			local page = FrontMenu.page
-			FrontMenu.page = nil
-			if GAMES[page] and artShown() then screen:Open(page) end
-		end
 	elseif screen.showing and not want then
 		screen:Hide()
 	end
 	song()
+end
+
+-- Back from a match: the page they went in by, once it is known what games there are.
+local function goBackIn()
+	local id = FrontMenu.page
+	if not (id and hub and screen.showing and screen:Current() == "main") then return end
+	FrontMenu.page = nil
+	if hub.catalog and hub.catalog[id] and artShown() then screen:Open("game", id) end
 end
 
 local wasAlive, wasAdmin = nil, nil
@@ -731,7 +747,7 @@ function FrontMenu.Init()
 	-- Where a teleport here came from, and what went wrong, if anything did.
 	local ok, data = pcall(function() return TeleportService:GetLocalPlayerTeleportData() end)
 	if ok and type(data) == "table" then
-		if GAMES[data.glacierPage] then FrontMenu.page = data.glacierPage end
+		if type(data.glacierPage) == "string" then FrontMenu.page = data.glacierPage end
 		if type(data.glacierNotice) == "string" then
 			task.delay(3, function() screen:Say(string.sub(data.glacierNotice, 1, 120), true) end)
 		end
@@ -761,6 +777,7 @@ function FrontMenu.Init()
 			if what == "state" and type(a) == "table" then
 				hub = a
 				refresh()
+				goBackIn()
 			elseif what == "list" and type(b) == "table" then
 				lists[a] = { rows = b, at = os.clock() }
 				if screen:Current() == "browser" then refresh() end
@@ -771,7 +788,8 @@ function FrontMenu.Init()
 					if screen:Current() == "going" then screen:Back() end
 				else
 					going = { text = tostring(a), map = b, mode = c }
-					TravelScreen.Going(going.text, whereTo(going))
+					local where, id = whereTo(going)
+					TravelScreen.Going(going.text, where, id, gameOf(id).tips)
 					if not screen.showing then return end
 					if screen:Current() == "going" then refresh() else screen:Open("going") end
 				end

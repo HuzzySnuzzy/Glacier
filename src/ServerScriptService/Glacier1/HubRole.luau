@@ -13,7 +13,8 @@
 --
 -- sv_hub: "auto" (default) makes public servers the hub unless the place
 -- plays something of its own -- mp_gamemode set, or a pack that brings a
--- game mode ticked to load at Play. "on": always. "off": never, and
+-- game mode ticked to load at Play -- or no pack of the place has a game for
+-- the menu (Hub in its PackInfo: HubCatalog). "on": always. "off": never, and
 -- reserved servers are left to the place's own scripts.
 --
 -- MapServer, GamemodeServer and SaveServer ask here as they start, so this
@@ -48,6 +49,15 @@ local function ownGame()
 	return false
 end
 
+-- Whether there is a game to put on the menu.
+local function anyGame()
+	local packs = ServerStorage:FindFirstChild("Packs")
+	for _, root in ipairs(packs and packs:GetChildren() or {}) do
+		if type(HubRole.PackInfo(root).Hub) == "table" then return true end
+	end
+	return false
+end
+
 -- Whether this place has the hub, whatever this server is.
 local on = nil
 function HubRole.On()
@@ -59,7 +69,7 @@ function HubRole.On()
 		on = true
 	else
 		on = Config.Values.mp_gamemode == Config.Defaults.mp_gamemode
-			and not (Config.Values.mp_packmode ~= false and ownGame())
+			and not (Config.Values.mp_packmode ~= false and ownGame()) and anyGame()
 	end
 	return on
 end

@@ -503,6 +503,7 @@ local function renderPacks()
 		local line = ("%s  v%s  by %s  --  %s"):format(info.name, tostring(info.version or "?"), tostring(info.author or "?"), when)
 		if info.broken then line = "PackInfo does not load -- open it" end
 		UI.Label(this, line, { small = true, color = info.broken and "ErrorText" or "MainText" })
+		if info.short then UI.Label(this, "It will not be installed: " .. info.short, { small = true, color = "ErrorText" }) end
 		local s = Packs.Summary(pack)
 		UI.Label(this, ("%d weapons, %d items, %d maps, %d systems, %d vehicles, %d assets, %d NPC kinds, %d materials")
 			:format(s.weapons, s.items, s.maps, s.systems, s.vehicles, s.assets, s.npcs, s.materials or 0), { dim = true, small = true })

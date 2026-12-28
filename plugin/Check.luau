@@ -168,6 +168,8 @@ local function checkPack(out, pack, owners, held)
 	elseif info and Packs.Info(pack).broken then
 		add(out, "error", ("%s: PackInfo does not load -- it should return { Name, Author, Version, Enabled }"):format(pack.Name), info)
 	end
+	local short = info and info:IsA("ModuleScript") and Packs.Info(pack).short
+	if short then add(out, "error", ("%s: %s -- it will not be installed"):format(pack.Name, short), info) end
 	local tags = pack:FindFirstChild("MapTags")
 	if tags and not tags:IsA("ModuleScript") then
 		add(out, "warn", ("%s: MapTags is a %s, not a ModuleScript -- the tools cannot read it"):format(pack.Name, tags.ClassName), tags)

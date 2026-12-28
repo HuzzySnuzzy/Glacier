@@ -7,12 +7,7 @@
 
 local function mode()
 	-- Server only, so found when a command runs, not when this is required.
-	local glacier = game:GetService("ServerScriptService"):FindFirstChild("Glacier1")
-	local folder = glacier and glacier:FindFirstChild("Gamemode")
-	local module = folder and folder:FindFirstChild("Zombies")
-	if not module then return nil end
-	local ok, Zombies = pcall(require, module)
-	return ok and Zombies or nil
+	return require(game:GetService("ReplicatedStorage"):WaitForChild("Glacier")).ModeModule("Zombies")
 end
 
 local function cheat(name, ...)

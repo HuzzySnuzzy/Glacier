@@ -5,11 +5,8 @@
 -- The mode's module, while it is the one that plays (server only: looked up as a
 -- command runs).
 local function mode()
-	local glacier = game:GetService("ServerScriptService"):FindFirstChild("Glacier1")
-	local folder = glacier and glacier:FindFirstChild("Gamemode")
-	local module = folder and folder:FindFirstChild("Tycoon")
-	local ok, got = pcall(function() return module and require(module) end)
-	return ok and got and got.Running() and got or nil
+	local got = require(game:GetService("ReplicatedStorage"):WaitForChild("Glacier")).ModeModule("Tycoon")
+	return got and got.Running() and got or nil
 end
 
 local function who(ctx, name)

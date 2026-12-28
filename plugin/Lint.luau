@@ -47,8 +47,13 @@ local function aliasesOf(text)
 		glacier.Glacier = true
 	end
 	for name in text:gmatch("local%s+([%a_][%w_]*)%s*=%s*ctx%.Glacier") do glacier[name] = true end
-	for name in text:gmatch("local%s+([%a_][%w_]*)%s*=%s*require%([^\n]-[\"']Glacier[\"']%)") do glacier[name] = true end
-	for name in text:gmatch("local%s+([%a_][%w_]*)%s*=%s*require%([^\n]-%.Glacier%)") do glacier[name] = true end
+	-- (Not what it is asked for on the same line: local mode = require(...).ModeModule("X").)
+	for name, after in text:gmatch("local%s+([%a_][%w_]*)%s*=%s*require%([^\n]-[\"']Glacier[\"']%)%s*%)?([^\n]?)") do
+		if after ~= "." and after ~= ":" then glacier[name] = true end
+	end
+	for name, after in text:gmatch("local%s+([%a_][%w_]*)%s*=%s*require%([^\n]-%.Glacier%)([^\n]?)") do
+		if after ~= "." and after ~= ":" then glacier[name] = true end
+	end
 	for name in text:gmatch("local%s+([%a_][%w_]*)%s*=%s*Glacier%s*\n") do glacier[name] = true end
 	for name in text:gmatch("local%s+([%a_][%w_]*)%s*=%s*require%([^\n]-[\"']Config[\"']%)") do config[name] = true end
 	for name in text:gmatch("local%s+([%a_][%w_]*)%s*=%s*require%([^\n]-%.Config%)") do config[name] = true end

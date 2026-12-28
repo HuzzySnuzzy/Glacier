@@ -19,8 +19,8 @@
 --   Glacier.FrontMenu("MyPack", nil)              as it was. (Glacier.RefreshMenu(): drawn
 --                                                 again, when something on it has changed)
 --
--- The engine's lines, by name: class, gunsmith, cards, store, barracks, mp, zm, party,
--- friends, packs. RESUME, OPTIONS and QUIT are always there: nobody is shut in.
+-- The engine's lines, by name: class, gunsmith, cards, store, barracks, games (every
+-- game on the menu; or one of them by its Hub.Game: mp, zm), party, friends, packs. RESUME, OPTIONS and QUIT are always there: nobody is shut in.
 --
 -- The skin's pieces: row and row_on (behind a line; behind the one that is chosen), card
 -- (behind the card), logo (in place of the title), icon_<name> (before a line).

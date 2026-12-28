@@ -158,8 +158,13 @@ do
 	check(Hub.CleanCustom({ game = "mp", mode = "TDM", map = "Z" }, catalog) == nil, "not on a map it does not suit")
 	check(Hub.CleanCustom({ game = "mp", mode = "Zombies", map = "D" }, catalog) == nil, "a mode of another game")
 	check(Hub.CleanCustom("x", catalog) == nil and Hub.CleanCustom(nil, catalog) == nil, "rubbish")
-	local z = Hub.CleanCustom({ game = "zm", mode = "TDM", map = "D", packs = { "Extra" }, x = 0 / 0 }, catalog)
-	check(z and z.mode == "Zombies" and #z.packs == 0 and z.x == 4, "zombies is only ever zombies")
+	local z = Hub.CleanCustom({ game = "zm", map = "D", packs = { "Extra" }, x = 0 / 0 }, catalog)
+	check(z and z.mode == "Zombies" and #z.packs == 0 and z.x == 4, "a game of one mode needs none said")
+	check(Hub.CleanCustom({ game = "zm", mode = "TDM", map = "D" }, catalog) == nil, "but not another game's")
+	check(Hub.CleanCustom({ game = "nope", mode = "TDM", map = "A" }, catalog) == nil and Hub.CleanCustom({ mode = "TDM", map = "A" }, catalog) == nil, "a game nobody has, or none said")
+	catalog.mine = { modes = { { name = "Race", max = 6 } }, maps = { { name = "T", fits = { Race = true } } }, packs = {} }
+	local own = Hub.CleanCustom({ game = "mine", mode = "Race", map = "T", x = 3 }, catalog)
+	check(own and own.game == "mine" and own.x == 3, "any pack's game, by its own name")
 	local maps = { { name = "A" }, { name = "B" }, { name = "C" } }
 	local pool = Hub.CleanPool({ "A", "X", 4 }, maps)
 	check(pool and pool.A and not pool.X, "a pool of maps there are")

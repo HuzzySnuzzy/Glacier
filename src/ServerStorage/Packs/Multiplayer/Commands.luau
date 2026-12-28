@@ -7,15 +7,11 @@ local MODES = { "TeamDeathmatch", "FreeForAll", "Hardpoint", "Domination", "Sear
 -- The match that is running, and its mode (server only: looked up as a
 -- command runs).
 local function running()
-	local glacier = game:GetService("ServerScriptService"):FindFirstChild("Glacier1")
-	local folder = glacier and glacier:FindFirstChild("Gamemode")
+	local G = require(game:GetService("ReplicatedStorage"):WaitForChild("Glacier"))
 	for _, name in ipairs(MODES) do
-		local module = folder and folder:FindFirstChild(name)
-		if module then
-			local ok, mode = pcall(require, module)
-			local match = ok and mode.Match and mode.Match()
-			if match then return match, mode end
-		end
+		local mode = G.ModeModule(name)
+		local match = mode and mode.Match and mode.Match()
+		if match then return match, mode end
 	end
 	return nil
 end

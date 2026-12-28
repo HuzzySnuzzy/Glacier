@@ -51,7 +51,7 @@ local Glacier = {}
 
 Glacier.IsServer = IS_SERVER
 Glacier.IsClient = IS_CLIENT
-Glacier.Version  = "1.1.0"
+Glacier.Version  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Version")).NUMBER
 -- True while the mod menu's ESP Names draws everybody's name on this screen: a
 -- pack that draws its own over heads leaves them out meanwhile.
 Glacier.EspNames = false
@@ -229,6 +229,11 @@ local function registryEntry(key)
 	end
 end
 
+-- WHAT IS OPEN TO PACKS: this table, and the functions of Glacier below it. A pack may
+-- have one of the shared ones from here (Glacier.UiSound) or require it from
+-- ReplicatedStorage.GlacierModules by its name: either way it stays as it is until
+-- Glacier's major version changes (GlacierModules/Version). What is not here can change
+-- any day. tools/pack_api.py reads the table and says when a pack uses something else.
 local MODULES = {
 	-- shared
 	Config         = { vm = "both",   get = sharedModule("Config") },
@@ -262,6 +267,29 @@ local MODULES = {
 	HudDevice      = { vm = "client", get = sharedModule("HudDevice") },  -- the device in the corner (Glacier.HudDevice makes one)
 
 	TouchHud       = { vm = "client", get = sharedModule("TouchHud") },   -- where everything goes on a phone, and whether touch is in use
+	HudKit         = { vm = "client", get = sharedModule("HudKit") },     -- plain HUD pictures: panels, bars, slots
+	DialImages     = { vm = "client", get = sharedModule("DialImages") },
+	FaceImages     = { vm = "both",   get = sharedModule("FaceImages") },
+	MenuBackdrop   = { vm = "client", get = sharedModule("MenuBackdrop") }, -- the moving picture behind a menu
+	UiSkin         = { vm = "client", get = sharedModule("UiSkin") },     -- a menu's pictures (rows, cards, icons)
+	UiSound        = { vm = "client", get = sharedModule("UiSound") },    -- click, move, back, a no, a notice
+	ButtonIcons    = { vm = "client", get = sharedModule("ButtonIcons") }, -- a key's or a controller button's picture
+	Press          = { vm = "client", get = sharedModule("Press") },      -- one press, taken once
+	Typing         = { vm = "client", get = sharedModule("Typing") },     -- whether somebody is typing
+	FriendMark     = { vm = "client", get = sharedModule("FriendMark") },
+	Version        = { vm = "both",   get = sharedModule("Version") },    -- which Glacier this is
+	ItemRegistry   = { vm = "both",   get = sharedModule("ItemRegistry") }, -- every weapon and item there is, and its numbers
+	Content        = { vm = "both",   get = sharedModule("Content") },    -- where packs' content is
+	PackCommands   = { vm = "both",   get = sharedModule("PackCommands") },
+	MapTags        = { vm = "both",   get = sharedModule("MapTags") },
+	Regions        = { vm = "both",   get = sharedModule("Regions") },
+	Water          = { vm = "both",   get = sharedModule("Water") },
+	HubLogic       = { vm = "both",   get = sharedModule("HubLogic") },   -- matches and server lists: the rules
+	GunsmithRules  = { vm = "both",   get = sharedModule("Gunsmith") },   -- attachments, camos, builds (Gunsmith: the server's own)
+	CamoStreaks    = { vm = "both",   get = sharedModule("CamoStreaks") },
+	CardSettings   = { vm = "both",   get = sharedModule("CardSettings") },
+	ModelAxis      = { vm = "both",   get = sharedModule("ModelAxis") },
+	R15Skin        = { vm = "both",   get = sharedModule("R15Skin") },    -- an R15 body over an R6 one
 
 	-- client
 	State        = { vm = "client", get = clientModule("State") },
@@ -377,6 +405,18 @@ function Glacier.Await(name, timeout)
 
 	warn(("[Glacier] Await('%s') timed out after %.1fs"):format(name, timeout or 10))
 	return nil
+end
+
+-- A GAME MODE'S MODULE, by its name (a pack's own, mostly: Gamemodes/<name>, for its
+-- commands and items to reach the match with), or nil when there is none. Server; nil
+-- on a client.
+function Glacier.ModeModule(name)
+	local folder = findServerFolder()
+	folder = folder and folder:FindFirstChild("Gamemode")
+	local module = folder and folder:FindFirstChild(tostring(name))
+	if not (module and module:IsA("ModuleScript")) then return nil end
+	local ok, mode = pcall(require, module)
+	return ok and type(mode) == "table" and mode or nil
 end
 
 function Glacier.ListNames()
@@ -1302,7 +1342,7 @@ function Glacier.WipeWorldSave(keep) return saves("WipeWorldSave").WipeWorld(kee
 -- plays when the hub made it.
 --   ServerRole()      "hub" (the main menu), "match" or "open" (neither)
 --   Match()           both sides: { kind = "official" | "custom", game =
---                     "mp" | "zm", mode, label, host, map, x (seats) }, or
+--                     "mp", "zm" or whichever pack's (Hub.Game), mode, label, host, map, x (seats) }, or
 --                     nil when nobody picked this from the hub's menus
 --   MatchStatus(t)    server, for the mode: what the server browser says it
 --                     is doing: { text = "ROUND 6", late = true (nobody

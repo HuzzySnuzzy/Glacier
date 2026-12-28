@@ -22,6 +22,7 @@ return {
 	Name = "$name",
 	Author = "$author",
 	Version = "1",
+	Glacier = "$glacier",   -- the oldest Glacier it works with
 	-- false: installed only by `pack_load $name`, for a pack that changes
 	-- the game for everyone (the hotbar, the controls, the rules).
 	Enabled = true,
@@ -241,8 +242,8 @@ function Templates.Behavior(name, usable, destructible, trigger)
 	return text .. "}\n"
 end
 
-function Templates.PackInfo(name, author)
-	return fill(PACK_INFO, { name = name, author = author or "you" })
+function Templates.PackInfo(name, author, glacier)
+	return fill(PACK_INFO, { name = name, author = author or "you", glacier = glacier or "1.2.0" })
 end
 
 function Templates.MapTags(name)

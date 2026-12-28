@@ -40,7 +40,7 @@ if not screen then
 end
 pcall(function()
 	local data = TeleportService:GetLocalPlayerTeleportData()
-	if type(data) == "table" and type(data.glacierGame) == "string" then screen:For(data.glacierGame) end
+	if type(data) == "table" and type(data.glacierGame) == "string" then screen:For(data.glacierGame, data.glacierTips) end
 end)
 screen:Status("Loading...")
 screen:Show(playerGui)

@@ -17,7 +17,8 @@
 --   screen:Status(text)       what is being done
 --   screen:Share(0..1)        how far along; it never goes back
 --   screen:Where(text)        what for: "HARDPOINT  /  ICEBREAKER"
---   screen:For("mp" / "zm")   that game's tips (nil: all of them)
+--   screen:For(game, tips)    on the way to that game: its tips too (Hub.Tips in its
+--                             pack's PackInfo; nil: only the ones for any)
 --   screen:Skip(fn)           a button (and Cross / A) that calls it
 --   screen:Hide()             off the screen, kept
 --   screen:Leave()            fades, and is gone
@@ -35,23 +36,14 @@ LoadLook.ENGINE = 139773569388926   -- Glacier's icon, small in the corner
 
 LoadLook.NAME = "ENFROSTED"
 
--- { what it says, the game it is about (nil: any) }
+-- For any game. A game's own come from its pack (Hub.Tips in its PackInfo).
 LoadLook.TIPS = {
-	{ "It is all one save: a gun you level in Zombies is as far along in Multiplayer." },
-	{ "A headshot does four times the damage." },
-	{ "Crouch to steady your aim. Running and jumping throw it wide." },
-	{ "A camo you buy is for every gun. One you earn is for the gun that earned it." },
-	{ "Past the last rank you can prestige, ten times, with new emblems each time." },
-	{ "Custom games let you pick the map and the rules, and who can join." },
-	{ "Bots make up the numbers. They leave as players come in.", "mp" },
-	{ "With Scavenger, walk over a gun like one of yours to take its ammo.", "mp" },
-	{ "There is no coming back in Search and Destroy until the next round.", "mp" },
-	{ "You can change a class on the way back in: edit it where you pick it.", "mp" },
-	{ "The last zombie of a round glows orange, even through walls.", "zm" },
-	{ "Shoot a zombie's legs out and it has to crawl.", "zm" },
-	{ "Ice zombies shatter easily, and the last of them always leaves a Full Reload.", "zm" },
-	{ "The Upgrader needs the power on.", "zm" },
-	{ "An upgraded gun glows in one of six colours. Which one is up to luck.", "zm" },
+	"It is all one save: a gun you level in one game is as far along in every other.",
+	"A headshot does four times the damage.",
+	"Crouch to steady your aim. Running and jumping throw it wide.",
+	"A camo you buy is for every gun. One you earn is for the gun that earned it.",
+	"Past the last rank you can prestige, ten times, with new emblems each time.",
+	"Custom games let you pick the map and the rules, and who can join.",
 }
 
 local LOOK = 1           -- one from a server with another look is not carried on with
@@ -196,7 +188,10 @@ local function wrap(gui)
 			table.insert(self.flakes, { f = f, x = f.Position.X.Scale, y = f.Position.Y.Scale, i = i, fall = 0.035 + f.Size.X.Offset * 0.013, sway = part(i, 5) * 6.28 })
 		end
 	end
-	self:For(gui:GetAttribute("Game"))
+	-- (Tips go along on the screen itself, a line each.)
+	local tips = {}
+	for t in string.gmatch(tostring(gui:GetAttribute("Tips") or ""), "[^\n]+") do table.insert(tips, t) end
+	self:For(gui:GetAttribute("Game"), tips)
 	self:fitted()
 	return self
 end
@@ -259,13 +254,17 @@ function Screen:Share(n)
 	self.share = math.max(self.share, math.min(math.max(n, 0), 1))
 end
 
-function Screen:For(which)
+function Screen:For(which, own)
 	if self.tips and self.game == which then return end
 	self.game = which
 	self.gui:SetAttribute("Game", which)
+	own = type(own) == "table" and own or {}
+	self.gui:SetAttribute("Tips", #own > 0 and table.concat(own, "\n") or nil)
 	local tips = {}
-	for _, t in ipairs(LoadLook.TIPS) do
-		if which == nil or t[2] == nil or t[2] == which then table.insert(tips, math.random(#tips + 1), t[1]) end
+	for _, list in ipairs({ LoadLook.TIPS, own }) do
+		for _, t in ipairs(list) do
+			if type(t) == "string" and t ~= "" then table.insert(tips, math.random(#tips + 1), t) end
+		end
 	end
 	-- (The one on the screen stays until its time is up.)
 	local now = self.tip.Text

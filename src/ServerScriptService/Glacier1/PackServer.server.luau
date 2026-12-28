@@ -88,6 +88,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
 local AmmoTypes = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("AmmoTypes"))
 local HandlePart = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HandlePart"))
+local Version = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Version"))
 local VehicleDefs = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("VehicleDefs"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 local PackListModule = require(script.Parent:WaitForChild("PackList"))
@@ -635,6 +636,9 @@ end
 
 local function install(root, source)
 	local meta = readMeta(root)
+	-- (Before anything of it is anywhere: the Glacier it says it needs.)
+	local suits, short = Version.Suits(meta.Glacier)
+	if not suits then error(short, 0) end
 
 	local pack = {
 		name = tostring(meta.Name or root.Name),
@@ -643,6 +647,7 @@ local function install(root, source)
 		-- The game mode this pack is played as (PackInfo's Gamemode):
 		-- GamemodeServer starts it at boot (mp_packmode).
 		gamemode = type(meta.Gamemode) == "string" and meta.Gamemode or nil,
+		info = meta,
 		source = source,
 		classes = {}, maps = {}, vehicles = {}, systems = {}, assets = {}, npcs = {},
 		missingModels = {}, notes = {},
@@ -967,6 +972,8 @@ Config.Command("pack_list", {
 			table.insert(lines, colour(OFF, "  OFF  " .. entry.name)
 				.. colour(DIM, ("  [local]%s   pack_load %s"):format(
 					entry.meta.Version and ("  v" .. tostring(entry.meta.Version)) or "", entry.name)))
+			local suits, short = Version.Suits(entry.meta.Glacier)
+			if not suits then table.insert(lines, colour(WARN, "         " .. short)) end
 		end
 		reply(ctx, table.concat(lines, "\n"), false, true)
 		return true

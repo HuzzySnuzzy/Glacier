@@ -8,7 +8,7 @@
 -- A SERVER'S ENTRY, as it is listed (short names: it is stored many times):
 --
 --   kind   "official" or "custom"
---   game   "mp" or "zm"
+--   game   which game: "mp", "zm", a pack's own (Hub in its PackInfo)
 --   mode   the game mode's module (TeamDeathmatch)
 --   map    the map up now
 --   n, x   players in it, and the most it takes
@@ -257,10 +257,10 @@ Hub.Find = findIn
 -- and why. Nothing they sent is kept as they sent it.
 function Hub.CleanCustom(raw, catalog)
 	if type(raw) ~= "table" then return nil, "Nothing was chosen." end
-	local gameName = raw.game == "zm" and "zm" or "mp"
-	local game = catalog[gameName]
+	local gameName = raw.game
+	local game = type(gameName) == "string" and catalog[gameName] or nil
 	if not game or #game.modes == 0 then return nil, "That game is not installed here." end
-	local mode = findIn(game.modes, raw.mode) or (gameName == "zm" and game.modes[1]) or nil
+	local mode = findIn(game.modes, raw.mode) or (raw.mode == nil and #game.modes == 1 and game.modes[1]) or nil
 	if not mode then return nil, "Pick a game mode." end
 	local map = findIn(game.maps, raw.map)
 	if not map or not (map.fits and map.fits[mode.name]) then

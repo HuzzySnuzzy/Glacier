@@ -45,12 +45,26 @@ return {
 	Name = "Multiplayer",
 	Author = "Glacier",
 	Version = "1",
+	Glacier = "1.2.0",   -- the oldest one it works with (GlacierModules/Version)
 	-- Off: the hub installs it in a server that plays it. Or the main menu's
 	-- Packs page, `pack_load Multiplayer`, Dev Tools' Autoload tick.
 	Enabled = false,
 	Gamemode = "TeamDeathmatch",
 	Hub = {
 		Game = "mp",
+		Title = "MULTIPLAYER",
+		Order = 10,
+		Class = "mp",
+		Versus = true,
+		Packs = "any",
+		CustomDesc = "A game of your own: the mode, the map, the packs, and who can join.",
+		PacksDesc = "What else is in the game: guns, items, whole packs of them.",
+		Tips = {
+			"Bots make up the numbers. They leave as players come in.",
+			"With Scavenger, walk over a gun like one of yours to take its ammo.",
+			"There is no coming back in Search and Destroy until the next round.",
+			"You can change a class on the way back in: edit it where you pick it.",
+		},
 		Modes = {
 			{ Mode = "TeamDeathmatch", Name = "Team Deathmatch", Desc = "Two teams. Every kill is a point.", Max = 12, Min = 2, Needs = { SIDES },
 				Rules = with(rules(SCORE, { 25, 50, 75, 100, 150 }, 75, { 5, 10, 15, 20, 0 }, 10), respawn(3), bots(12, 12), LEVEL, FRIENDLY, TRICKS) },

@@ -77,6 +77,31 @@ out. `pack_load` says "already installed" for either.
 Every pack goes through the same install, so a pack that works from the repo
 works from an asset ID.
 
+## What a pack may use
+
+A pack can live anywhere: its own repository, an asset on Roblox. So that it
+keeps working as Glacier changes, it uses what is **open to packs**, and nothing
+else of the engine:
+
+- **`Glacier.<name>`**: every function there, and every module in its list
+  (`MODULES` in `ReplicatedStorage/Glacier`). `Glacier.ListNames()` says them all.
+- **A shared module of that list** may be required by its name instead:
+  `require(ReplicatedStorage.GlacierModules.ItemRegistry)` is `Glacier.ItemRegistry`.
+- **Its own mode's module**, from its commands and items:
+  `Glacier.ModeModule("Infection")` (server; nil when there is none).
+
+`ServerScriptService.Glacier1`, and a module of `GlacierModules` that is not in the
+list, can change any day. `tools/pack_api.py` says where a pack uses one
+(`python tools/pack_api.py <the pack's folder>`), and `tools/check_place.py` runs it.
+Missing something? Put it in the list, or ask for it.
+
+**`Glacier = "1.2.0"` in PackInfo** is the oldest Glacier the pack works with. On an
+older one, or one with another first number, it is not installed: the output, `pack_list`,
+the main menu and Dev Tools say which it needs. `version` in the console says which
+this one is (`GlacierModules/Version`). There, the last number goes up for what packs
+cannot notice, the middle one when there is something new for them, and the first
+when something they could use is gone.
+
 **A later pack wins.** Anything already installed under the same name is
 replaced, and the output says so in one line per pack ("X overrides 10 from
 Base: ..."), so a pack that overrides another goes after it.
@@ -86,9 +111,10 @@ Base: ..."), so a pack that overrides another goes after it.
 ```
 RiflePack                (Model or Folder; the name is up to you)
   PackInfo               ModuleScript, optional: return { Name = "Rifles", Author = "you", Version = "1",
+                           Glacier = "1.2.0", -- the oldest Glacier it works with ("What a pack may use")
                            Enabled = false, -- only for a repo pack that should wait for pack_load
                            Gamemode = "Zombies", -- optional: the mode it is played as, started at boot
-                           Hub = { Game = "mp", Modes = { ... } } -- optional: its modes on the main menu (HUB.md) }
+                           Hub = { Game = "rifles", Title = "RIFLES", Modes = { ... } } -- optional: a game on the main menu (HUB.md) }
   Weapons                Folder
     ak47                 ModuleScript: the weapon's definition
     ak47                 Model, same name: how it looks, in hand and on the floor
@@ -1041,7 +1067,7 @@ pictures. In your pack's client module:
 ```lua
 Glacier.FrontMenu("MyPack", {
 	title = "ICEWORKS",                              -- or a function, asked each time it is drawn
-	hide = { "class", "gunsmith", "cards", "barracks", "mp", "zm" },
+	hide = { "class", "gunsmith", "cards", "barracks", "games" },
 	lines = {
 		{ text = "STORE", icon = "store", desc = "Passes, and what helps you along.",
 		  shown = function() return Glacier.ShopCount() > 0 end,
@@ -1057,7 +1083,7 @@ Glacier.FrontMenu("MyPack", nil)                         -- as it was
 ```
 
 - **`hide`**: the engine's lines by name: `class`, `gunsmith`, `cards`, `store`, `barracks`,
-  `mp`, `zm`, `party`, `friends`, `packs`. RESUME, OPTIONS and QUIT are always there:
+  `games` (every game there is; or one by its `Game`: `mp`, `zm`), `party`, `friends`, `packs`. RESUME, OPTIONS and QUIT are always there:
   nobody is shut in.
 - **`lines`** stand over FRIENDS, or with `last = true` under it. `value` is written at a line's right
   end; it, `text`, `desc` and `shown` may be functions.

@@ -262,6 +262,7 @@ local function play(setup)
 	local mode = game_ and HubLogic.Find(game_.modes, setup.mode)
 	if not mode then return false, ("there is no mode called %s here"):format(tostring(setup.mode)) end
 	setup.label = mode.label
+	setup.versus = game_.versus
 
 	-- The packs a player added first, so what the game's own does with guns
 	-- and maps finds them there.
@@ -539,6 +540,12 @@ local function newServer(setup, holdFor)
 	return id
 end
 
+-- What the loading screen says on the way to that game.
+local function tipsOf(gameId)
+	local game_ = gameId and HubCatalog.Read()[gameId]
+	return game_ and game_.tips or nil
+end
+
 local bring = {}    -- [plr] = { user ids }: friends asked along before there was a match
 local LED = "Your party's leader picks the game. Leave the party to go by yourself"
 
@@ -559,7 +566,7 @@ local function travel(plr, token, id, to)
 			till = os.time() + 60,
 		})
 	end
-	local ok, why = send(list, id, { glacierGame = to.game, glacierBring = bring[plr], glacierBy = plr.UserId })
+	local ok, why = send(list, id, { glacierGame = to.game, glacierTips = tipsOf(to.game), glacierBring = bring[plr], glacierBy = plr.UserId })
 	if ok then return end
 	for _, p in ipairs(list) do
 		if asking[p] == token then
@@ -1161,7 +1168,11 @@ remote.OnServerEvent:Connect(function(plr, op, a, b, c)
 	-- From here on: the hub, or somewhere it can be reached from. A match
 	-- is left first.
 	if not OFFERED or ROLE == "match" or (HERE and match) then return end
-	local gameId = a == "zm" and "zm" or "mp"
+	local gameId = nil
+	if op == "find" or op == "list" then
+		if not HubCatalog.Has(a) then return end
+		gameId = a
+	end
 	if op == "find" then
 		start(plr, find, gameId, type(b) == "string" and b or nil, c)
 	elseif op == "create" then

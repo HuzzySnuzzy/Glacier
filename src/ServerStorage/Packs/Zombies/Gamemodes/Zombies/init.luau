@@ -103,12 +103,7 @@ do
 	end
 end
 
-local Registry = nil
-pcall(function()
-	local glacier = script.Parent and script.Parent.Parent
-	local r = glacier and glacier:FindFirstChild("Registry")
-	if r then Registry = require(r) end
-end)
+local Registry = G.Try("Registry")
 
 local Zombies = { Name = "Zombies",
 	-- For the main menu's Packs page (the Zombies lobby): what it is, and

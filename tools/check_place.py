@@ -21,6 +21,7 @@ rigs) are reported as WARNINGS, with where to drop the export -- see
 ASSETS below. A missing script or module is an ERROR and fails the run.
 """
 import base64
+import glob
 import json
 import os
 import re
@@ -28,6 +29,7 @@ import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -594,23 +596,34 @@ def run_plugin_code_test():
         return [], []
     if not lua:
         return [], ["no lua5.1 on PATH -- the plugin's code helpers were not tested"]
-    errors = []
-    for name in ("test_plugin_code.lua", "test_anim_rig.lua", "test_r15tor6.lua", "test_r15skin.lua", "test_r15body.lua", "test_spawneffects.lua", "test_heldview.lua", "test_bulletpath.lua", "test_weapontuning.lua",
-                 "test_chattext.lua", "test_balance.lua", "test_zombies_loot.lua",
-                 "test_zombies_ready.lua", "test_beat_tracker.lua", "test_weapon_xp.lua",
-                 "test_soldier_sense.lua", "test_weapon_balance.lua",
-                 "test_recoil.lua", "test_rapidfire.lua", "test_weather.lua", "test_wind.lua", "test_lensdrops.lua", "test_wetness.lua", "test_camomotion.lua", "test_weapongear.lua", "test_obsidian.lua", "test_camoart.lua",
-                 "test_teleporter.lua", "test_padroutes.lua", "test_npcways.lua", "test_windowways.lua", "test_weaponfx.lua",
-                 "test_eyeheight.lua", "test_barrelglow.lua", "test_barrelsmoke.lua", "test_ammohud.lua", "test_hud.lua", "test_hudholo.lua", "test_hudsteel.lua", "test_hudmotion.lua", "test_bodywatch.lua", "test_touchhud.lua", "test_tutorial.lua", "test_temperature.lua", "test_npc_downed.lua", "test_npc_look.lua", "test_snow.lua", "test_hub.lua", "test_party.lua", "test_loadouts.lua", "test_classmenu.lua", "test_multiplayer.lua", "test_career.lua", "test_dataedit.lua", "test_medals.lua", "test_uisound.lua", "test_buttonicons.lua", "test_mpbots.lua", "test_npcpacket.lua", "test_routeslots.lua", "test_npcsteer.lua", "test_bodyboxes.lua", "test_bodydetail.lua", "test_melee.lua", "test_shellreload.lua", "test_reloadswap.lua", "test_cards.lua", "test_zombies_cards.lua", "test_bodyfun.lua", "test_ragdoll.lua", "test_padoverlay.lua", "test_press.lua", "test_stance.lua", "test_friends.lua", "test_scavenger.lua", "test_nametags.lua", "test_modaim.lua", "test_minimap.lua", "test_spectate.lua", "test_lying.lua", "test_movement.lua", "test_soundclock.lua", "test_shells.lua", "test_loadscreen.lua", "test_adsidle.lua", "test_attachplace.lua", "test_mapclean.lua", "test_slowmotion.lua", "test_gamepause.lua", "test_nextgun.lua", "test_sprintout.lua", "test_multiplayer_layout.lua", "test_tycoon.lua", "test_camerazoom.lua", "test_crosshairfor.lua", "test_zombies_online.lua", "test_ice.lua", "test_growth.lua", "test_shop.lua", "test_wallpush.lua", "test_stride.lua", "test_tails.lua", "test_ears.lua", "test_handheld.lua", "test_nearview.lua", "test_handlepart.lua", "test_airroute.lua"):
-        path = os.path.join(ROOT, "tools", name)
-        if not os.path.exists(path):
-            continue
+    # Every tools/test_*.lua there is, as many at once as there are processors.
+    tests = sorted(glob.glob(os.path.join(ROOT, "tools", "test_*.lua")))
+
+    def run(path):
+        name = os.path.basename(path)
         result = subprocess.run([lua, path, ROOT], capture_output=True, text=True, cwd=ROOT)
         found = [f"[{name}] {line[6:]}" for line in result.stdout.splitlines() if line.startswith("FAIL: ")]
         if result.returncode != 0 and not found:
             found.append(f"[{name}] the test did not run: " + (result.stderr.strip() or result.stdout.strip())[-400:])
-        errors += found
+        return found
+
+    errors = []
+    with ThreadPoolExecutor(os.cpu_count() or 2) as pool:
+        for found in pool.map(run, tests):
+            errors += found
     return errors, []
+
+
+def map_checks():
+    """The packs' maps that are here (each has its own tools/check_<map>.py),
+    walked at once."""
+    there = [f for f, tool in ((check_depot, "check_depot.py"), (check_mp_maps, "check_mp_maps.py"),
+                               (check_tycoon_map, "check_tycoon_map.py"))
+             if os.path.exists(os.path.join(ROOT, "tools", tool))]
+    if not there:
+        return []
+    with ProcessPoolExecutor(len(there)) as pool:
+        return [e for found in [pool.submit(f) for f in there] for e in found.result()]
 
 
 def check_depot():
@@ -723,9 +736,9 @@ def main():
     warnings += gwarnings
     errors += check_remote_names(os.path.join(ROOT, "src"))
     errors += check_fades(os.path.join(ROOT, "src"))
-    errors += check_depot()
-    errors += check_mp_maps()
-    errors += check_tycoon_map()
+    import pack_api
+    errors += pack_api.check(ROOT)
+    errors += map_checks()
     errors += check_model_values(os.path.join(ROOT, "src"))
     errors += check_redefinitions([os.path.join(ROOT, "src"), os.path.join(ROOT, "plugin")])
 

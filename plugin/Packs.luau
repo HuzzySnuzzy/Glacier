@@ -78,6 +78,18 @@ function Packs.Find(name)
 	return folder and folder:FindFirstChild(name) or nil
 end
 
+-- The place's own Glacier: GlacierModules/Version, read from a copy; nil in a place
+-- without it (none, or one from before it had a number there).
+function Packs.Glacier()
+	local modules = game:GetService("ReplicatedStorage"):FindFirstChild("GlacierModules")
+	local module = modules and modules:FindFirstChild("Version")
+	if not (module and module:IsA("ModuleScript")) then return nil end
+	local copy = module:Clone()
+	local ok, value = pcall(require, copy)
+	copy:Destroy()
+	return ok and type(value) == "table" and type(value.Suits) == "function" and value or nil
+end
+
 -- PackInfo, read from a copy (require caches). Never errors: a broken
 -- PackInfo reads as the folder's name.
 function Packs.Info(pack)
@@ -92,6 +104,13 @@ function Packs.Info(pack)
 			info.author = value.Author
 			info.version = value.Version
 			info.enabled = value.Enabled
+			info.glacier = value.Glacier
+			-- (Why it would not be installed: it needs another Glacier.)
+			local glacier = value.Glacier ~= nil and Packs.Glacier()
+			if glacier then
+				local suits, why = glacier.Suits(value.Glacier)
+				if not suits then info.short = why end
+			end
 		else
 			info.broken = true
 		end
@@ -337,7 +356,7 @@ function Packs.Create(name, author)
 		pack = Instance.new("Folder")
 		pack.Name = name
 		for _, folder in ipairs(Packs.FOLDERS) do ensure(pack, folder) end
-		newModule("PackInfo", Templates.PackInfo(name, author), pack)
+		newModule("PackInfo", Templates.PackInfo(name, author, (Packs.Glacier() or {}).NUMBER), pack)
 		newModule("MapTags", Templates.MapTags(name), pack)
 		pack.Parent = ensurePacksFolder()
 	end)
@@ -404,7 +423,7 @@ function Packs.OpenModule(pack, which)
 	if not (module and module:IsA("ModuleScript")) then
 		local ok, err = History.Record(("Add %s to %s"):format(which, pack.Name), function()
 			local source
-			if which == "PackInfo" then source = Templates.PackInfo(pack.Name) else source = Templates.MapTags(pack.Name) end
+			if which == "PackInfo" then source = Templates.PackInfo(pack.Name, nil, (Packs.Glacier() or {}).NUMBER) else source = Templates.MapTags(pack.Name) end
 			module = newModule(which, source, pack)
 		end)
 		if not ok then return false, err end

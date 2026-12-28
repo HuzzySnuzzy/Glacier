@@ -569,7 +569,7 @@ function Client.Start(ctx)
 			local n = tonumber(plr:GetAttribute("TycoonPlot"))
 			return n and ("PLOT %d"):format(n) or "WAITING FOR A PLOT"
 		end,
-		hide = { "class", "gunsmith", "cards", "store", "barracks", "mp", "zm", "packs" },
+		hide = { "class", "gunsmith", "cards", "store", "barracks", "games", "packs" },
 		lines = {
 			{ text = "WORKSHOP", icon = "pick", desc = "Better at all of it, a level at a time.", shown = placed, press = function() toPages("works") end },
 			{ text = "REBIRTH", icon = "flake", desc = "Start over, for something that stays: a buff of your choice, and all you sell worth more.", shown = placed, press = function() toPages("rebirth") end },

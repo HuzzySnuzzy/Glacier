@@ -5,10 +5,27 @@
 -- packs in ServerStorage.Packs, installed or not -- the hub installs none
 -- of them, it only has to know them.
 --
--- A pack puts game modes on the menu with `Hub` in its PackInfo:
+-- A pack puts a game on the main menu with `Hub` in its PackInfo, or modes in a
+-- game that another pack has there:
 --
 --   Hub = {
---       Game = "mp",            -- "mp" (MULTIPLAYER) or "zm" (ZOMBIES)
+--       Game = "mygame",        -- its name in here: letters, figures and _
+--       Title = "MY GAME",      -- its line on the main menu, and its page's title
+--       Desc = "...",           -- under that line (else: its modes)
+--       Order = 30,             -- where in the list (50; Multiplayer 10, Zombies 20)
+--       Look = "glacier",       -- the picture behind its page: "glacier" or "zombies"
+--       Accent = Color3,        -- its colour (else the picture's own)
+--       Find = "mode",          -- FIND A MATCH: "mode" picks one of its modes, "map" one
+--                               -- of its maps, "now" goes straight in
+--       Class = "mp",           -- it is played with the engine's classes: "mp", or
+--                               -- "zombies" (a pistol to start with). Left out: none
+--       Career = true,          -- the store and the barracks are on its page (false: not)
+--       Cards = false,          -- it has the cards (Glacier's Cards)
+--       Versus = false,         -- players against players: each death counts in a K/D
+--       Packs = "addons",       -- what a custom game can have on: "any" pack there is, or
+--                               -- those that add to a game rather than being one
+--       FindDesc, CustomDesc, ClassDesc, PacksDesc = "...",    -- under those lines
+--       Tips = { "..." },       -- on the loading screen on the way to it
 --       Modes = {
 --           { Mode = "TeamDeathmatch",   -- its module in Gamemodes
 --             Name = "Team Deathmatch", Desc = "...",
@@ -30,10 +47,13 @@
 -- MapImage and MapTopDown (pictures), DisplayName, and HubOfficial = false
 -- to keep it out of official matches (custom games still list it).
 --
--- PACKS a custom game can have on: MULTIPLAYER, any there is. ZOMBIES only
--- those that add to a game rather than being one -- maps, guns, camos --
--- so one with Systems or Gamemodes of its own is not offered there; AddOn
--- in its PackInfo (true or false) says otherwise.
+-- PACKS a custom game can have on, with Packs = "addons": those that add to a
+-- game rather than being one -- maps, guns, camos -- so one with a Hub, Systems or
+-- Gamemodes of its own is not offered; AddOn in its PackInfo (true or false)
+-- says otherwise.
+--
+-- With the same Game in two packs, the first (by its folder's name) that has a
+-- Title says what it is; the modes of both are in it.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -42,12 +62,11 @@ local ServerStorage = game:GetService("ServerStorage")
 local HubLogic = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HubLogic"))
 local OnlyFor = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("OnlyFor"))
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local Version = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Version"))
 local HubRole = require(script.Parent:WaitForChild("HubRole"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 
 local HubCatalog = {}
-
-HubCatalog.GAMES = { "mp", "zm" }
 
 local function isMap(inst)
 	return inst:IsA("Folder") or inst:IsA("Model")
@@ -113,6 +132,69 @@ local function cleanMode(raw, packName)
 	}
 end
 
+local function words(v, most)
+	return type(v) == "string" and v ~= "" and string.sub(v, 1, most or 200) or nil
+end
+
+-- A game's name in here: what goes in the lists of servers, so nothing but plain
+-- letters. Nil for one that will not do.
+local function gameName(hub)
+	local id = type(hub) == "table" and hub.Game or nil
+	return type(id) == "string" and #id <= 24 and string.match(id, "^[%w_]+$") or nil
+end
+
+local FINDS = { mode = true, map = true, now = true }
+local SETS = { mp = true, zombies = true }
+
+-- What a pack says of its game, as the menu has it.
+local function describe(id, hub)
+	local tips = {}
+	for _, t in ipairs(type(hub.Tips) == "table" and hub.Tips or {}) do
+		if words(t) and #tips < 20 then table.insert(tips, words(t)) end
+	end
+	return {
+		id = id, title = words(hub.Title, 40) or string.upper((string.gsub(id, "_", " "))), desc = words(hub.Desc),
+		order = tonumber(hub.Order) or 50, look = hub.Look == "zombies" and "zombies" or "glacier",
+		accent = typeof(hub.Accent) == "Color3" and hub.Accent or nil, find = FINDS[hub.Find] and hub.Find or "mode",
+		class = SETS[hub.Class] and hub.Class or nil, career = hub.Career ~= false, cards = hub.Cards == true or nil,
+		versus = hub.Versus == true or nil, any = hub.Packs == "any" or nil, tips = tips,
+		findDesc = words(hub.FindDesc), customDesc = words(hub.CustomDesc), classDesc = words(hub.ClassDesc), packsDesc = words(hub.PacksDesc),
+		modes = {}, maps = {}, packs = {}, named = words(hub.Title) ~= nil,
+	}
+end
+
+-- EVERY PACK THERE IS: those of the place, on or off, by name; then those that came
+-- from Roblox (PackList).
+local function eachPack()
+	local list, seen = {}, {}
+	local folder = ServerStorage:FindFirstChild("Packs")
+	for _, root in ipairs(folder and folder:GetChildren() or {}) do
+		if root:IsA("Folder") or root:IsA("Model") then
+			local info = HubRole.PackInfo(root)
+			local name = tostring(info.Name or root.Name)
+			seen[string.lower(name)] = true
+			table.insert(list, { root = root, info = info, name = name })
+		end
+	end
+	table.sort(list, function(a, b) return a.name < b.name end)
+	for _, p in ipairs(Registry.Packs and Registry.Packs.Installed or {}) do
+		if type(p.info) == "table" and not seen[string.lower(p.name)] then
+			seen[string.lower(p.name)] = true
+			table.insert(list, { info = p.info, name = p.name, whole = (p.systems and #p.systems > 0) or (p.gamemodes and #p.gamemodes > 0) or false })
+		end
+	end
+	return list
+end
+
+-- Whether there is such a game.
+function HubCatalog.Has(id)
+	if type(id) ~= "string" then return false end
+	for _, p in ipairs(eachPack()) do
+		if gameName(p.info.Hub) == id then return true end
+	end
+	return false
+end
+
 -- Everything, worked out again each time (packs come in, maps are added);
 -- the slow part, each map's tags, once.
 function HubCatalog.Read()
@@ -125,52 +207,59 @@ function HubCatalog.Read()
 	end
 
 	local out = {}
-	for _, id in ipairs(HubCatalog.GAMES) do out[id] = { modes = {}, maps = {}, packs = {} } end
 	local maps, packs = {}, {}
-	local gameOfPack = {}   -- [pack] = "mp", "zm", or false
-	local packsFolder = ServerStorage:FindFirstChild("Packs")
-	for _, root in ipairs(packsFolder and packsFolder:GetChildren() or {}) do
-		if root:IsA("Folder") or root:IsA("Model") then
-			local info = HubRole.PackInfo(root)
-			local name = tostring(info.Name or root.Name)
-			local hub = type(info.Hub) == "table" and info.Hub or nil
-			local gameOf = hub and out[hub.Game] and hub.Game or nil
-			gameOfPack[name] = gameOf or false
-			if gameOf then
-				for _, raw in ipairs(type(hub.Modes) == "table" and hub.Modes or {}) do
-					local mode = cleanMode(raw, name)
-					if mode then table.insert(out[gameOf].modes, mode) end
-				end
+	local gameOfPack = {}   -- [pack] = the game it is, or false
+	for _, p in ipairs(eachPack()) do
+		local root, info, name = p.root, p.info, p.name
+		local hub = info.Hub
+		local gameOf = gameName(hub)
+		gameOfPack[name] = gameOf or false
+		-- (One that needs another Glacier: on the menu, saying so, and nothing of it to play.)
+		local suits, short = Version.Suits(info.Glacier)
+		if gameOf then
+			local was = out[gameOf]
+			if not was or (not was.named and words(hub.Title)) then
+				out[gameOf] = describe(gameOf, hub)
+				if was then out[gameOf].modes = was.modes end
 			end
-			local mapsIn = root:FindFirstChild("Maps")
-			local count = 0
-			for _, map in ipairs(mapsIn and mapsIn:GetChildren() or {}) do
-				if isMap(map) then
-					count += 1
-					table.insert(maps, { inst = map, pack = name })
-				end
+			if not suits then out[gameOf].blocked = name .. ": " .. short end
+			for _, raw in ipairs(suits and type(hub.Modes) == "table" and hub.Modes or {}) do
+				local mode = cleanMode(raw, name)
+				if mode then table.insert(out[gameOf].modes, mode) end
 			end
-			for _, n in pairs(mapPack) do
-				if n == name then count += 1 end
-			end
-			local addOn = info.AddOn
-			if type(addOn) ~= "boolean" then
-				addOn = root:FindFirstChild("Systems") == nil and root:FindFirstChild("Gamemodes") == nil
-			end
-			table.insert(packs, {
-				name = name, desc = tostring(info.Desc or ""), version = info.Version and tostring(info.Version) or nil,
-				author = info.Author and tostring(info.Author) or nil, maps = count,
-				on = installed[string.lower(name)] == true or nil, addOn = addOn, game = gameOf,
-			})
 		end
+		local mapsIn = suits and root and root:FindFirstChild("Maps")
+		local count = 0
+		for _, map in ipairs(mapsIn and mapsIn:GetChildren() or {}) do
+			if isMap(map) then
+				count += 1
+				table.insert(maps, { inst = map, pack = name })
+			end
+		end
+		for _, n in pairs(mapPack) do
+			if n == name then count += 1 end
+		end
+		local addOn = info.AddOn
+		if type(addOn) ~= "boolean" then
+			if root then
+				addOn = not gameOf and root:FindFirstChild("Systems") == nil and root:FindFirstChild("Gamemodes") == nil
+			else
+				addOn = not gameOf and not p.whole
+			end
+		end
+		if suits then table.insert(packs, {
+			name = name, desc = tostring(info.Desc or ""), version = info.Version and tostring(info.Version) or nil,
+			author = info.Author and tostring(info.Author) or nil, maps = count,
+			on = installed[string.lower(name)] == true or nil, addOn = addOn, game = gameOf,
+		}) end
 	end
 	local mapsFolder = ReplicatedStorage:FindFirstChild("Maps")
 	for _, map in ipairs(mapsFolder and mapsFolder:GetChildren() or {}) do
 		if isMap(map) then table.insert(maps, { inst = map, pack = mapPack[map.Name], here = true }) end
 	end
 
-	for _, id in ipairs(HubCatalog.GAMES) do
-		local game_ = out[id]
+	for id, game_ in pairs(out) do
+		game_.named = nil
 		local seen = {}
 		for _, m in ipairs(maps) do
 			local fits, any = {}, false
@@ -194,7 +283,7 @@ function HubCatalog.Read()
 		table.sort(game_.maps, function(a, b) return a.label < b.label end)
 		for _, p in ipairs(packs) do
 			-- Not the game itself, nor what is on anyway.
-			if p.game ~= id and (id == "mp" or p.addOn) then table.insert(game_.packs, p) end
+			if p.game ~= id and (game_.any or p.addOn) then table.insert(game_.packs, p) end
 		end
 		table.sort(game_.packs, function(a, b) return a.name < b.name end)
 	end

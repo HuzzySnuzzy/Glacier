@@ -8,8 +8,9 @@
 -- begins, stays up while the other server starts, and that one's LoadScreen
 -- carries on with it.
 --
---   TravelScreen.Going(status, where, game)   about to be sent: "JOINING",
---                                             "HARDPOINT  /  ICEBREAKER", "mp"
+--   TravelScreen.Going(status, where, game, tips)   about to be sent: "JOINING",
+--                                             "HARDPOINT  /  ICEBREAKER", "mp", and
+--                                             that game's own tips (Hub.Tips)
 --   TravelScreen.Going(nil)                   not after all
 
 local Players = game:GetService("Players")
@@ -53,7 +54,7 @@ local function onTeleport(state)
 	end)
 end
 
-function TravelScreen.Going(status, where, game_)
+function TravelScreen.Going(status, where, game_, tips)
 	-- (In Studio nobody is sent anywhere: the match is played right here.)
 	if RunService:IsStudio() then return end
 	if status == nil then
@@ -71,7 +72,7 @@ function TravelScreen.Going(status, where, game_)
 	screen = screen or LoadLook.new()
 	screen:Status(status)
 	screen:Where(where)
-	screen:For(game_)
+	screen:For(game_, tips)
 	give()
 end
 
