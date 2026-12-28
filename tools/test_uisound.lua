@@ -53,9 +53,10 @@ end
 -- (Doubled by its slider, each is still under a Sound's most, 10.)
 for key, d in pairs(SoundKeys.Defs) do if d.by then check(d.volume * 2 <= 10, key .. ": room for its slider") end end
 check(SoundKeys.Defs.victory.ids[1] == "rbxassetid://9047024402" and SoundKeys.Defs.victory.ids[2] == "rbxassetid://9047024260", "victory's two")
-check(read("src/ServerStorage/Packs/Multiplayer/Sounds.luau"):find("120703690335120", 1, true), "the bomb")
-check(read("src/ServerStorage/Packs/Zombies/Sounds.luau"):find("88953322380025", 1, true), "the box")
-check(read("src/ServerStorage/Packs/Zombies/Gamemodes/Zombies/Crate.luau"):find('env.sound("zombies_box_gone"', 1, true), "as it goes")
+local there = dofile((arg[1] or ".") .. "/tools/pack_there.lua")
+check(not there("Multiplayer") or read("src/ServerStorage/Packs/Multiplayer/Sounds.luau"):find("120703690335120", 1, true), "the bomb")
+check(not there("Zombies") or read("src/ServerStorage/Packs/Zombies/Sounds.luau"):find("88953322380025", 1, true), "the box")
+check(not there("Zombies") or read("src/ServerStorage/Packs/Zombies/Gamemodes/Zombies/Crate.luau"):find('env.sound("zombies_box_gone"', 1, true), "as it goes")
 
 -- ---- hits
 check(Ui.Hit({ damage = 5 }) and said() == "hitmarker", "a hit")
@@ -132,11 +133,11 @@ Ui.Tick("clock_low", 2.99, "match") check(said() == "", "the same second, no mor
 -- ---- every menu goes through it, and no key is asked for that is not there
 local function uses(p, what) check(read(p):find(what, 1, true), p .. ": " .. what) end
 uses(G .. "MenuScreen.luau", 'UiSound.Menu("move")') uses(G .. "MenuScreen.luau", 'UiSound.Menu("back")') uses(G .. "MenuScreen.luau", '"OwnSounds", true')
-uses("src/ServerStorage/Packs/Zombies/Systems/Zombies/Lobby.luau", '"OwnSounds", true')
+if there("Zombies") then uses("src/ServerStorage/Packs/Zombies/Systems/Zombies/Lobby.luau", '"OwnSounds", true') end
 uses("src/ServerScriptService/Glacier1/Player/init.client.luau", "script.MenuSounds")
 uses("src/ServerScriptService/Glacier1/Player/Bullets.luau", "UiSound.Hit(hit)")
 local ours = {}                                   -- (packs bring keys of their own: their Sounds.luau)
-local p = assert(io.popen("grep -rhoE '^[[:space:]]*[a-z_]+ *= *\\{' '" .. ROOT .. "/src/ServerStorage/Packs' --include=Sounds.luau")) for line in p:lines() do ours[line:match("([%l_]+)")] = true end p:close()
+local p = assert(io.popen("grep -rhoE '^[[:space:]]*[a-z_]+ *= *\\{' '" .. ROOT .. "/src/ServerStorage/Packs' --include=Sounds.luau 2>/dev/null")) for line in p:lines() do ours[line:match("([%l_]+)")] = true end p:close()
 local p = assert(io.popen("grep -rhE '^[^-]*UiSound\\.(Play|Loop|Tick)\\(\"[a-z_]+\"' '" .. ROOT .. "/src'"))
 for line in p:lines() do local key = line:match('UiSound%.%u%l+%("([%l_]+)"') check(key:sub(-1) == "_" or SoundKeys.Defs[key] or ours[key], "a key there is: " .. tostring(key)) end p:close()
 os.clock = real

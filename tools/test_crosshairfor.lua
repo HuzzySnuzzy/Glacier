@@ -34,16 +34,17 @@ local function field(path, name)
 end
 local W = "src/ServerStorage/Packs/"
 local B = "docs/examples/Base/Weapons/"
+local there = dofile((arg[1] or ".") .. "/tools/pack_there.lua")
 for path, want in pairs({
 	[B .. "ak47.luau"] = true, [B .. "USP.luau"] = true, [B .. "negev.luau"] = true, [B .. "flintlock.luau"] = true,
 	[B .. "Knife.luau"] = false, [B .. "Non.luau"] = false,
 	[W .. "Entropy_Station/Weapons/MendingWand.luau"] = true, [W .. "Entropy_Station/Weapons/ThrowingKnife.luau"] = true,
 	[W .. "Entropy_Station/Weapons/PipeClub.luau"] = false, [W .. "Zombies/Weapons/ZombieShield.luau"] = false,
-}) do
+}) do if there(path:match("^" .. W .. "([^/]+)") or "") or path:sub(1, #B) == B then
 	local s = { slot = field(path, "slot"), range = tonumber(field(path, "range")), fireRate = tonumber(field(path, "fireRate")) }
 	ok(s.fireRate ~= nil, path .. " read")
 	ok(For.Held(s) == want, path)
-end
+end end
 
 print(("crosshairfor: %d checks, %d bad"):format(n, bad))
 os.exit(bad == 0 and 0 or 1)

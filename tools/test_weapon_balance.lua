@@ -169,6 +169,7 @@ load("WeaponTuning", MODULES .. "WeaponTuning.luau")
 local BulletPath = load("BulletPath", MODULES .. "BulletPath.luau")
 load("WeaponTuneServer", root .. "/src/ServerScriptService/Glacier1/WeaponTuneServer.server.luau", "WeaponTune.OnServerEvent")
 local WeaponBalance = registryModule.WeaponBalance
+if dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Zombies") then
 local Balance = dofile(ZOMBIES .. "Balance.luau")
 local Loot = dofile(ZOMBIES .. "Loot.luau")
 local Upgrader = load("Upgrader", ZOMBIES .. "Upgrader.luau")
@@ -265,9 +266,11 @@ check(ItemRegistry.Stats("flintlock").damage == 150 and ItemRegistry.Stats("flin
 check(ItemRegistry.Stats("RPG-7").projectile.explode.damage == 170 and ItemRegistry.Stats("Railgun").charge.minimum == 0.6,
 	"the RPG-7 and the Railgun too")
 check(ItemRegistry.Stats("Gale_Cannon").damage == Loot.specials.Gale_Cannon.set.damage, "the Gale Cannon keeps its own")
+end
 
 -- 5. MULTIPLAYER'S (TeamDeathmatch's Balance): how many hits kill, near and
 -- far, as its comment says.
+if dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Multiplayer") then
 local Multiplayer = dofile(root .. "/src/ServerStorage/Packs/Multiplayer/Gamemodes/TeamDeathmatch/Balance.luau")
 local _, gone = WeaponBalance.Apply("Multiplayer", Multiplayer)
 check(#gone == 1 and gone[1]:match("Knife$") ~= nil, "every gun Multiplayer's lists is found: " .. table.concat(gone, ", "))
@@ -287,6 +290,7 @@ check(smg.damage * (1 + smg.limbDamage.Head) >= 100 and smg.maxPlayerSpeed > Ite
 check(ItemRegistry.Stats("ak47").limbDamage.Head == 1.4 and ItemRegistry.Stats("Bayonet").meleeDamage == 150, "headshots of 1.4, and a knife that kills")
 WeaponBalance.Clear("Multiplayer")
 check(ItemRegistry.Stats("ak47").damage == 36, "and off again")
+end
 
 print(("weapon balance: %d failures"):format(fails))
 os.exit(fails == 0 and 0 or 1)

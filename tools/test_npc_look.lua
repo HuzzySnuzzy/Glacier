@@ -141,10 +141,10 @@ end
 -- THE ZOMBIES' --------------------------------------------------------------------
 do
 	local faces = dofile(root .. "/src/ReplicatedStorage/GlacierModules/FaceImages.luau")
-	local mode = read("src/ServerStorage/Packs/Zombies/Gamemodes/Zombies/init.luau")
+	local mode = dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Zombies") and read("src/ServerStorage/Packs/Zombies/Gamemodes/Zombies/init.luau")
 	for name, id in pairs(faces) do
 		check(type(id) == "number", name .. "'s id is a number")
-		check(mode:find("Faces." .. name .. " }", 1, true), "a zombie wears " .. name)
+		check(not mode or mode:find("Faces." .. name .. " }", 1, true), "a zombie wears " .. name)
 	end
 	check(read("src/ServerScriptService/Glacier1/Player/Ragdoll.luau"):find('"GlacierEyes"', 1, true), "a corpse's eyes are out")
 	check(read("src/ServerScriptService/Glacier1/NPCServer.server.luau"):find("NPCLook.EyesOut(model)", 1, true), "and the body's, killed")

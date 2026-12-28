@@ -202,7 +202,7 @@ check(#Loadouts.CleanOne({ cards = { "A", "A", 4, "B", "C", "D", "E", "F" } }, 1
 check(Loadouts.CleanOne({ cards = { "A" } }, 1, "mp").cards == nil, "a multiplayer class has none")
 
 -- ---- every card does something: the mode has each ----
-local effects = read(root .. "/src/ServerStorage/Packs/Zombies/Gamemodes/Zombies/Cards.luau")
+local effects = dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Zombies") and read(root .. "/src/ServerStorage/Packs/Zombies/Gamemodes/Zombies/Cards.luau")
 if effects then
 	for _, id in ipairs(Cards.All()) do check(effects:find("DO%." .. id .. " = ") ~= nil, "Zombies has an effect for " .. id) end
 end

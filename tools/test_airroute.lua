@@ -205,6 +205,7 @@ local function decode(s)
 	return value()
 end
 
+if dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Tycoon") then
 local file = assert(io.open(root .. "/src/ServerStorage/Packs/Tycoon/Maps/TY_IceWorks.model.json"))
 local map = decode(file:read("*a"))
 file:close()
@@ -281,6 +282,7 @@ for _, case in ipairs({ { "bare", world(solid) }, { "all built", world(all) } })
 	end
 	if SHOW then print(name, "most lines looked along for one: " .. worst, "all: " .. spent, "longest " .. longest) end
 	ok(worst < 6000, name .. ": looking takes too much: " .. worst)
+end
 end
 
 print(("air route: %d checks, %d failed"):format(n, bad))

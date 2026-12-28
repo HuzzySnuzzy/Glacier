@@ -944,10 +944,10 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
 - **`Glacier.ThirdPerson(on, studs)`** (client): into third person, or back to
   first, for a mode that starts in it. The player's own key goes on working.
   With `sv_camera_zoom` on (scroll to zoom, any mode can turn it on:
-  [TYCOON.md](TYCOON.md#scroll-to-zoom)), `studs` is how far out.
+  [TYCOON.md](CAMERA.md)), `studs` is how far out.
 - **`Glacier.Look()`** (client): the way what you do goes, a unit Vector3 from your eyes.
   The camera's look -- or, scrolled out with the camera loose
-  ([TYCOON.md](TYCOON.md#round-your-avatar)), towards the cursor or straight ahead of you.
+  ([TYCOON.md](CAMERA.md#round-your-avatar)), towards the cursor or straight ahead of you.
   Use it instead of the camera's own look for anything a pack aims itself.
 - **`Glacier.AmmoFace(face)`** (client): your own ammo HUD in place of the
   engine's magazine, count and grenades. `face.draw(now, held, grenades, low)`

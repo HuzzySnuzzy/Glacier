@@ -22,7 +22,7 @@
 --
 -- Dev Tools runs a copy of this (Studio only; the game never does) and hands
 -- it its widget kit in ctx: see the plugin's Hooks module. Plain Lua 5.1, as
--- the plugin is. docs/HUB.md.
+-- the plugin is. docs/MULTIPLAYER.md.
 
 local CollectionService = game:GetService("CollectionService")
 local Selection = game:GetService("Selection")

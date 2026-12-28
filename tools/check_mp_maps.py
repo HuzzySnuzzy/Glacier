@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Walks the Multiplayer pack's maps (tools/build_mp_maps.py's models) and
 says what is wrong with them. Run after a change, and by
-tools/check_place.py; the walker is check_depot's.
+tools/check_place.py; the walker is Glacier's (tools/map_walk.py).
 
     python3 tools/check_mp_maps.py          FAIL lines, or a summary each
 
@@ -22,49 +22,16 @@ import math
 import os
 import sys
 
-import check_depot as walker
-
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.join(ROOT, "..", "Glacier", "tools"))    # (Glacier beside this folder)
+import map_walk as walker  # noqa: E402
+from map_walk import load, ramps  # noqa: E402
+
 MAPS = os.path.join(ROOT, "src", "ServerStorage", "Packs", "Multiplayer", "Maps", "*.model.json")
 NEED = {"spawn_CT": 6, "spawn_T": 6, "spawn_FFA": 8, "mp_hardpoint": 4, "mp_flag": 3, "mp_bombsite": 2}
 # Up high, that should be got to: (x, y, z).
 HIGH = {"MP_Icebreaker": [(6, 14, 0)], "MP_Foundry": [(0, 11, -23), (0, 11, 23), (-44, 11, -58), (44, 11, 58), (-60, 4, 70)]}
 USE = 7.0
-
-
-def load(path):
-    import json
-    with open(path) as f:
-        data = json.load(f)
-    parts = []
-
-    def go(node):
-        if node["className"] in ("Part", "WedgePart"):
-            parts.append(walker.Part(node))
-        for c in node.get("children", []):
-            go(c)
-    for c in data["children"]:
-        go(c)
-    return parts
-
-
-def ramps(path):
-    """Solid wedges without the engine's `slope` tag: it takes those for
-    boxes, and nobody walks up them (tools/check_place.py says so too)."""
-    import json
-    bad = []
-
-    def go(node):
-        p = node.get("properties", {})
-        tags = p.get("Tags", {})
-        tags = tags.get("Tags", []) if isinstance(tags, dict) else tags
-        if node["className"] == "WedgePart" and p.get("CanCollide") is not False and "slope" not in tags:
-            bad.append("%s is a solid wedge without the slope tag" % node.get("name", "?"))
-        for c in node.get("children", []):
-            go(c)
-    with open(path) as f:
-        go(json.load(f))
-    return bad
 
 
 def steps(world, starts):
@@ -186,6 +153,10 @@ def all_maps():
         bad = ramps(path) + bad
         out.append((name, bad, walked, len(parts)))
     return out
+
+
+def place_errors():
+    return ["[%s] %s" % (name, e) for name, bad, _, _ in all_maps() for e in bad]
 
 
 if __name__ == "__main__":

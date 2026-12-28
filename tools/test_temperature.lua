@@ -129,7 +129,7 @@ check(not B.Meets(under.CFrame, under.Size, vec(900, 2.45, 0), vec(900, 2.45, 0)
 -- Every map the repo ships has one under it.
 local function read(p) local f = assert(io.open(root .. "/" .. p)); local s = f:read("*a"); f:close(); return s end
 for _, map in ipairs({ "src/ReplicatedStorage/Maps/Dev_Baseplate.model.json", "src/ServerStorage/Packs/Zombies/Maps/Zombies_Depot.model.json" }) do
-	check(read(map):find('"DeathBarrier_Under"', 1, true), map .. " has no death barrier under it")
+	if map:find("/Packs/", 1, true) and not dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Zombies") then else check(read(map):find('"DeathBarrier_Under"', 1, true), map .. " has no death barrier under it") end
 end
 
 print(fails == 0 and "temperature: ok" or (fails .. " failed"))

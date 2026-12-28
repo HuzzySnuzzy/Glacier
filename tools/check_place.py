@@ -22,6 +22,7 @@ ASSETS below. A missing script or module is an ERROR and fails the run.
 """
 import base64
 import glob
+import importlib
 import json
 import os
 import re
@@ -614,36 +615,20 @@ def run_plugin_code_test():
     return errors, []
 
 
+def check_map(tool):
+    return importlib.import_module(tool).place_errors()
+
+
 def map_checks():
-    """The packs' maps that are here (each has its own tools/check_<map>.py),
-    walked at once."""
-    there = [f for f, tool in ((check_depot, "check_depot.py"), (check_mp_maps, "check_mp_maps.py"),
-                               (check_tycoon_map, "check_tycoon_map.py"))
-             if os.path.exists(os.path.join(ROOT, "tools", tool))]
+    """The packs' maps that are here, walked at once: every tools/check_<map>.py
+    with a place_errors() (tools/map_walk.py says how to make one)."""
+    there = [os.path.basename(p)[:-3] for p in sorted(glob.glob(os.path.join(ROOT, "tools", "check_*.py")))
+             if os.path.abspath(p) != os.path.abspath(__file__)
+             and "def place_errors(" in open(p, encoding="utf-8").read()]
     if not there:
         return []
-    with ProcessPoolExecutor(len(there)) as pool:
-        return [e for found in [pool.submit(f) for f in there] for e in found.result()]
-
-
-def check_depot():
-    """tools/check_depot.py: the Depot's zones, doors, ramps, jump pads and
-    windows, walked."""
-    import check_depot as depot
-    return ["[Zombies_Depot] " + e for e in depot.check(depot.load())[0]]
-
-
-def check_mp_maps():
-    """tools/check_mp_maps.py: the Multiplayer pack's maps, walked."""
-    import check_mp_maps as maps
-    return ["[%s] %s" % (name, e) for name, bad, _, _ in maps.all_maps() for e in bad]
-
-
-def check_tycoon_map():
-    """tools/check_tycoon_map.py: the Tycoon pack's map: every plot, bought up a
-    thing at a time, walked."""
-    import check_tycoon_map as ty
-    return ["[TY_IceWorks] %s" % e for e in ty.check()[0]]
+    with ProcessPoolExecutor(min(len(there), os.cpu_count() or 2)) as pool:
+        return [e for found in pool.map(check_map, there) for e in found]
 
 
 def check_model_values(src_dir):
@@ -739,6 +724,8 @@ def main():
     import pack_api
     errors += pack_api.check(ROOT)
     errors += map_checks()
+    import packs
+    errors += [w for f in sorted(glob.glob(os.path.join(ROOT, "*.project.json"))) for w in [packs.stale(f)] if w]
     errors += check_model_values(os.path.join(ROOT, "src"))
     errors += check_redefinitions([os.path.join(ROOT, "src"), os.path.join(ROOT, "plugin")])
 

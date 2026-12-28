@@ -16,7 +16,8 @@ import numpy as np
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FOLDERS = ("src/ReplicatedStorage/GlacierContent/Camos", "src/ServerStorage/Packs/Zombies/Camos")
+# (Zombies' own: its folder beside this one.)
+FOLDERS = ("src/ReplicatedStorage/GlacierContent/Camos", "src/ServerStorage/Packs/Zombies/Camos", "../Glacier-Zombies/src/ServerStorage/Packs/Zombies/Camos")
 MODULES = os.path.join(ROOT, "src/ReplicatedStorage/GlacierModules")
 OUT = os.path.join(ROOT, "assets/camos")
 SIZE = 1024
@@ -64,6 +65,8 @@ def camos():
     """{ name: path } of every camo the game paints."""
     out = {}
     for folder in FOLDERS:
+        if not os.path.isdir(os.path.join(ROOT, folder)):
+            continue
         for f in sorted(os.listdir(os.path.join(ROOT, folder))):
             path = os.path.join(ROOT, folder, f)
             src = open(path).read()

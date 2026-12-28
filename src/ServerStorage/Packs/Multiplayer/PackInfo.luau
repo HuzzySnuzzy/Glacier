@@ -4,7 +4,7 @@
 -- It is what MULTIPLAYER on the main menu plays (Hub, below): official
 -- matches on this pack's maps, and custom games on any map that has what
 -- the mode needs. `gamemode TeamDeathmatch` starts one by hand.
--- docs/HUB.md describes the whole thing.
+-- docs/MULTIPLAYER.md describes the whole thing.
 
 local SCORE = "Score limit"
 

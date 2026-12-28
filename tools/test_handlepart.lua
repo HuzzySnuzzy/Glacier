@@ -34,7 +34,7 @@ math.randomseed(7)
 
 -- Every weapon in the packs: what the server holds it by is what any client does,
 -- however its parts come in.
-local files = io.popen('find "' .. root .. '/src/ServerStorage/Packs" -path "*/Weapons/*" -name "*.model.json"')
+local files = io.popen('find "' .. root .. '/src/ServerStorage" -path "*/Packs/*/Weapons/*" -name "*.model.json"')
 local models = 0
 for path in files:lines() do
 	models = models + 1
@@ -55,7 +55,7 @@ for path in files:lines() do
 	end
 end
 files:close()
-check(models >= 6, "the packs' models were looked at (" .. models .. ")")
+check(models >= 6 or not dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Tycoon"), "the packs' models were looked at (" .. models .. ")")
 
 -- One that says it in no way: marked by the server, once.
 local a, b, c = make("Part", "Box"), make("Part", "Tube"), make("Part", "Cap")

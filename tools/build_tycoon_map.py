@@ -29,8 +29,11 @@ import json
 import math
 import os
 import random
+import sys
 
-from build_mp_maps import DECOR, IDENT, INVISIBLE, ROOT, Map, light, rgb, yaw_to
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.join(ROOT, "..", "Glacier", "tools"))    # (Glacier beside this folder)
+from map_build import DECOR, IDENT, INVISIBLE, Map, light, rgb, yaw_to  # noqa: E402
 
 OUT = os.path.join(ROOT, "src", "ServerStorage", "Packs", "Tycoon", "Maps")
 
@@ -66,7 +69,7 @@ class Works(Map):
     """A Map whose pieces can go in models, and be put down turned."""
 
     def __init__(self, name):
-        super().__init__(name)
+        super().__init__(name, OUT)
         self.at, self.turned = (0, 0), False
 
     def part(self, name, pos, size, color, material, ori=None, **kw):

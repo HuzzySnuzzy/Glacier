@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Walks the Tycoon pack's map (tools/build_tycoon_map.py's model) and says what is
 wrong with it. Run after a change, and by tools/check_place.py; the walker is
-check_depot's. (What the buttons cost and what the lines earn: tools/test_tycoon.lua.)
+Glacier's (tools/map_walk.py). (What the buttons cost and what the lines earn: tools/test_tycoon.lua.)
 
     python3 tools/check_tycoon_map.py          FAIL lines, or a summary
 
@@ -24,10 +24,11 @@ import multiprocessing
 import os
 import sys
 
-import check_depot as walker
-from check_mp_maps import ramps
-
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.join(ROOT, "..", "Glacier", "tools"))    # (Glacier beside this folder)
+import map_walk as walker  # noqa: E402
+from map_walk import ramps  # noqa: E402
+
 SHARES = 3           # what a plot is looked over in, at once
 MAP = os.path.join(ROOT, "src", "ServerStorage", "Packs", "Tycoon", "Maps", "TY_IceWorks.model.json")
 
@@ -303,6 +304,10 @@ def check_whole(plots, others, street):
     if len(top) != 4 or min(top.values()) < high + walker.JUMP + 5:
         bad.append("the walls round the map (%.0f high) do not hold somebody who jumps from %.0f" % (min(top.values()), high))
     return bad, len(seen), len(parts)
+
+
+def place_errors():
+    return ["[TY_IceWorks] " + e for e in check()[0]]
 
 
 if __name__ == "__main__":

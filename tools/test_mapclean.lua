@@ -43,10 +43,12 @@ for owner, verb in map:gmatch('\ttidy%("(%w+)", "(%w+)"%)') do
 end
 check(asked == 8, "eight things to put right on the server: " .. asked)
 check(map:find("if removed then\n\t\tsweep()", 1, true) ~= nil, "another map is swept too")
+if dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Multiplayer") then
 local core = read("ServerStorage/Packs/Multiplayer/Gamemodes/TeamDeathmatch/Core/init.luau")
 local kick = core:match("function Match:kickoff%(seconds%)(.-)\nend\n")
 check(kick and kick:find("G.CleanMap", 1, true) and kick:find("G.CleanMap", 1, true) < kick:find("self:spawn(", 1, true),
 	"every round and match starts on a clean map, cleaned before anyone is back in")
+end
 
 -- ---- the dead, and only them ------------------------------------------------
 local function body(attrs, kids)

@@ -16,7 +16,7 @@
 --   OVER        who won, the scoreboard, then the next map of the rotation
 --               (Glacier.MatchMaps, for a match the hub made)
 --
--- MAPS (docs/HUB.md; Dev Tools > Hooks > Multiplayer makes them): players
+-- MAPS (docs/MULTIPLAYER.md; Dev Tools > Hooks > Multiplayer makes them): players
 -- come in at spawn_CT and spawn_T parts, spawn_FFA for free for all, or
 -- spawn_any for anyone; Hardpoint needs mp_hardpoint zones, Domination
 -- mp_flag zones, Search and Destroy mp_bombsite things. The map's DisplayName, TeamCT

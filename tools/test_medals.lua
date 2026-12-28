@@ -129,7 +129,8 @@ s:Clear() for _, id in ipairs({ "headshot", "payback" }) do s:Add(def(id)) end
 check(run(4, 0.1) == "headshot payback", "a slow screen")
 
 -- ---- and the engine and the packs ask for ones there are
-local function asked(p, pattern) for id in read(p):gmatch(pattern) do check(ids[id], p .. " asks for " .. id) end end
+local there = dofile((arg[1] or ".") .. "/tools/pack_there.lua")
+local function asked(p, pattern) local from = p:match("/Packs/([^/]+)/") if from and not there(from) then return end for id in read(p):gmatch(pattern) do check(ids[id], p .. " asks for " .. id) end end
 for _, p in ipairs({ "TeamDeathmatch/Core/init.luau", "Domination.luau", "Hardpoint.luau", "SearchAndDestroy.luau" }) do
 	asked("src/ServerStorage/Packs/Multiplayer/Gamemodes/" .. p, ':medal%([^,\n]+, "(%w+)"')
 end

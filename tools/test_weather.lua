@@ -53,9 +53,12 @@ local turning = W.Blend(pour, flakes, 0.5)
 check(turning.chill > pour.chill and turning.chill < flakes.chill, "rain into snow turns by degrees")
 check(near(W.Blend(W.Blend(none, flakes, 0.5), none, 0.5).chill, flakes.chill), "turned back half way it is snow still")
 -- The Tycoon's blizzard, on a map a few degrees over freezing.
+if dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Tycoon") then
 local mine = (function() local f = assert(io.open(root .. "/src/ServerStorage/Packs/Tycoon/Gamemodes/Tycoon/Mine.luau")) local s = f:read("*a") f:close() return s end)()
 local cold = tonumber(mine:match("local BLIZZARD = {.-frost = { amount = ([%d%.]+) }"))
 check(cold and T.Snow(6, cold) == 1 and T.Snow(21, cold) == 1, "a blizzard is snow, all of it")
+end
+
 -- The sky closes over with it, and the wind gets up.
 for _, name in ipairs(W.Names()) do
 	local k = W.Look(W.Get(name))
@@ -73,6 +76,7 @@ check(near(W.Blend(mid, pour, 0).rain, 0.8) and near(W.Blend(mid, pour, 1).rain,
 
 -- The Depot rains, and Zombies puts the map's weather back after a special round.
 local function read(p) local f = assert(io.open(root .. "/" .. p)); local s = f:read("*a"); f:close(); return s end
+if dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Zombies") then
 local kind = read("src/ServerStorage/Packs/Zombies/Maps/Zombies_Depot.model.json"):match('"Weather": "(%w+)"')
 check(kind == "downpour" and W.Get(kind), "the Depot's weather is a downpour")
 
@@ -87,6 +91,7 @@ for line in read("src/ServerStorage/Packs/Zombies/Gamemodes/Zombies/init.luau"):
 	end
 end
 check(count > 100 and count <= 200, "Zombies' main module has " .. count .. " top-level locals (200 at most): hang new ones on Zombies")
+end
 
 print(fails == 0 and "weather: ok" or (fails .. " failed"))
 os.exit(fails == 0 and 0 or 1)

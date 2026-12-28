@@ -297,9 +297,11 @@ check(lo < 1.6 and hi > 10.4, "a horde uses the whole width")
 -- And the server walks them that way, the pack asks for it.
 check(server:find("API.CrowdLanes.Past(feet, wp.Position", 1, true) ~= nil and server:find("npc.laneAt = nil", 1, true) ~= nil, "level with it, or to the point itself")
 check(server:find("npc.moveTo = not short and goal or nil", 1, true) ~= nil, "a way that falls short: it stands at the end of it, not at the wall")
+if dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Zombies") then
 local zombie = read("src/ServerStorage/Packs/Zombies/Behaviors/Zombie.luau")
 check(zombie:find("fill = 1", 1, true) ~= nil and not zombie:find("lane = 0.15", 1, true), "zombies hunt all over the way")
 check(zombie:find("ai:CanWalk(", 1, true) ~= nil, "outside a window is where it can walk to it")
+end
 
 print(("npc steering: %d checks, %d failed"):format(checks, fails))
 os.exit(fails == 0 and 0 or 1)

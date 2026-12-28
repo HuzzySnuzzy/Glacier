@@ -103,6 +103,7 @@ for name, p in pairs(Holo.PIECES) do
 end
 
 -- ---- Multiplayer's ----
+if dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Multiplayer") then
 local defined, laid = {}, "none"
 G.Input = {
 	UsingPad = function() return false end, UsingTouch = function() return false end, KeyLabel = function(c) return ({ ["+showscores"] = "Tab", drop = "H", mp_classes = "L" })[c] end,
@@ -148,6 +149,7 @@ pad.Paint(nil) frames(1)
 check(FACE == nil and laid == nil and not named.Hologram.Visible, "gone with the match")
 pad.device.Destroy()
 check(step == nil, "taken down")
+end
 
 print(("%d checks, %d bad"):format(n, bad))
 if bad > 0 then os.exit(1) end

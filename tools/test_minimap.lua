@@ -511,7 +511,7 @@ check(not myArrow():FindFirstChild("picture").Visible and myArrow():FindFirstChi
 check(type(uploaded) == "number", "MapIcons.SHEET is a number")
 
 -- ---- Zombies' own: the perk machines and the guns on the walls -----------
-do
+if dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Zombies") then
 	local loop
 	task = { spawn = function(fn) loop = coroutine.create(fn) assert(coroutine.resume(loop)) end, wait = function() coroutine.yield() end }
 	local again = function() assert(coroutine.resume(loop)) end

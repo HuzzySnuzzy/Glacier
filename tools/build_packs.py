@@ -3,10 +3,11 @@
 
     python3 tools/build_packs.py                 every pack
     python3 tools/build_packs.py Zombies         one (or several) by name
+    python3 ../Glacier/tools/build_packs.py .    the packs of a folder of their own (tools/packs.py)
 
 Packs are found in src/ServerStorage/Packs/ (built into the place) and in
 packs/ (kept out of the place: published packs you still edit here). Each
-is written to build/packs/<Name>.rbxm. Then, per pack:
+is written to build/packs/<Name>.rbxm, in the folder the pack is from. Then, per pack:
 
   1. Studio: File > Insert from File... and pick build/packs/<Name>.rbxm
      (or drag it into the Explorer). It arrives as a Folder named <Name>.
@@ -46,11 +47,11 @@ def packs():
     return found
 
 
-def build(name, path, rojo):
-    os.makedirs(OUT, exist_ok=True)
-    out = os.path.join(OUT, name + ".rbxm")
+def build(name, path, rojo, into=OUT):
+    os.makedirs(into, exist_ok=True)
+    out = os.path.join(into, name + ".rbxm")
     with tempfile.NamedTemporaryFile("w", suffix=".project.json", delete=False, dir=ROOT) as f:
-        json.dump({"name": name, "tree": {"$path": os.path.relpath(path, ROOT)}}, f)
+        json.dump({"name": name, "tree": {"$path": os.path.relpath(path, ROOT).replace(os.sep, "/")}}, f)
         project = f.name
     try:
         result = subprocess.run([rojo, "build", project, "-o", out], cwd=ROOT,
@@ -60,7 +61,7 @@ def build(name, path, rojo):
     if result.returncode != 0:
         print(f"FAIL {name}: {result.stderr.strip() or result.stdout.strip()}")
         return False
-    print(f"ok   {name:<20} {os.path.relpath(out, ROOT)}  ({os.path.getsize(out) // 1024} KB)")
+    print(f"ok   {name:<20} {os.path.relpath(out)}  ({os.path.getsize(out) // 1024} KB)")
     return True
 
 
@@ -70,6 +71,12 @@ def main():
     wanted = sys.argv[1:] or list(found)
     ok = True
     for name in wanted:
+        theirs = os.path.join(name, "src", "ServerStorage", "Packs")
+        if os.path.isdir(theirs):
+            for pack in sorted(os.listdir(theirs)):
+                if os.path.isdir(os.path.join(theirs, pack)):
+                    ok = build(pack, os.path.join(theirs, pack), rojo, os.path.join(os.path.abspath(name), "build", "packs")) and ok
+            continue
         if name not in found:
             print(f"FAIL {name}: no such pack (have: {', '.join(found)})")
             ok = False

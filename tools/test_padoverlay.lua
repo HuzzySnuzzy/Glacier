@@ -32,8 +32,10 @@ local code = table.concat({
 	"	loose = function(on) LOOSE = on end, zoom = function(on, stick) ZOOM = on Config.cl_camera_zoom_stick = stick end, context = function(c) activeSet = c end, counts = function() return SYNCED, RELEASED end }",
 }, "\n")
 local t = assert(loadstring(code, "=overlay"))()
-local pad = read("ServerStorage/Packs/Zombies/Systems/Zombies/Pad.luau")
-local OVERLAY = assert(loadstring("return " .. pad:match("Pad%.OVERLAY = (%b{})")))()
+-- (Zombies' own where the pack is there; as it was when it moved out, where it is not.)
+local pad = dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Zombies") and read("ServerStorage/Packs/Zombies/Systems/Zombies/Pad.luau"):match("Pad%.OVERLAY = (%b{})")
+	or [[ { dpadup = "+zombies_card", dpaddown = "zombies_shield", dpadright = "zombies_gear", dpadleft = "zombies_item" } ]]
+local OVERLAY = assert(loadstring("return " .. pad))()
 local b, Input, go = t.binds, t.Input, t.commandFor
 local function ship() table.clear(b) for k, v in pairs({ dpadup = "+showscores", dpaddown = "drop", dpadright = "thirdperson", z = "+zombies_card", tab = "+showscores" }) do b[k] = v end t.sync() end
 

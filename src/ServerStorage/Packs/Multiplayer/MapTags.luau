@@ -3,7 +3,7 @@
 -- The tags the multiplayer modes read off a map, for Glacier Dev Tools (its
 -- Tag and Check tabs). Sides come in at the engine's spawn_CT, spawn_T,
 -- spawn_FFA and spawn_any points. Hooks > Multiplayer puts all of it down
--- for you. docs/HUB.md.
+-- for you. docs/MULTIPLAYER.md.
 
 return {
 	{
