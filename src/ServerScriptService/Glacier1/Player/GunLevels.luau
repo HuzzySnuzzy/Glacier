@@ -95,6 +95,7 @@ end
 local function build()
 	gui = make("ScreenGui", plr:WaitForChild("PlayerGui"), {
 		Name = "GlacierWeaponLevels", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 6,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,          -- (or a CanvasGroup does not fade)
 	})
 	pcall(function() gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets end)
 	banner = make("CanvasGroup", gui, {

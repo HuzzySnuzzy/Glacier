@@ -686,6 +686,22 @@ def check_redefinitions(dirs):
     return errors
 
 
+def check_fades(src_dir):
+    """A CanvasGroup only fades (GroupTransparency) in a ScreenGui whose
+    ZIndexBehavior is Sibling, and one a script makes is Global: the camera's
+    sign stayed up for good, and medals went without fading."""
+    errors = []
+    for base, _, files in os.walk(src_dir):
+        for name in files:
+            if name.endswith(".luau"):
+                path = os.path.join(base, name)
+                with open(path, encoding="utf-8") as f:
+                    source = f.read()
+                if '"CanvasGroup"' in source and "ZIndexBehavior.Sibling" not in source:
+                    errors.append(f"{os.path.relpath(path, ROOT)}: a CanvasGroup, and no gui with ZIndexBehavior.Sibling: it will not fade")
+    return sorted(errors)
+
+
 def main():
     if len(sys.argv) > 1:
         place = sys.argv[1]
@@ -706,6 +722,7 @@ def main():
     errors += gerrors
     warnings += gwarnings
     errors += check_remote_names(os.path.join(ROOT, "src"))
+    errors += check_fades(os.path.join(ROOT, "src"))
     errors += check_depot()
     errors += check_mp_maps()
     errors += check_tycoon_map()

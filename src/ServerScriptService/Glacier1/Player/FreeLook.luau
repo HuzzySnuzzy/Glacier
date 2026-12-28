@@ -203,7 +203,8 @@ end
 -- THE SIGN: locked, or loose, for a moment as you press the key
 --=====================================================================
 
-local gui, sign, icon, words, shown = nil, nil, nil, nil, 0
+local STAYS, FADES = 1.1, 0.35      -- seconds it is up, and it takes to go
+local gui, sign, icon, words, shown, fade = nil, nil, nil, nil, 0, nil
 
 local function build()
 	gui = Instance.new("ScreenGui")
@@ -211,6 +212,8 @@ local function build()
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
 	gui.DisplayOrder = 20
+	-- (A CanvasGroup only fades in a gui like this. One made by a script is Global.)
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	sign = Instance.new("CanvasGroup")
 	sign.BackgroundTransparency = 1
 	sign.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -246,9 +249,16 @@ function FreeLook.Say(on)
 	words.Text = on and "CAMERA LOCKED" or "CAMERA FREE"
 	shown += 1
 	local mine = shown
-	sign.GroupTransparency = 0
-	task.delay(1.1, function()
-		if mine == shown then TweenService:Create(sign, TweenInfo.new(0.35), { GroupTransparency = 1 }):Play() end
+	if fade then fade:Cancel() end
+	sign.Visible, sign.GroupTransparency = true, 0
+	task.delay(STAYS, function()
+		if mine ~= shown then return end
+		fade = TweenService:Create(sign, TweenInfo.new(FADES), { GroupTransparency = 1 })
+		fade:Play()
+	end)
+	-- Gone for good, however the fade went.
+	task.delay(STAYS + FADES + 0.05, function()
+		if mine == shown then sign.Visible = false end
 	end)
 end
 

@@ -134,6 +134,7 @@ end
 local function build()
 	local gui = make("ScreenGui", plr:WaitForChild("PlayerGui"), {
 		Name = "GlacierPromotion", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 53,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,          -- (or a CanvasGroup does not fade)
 	})
 	pcall(function() gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets end)
 	-- (Under the gun's LEVEL UP, which may be up at the same time.)

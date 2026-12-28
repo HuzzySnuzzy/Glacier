@@ -49,6 +49,7 @@ end
 local function build()
 	gui = make("ScreenGui", Players.LocalPlayer:WaitForChild("PlayerGui"), {
 		Name = "GlacierMedals", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 7, Enabled = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,          -- (or a CanvasGroup does not fade)
 	})
 	pcall(function() gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets end)
 	belt = make("Frame", Glacier.HudMount(gui, 0, -0.9), {
