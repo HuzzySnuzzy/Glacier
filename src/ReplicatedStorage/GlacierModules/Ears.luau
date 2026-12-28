@@ -17,7 +17,7 @@
 --
 -- HOW THEY MOVE: on a spring, so they lag as the head sets off, bounce as it lands, and
 -- come round after it. They lie back at a run, prick up now and then while standing, and
--- flick every few seconds, one side lower than the other. A pair is mostly one mesh: it
+-- flick two to five times a minute, one side lower than the other. A pair is mostly one mesh: it
 -- turns as one. Plain Lua 5.1 (tools/test_ears.lua).
 
 local Ears = {}
@@ -110,8 +110,8 @@ function Ears.New(root, middle, seed)
 	local e = { root = root, up = middle.Y - root.Y < -0.05 and -1 or 1, dice = math.floor((seed or 0) * 2147483000) + 1,
 		clock = 0, stride = 0, pace = 0, back = 0, side = 0, twist = 0, vb = 0, vs = 0, vt = 0 }
 	for _ = 1, 3 do rand(e, 0, 1) end
-	e.flick = rand(e, 0.5, 4)
-	e.prick, e.pricked = rand(e, 2, 8), 0
+	e.flick = rand(e, 4, 20)
+	e.prick, e.pricked = rand(e, 6, 20), 0
 	return e
 end
 
@@ -149,12 +149,12 @@ function Ears.Step(e, dt, head)
 	if e.clock >= e.flick then
 		e.vb = e.vb + FLICK
 		e.vs = e.vs + DIP * (rand(e, 0, 1) < 0.5 and -1 or 1)
-		-- (Often twice.)
-		e.flick = e.clock + (rand(e, 0, 1) < 0.35 and 0.22 or rand(e, 1.6, 6))
+		-- (Now and then twice.)
+		e.flick = e.clock + (rand(e, 0, 1) < 0.15 and 0.22 or rand(e, 10, 28))
 	end
 	if e.clock >= e.prick then
 		e.pricked = e.clock + rand(e, 0.5, 1.4)
-		e.prick = e.clock + rand(e, 4, 11)
+		e.prick = e.clock + rand(e, 14, 35)
 	end
 
 	local function trail(w) return clamp(-w * TRAIL, -MOSTTRAIL, MOSTTRAIL) end

@@ -96,17 +96,17 @@ check(yawed > 4 and yawed <= 14, ("round to the left, they come after it: %.0f")
 w.run(2)
 check(math.abs(w.back) < 2 and math.abs(w.side) < 0.5, "at rest at the end of it")
 
--- BY THEMSELVES: a flick every few seconds, quick, and gone again.
+-- BY THEMSELVES: a flick now and then (never a fidget), quick, and gone again.
 for seed = 0, 9 do
 	w = wearer(false, seed / 10 + 0.01)
 	local flicks, up, before, still, peak = 0, false, 0, 0, 0
-	w.run(60, function()
+	w.run(180, function()
 		local out = math.abs(w.side)
 		peak = math.max(peak, out)
 		if out > 4 and not up then flicks, up = flicks + 1, true elseif out < 1 then up = false still = still + 1 end
 	end)
-	check(flicks >= 8 and flicks <= 40, ("flicks in a minute: %d (%d)"):format(flicks, seed))
-	check(still > 60 * 60 * 0.6, ("still for the most part: %.0f%%"):format(still / 36))
+	check(flicks >= 5 and flicks <= 18, ("flicks in three minutes: %d (%d)"):format(flicks, seed))
+	check(still > 180 * 60 * 0.9, ("still for the most part: %.0f%%"):format(still / 108))
 	check(peak > 5 and peak < 14.1, ("a flick is seen: %.0f"):format(peak))
 end
 local a, b = wearer(false, 0.1), wearer(false, 0.7)
