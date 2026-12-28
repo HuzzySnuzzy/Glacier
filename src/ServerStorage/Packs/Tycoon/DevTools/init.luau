@@ -229,42 +229,98 @@ local function button(plot, cf, buys, price, after, label)
 	return tag(b, "tycoon_button", { Buys = buys, Price = price, After = after, Label = label })
 end
 
--- OUT ON THE MAP: something to mine. Its shards are what goes as it is mined.
-local LOOKS = {
-	common = { ICE, Enum.Material.Ice, 0.1, SNOW, Enum.Material.Snow },
-	uncommon = { Color3.fromRGB(60, 225, 255), Enum.Material.Neon, 0.15, Color3.fromRGB(70, 96, 120), Enum.Material.Slate },
-	rare = { Color3.fromRGB(46, 40, 52), Enum.Material.Glass, 0.05, Color3.fromRGB(40, 36, 40), Enum.Material.Basalt },
-	mythic = { Color3.fromRGB(170, 120, 255), Enum.Material.ForceField, 0, Color3.fromRGB(38, 30, 60), Enum.Material.Slate },
+-- OUT ON THE MAP: something to mine. Its shards are what goes as it is mined. How they look
+-- is the kind's own (Ice.TIERS); this is its name on a button, and in the Explorer, and the
+-- rock it stands on.
+local STONE = { Color3.fromRGB(70, 96, 120), Enum.Material.Slate }
+local KINDS = {
+	common = { "Glacier ice", "Ice", { SNOW, Enum.Material.Snow } },
+	blue = { "Lake ice", "Lake", { SNOW, Enum.Material.Snow } },
+	uncommon = { "Deep frost", "Frost" },
+	amber = { "Amber ice", "Amber", { Color3.fromRGB(86, 66, 48), Enum.Material.Ground } },
+	rare = { "Permafrost", "Ember", { Color3.fromRGB(40, 36, 40), Enum.Material.Basalt } },
+	gold = { "Gold-veined", "Gold" },
+	mythic = { "Cosmic ice", "Star", { Color3.fromRGB(38, 30, 60), Enum.Material.Slate } },
+	aurora = { "Aurora crystal", "Aurora" },
+	black = { "Black ice", "Black", { Color3.fromRGB(24, 24, 30), Enum.Material.Basalt } },
+	tide = { "Tide glass", "Tide" },
+	ancient = { "Ancient ice", "Ancient", { Color3.fromRGB(150, 130, 96), Enum.Material.Sandstone } },
+	storm = { "Thunder ice", "Storm", { Color3.fromRGB(40, 40, 52), Enum.Material.Basalt } },
+	zero = { "Absolute zero", "Zero", { SNOW, Enum.Material.Snow } },
 }
 local function outcrop(map, at, tier)
-	local look = LOOKS[tier]
+	local kind, look = KINDS[tier], Ice.Of(tier)
+	local rock, colour = kind[3] or STONE, Color3.fromRGB(look.colour[1], look.colour[2], look.colour[3])
 	local m = Instance.new("Model")
-	m.Name = freeName(map, ({ common = "Ice", uncommon = "Frost", rare = "Ember", mythic = "Star" })[tier])
-	piece(m, "Rock", at * CFrame.new(0, 1.1, 0), Vector3.new(4.4, 2.6, 4.4), look[4], look[5])
+	m.Name = freeName(map, kind[2])
+	piece(m, "Rock", at * CFrame.new(0, 1.1, 0), Vector3.new(4.4, 2.6, 4.4), rock[1], rock[2])
 	local chunks = tier == "mythic" and 4 or 6
 	for k = 1, chunks do
 		-- (The last to go stands in the middle; the rest lean out round it.)
 		local turn = CFrame.Angles(0, k * 2.4, 0)
 		local out, high, wide, lean = 2.2, 4 + (k % 3) * 0.6, 1.8, 0.35
 		if k == 1 then out, high, wide, lean = 0, 7.2, 2.2, 0.05 end
-		piece(m, "Shard" .. k, at * turn * CFrame.new(0, high * 0.42, out) * CFrame.Angles(lean, 0, 0), Vector3.new(wide, high, wide * 0.85), look[1], look[2],
-			{ CanCollide = false, CastShadow = false, Transparency = look[3] })
+		piece(m, "Shard" .. k, at * turn * CFrame.new(0, high * 0.42, out) * CFrame.Angles(lean, 0, 0), Vector3.new(wide, high, wide * 0.85), colour, Enum.Material[look.material],
+			{ CanCollide = false, CastShadow = false, Transparency = look.material == "ForceField" and 0 or 0.08 })
 	end
 	tag(m, "tycoon_ice", { Tier = tier, Chunks = chunks, Regrow = tier == "mythic" and 12 or 7 })
 	m.Parent = map
 	return m
 end
 
-local PLACES = {
-	{ "common", "Glacier ice", "Any pick breaks it. $6 or so a piece, and it melts fast." },
-	{ "uncommon", "Deep frost", "Needs the steel pick. Melts slower." },
-	{ "rare", "Permafrost", "Needs the reinforced pick." },
-	{ "mythic", "Cosmic ice", "Needs the reinforced pick, and is only there while a blizzard blows." },
-	{ "cold", "Colder place", "Ice melts half as fast in it. Size it, and write its name in Label." },
+local OTHERS = {
+	{ "cold", "Colder place", "Ice melts half as fast in it. Size it, and write its name in Label. With an Area (cave, say) it is a place to find." },
 	{ "hot", "Hotter place", "Ice melts half as fast again in it." },
+	{ "gate", "Gate", "Shut until you have been reborn as often as its Rebirths says. Stand it across the way in." },
+	{ "post", "Outpost", "A board with a price: whoever builds it sells their ice there and can travel to it. Its Area is the place it is in." },
+	{ "relic", "Relic", "Something to find, once a player: 5% more on everything they sell. Hide it well." },
 }
+-- Every kind of ice there is, then the rest: { what, its name, a word on it }.
+local function places()
+	local out = {}
+	for i, tier in ipairs(Ice.ORDER) do
+		local t = Ice.TIERS[tier]
+		out[i] = { tier, KINDS[tier][1], ("%s a piece, gone in %d seconds. %s breaks it.%s"):format(Rules.Money(t.value), t.melt,
+			t.pick == 1 and "Any pick" or t.pick == #Ice.PICKS and "Only the " .. string.lower(Ice.PICKS[t.pick]) or "The " .. string.lower(Ice.PICKS[t.pick]) .. " or better", tier == "mythic" and " Only there while a blizzard blows (Blizzard false: always)." or "") }
+	end
+	for _, p in ipairs(OTHERS) do table.insert(out, p) end
+	return out
+end
+
+-- A gate, an outpost, a relic: the plainest there can be, to build over.
+local WAYS = {}
+function WAYS.gate(map, at)
+	return tag(piece(map, freeName(map, "Gate"), at * CFrame.new(0, 8, 0), Vector3.new(16, 16, 1), CYAN, Enum.Material.ForceField, { CastShadow = false }), "tycoon_gate", { Rebirths = 1, Label = "NEW PLACE" })
+end
+function WAYS.post(map, at)
+	local m = Instance.new("Model")
+	m.Name = freeName(map, "Outpost")
+	piece(m, "Pad", at * CFrame.new(0, 0.15, 0), Vector3.new(6, 0.3, 6), RED, Enum.Material.Neon)
+	piece(m, "Pole", at * CFrame.new(0, 6, 4), Vector3.new(0.5, 12, 0.5), STEEL, Enum.Material.Metal)
+	piece(m, "Flag", at * CFrame.new(2.2, 10.5, 4), Vector3.new(4, 2.4, 0.2), RED, Enum.Material.Fabric, GHOST)
+	tag(m, "tycoon_post", { Area = m.Name, Label = "OUTPOST", Price = 2500 })
+	m.Parent = map
+	return m
+end
+function WAYS.relic(map, at)
+	-- (The first number nobody has.)
+	local taken, n = {}, 1
+	for _, inst in ipairs(CollectionService:GetTagged("tycoon_relic")) do
+		if inst:IsDescendantOf(map) then taken[Read.Relic(inst).number] = true end
+	end
+	while taken[n] do n = n + 1 end
+	local m = Instance.new("Model")
+	m.Name = freeName(map, "Relic")
+	piece(m, "Stone", at * CFrame.new(0, 0.5, 0), Vector3.new(2.4, 1, 2.4), STONE[1], STONE[2])
+	piece(m, "Find", at * CFrame.new(0, 2, 0) * CFrame.Angles(0.5, 0.6, 0), Vector3.new(1.3, 1.3, 1.3), Color3.fromRGB(255, 206, 84), Enum.Material.Neon, GHOST)
+	tag(m, "tycoon_relic", { Number = n, Label = "SOMETHING OLD" })
+	m.Parent = map
+	return m
+end
+
 local function place(map, at, kind)
-	if LOOKS[kind] then return outcrop(map, at, kind) end
+	if KINDS[kind] then return outcrop(map, at, kind) end
+	if WAYS[kind] then return WAYS[kind](map, at) end
 	local cold = kind == "cold"
 	return tag(piece(map, freeName(map, cold and "Zone_Cold" or "Zone_Hot"), at * CFrame.new(0, 12, 0), Vector3.new(60, 26, 60), cold and CYAN or RED, Enum.Material.ForceField,
 		{ CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Transparency = 1 }), "tycoon_zone", { Melt = cold and 0.5 or 1.5, Label = cold and "COLD PLACE" or "HOT PLACE" })
@@ -714,6 +770,21 @@ local function check(map)
 		end
 	end
 	if #plots == 0 then say("No plots yet") end
+	-- What there is to find: a number each, and a place behind every gate that knows it.
+	local numbers, areas = {}, {}
+	for _, inst in ipairs(Read.Tagged(map, "tycoon_relic")) do
+		local n = Read.Relic(inst).number
+		if n < 1 then say(inst.Name .. ": a relic with no Number (1, 2, 3...): nobody can pick it up", { inst })
+		elseif numbers[n] then say(("%s and %s are both relic %d: whoever has one has the other"):format(numbers[n].Name, inst.Name, n), { numbers[n], inst }) end
+		numbers[n] = numbers[n] or inst
+	end
+	for _, z in ipairs(ice.zones) do if z.area then areas[z.area] = z end end
+	for _, inst in ipairs(Read.Tagged(map, "tycoon_gate")) do
+		local g = Read.Gate(inst)
+		local z = g.area and areas[g.area]
+		if g.area and not z then say(("%s: it is the gate of %s, and no zone has that Area"):format(inst.Name, g.area), { inst }, false)
+		elseif z and z.times < g.times then say(("%s: it opens after %d rebirths, and the ice behind it can be mined after %d: give %s the same Rebirths"):format(inst.Name, g.times, z.times, z.inst.Name), { inst, z.inst }, false) end
+	end
 	if #soft > 0 then
 		say(("%s: no %s to buy, so not all of the ice on the map can be broken"):format(#soft == #plots and "Every plot" or table.concat(soft, ", "), string.lower(Ice.PICKS[hardest])), nil, false)
 	end
@@ -884,7 +955,7 @@ function Tab.Render(body, ctx)
 	end
 	local out = UI.Section(body, "Ice and places", false)
 	local spots
-	for i, k in ipairs(PLACES) do
+	for i, k in ipairs(places()) do
 		if i % 3 == 1 then spots = UI.Row(out) end
 		UI.Button(spots, k[2], function() placeHere(ctx, map, k[1], k[2]) end, { width = 104, tip = k[3] })
 	end

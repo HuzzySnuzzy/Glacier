@@ -10,14 +10,17 @@ local function check(ok, what) n = n + 1 if not ok then bad = bad + 1 print("FAI
 local function near(a, b, e) return math.abs(a - b) <= (e or 1e-3) end
 
 -- KINDS
-check(#Ice.ORDER == 4, "four kinds")
+check(#Ice.ORDER == 13, "thirteen kinds")
+do local n_ = 0 for _ in pairs(Ice.TIERS) do n_ = n_ + 1 end check(n_ == #Ice.ORDER, "every one of them in its place") end
+check(#Ice.PICKS == #Ice.PICK_CLASS, "a weapon for every pick")
 for i, name in ipairs(Ice.ORDER) do
 	local t = Ice.TIERS[name]
 	check(t and t.order == i, name .. " is number " .. i)
-	check(i == 1 or t.value > Ice.TIERS[Ice.ORDER[i - 1]].value * 3, name .. " is worth a good deal more than the last")
+	check(i == 1 or t.value > Ice.TIERS[Ice.ORDER[i - 1]].value * 2, name .. " is worth a good deal more than the last")
 	check(t.pick >= 1 and t.pick <= #Ice.PICKS, name .. "'s pick is one there is")
+	check(i == 1 or t.pick >= Ice.TIERS[Ice.ORDER[i - 1]].pick and t.hard > Ice.TIERS[Ice.ORDER[i - 1]].hard, name .. " takes no less than the last")
 end
-check(Ice.Tier("RARE") == "rare" and Ice.Tier(nil) == "common" and Ice.Tier("gold") == "common" and Ice.Tier(5) == "common", "a kind by name")
+check(Ice.Tier("RARE") == "rare" and Ice.Tier(nil) == "common" and Ice.Tier("tin") == "common" and Ice.Tier(5) == "common", "a kind by name")
 
 -- PICKS AND PERKS
 local bare = Ice.Perks({})
@@ -26,10 +29,10 @@ local p = Ice.Perks({ { Pick = 2, Power = 2 }, { Carry = 8, Sled = "Wood" }, { C
 check(p.pick == 2 and p.power == 2 and p.carry == 14 and p.melt == 0.7 and p.sled == "Steel" and p.feed == 0.25, "the best of each")
 p = Ice.Perks({ { Carry = 14, Melt = 0.7, Sled = "Steel" }, { Carry = 8, Sled = "Wood" } })
 check(p.carry == 14 and p.sled == "Steel", "whichever way round they were bought")
-check(Ice.Perks({ { Pick = 99, Melt = -3, Feed = 0 } }).pick == #Ice.PICKS and Ice.Perks({ { Melt = -3 } }).melt == 0 and Ice.Perks({ { Feed = 0 } }).feed == 0.05, "nonsense is held in")
+check(Ice.Perks({ { Pick = 99, Melt = -3, Feed = 0 } }).pick == #Ice.PICKS and Ice.Perks({ { Melt = -3 } }).melt == 0 and Ice.Perks({ { Feed = 0 } }).feed == 0.02, "nonsense is held in")
 check(Ice.Blows("common", bare) == 2, "two blows to the first ice")
 check(Ice.Blows("uncommon", bare) == nil and Ice.Blows("rare", Ice.Perks({ { Pick = 2 } })) == nil, "a pick that is not enough does nothing")
-check(Ice.Blows("rare", Ice.Perks({ { Pick = 3, Power = 4 } })) == 2 and Ice.Blows("mythic", Ice.Perks({ { Pick = 4, Power = 8 } })) == 2, "and one that is")
+check(Ice.Blows("rare", Ice.Perks({ { Pick = 3, Power = 4 } })) == 3 and Ice.Blows("mythic", Ice.Perks({ { Pick = 4, Power = 8 } })) == 3, "and one that is")
 
 -- MELTING
 check(near(Ice.Left("common", 1, 0, 1, 22.5), 0.5) and Ice.Left("common", 1, 0, 1, 100) == 0, "half gone half way, then gone")
@@ -53,7 +56,7 @@ check(Ice.Side(1) == 1 and Ice.Side(0) > 0.3 and Ice.Side(0.5) < 1, "it shrinks"
 -- AS AN ATTRIBUTE
 local again = Ice.Unpack(Ice.Pack(load))
 check(#again.items == 1 and again.items[1].tier == "uncommon" and near(again.items[1].left, load.items[1].left) and again.rate == 0 and near(again.at, 100, 0.01), "written and read back")
-check(Ice.Pack(Ice.Load(5)) == "" and #Ice.Unpack("").items == 0 and #Ice.Unpack(nil).items == 0 and #Ice.Unpack("x|y|z").items == 0 and #Ice.Unpack("1|1|9:1").items == 0, "none, and nonsense")
+check(Ice.Pack(Ice.Load(5)) == "" and #Ice.Unpack("").items == 0 and #Ice.Unpack(nil).items == 0 and #Ice.Unpack("x|y|z").items == 0 and #Ice.Unpack("1|1|99:1").items == 0, "none, and nonsense")
 local big = Ice.Load(123456.78, 0.35)
 for i = 1, 30 do Ice.Put(big, Ice.ORDER[i % 4 + 1], 1, 123456.78) end
 check(#Ice.Unpack(Ice.Pack(big)).items == 30 and #Ice.Pack(big) < 400, "a full sled is a short text")
@@ -137,8 +140,9 @@ local place = Ice.Node("common", 6, 10)
 check(Ice.Take(place, 0) and Ice.Take(place, 3) and place.left == 4 and place.next == nil, "two gone")
 Ice.Strike(place, bare, 4) Ice.Strike(place, bare, 5)
 check(place.left == 3 and place.next == 15, "and one by hand")
-check(Ice.Grow(place, 10) and place.left == 4 and not Ice.Grow(place, 12.9), "the first a drone took is back")
-check(Ice.Grow(place, 13) and place.left == 5 and Ice.Grow(place, 15) and place.left == 6 and place.next == nil, "all of it, and no more")
+local back = Ice.DRONE.back
+check(back < 10 and Ice.Grow(place, back) and place.left == 4 and not Ice.Grow(place, back + 2.9), "the first a drone took is back, sooner than what is mined")
+check(Ice.Grow(place, back + 3) and place.left == 5 and Ice.Grow(place, 15) and place.left == 6 and place.next == nil, "all of it, and no more")
 check(not Ice.Grow(place, 1000) and place.left == 6, "never more than there was")
 place.left = 0
 check(not Ice.Take(place, 0), "nothing off what is bare")
@@ -183,7 +187,7 @@ check(read("Gamemodes/Tycoon/Mine.luau"):find("IsPick(g.G.WeaponClass(class)", 1
 -- IN NUMBERS
 for _, tier in ipairs(Ice.ORDER) do
 	for power = 1, 8 do
-		local with = Ice.Perks({ { Pick = 4, Power = power } })
+		local with = Ice.Perks({ { Pick = 8, Power = power * power } })
 		check(math.ceil(Ice.Health(tier) / Ice.Damage(with) - 1e-6) == Ice.Blows(tier, with), ("%s at power %d: the numbers add up to the blows"):format(tier, power))
 	end
 end

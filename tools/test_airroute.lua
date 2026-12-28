@@ -231,14 +231,14 @@ local function walk(node, plot, thing)
 	end
 	if p.Size and p.CFrame then
 		local cf = p.CFrame.CFrame
-		if tagged(node, "tycoon_dropper") then table.insert(docks, { plot = plot, tier = node.attributes.Drone, at = p3(cf.position[1], cf.position[2], cf.position[3]) }) end
+		if tagged(node, "tycoon_dropper") and node.attributes.Drone then table.insert(docks, { plot = plot, tier = node.attributes.Drone, at = p3(cf.position[1], cf.position[2], cf.position[3]) }) end
 		if p.CanCollide ~= false then table.insert((plot and thing) and bought or solid, box(cf.position, p.Size, cf.orientation)) end
 	end
 	-- (What is in a model of its own on a plot is what a button buys.)
 	for _, kid in ipairs(node.children or {}) do walk(kid, plot, thing or (plot and node.name ~= plot and node.className == "Model" and node.name) or nil) end
 end
 walk(map, nil, nil)
-ok(#docks == 18 and #solid > 200 and #bought > 200, ("the map: %d docks, %d parts, %d more to buy"):format(#docks, #solid, #bought))
+ok(#docks == 42 and #solid > 200 and #bought > 200, ("the map: %d docks, %d parts, %d more to buy"):format(#docks, #solid, #bought))
 local all = {}
 for _, b in ipairs(solid) do table.insert(all, b) end
 for _, b in ipairs(bought) do table.insert(all, b) end

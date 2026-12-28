@@ -684,6 +684,12 @@ local function step()
 		-- Only the background behind the gunsmith, the classes and the store.
 		local ok, smith = pcall(G.GunsmithOpen)
 		bare = ClassMenu.IsOpen() or CareerMenu.IsOpen() or CardMenu.IsOpen() or FriendsMenu.IsOpen() or ShopMenu.IsOpen() or (ok and smith == true)
+		-- (And behind a pack's own page over this menu, if it says that it covers it.)
+		if not bare then
+			for _, gui in ipairs(plr.PlayerGui:GetChildren()) do
+				if gui:GetAttribute("OverMenu") == true and gui:GetAttribute("Covers") == true and gui:IsA("ScreenGui") and gui.Enabled then bare = true break end
+			end
+		end
 	end
 	screen:SetBare(bare)
 	local now, admin = alive(), G.IsAdmin(plr)

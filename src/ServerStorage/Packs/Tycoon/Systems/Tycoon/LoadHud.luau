@@ -5,7 +5,6 @@
 --               there is left of it; how many, what the lot would sell for now, and how long
 --               until the first is gone. It is there while there is anything in it, and a
 --               moment after it was sold: for how much, and how fresh
---   the guide   for somebody new: what to do next, until they have done it all once
 --   the storm   BLIZZARD, and how long it has to go
 --
 -- It counts from TycoonLoad (Ice.Pack) and the clock: nothing is sent while it melts.
@@ -20,11 +19,11 @@ LoadHud.__index = LoadHud
 
 local W, H = 440, 40            -- (a phone's place for it: TouchHud's `second`)
 local ABOVE = 126               -- ...and on a monitor: clear of what you carry (Player/Hotbar)
-local CELLS = 24
+local CELLS = 60                -- (Growth.CARRY)
 local STAYS = 3.2               -- seconds what it sold for is up
 local SOON = 12                 -- seconds before the first piece goes that it is said in red
 local WHITE = Color3.new(1, 1, 1)
-local SLEDS = { Wood = "WOODEN SLED", Steel = "STEEL SLED", Insulated = "INSULATED SLED", Motor = "MOTOR SLED" }
+local SLEDS = { Wood = "WOODEN SLED", Steel = "STEEL SLED", Insulated = "INSULATED SLED", Motor = "MOTOR SLED", Hover = "HOVER SLED", Cargo = "CARGO SLED" }
 
 -- kit: make, label, look (HudImages.Look), under (where the row hangs), top (the storm),
 -- plr, clock (seconds, as the server's)
@@ -46,12 +45,6 @@ function LoadHud.New(kit)
 		make("Frame", fill, { Name = "Shine", Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 0, 2), BackgroundColor3 = WHITE, BackgroundTransparency = 0.45, BorderSizePixel = 0 })
 		self.cells[i] = { frame = cell, fill = fill }
 	end
-
-	local guide = make("Frame", kit.under, { Name = "Guide", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -ABOVE - 56), Size = UDim2.fromOffset(W, 52), BackgroundTransparency = 1, Visible = false })
-	self.guide, self.guideFit = guide, make("UIScale", guide, { Scale = 1 })
-	kit.shade(guide)
-	self.step = label(guide, { Name = "Step", Size = UDim2.new(1, 0, 0, 28), TextSize = 25, TextColor3 = Look.ICE })
-	self.how = label(guide, { Name = "How", Position = UDim2.fromOffset(0, 27), Size = UDim2.new(1, 0, 0, 22), TextSize = 18, TextColor3 = kit.look.text })
 
 	local storm = make("Frame", kit.top, { Name = "Storm", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 22), Size = UDim2.fromOffset(300, 44), BackgroundTransparency = 1, Visible = false })
 	self.storm, self.stormFit = storm, make("UIScale", storm, { Scale = 1 })
@@ -88,11 +81,12 @@ function LoadHud:drawLoad(list, soon, room)
 	local shown = math.min(math.max(room, #list), CELLS)
 	if shown ~= self.n then
 		self.n = shown
-		local each = math.min((W - (shown - 1) * 3) / shown, 46)
-		local from = (W - each * shown - 3 * (shown - 1)) / 2
+		local gap = shown > 24 and 1 or 3
+		local each = math.min((W - (shown - 1) * gap) / shown, 46)
+		local from = (W - each * shown - gap * (shown - 1)) / 2
 		for i, c in ipairs(self.cells) do
 			c.frame.Visible = i <= shown
-			c.frame.Position, c.frame.Size = UDim2.fromOffset(from + (i - 1) * (each + 3), 0), UDim2.fromOffset(each, 18)
+			c.frame.Position, c.frame.Size = UDim2.fromOffset(from + (i - 1) * (each + gap), 0), UDim2.fromOffset(each, 18)
 		end
 	end
 	for i = 1, shown do
@@ -125,35 +119,6 @@ function LoadHud:drawLoad(list, soon, room)
 	end
 end
 
--- WHAT TO DO NEXT, for somebody new. `near`: a swing of theirs is at some ice ("reach"), or
--- they are not far from it ("near"), or it is too hard for them ("hard"); `cheapest`: the price
--- of the cheapest thing up for sale to them; `busy`: something else is said there.
-function LoadHud:drawGuide(list, near, keys, cheapest, busy)
-	local plr = self.kit.plr
-	local sold = tonumber(plr:GetAttribute("TycoonSold")) or 0
-	local built = tonumber(plr:GetAttribute("TycoonBuilt")) or 0
-	local cash = tonumber(plr:GetAttribute("TycoonCash")) or 0
-	local step, how
-	if built <= 0 and (sold < 12 or cheapest) then
-		if cheapest and cash >= cheapest and #list == 0 then
-			step, how = "STEP ON A GREEN BUTTON", "It is yours for good, and the next ones come up"
-		elseif #list > 0 and (#list >= 3 or not near) then
-			step, how = "GET IT HOME BEFORE IT MELTS", "Into the hopper on your plot: just walk up to it"
-		elseif near == "reach" then
-			step, how = "SWING AT THE ICE", keys.swing .. ": a piece comes off, and into your arms"
-		elseif near == "hard" then
-			step, how = "THAT ICE IS TOO HARD", "Your pick breaks the pale ice, out on the glacier"
-		elseif near then
-			step, how = "RIGHT UP TO THE ICE", "It is outlined when your pick gets to it"
-		elseif sold == 0 then
-			step, how = "OUT TO THE GLACIER", "Out of your gate and straight on. " .. keys.zoom
-		end
-	end
-	self.guide.Visible = step ~= nil and not busy
-	if step and self.step.Text ~= step then self.step.Text = step end
-	if step and self.how.Text ~= how then self.how.Text = how end
-end
-
 -- till: when the one that is blowing ends (game time); nil: none is.
 function LoadHud:drawStorm(till)
 	self.storm.Visible = till ~= nil
@@ -180,15 +145,13 @@ function LoadHud:Sled() return SLEDS[self.kit.plr:GetAttribute("TycoonSled")] or
 function LoadHud:Layout(plan, TouchHud)
 	if plan then
 		TouchHud.Put(self.root, self.fit, plan.second)
-		TouchHud.Put(self.guide, self.guideFit, plan.low)
 		TouchHud.Put(self.storm, self.stormFit, plan.third)
 		self.storm.Size, self.stormUnder.Visible, self.stormText.TextSize = UDim2.fromOffset(260, 22), false, 21
 		self.stormText.Size = UDim2.fromScale(1, 1)
 		return
 	end
-	for _, fit in ipairs({ self.fit, self.guideFit, self.stormFit }) do fit.Scale = 1 end
+	for _, fit in ipairs({ self.fit, self.stormFit }) do fit.Scale = 1 end
 	self.root.AnchorPoint, self.root.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -ABOVE)
-	self.guide.AnchorPoint, self.guide.Position = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -ABOVE - 56)
 	self.storm.AnchorPoint, self.storm.Position = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 22)
 	self.storm.Size, self.stormUnder.Visible, self.stormText.TextSize = UDim2.fromOffset(300, 44), true, 28
 	self.stormText.Size = UDim2.new(1, 0, 0, 30)

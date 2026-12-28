@@ -36,6 +36,7 @@ local Config = require(Modules:WaitForChild("Config"))
 local GameClock = require(Modules:WaitForChild("GameClock"))
 local HudDevice = require(Modules:WaitForChild("HudDevice"))
 local HudImages = require(Modules:WaitForChild("HudImages"))
+local HudKit = require(Modules:WaitForChild("HudKit"))
 local HudMotion = require(Modules:WaitForChild("HudMotion"))
 local SteelImages = require(Modules:WaitForChild("SteelImages"))
 local TouchHud = require(Modules:WaitForChild("TouchHud"))
@@ -370,13 +371,13 @@ function HudSteel.New(G, o)
 		if what == nil then return end
 		if type(what) == "table" then
 			for i, one in ipairs(what) do
-				if i == #what or P["icon_" .. one] or P[one] or string.find(one, "^rbx") then
+				if i == #what or P["icon_" .. one] or P[one] or HudKit.Has() and HudKit.PIECES["icon_" .. one] or string.find(one, "^rbx") then
 					what = one
 					break
 				end
 			end
 		end
-		if SteelImages.Put(image, "icon_" .. tostring(what)) or SteelImages.Put(image, what) or HudImages.Put(image, what) then return end
+		if SteelImages.Put(image, "icon_" .. tostring(what)) or SteelImages.Put(image, what) or HudImages.Put(image, what) or HudKit.Put(image, "icon_" .. tostring(what)) then return end
 		local own = string.find(tostring(what), "^rbx") ~= nil
 		image.Image, image.ImageRectOffset, image.ImageRectSize = own and what or "", Vector2.zero, Vector2.zero
 	end

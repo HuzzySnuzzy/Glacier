@@ -122,8 +122,9 @@ src/
                               domination, search and destroy, and two maps
                               (docs/HUB.md)
     Packs/Tycoon/             an ice mining tycoon: mine it, race it home before it
-                              melts, sell it, build your plot up; saved, no menu to join
-                              through (docs/TYCOON.md); ships off
+                              melts, sell it, build your plot up, be reborn; twelve places
+                              to find; saved, no menu to join through
+                              (docs/TYCOON.md); ships off
     Packs/Zombies/            round-based survival: barricades, wall buys,
                               points, doors, perks, power, downs and
                               revives, companion soldiers, crawlers,

@@ -35,7 +35,7 @@ function Haul.New(clock, air)
 	folder.Name = "TycoonHaul"
 	folder:SetAttribute("GlacierLoose", true)     -- (nothing to walk on or shoot)
 	folder.Parent = workspace
-	local self = setmetatable({ folder = folder, clock = clock, air = air, conns = {}, nodes = {}, loose = {}, taken = {}, loads = {}, drones = {}, bits = {}, rng = Random.new(), looked = 0 }, Haul)
+	local self = setmetatable({ folder = folder, clock = clock, air = air, conns = {}, nodes = {}, growing = {}, loose = {}, taken = {}, loads = {}, drones = {}, bits = {}, rng = Random.new(), looked = 0 }, Haul)
 	self.cast = RaycastParams.new()
 	self.cast.FilterType = Enum.RaycastFilterType.Exclude
 	self.cast.RespectCanCollide = true
@@ -80,7 +80,7 @@ function Haul:dropNode(inst)
 	local node = self.nodes[inst]
 	if not node then return end
 	node.conn:Disconnect()
-	self.nodes[inst] = nil
+	self.nodes[inst], self.growing[node] = nil, nil
 	for _, s in ipairs(node.shards) do self:shard(s, 1) end
 	for _, e in ipairs(node.air) do e:Destroy() end
 end
@@ -108,15 +108,22 @@ function Haul:lookNode(inst, now)
 	local shown = math.ceil(left / of * #node.shards - 1e-6)
 	for i, s in ipairs(node.shards) do
 		s.want = i <= shown and 1 or 0
-		if now or s.want == 0 then self:shard(s, s.want) end
+		if (now or s.want == 0) and s.k ~= s.want then self:shard(s, s.want) end
+		if s.k < s.want then self.growing[node] = true end
 	end
 end
 
+-- (Only those that are coming back: there may be hundreds that are not.)
 function Haul:stepNodes(dt)
-	for _, node in pairs(self.nodes) do
+	for node in pairs(self.growing) do
+		local busy = false
 		for _, s in ipairs(node.shards) do
-			if s.k < s.want then self:shard(s, math.min(s.k + dt / GROW, 1)) end
+			if s.k < s.want then
+				self:shard(s, math.min(s.k + dt / GROW, 1))
+				busy = busy or s.k < s.want
+			end
 		end
+		if not busy then self.growing[node] = nil end
 	end
 end
 
@@ -266,6 +273,13 @@ function Haul:ground(at)
 	return hit and hit.Position.Y or at.Y - 3, hit and hit.Normal or Vector3.yAxis
 end
 
+-- ON YOUR BACK, with no sled: one on the other as far as your head, then a pile further out.
+local BACK, HIGH = 12, 4
+local function onBack(i)
+	local layer, k = math.floor((i - 1) / HIGH), (i - 1) % HIGH
+	return CFrame.new(layer % 2 == 1 and 0.25 or 0, 0.1 + k * 0.85 - layer * 0.2, 1.35 + layer * 0.95)
+end
+
 function Haul:stepLoads(dt, now, eye, parts, places)
 	for _, who in ipairs(Players:GetPlayers()) do
 		local text = who:GetAttribute("TycoonLoad")
@@ -338,11 +352,11 @@ function Haul:stepLoads(dt, now, eye, parts, places)
 			for i, thing in ipairs(c.things) do
 				local it = c.load.items[i]
 				local left = Ice.Left(it.tier, it.left, c.load.at, c.load.rate, now)
-				if left <= 0 or inside then
+				if left <= 0 or inside or i > (bed and Shapes.MOST or BACK) then
 					Shapes.Hide(thing, parts, places)
 				else
 					Shapes.Size(thing, Ice.Side(left) * (bed and 1 or 0.78))
-					local cf = bed and bed * Shapes.OnDeck(kind, i) or root * CFrame.new(0, 0.1 + (i - 1) * 1.05, 1.35) * CFrame.Angles(0, i * 0.5, 0)
+					local cf = bed and bed * Shapes.OnDeck(kind, i) or root * onBack(i) * CFrame.Angles(0, i * 0.5, 0)
 					Shapes.At(thing, cf, parts, places)
 				end
 			end

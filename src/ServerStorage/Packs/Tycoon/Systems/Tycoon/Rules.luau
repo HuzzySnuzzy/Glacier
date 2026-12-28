@@ -16,7 +16,8 @@ local floor, max, min, abs, sqrt = math.floor, math.max, math.min, math.abs, mat
 -- MONEY
 --=====================================================================
 
-local STEPS = { { 1e15, "Q" }, { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }
+-- (K, M, B, T, then quadrillions, quintillions, sextillions... as every such game writes them.)
+local STEPS = { { 1e33, "Dc" }, { 1e30, "No" }, { 1e27, "Oc" }, { 1e24, "Sp" }, { 1e21, "Sx" }, { 1e18, "Qi" }, { 1e15, "Q" }, { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }
 
 -- "$1,250", "$12.5K", "$3.4M". All of it up to 9,999.
 function Rules.Money(n)
@@ -88,16 +89,24 @@ function Rules.Done(button, have)
 	return true
 end
 
--- How much of all there is to buy, 0 to 100.
-function Rules.Built(buttons, have)
-	local n = 0
-	for _, b in ipairs(buttons) do if Rules.Done(b, have) then n = n + 1 end end
-	return #buttons > 0 and floor(n / #buttons * 100) or 0
+-- Is it for somebody with so many rebirths behind them? (`times` nil: whoever they are.)
+function Rules.Born(button, times) return times == nil or times >= (button.times or 0) end
+
+-- How much of all there is to buy, 0 to 100. (Of what those rebirths let them, that is.)
+function Rules.Built(buttons, have, times)
+	local n, of = 0, 0
+	for _, b in ipairs(buttons) do
+		if Rules.Born(b, times) then
+			of = of + 1
+			if Rules.Done(b, have) then n = n + 1 end
+		end
+	end
+	return of > 0 and floor(n / of * 100) or 0
 end
 
 -- Up to be bought: not had, and everything it comes after is.
-function Rules.Open(button, have)
-	if #button.buys == 0 or Rules.Done(button, have) then return false end
+function Rules.Open(button, have, times)
+	if #button.buys == 0 or Rules.Done(button, have) or not Rules.Born(button, times) then return false end
 	for _, name in ipairs(button.after) do
 		if not have[name] then return false end
 	end
@@ -357,6 +366,7 @@ end
 
 Rules.STATS = { "sold", "earned", "mined" }     -- what is counted, for ever
 
+-- (The last of what it returns: what Growth keeps, as it was written.)
 function Rules.Read(section, map)
 	local maps = type(section) == "table" and type(section.maps) == "table" and section.maps or {}
 	local s = type(maps[map]) == "table" and maps[map] or {}
@@ -371,10 +381,10 @@ function Rules.Read(section, map)
 		local n = tonumber(type(s.stats) == "table" and s.stats[k]) or 0
 		stats[k] = n == n and n > 0 and n < math.huge and floor(n) or 0
 	end
-	return floor(cash), have, stats
+	return floor(cash), have, stats, s.grow
 end
 
-function Rules.Write(section, map, cash, have, stats)
+function Rules.Write(section, map, cash, have, stats, grow)
 	if type(section) ~= "table" then return end
 	if type(section.maps) ~= "table" then section.maps = {} end
 	local list = {}
@@ -382,7 +392,7 @@ function Rules.Write(section, map, cash, have, stats)
 	table.sort(list)
 	local counts = {}
 	for _, k in ipairs(Rules.STATS) do counts[k] = floor(max(tonumber(stats and stats[k]) or 0, 0)) end
-	section.maps[map] = { cash = floor(max(tonumber(cash) or 0, 0)), bought = list, stats = counts }
+	section.maps[map] = { cash = floor(max(tonumber(cash) or 0, 0)), bought = list, stats = counts, grow = grow }
 end
 
 --=====================================================================
@@ -392,13 +402,14 @@ end
 -- PLAYED THROUGH, always buying the cheapest there is: { { button, at (seconds) } }, and
 -- the buttons never got to. `earns(have)`: what comes in a second with those things.
 -- `start`: the money begun with.
-function Rules.Play(buttons, earns, start)
+-- `times`: with so many rebirths behind them (nil: enough for anything).
+function Rules.Play(buttons, earns, start, times)
 	local have, cash, t = {}, start or 0, 0
 	local order, left = {}, {}
 	for _ = 1, #buttons do
 		local best
 		for _, b in ipairs(buttons) do
-			if Rules.Open(b, have) and (not best or b.price < best.price) then best = b end
+			if Rules.Open(b, have, times) and (not best or b.price < best.price) then best = b end
 		end
 		if not best then break end
 		if best.price > cash then

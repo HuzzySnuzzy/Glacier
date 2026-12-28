@@ -1,18 +1,21 @@
 -- ModuleScript: Tycoon/Client -- what you see of a tycoon
 --
---   bottom left   above the engine's health: your cash, what comes in a second,
---                 and what is waiting at the collector
---   the bottom    what you are hauling, how fast it is going, and what to do next
---                 while you are new (LoadHud); at the top, how long a blizzard has to go
---   the middle    what has just happened (a plot of your own, all of it bought), and
---                 where you have come to: the name of a colder or a hotter place
+--   bottom left   above the engine's health: your cash, what comes in a second, what is
+--                 waiting at the collector, and how far off the next thing to buy is
+--   the left      what to do next, what is ordered, and a marker over where (GoalHud)
+--   the bottom    what you are hauling and how fast it is going (LoadHud); at the top, how
+--                 long a blizzard has to go
+--   the middle    what has just happened (a plot of your own, a goal, a relic, a rebirth),
+--                 one after the other, and where you have come to
 --   lower         what a button costs that you cannot pay yet; a pick that will not do
 --   on the ice    what it is, how much of it is left and whether your pick will do, and what
 --                 every blow does (MineHud)
 --   the corner    the engine's instrument, counting ice (Glacier.DPad): the d-pad's
---                 left (Z) goes home, down (B) puts the load down, right (N) is the store
---   the menu      the engine's, with the store, your plot's numbers and none of the
+--                 up (X) is the workshop and the rest of Pages, left (Z) goes home -- or, at
+--                 home, travels -- down (B) puts the load down, right (N) is the store
+--   the menu      the engine's, with Pages, the store, your plot's numbers and none of the
 --                 armoury (Glacier.FrontMenu)
+--   in the world  gates, outposts, relics, the motherlode, dynamite (World)
 --   on the plot   over your own buttons, what they buy and the price, green when
 --                 you can pay; over your pad, what is waiting
 --   the minimap   H: the way home; while you are hauling, the hopper
@@ -41,12 +44,21 @@ local Ice       = require(script.Parent:WaitForChild("Ice"))
 local Look      = require(script.Parent:WaitForChild("Look"))
 local LoadHud   = require(script.Parent:WaitForChild("LoadHud"))
 local MineHud   = require(script.Parent:WaitForChild("MineHud"))
+local Shapes    = require(script.Parent:WaitForChild("Shapes"))
+local Read      = require(script.Parent:WaitForChild("Read"))
+local Growth    = require(script.Parent:WaitForChild("Growth"))
+local Growing   = require(script.Parent:WaitForChild("Growing"))
+local Goals     = require(script.Parent:WaitForChild("Goals"))
+local GoalHud   = require(script.Parent:WaitForChild("GoalHud"))
+local Pages     = require(script.Parent:WaitForChild("Pages"))
+local World     = require(script.Parent:WaitForChild("World"))
 
 local LOOK = HudImages.Look
 local GREEN, DEAR, ICE = Look.MONEY, Look.DEAR, Look.ICE
 local OWNER = "Tycoon"
 local HUD_CLEAR = 98          -- how far up the engine's health reaches
 local SHOWN = 90              -- studs: a price further off is not read
+local LEAST = 1.5             -- seconds news is up at least, with more of it waiting
 
 local Client = {}
 
@@ -84,7 +96,8 @@ end
 function Client.Start(ctx)
 	local G = (ctx and ctx.Glacier) or require(ReplicatedStorage:WaitForChild("Glacier"))
 	local state, event = nil, nil
-	local blocks, haul, pit = nil, nil, nil
+	local blocks, haul, pit, world = nil, nil, nil, nil
+	local pages = nil
 
 	local gui = make("ScreenGui", plr:WaitForChild("PlayerGui"), {
 		Name = "TycoonHud", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 6, Enabled = false,
@@ -93,14 +106,20 @@ function Client.Start(ctx)
 
 	-- ---- the money --------------------------------------------------------
 	local purse = make("Frame", G.HudMount(gui, -0.85, 0.65), {
-		Name = "Purse", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 20, 1, -HUD_CLEAR), Size = UDim2.fromOffset(236, 84), BackgroundTransparency = 1,
+		Name = "Purse", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 20, 1, -HUD_CLEAR), Size = UDim2.fromOffset(236, 110), BackgroundTransparency = 1,
 	})
 	local purseFit = make("UIScale", purse, { Scale = 1 })
-	local back = HudImages.Back(purse, { Position = UDim2.fromOffset(-40, -8), Size = UDim2.fromOffset(300, 98), Rotation = 180, ImageTransparency = 0.3 })
+	local back = HudImages.Back(purse, { Position = UDim2.fromOffset(-40, -8), Size = UDim2.fromOffset(320, 126), Rotation = 180, ImageTransparency = 0.3 })
 	back.ZIndex = 0
 	local cashText = label(purse, { Name = "Cash", Size = UDim2.fromOffset(230, 44), TextSize = 44, TextColor3 = GREEN, TextXAlignment = Enum.TextXAlignment.Left })
 	local rateText = label(purse, { Name = "Rate", Position = UDim2.fromOffset(0, 42), Size = UDim2.fromOffset(230, 20), TextSize = 18, TextColor3 = LOOK.dim, TextXAlignment = Enum.TextXAlignment.Left })
 	local tillText = label(purse, { Name = "Till", Position = UDim2.fromOffset(0, 62), Size = UDim2.fromOffset(230, 20), TextSize = 18, TextColor3 = LOOK.key, TextXAlignment = Enum.TextXAlignment.Left })
+	-- (What comes next, and how much of the money for it there is.)
+	local nextText = label(purse, { Name = "Next", Position = UDim2.fromOffset(0, 84), Size = UDim2.fromOffset(230, 17), TextSize = 15, TextColor3 = LOOK.dim, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
+	local nextBar = make("Frame", purse, { Name = "NextBar", Position = UDim2.fromOffset(1, 103), Size = UDim2.fromOffset(200, 5), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.8, BorderSizePixel = 0 })
+	make("UICorner", nextBar, { CornerRadius = UDim.new(0, 2) })
+	local nextFill = make("Frame", nextBar, { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = GREEN, BorderSizePixel = 0 })
+	make("UICorner", nextFill, { CornerRadius = UDim.new(0, 2) })
 	-- What has just been added or paid, going up beside it.
 	local function float(text, colour)
 		local l = label(purse, { Position = UDim2.fromOffset(150, 10), Size = UDim2.fromOffset(120, 26), TextSize = 26, Text = text, TextColor3 = colour, TextXAlignment = Enum.TextXAlignment.Left })
@@ -113,22 +132,50 @@ function Client.Start(ctx)
 	local news = make("Frame", ahead, { Name = "News", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.2, 0), Size = UDim2.fromOffset(700, 70), BackgroundTransparency = 1, Visible = false })
 	local newsFit = make("UIScale", news, { Scale = 1 })
 	local newsShade = shade(news)
-	local newsTitle = label(news, { Size = UDim2.new(1, 0, 0, 42), TextSize = 40 })
-	local newsUnder = label(news, { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 26), TextSize = 21 })
-	local told = 0
+	local newsTitle = label(news, { Name = "Title", Size = UDim2.new(1, 0, 0, 42), TextSize = 40 })
+	local newsUnder = label(news, { Name = "More", Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 26), TextSize = 21 })
+	-- ONE AFTER THE OTHER: several at once (a goal done, somewhere new, a relic there) are
+	-- each up for a moment. The same title again is the same news.
+	local telling, waiting = nil, {}
+	local function show(one)
+		telling = one
+		one.from = os.clock()
+		newsTitle.Text, newsUnder.Text, newsTitle.TextColor3 = one.title, one.more, one.colour
+	end
 	local function tell(title, more, colour, seconds)
-		told += 1
-		local mine = told
-		newsTitle.Text, newsUnder.Text, newsTitle.TextColor3 = title, more or "", colour or ICE
-		news.Visible, newsShade.BackgroundTransparency = true, 0
-		for _, l in ipairs({ newsTitle, newsUnder }) do l.TextTransparency, l.TextStrokeTransparency = 0, 0.5 end
-		task.delay(seconds or 4, function()
-			if told ~= mine then return end
-			for _, l in ipairs({ newsTitle, newsUnder }) do TweenService:Create(l, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play() end
-			TweenService:Create(newsShade, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
-			task.wait(0.45)
-			if told == mine then news.Visible = false end
-		end)
+		local one = { title = title, more = more or "", colour = colour or ICE, lasts = seconds or 4 }
+		for _, was in ipairs({ telling, table.unpack(waiting) }) do
+			if was.title == title then
+				if #one.more > #was.more then
+					was.more = one.more
+					if was == telling then newsUnder.Text = one.more end
+				end
+				return
+			end
+		end
+		if not telling then return show(one) end
+		if #waiting >= 5 then table.remove(waiting, 1) end
+		table.insert(waiting, one)
+	end
+	local function hush() telling, waiting, news.Visible = nil, {}, false end
+	local function stepNews()
+		local one = telling
+		if one then
+			local age = os.clock() - one.from
+			if age >= (waiting[1] and math.min(one.lasts, LEAST) or one.lasts + 0.4) then
+				telling = nil
+				one = nil
+				if waiting[1] then
+					show(table.remove(waiting, 1))
+					one = telling
+				end
+			end
+		end
+		news.Visible = one ~= nil
+		if not one then return end
+		local gone = math.clamp((os.clock() - one.from - one.lasts) / 0.4, 0, 1)
+		newsShade.BackgroundTransparency = gone
+		for _, l in ipairs({ newsTitle, newsUnder }) do l.TextTransparency, l.TextStrokeTransparency = gone, 0.5 + 0.5 * gone end
 	end
 
 	local low = make("Frame", gui, { Name = "Low", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.66), Size = UDim2.fromOffset(420, 56), BackgroundTransparency = 1, Visible = false })
@@ -179,21 +226,22 @@ function Client.Start(ctx)
 			if p:IsA("BasePart") and p.Color ~= colour then p.Color = colour end
 		end
 	end
-	local home, sink, cheapest = nil, nil, nil
+	local home, sink, cheapest = nil, nil, nil       -- cheapest: { price, name }, of the plot's buttons
 	local function drawPlot()
 		local plot = state and mine() or nil
 		local cash, seen = tonumber(plr:GetAttribute("TycoonCash")) or 0, {}
 		cheapest = nil
+		local grown = Growing.Of(plr)
 		if plot then
 			for _, inst in ipairs(CollectionService:GetTagged("tycoon_button")) do
 				if inst:IsDescendantOf(plot) then
 					seen[inst] = true
 					local s = sign(inst)
 					local buys, called = Rules.Names(inst:GetAttribute("Buys")), inst:GetAttribute("Label")
-					local price = Rules.Price(inst:GetAttribute("Price"))
+					local price = Growth.Off(grown, Rules.Price(inst:GetAttribute("Price")))
 					local can = cash >= price
-					cheapest = math.min(cheapest or price, price)
 					s.name.Text = type(called) == "string" and called ~= "" and string.upper(called) or Rules.Label(buys[1] or inst.Name)
+					if price > 0 and (not cheapest or price < cheapest.price) then cheapest = { price = price, name = s.name.Text } end
 					s.price.Text = price > 0 and Rules.Money(price) or "FREE"
 					s.price.TextColor3 = can and GREEN or DEAR
 					paint(inst, can and GREEN or DEAR)
@@ -265,7 +313,7 @@ function Client.Start(ctx)
 			if before then
 				tell("WELCOME BACK", "Your tycoon is as you left it.")
 			elseif #CollectionService:GetTagged("tycoon_ice") > 0 then
-				tell("THIS PLOT IS YOURS", "Break ice, run it home before it melts, and build.", nil, 7)
+				tell("THIS PLOT IS YOURS", "Break ice, run it home before it melts, and build.", nil, 5)
 			else
 				tell("THIS PLOT IS YOURS", "Step on a green button to buy.", nil, 7)
 			end
@@ -287,7 +335,7 @@ function Client.Start(ctx)
 		-- ... of the ice
 		hard = function(tier)
 			local t = Ice.Of(tier)
-			say(("%s NEEDS A %s"):format(t.label, Ice.PICKS[t.pick]), "One is for sale on your plot")
+			say(("%s NEEDS %s"):format(t.label, Ice.PickFor(tier)), "Buy a better pick on your plot")
 		end,
 		bare = function() say("NOTHING LEFT OF THIS ONE", "It grows back. Try the next", LOOK.key) end,
 		full = function()
@@ -308,6 +356,86 @@ function Client.Start(ctx)
 			UiSound.Play("xp_gain")
 			float("+" .. Rules.Money(n), GREEN)
 		end,
+		-- ... of getting on
+		level = function(_, _, doubled)
+			UiSound.Play(doubled and "ty_double" or "ty_level")
+			if doubled then pages:Say("TWICE AS GOOD AS BEFORE") end
+		end,
+		goal = function(key, pays)
+			local g = Goals.Get(key)
+			UiSound.Play("ty_goal")
+			float("+" .. Rules.Money(pays), GREEN)
+			tell(g and g.title or "DONE", ("Done. +%s"):format(Rules.Money(pays)), Look.ACCENT, 3)
+		end,
+		order = function(tier, n, pays, buyer)
+			UiSound.Play("ty_goal")
+			float("+" .. Rules.Money(pays), GREEN)
+			tell("ORDER FILLED", ("%d %s for %s. +%s"):format(tonumber(n) or 0, Ice.Of(tier).label, tostring(buyer), Rules.Money(pays)), Look.WARM, 3)
+		end,
+		kind = function(tier)
+			UiSound.Play("ty_place")
+			tell("NEW: " .. Ice.Of(tier).label, "The first you ever sold. It is in your collection.", Shapes.Mark(tier), 3)
+		end,
+		found = function(_, called)
+			UiSound.Play("ty_place")
+			tell(tostring(called), "Somewhere new.", ICE, 4)
+		end,
+		relic = function(_, called, have, of)
+			UiSound.Play("ty_relic")
+			tell(tostring(called), ("A relic, %d of %d. All you sell is worth %d%% more for it."):format(tonumber(have) or 1, tonumber(of) or 1, math.floor(Growth.RELIC * 100 + 0.5)), Look.WARM, 5)
+		end,
+		post = function(_, called, price)
+			UiSound.Play("ty_place")
+			if (tonumber(price) or 0) > 0 then float("-" .. Rules.Money(price), DEAR) end
+			tell(tostring(called), "Yours. Sell ice here, and travel here from home.", GREEN, 5)
+		end,
+		shut = function(called, times)
+			UiSound.Play("ui_error")
+			say(("%s IS SHUT TO YOU"):format(tostring(called)), times == 1 and "It opens when you are reborn" or ("It opens after %d rebirths"):format(tonumber(times) or 1))
+		end,
+		rests = function(item, seconds)
+			UiSound.Play("ui_error")
+			say(("%s AGAIN IN %d S"):format(string.upper(tostring(item)), tonumber(seconds) or 1), "", LOOK.key)
+		end,
+		still = function(seconds)
+			UiSound.Play("ty_level")
+			say(("NOTHING MELTS FOR %d S"):format(tonumber(seconds) or 0), "Run for it", ICE, 3)
+		end,
+		handed = function(n, worth, called)
+			UiSound.Play("xp_gain")
+			float("+" .. Rules.Money(worth), GREEN)
+			say(("%d SOLD"):format(tonumber(n) or 0), tostring(called), GREEN)
+		end,
+		away = function(came, seconds)
+			local minutes = math.floor((tonumber(seconds) or 0) / 60 + 0.5)
+			UiSound.Play("xp_gain")
+			float("+" .. Rules.Money(came), GREEN)
+			tell("WHILE YOU WERE AWAY", ("Your plot made %s in %s."):format(Rules.Money(came), minutes >= 90 and ("%.1f hours"):format(minutes / 60) or minutes == 1 and "a minute" or ("%d minutes"):format(minutes)), GREEN, 5)
+		end,
+		reborn = function(times, buff)
+			local b = Growth.Buff(buff)
+			pages:Close()
+			if G.MenuOpen() then G.CloseMenu() end
+			UiSound.Play("ty_rebirth")
+			hush()
+			tell("REBORN", ("Rebirth %d%s. Everything is worth more from here."):format(tonumber(times) or 1, b and ": " .. b.label or ""), Look.WARM, 7)
+		end,
+		-- ... of anybody's
+		rebirth = function(who, times)
+			if who ~= plr and typeof(who) == "Instance" then say(string.upper(who.DisplayName) .. " IS REBORN", ("For the %s time"):format(times == 1 and "first" or times == 2 and "second" or times == 3 and "third" or tostring(times) .. "th"), Look.WARM, 3) end
+		end,
+		lode = function(tier)
+			local grown, t = Growing.Of(plr), Ice.Of(tier)
+			if (tonumber(state and state:GetAttribute("LodeTimes")) or 0) > grown.times or t.pick > (tonumber(plr:GetAttribute("TycoonPick")) or 1) then return end
+			UiSound.Play("ty_place")
+			tell("A MOTHERLODE", ("%s, two pieces for one. It is under the pillar of light."):format(t.label), Look.WARM, 5)
+		end,
+		fuse = function(inst, who, at) if world then world:Fuse(inst, who, at) end end,
+		blast = function(inst, at) if world then world:Blast(inst, at) end end,
+		handover = function(inst)
+			local pad = typeof(inst) == "Instance" and (inst:FindFirstChild("Pad", true) or inst) or nil
+			if pad and haul then haul:burst(middleOf(pad) + Vector3.new(0, 2, 0), ICE, 14, 10) end
+		end,
 		blizzard = function(on)
 			if on == "soon" then
 				tell("A BLIZZARD IS COMING", "Cosmic ice comes with it, out in the middle.", Look.STORM, 6)
@@ -320,11 +448,25 @@ function Client.Start(ctx)
 		end,
 		done = function()
 			UiSound.Play("medal")
-			tell("ALL OF IT IS YOURS", "There is nothing left to buy.", LOOK.key, 7)
+			tell("ALL OF IT IS YOURS", "There is nothing left to buy. Be reborn, and be better.", LOOK.key, 7)
 		end,
 	}
 
+	-- ---- what to do next --------------------------------------------------
+	local Input = nil
+	pcall(function() Input = G.Input end)
+	local marks = make("ScreenGui", plr.PlayerGui, { Name = "TycoonMarks", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 5, Enabled = false })
+	local goal = GoalHud.New({
+		make = make, label = label, shade = shade, look = LOOK, plr = plr, clock = GameClock.Shared, over = marks, side = G.HudMount(gui, -0.85, -0.6),
+		mark = function(...) G.MinimapMark(...) end,
+		key = function(command)
+			local key = Input and Input.KeyLabel(command, true)
+			return key and string.upper(key) or nil
+		end,
+	})
+
 	-- ---- on a phone -------------------------------------------------------
+	local small = false
 	local function relayout()
 		local plan = TouchHud.Now()
 		if plan then
@@ -332,8 +474,13 @@ function Client.Start(ctx)
 			TouchHud.Put(news, newsFit, plan.news)
 			TouchHud.Put(low, lowFit, plan.low)
 			load:Layout(plan, TouchHud)
+			goal:Layout(plan, TouchHud)
+			-- (Only the bar, close under the money: the load is right below.)
+			nextText.Visible, back.Size, small = false, UDim2.fromOffset(320, 92), true
 		else
 			load:Layout(nil)
+			goal:Layout(nil)
+			nextText.Visible, back.Size, small = true, UDim2.fromOffset(320, 126), false
 			for _, fit in ipairs({ purseFit, newsFit, lowFit }) do fit.Scale = 1 end
 			purse.AnchorPoint, purse.Position = Vector2.new(0, 1), UDim2.new(0, 20, 1, -HUD_CLEAR)
 			news.AnchorPoint, news.Position = Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0.2)
@@ -342,11 +489,10 @@ function Client.Start(ctx)
 	end
 	relayout()
 	TouchHud.Connect(relayout)
+	plr:GetAttributeChangedSignal("GlacierMinimap"):Connect(relayout)
 
 	-- ---- a game, or none --------------------------------------------------
 	-- (F, while there is one, for whoever would rather see it down the barrel.)
-	local Input = nil
-	pcall(function() Input = G.Input end)
 	if Input then
 		pcall(Input.DefineCommand, "tycoon_view", { label = "Tycoon: First / Third Person", order = 43, onPress = function()
 			if state then G.ThirdPerson(not G.State.isThirdPerson) end
@@ -361,10 +507,36 @@ function Client.Start(ctx)
 	local function toStore()
 		if G.ShopCount() > 0 then G.OpenShop({ accent = Look.ACCENT }) else say("THE STORE IS EMPTY", "Nothing is for sale yet", LOOK.key) end
 	end
+	pages = Pages.New({
+		G = G, plr = plr, clock = GameClock.Shared, hauling = hauling,
+		fire = function(...) if state and event then event:FireServer(...) end end,
+		world = function() return goal:map(os.clock()) end,
+		alive = function() return G.IsAlive(plr) == true end,
+	})
+	local function toPages(tab)
+		if state and plr:GetAttribute("TycoonPlot") ~= nil then pages:Open(tab) elseif state then say("NO PLOT YET", "The next one to be free is yours", LOOK.key) end
+	end
+	-- (On your own ground there is nowhere to go home to: where else, then.)
+	local function atHome()
+		local me = haul and haul:Me()
+		return me ~= nil and home ~= nil and Rules.Within(Read.Box(home), { x = me.X, y = me.Y, z = me.Z })
+	end
 	local PAD = {
+		up = {
+			command = "tycoon_book", label = "Tycoon: Workshop and More", key = "x", icon = { "book", "classes" },
+			press = function() if pages:IsOpen() then pages:Close() else toPages() end end,
+			state = function()
+				local grown, cash = Growing.Of(plr), tonumber(plr:GetAttribute("TycoonCash")) or 0
+				-- (Lit up: being reborn is to be had.)
+				return true, cash >= Growth.Price(grown.times)
+			end,
+		},
 		left = {
-			command = "tycoon_home", label = "Tycoon: Go Home", key = "z", icon = { "home", "spare" },
-			press = function() if state and event then event:FireServer("home") end end,
+			command = "tycoon_home", label = "Tycoon: Go Home / Travel", key = "z", icon = { "home", "spare" },
+			press = function()
+				if not (state and event) then return end
+				if atHome() then toPages("travel") else event:FireServer("home") end
+			end,
 			state = function()
 				local wait_ = math.ceil((tonumber(plr:GetAttribute("TycoonHomeAt")) or 0) - GameClock.Shared())
 				return not hauling() and wait_ <= 0, false, wait_ > 0 and wait_ or nil
@@ -390,6 +562,7 @@ function Client.Start(ctx)
 	}
 
 	-- ---- the menu ---------------------------------------------------------
+	local function placed() return plr:GetAttribute("TycoonPlot") ~= nil end
 	local MENU = {
 		title = "ICEWORKS",
 		subtitle = function()
@@ -398,6 +571,10 @@ function Client.Start(ctx)
 		end,
 		hide = { "class", "gunsmith", "cards", "store", "barracks", "mp", "zm", "packs" },
 		lines = {
+			{ text = "WORKSHOP", icon = "pick", desc = "Better at all of it, a level at a time.", shown = placed, press = function() toPages("works") end },
+			{ text = "REBIRTH", icon = "flake", desc = "Start over, for something that stays: a buff of your choice, and all you sell worth more.", shown = placed, press = function() toPages("rebirth") end },
+			{ text = "TRAVEL", icon = "sled", desc = "Home, and to the outposts you have built.", shown = placed, press = function() toPages("travel") end },
+			{ text = "COLLECTION", icon = "crate", desc = "Every kind of ice, every relic, every place: what you have found and what is left to find.", shown = placed, press = function() toPages("book") end },
 			{
 				text = "STORE", icon = "store", desc = "Passes and extras, for Robux. Nothing in it is left to chance.",
 				shown = function() return G.ShopCount() > 0 end, press = function(theme) G.OpenShop(theme) end,
@@ -413,12 +590,12 @@ function Client.Start(ctx)
 		},
 		card = function()
 			local function money(name) return Rules.Money(plr:GetAttribute(name)) end
-			local built = math.clamp(tonumber(plr:GetAttribute("TycoonBuilt")) or 0, 0, 1)
+			local built, grown = math.clamp((tonumber(plr:GetAttribute("TycoonBuilt")) or 0) / 100, 0, 1), Growing.Of(plr)
 			return {
 				title = string.upper(plr.DisplayName), bar = built,
 				lines = {
 					{ "Cash", money("TycoonCash") }, { "A second", Rules.Rate(plr:GetAttribute("TycoonRate")) },
-					{ "Ice sold", tostring(tonumber(plr:GetAttribute("TycoonSold")) or 0) }, { "Earned in all", money("TycoonEarned") },
+					{ "Rebirths", tostring(grown.times) }, { "Relics", tostring(Growth.Count(grown.relics)) },
 					{ "Pick", Ice.PICKS[tonumber(plr:GetAttribute("TycoonPick")) or 1] or "-" }, { "Hauls on", load:Sled() },
 					{ "Built", ("%d%%"):format(math.floor(built * 100)) },
 				},
@@ -430,9 +607,9 @@ function Client.Start(ctx)
 	local pad = nil
 
 	-- A blow to the ice, anybody's: chips off it; what it did, for yours.
-	local function strike(inst, what, at, who, harm)
+	local function strike(inst, what, at, who, harm, pieces, lucky)
 		if haul then haul:Strike(inst, what, at) end
-		if who == plr and pit then pit:Blow(inst, what, at, harm) end
+		if who == plr and pit then pit:Blow(inst, what, at, harm, pieces, lucky) end
 	end
 
 	local heard = nil
@@ -448,6 +625,10 @@ function Client.Start(ctx)
 			haul = haul or Haul.New(GameClock.Shared, require(Modules:WaitForChild("AirRoute")))
 			haul:On(state)
 			pit = pit or MineHud.New({ make = make, label = label, look = LOOK, plr = plr, gui = signs, folder = haul.folder, haul = haul, sound = UiSound.Play })
+			world = world or World.New({
+				make = make, label = label, look = LOOK, plr = plr, clock = GameClock.Shared, signs = signs, folder = haul.folder,
+				burst = function(...) haul:burst(...) end,
+			})
 			pcall(G.FrontMenu, OWNER, MENU)
 			if Input then
 				local ok, got = pcall(G.DPad, OWNER, PAD)
@@ -467,10 +648,13 @@ function Client.Start(ctx)
 			if blocks then blocks:On(false) end
 			if haul then haul:On(nil) end
 			if pit then pit:Off() end
+			if world then world:Off() end
+			goal:Off()
+			pages:Close()
 			pcall(G.FrontMenu, OWNER, nil)
 			if pad then pad.Remove() end
 			pad = nil
-			news.Visible = false
+			hush()
 			G.ThirdPerson(false)
 		end
 		drawPlot()
@@ -501,6 +685,18 @@ function Client.Start(ctx)
 		end
 		local till = tonumber(plr:GetAttribute("TycoonTill")) or 0
 		tillText.Text = till > 0 and ("%s AT THE COLLECTOR"):format(Rules.Money(till)) or ""
+		-- (All of it bought: what being reborn costs.)
+		local aim = cheapest or home and { price = Growth.Price(Growing.Of(plr).times), name = "REBIRTH" } or nil
+		nextBar.Visible = aim ~= nil
+		nextBar.Position = UDim2.fromOffset(1, not small and 103 or tillText.Text ~= "" and 83 or 66)
+		local words = ""
+		if aim then
+			local k = math.clamp(cash / aim.price, 0, 1)
+			nextFill.Size = UDim2.fromScale(k, 1)
+			words = ("%s   %s"):format(aim.name, k >= 1 and "READY" or Rules.Money(aim.price))
+		end
+		if nextText.Text ~= words then nextText.Text = words end
+		stepNews()
 		low.Visible = os.clock() < lowTill
 		local list, soon, room = load:Now()
 		load:drawLoad(list, soon, room)
@@ -512,12 +708,19 @@ function Client.Start(ctx)
 			if #list > carried then UiSound.Play("ty_take") end
 			carried = #list
 			local camera = workspace.CurrentCamera
-			pit:Step(dt, G.IsAlive(plr) and haul:Me() or nil, G.Look(), camera.CFrame.Position, #list, room, string.upper(swing), takeUp())
+			local me = G.IsAlive(plr) and haul:Me() or nil
+			goal:Step(dt, camera, me, function()
+				local hopper = nil
+				for _, inst in ipairs(home and CollectionService:GetTagged("tycoon_hopper") or {}) do if inst:IsDescendantOf(home) then hopper = inst break end end
+				return {
+					me = me, plot = home, home = home and (middleOf(hopper or home)) or nil, nodes = haul.nodes, list = list, soon = soon, room = room,
+					cash = cash, pick = tonumber(plr:GetAttribute("TycoonPick")) or 1, game = state,
+				}
+			end)
+			-- (One thing at a time: not while the engine is showing a new player its keys.)
+			if G.TutorialUp() then goal.root.Visible = false end
+			pit:Step(dt, me, G.Look(), camera.CFrame.Position, #list, room, string.upper(swing), takeUp())
 		end
-		load:drawGuide(list, pit and pit:Near(), {
-			swing = swing,
-			zoom = touch and "" or "The wheel zooms, F looks through your own eyes",
-		}, cheapest, low.Visible)
 	end
 
 	-- WHERE YOU ARE: the name of it, as you walk in.
@@ -535,16 +738,25 @@ function Client.Start(ctx)
 		drawPlot()
 	end
 	Client.Hear = function(op, ...) if HEARD[op] then HEARD[op](...) end end
+	Client.Pages = pages
+
+	-- The main menu, coming or going, puts them away.
+	task.spawn(function()
+		local menu = plr.PlayerGui:WaitForChild("menu", 60)
+		if menu then menu:GetPropertyChangedSignal("Enabled"):Connect(function() pages:Close() end) end
+	end)
 
 	look()
 	local acc, menuAcc = 0, 0
 	RunService.RenderStepped:Connect(function(dt)
-		local on = state ~= nil and not G.MenuOpen()
-		if gui.Enabled ~= on then gui.Enabled = on end
-		if signs.Enabled ~= on then signs.Enabled = on end
+		local menu = G.MenuOpen()
+		local on = state ~= nil and not menu and not pages:IsOpen()
+		for _, g in ipairs({ gui, signs, marks }) do if g.Enabled ~= on then g.Enabled = on end end
+		if state then pages:Step(dt) end
+		if state and world then world:Step(dt, state) end
 		if state and blocks then blocks:Step() end
 		if state and haul then haul:Step(dt) end
-		if state and not on then
+		if state and menu then
 			-- (Its card goes on counting.)
 			menuAcc += dt
 			if menuAcc >= 1 then

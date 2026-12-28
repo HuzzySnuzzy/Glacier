@@ -8,6 +8,10 @@
 --          it has besides is listed: a chunk for the slot, and the icons of the four ways
 --   MENU   the main menu, FRIENDS and the store (Glacier.FrontMenu's `skin`)
 
+local Modules = game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules")
+local HudKit  = require(Modules:WaitForChild("HudKit"))
+local UiSkin  = require(Modules:WaitForChild("UiSkin"))
+
 local Look = {
 	ICE = Color3.fromRGB(170, 226, 255),
 	ACCENT = Color3.fromRGB(126, 220, 255),
@@ -57,5 +61,26 @@ Look.MENU = {
 		card = { 66, 78, 66, 60, 0.58 },
 	},
 }
+
+-- THE MENU'S SKIN, for a screen of the pack's own (MenuScreen's page.skin).
+local menu = nil
+function Look.Skin()
+	menu = menu or UiSkin.New(Look.MENU)
+	return menu
+end
+
+-- AN ICON by its name in the engine's set (HudKit), in an ImageLabel. Until that has its
+-- picture, the nearest thing on the menu's sheet stands in.
+local STANDS = { gear = "options", arrow = "play", hand = "tip", key = "coin", rebirth = "play", clock = "home", star = "flake", pin = "home", book = "packs", check = "flake" }
+function Look.Icon(image, name, colour)
+	image.BackgroundTransparency = 1
+	if HudKit.Icon(image, name, colour) then return true end
+	Look.Skin()
+	image.Image = ""
+	if name == "lock" then return false end        -- (nothing there comes near it)
+	if not menu.Put(image, "icon_" .. (menu.At("icon_" .. name) and name or STANDS[name] or "flake")) then return false end
+	image.ImageColor3 = colour or Color3.new(1, 1, 1)
+	return true
+end
 
 return Look

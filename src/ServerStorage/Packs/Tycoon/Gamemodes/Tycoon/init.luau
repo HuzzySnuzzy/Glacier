@@ -10,7 +10,10 @@
 --            what the droppers made waits there until you step on it.)
 --   buttons  step on one with the money for it, and what it buys is there
 --   death    three seconds, and you are back on your plot
---   leaving  the plot is empty again, for the next one; yours is saved
+--   leaving  the plot is empty again, for the next one; yours is saved, and what it goes
+--            on making is there for you when you come back (some of it, for so many hours)
+--   growing  levels in the workshop, rebirths and their buffs, places to find, relics,
+--            outposts, goals and orders (Tycoon/Progress; the rules: Systems/Tycoon/Growth, Goals)
 --
 -- With every plot taken you come in in the middle, and the next to be free is
 -- yours. The map says everything (Tycoon/MapTags; docs/TYCOON.md): the parts of a
@@ -33,6 +36,7 @@ local Content = require(Modules:WaitForChild("Content"))
 local PlotClass = require(script:WaitForChild("Plot"))
 local MineClass = require(script:WaitForChild("Mine"))
 local DronesClass = require(script:WaitForChild("Drones"))
+local ProgressClass = require(script:WaitForChild("Progress"))
 local Sales = require(script:WaitForChild("Sales"))
 
 local Tycoon = {
@@ -48,6 +52,8 @@ local SAVE_WAIT  = 12           -- seconds a player's save is waited for
 local READY_WAIT = 12           -- ...and their screen, before they are put in all the same
 local FEET       = 3            -- studs from a body's middle to its feet
 local SLOW       = 10           -- seconds one spawn may take before another is tried
+-- What a player asks for, and the seconds between two of them.
+local WAITS      = { home = 0.3, drop = 0.3, travel = 0.3, rebirth = 0.5, level = 0.07 }
 
 -- The engine as a tycoon wants it while this runs; put back as it stops.
 local SETTINGS = {
@@ -72,6 +78,7 @@ local SETTINGS = {
 
 local game_ = nil          -- the one that is running
 local conns, saved, takeOff = {}, nil, nil
+local NEW = nil            -- somebody nothing is known of (Growth.New)
 
 local Game = {}
 Game.__index = Game
@@ -135,6 +142,7 @@ function Game:readMap(map)
 	end
 	self.state:SetAttribute("Plots", #self.plots)
 	self.pit = MineClass.New(self, map)
+	self.progress = ProgressClass.New(self, map)
 	self.drones = DronesClass.New(self, map, self.pit.nodes, require(Modules:WaitForChild("AirRoute")))
 end
 
@@ -179,13 +187,21 @@ end
 
 function Game:all(...) self.event:FireAllClients(...) end
 
--- What a dollar is to them: a pass can make it more (Tycoon/Sales).
-function Game:share(plr) return Sales.Share(G, plr) end
+-- What a dollar of ice is to them: rebirths, relics and prices (Growth), what is on their plot
+-- (a perk's Sells), and a pass (Tycoon/Sales).
+function Game:share(plr)
+	local plot = self.plotOf[plr]
+	return Sales.Share(G, plr) * self.Growth.Value(self:grown(plr)) * (plot and plot.perks and plot.perks.sells or 1)
+end
+-- ...and one that a drone or a bore brought in.
+function Game:lines(plr) return self:share(plr) * self.Growth.Lines(self:grown(plr)) end
+
+function Game:grown(plr) return self.progress and self.progress:state(plr) or NEW end
 
 -- What they mine and haul with, by what is up on their plot and what they bought.
 function Game:equip(plr)
 	local plot = self.plotOf[plr]
-	if plot and self.pit then self.pit:perks(plr, Sales.Perks(G, plr, plot.perks)) end
+	if plot and self.pit then self.pit:perks(plr, self.progress:perks(plr, Sales.Perks(G, plr, plot.perks))) end
 end
 
 -- Their numbers, for their screen and the scoreboard.
@@ -195,32 +211,42 @@ function Game:show(plr)
 		if plr:GetAttribute(name) ~= value then plr:SetAttribute(name, value) end
 	end
 	set("TycoonCash", plot and math.floor(plot.cash) or 0)
-	set("TycoonRate", plot and plot.rate * self:share(plr) or 0)
+	set("TycoonRate", plot and plot.rate * self:lines(plr) or 0)
 	set("TycoonTill", plot and not plot.byItself and math.floor(plot.till) or 0)
 	set("TycoonAuto", plot ~= nil and plot.byItself or nil)
 	-- (For the card in the menu.)
 	set("TycoonSold", plot and plot.stats.sold or 0)
 	set("TycoonEarned", plot and math.floor(plot.stats.earned or 0) or 0)
-	set("TycoonBuilt", plot and self.Rules.Built(plot.buttons, plot.have) or 0)
+	set("TycoonBuilt", plot and self.Rules.Built(plot.buttons, plot.have, plot.times) or 0)
 	-- (What a dollar of ice is worth by the end of their line.)
-	set("TycoonTimes", plot and plot:times() * self:share(plr) or 1)
+	set("TycoonTimes", plot and plot:makes() * self:share(plr) or 1)
 end
 
 -- What they have, into their save (written by the engine: on its autosave, as
 -- they leave, as the server closes).
 function Game:keep(plr)
 	local plot, section = self.plotOf[plr], self.saves[plr]
-	if plot and section then self.Rules.Write(section, self.mapName, plot.cash + plot.till + plot.owed, plot.have, plot.stats) end
+	if plot and section then self.Rules.Write(section, self.mapName, plot.cash + plot.till + plot.owed, plot.have, plot.stats, self.progress:write(plr)) end
 end
 
 function Game:claim(plr)
 	if self.plotOf[plr] then return self.plotOf[plr] end
 	for _, plot in ipairs(self.plots) do
 		if not plot.owner then
-			local cash, have, stats = self.Rules.Read(self.saves[plr], self.mapName)
+			local cash, have, stats, grow = self.Rules.Read(self.saves[plr], self.mapName)
 			self.plotOf[plr] = plot
-			plot:give(plr, cash, have, stats)
+			local state = self.progress:join(plr, grow)
+			plot:give(plr, cash, have, stats, state.times)
 			self:equip(plr)
+			-- What came in while they were away.
+			if state.at and plot.rate > 0 then
+				local came, seconds = self.Growth.Away(state, os.time() - state.at, plot.rate * self:lines(plr))
+				if came > 0 then
+					plot.cash += came
+					self.away[plr] = { came, seconds }
+				end
+			end
+			self.progress:begin(plr)
 			plr:SetAttribute("TycoonPlot", plot.n)
 			self:sign(plot)
 			self:show(plr)
@@ -276,18 +302,28 @@ function Game:enter(plr)
 	if G.IsAlive(plr) then pcall(G.Unload, plr) end
 	self:spawn(plr)
 	if plot then
-		self:tell(plr, "plot", next(plot.have) ~= nil)
+		self:greet(plr, plot)
 	else
 		table.insert(self.queue, plr)
 		self:tell(plr, "note", "EVERY PLOT IS TAKEN", "The next one to be free is yours.")
 	end
 end
 
+-- Theirs: what it is, and what it made without them.
+function Game:greet(plr, plot)
+	self:tell(plr, "plot", next(plot.have) ~= nil or self:grown(plr).times > 0)
+	local away = self.away[plr]
+	self.away[plr] = nil
+	if away then self:tell(plr, "away", away[1], away[2]) end
+end
+
 function Game:left(plr)
 	self:keep(plr)
 	local plot = self.plotOf[plr]
 	self.plotOf[plr], self.inside[plr], self.saves[plr], self.stood[plr], self.pending[plr] = nil, nil, nil, nil, nil
+	self.away[plr] = nil
 	if self.pit then self.pit:left(plr) end
+	if self.progress then self.progress:left(plr) end
 	local i = table.find(self.queue, plr)
 	if i then table.remove(self.queue, i) end
 	if not plot then return end
@@ -302,7 +338,7 @@ function Game:left(plr)
 			else
 				task.spawn(function() self:spawn(next_) end)
 			end
-			self:tell(next_, "plot", next(self.plotOf[next_].have) ~= nil)
+			self:greet(next_, self.plotOf[next_])
 			break
 		end
 	end
@@ -321,22 +357,26 @@ function Game:pay(plr, amount)
 	return true
 end
 
+-- What a button costs them (BARGAIN).
+function Game:price(plr, button) return self.Growth.Off(self:grown(plr), button.price) end
+
 function Game:buy(plr, plot, button)
-	if button.price > plot.cash then
-		self:tell(plr, "short", button.label, button.price)
+	local price = self:price(plr, button)
+	if price > plot.cash then
+		self:tell(plr, "short", button.label, price)
 		return false
 	end
-	plot.cash -= button.price
+	plot.cash -= price
 	plot:buy(button)
 	self:equip(plr)
 	self:keep(plr)
 	self:show(plr)
 	-- (Everyone sees it go up.)
 	self.event:FireAllClients("built", plot.model, button.buys, plr.UserId)
-	self:tell(plr, "bought", button.label, button.price)
+	self:tell(plr, "bought", button.label, price)
 	local left = 0
 	for _, b in ipairs(plot.buttons) do
-		if not self.Rules.Done(b, plot.have) then left += 1 end
+		if self.Rules.Born(b, plot.times) and not self.Rules.Done(b, plot.have) then left += 1 end
 	end
 	if left == 0 then self:tell(plr, "done") end
 	return true
@@ -355,8 +395,11 @@ end
 function Game:reset(plr)
 	local plot = self.plotOf[plr]
 	if not plot then return false end
-	plot:give(plr, 0, {}, {})
+	self.pit:clear(plr)
+	self.progress:join(plr, nil)
+	plot:give(plr, 0, {}, {}, 0)
 	self:equip(plr)
+	self.progress:begin(plr)
 	self:sign(plot)
 	self:keep(plr)
 	self:show(plr)
@@ -365,12 +408,14 @@ end
 
 -- WHERE EVERYBODY STANDS, ten times a second.
 function Game:step(t)
+	local clock = now()
 	if self.pit then self.pit:step() end
-	if self.drones then self.drones:step(now()) end
+	if self.drones then self.drones:step(clock) end
+	if self.progress then self.progress:lodes(clock) end
 	for plr, plot in pairs(self.plotOf) do
 		local gain = plot:earn()
 		if gain > 0 then
-			gain *= self:share(plr)
+			gain *= self:lines(plr)
 			plot.stats.earned = (plot.stats.earned or 0) + gain
 			if plot.byItself then plot.cash += gain else plot.till += gain end
 		end
@@ -400,7 +445,7 @@ function Game:step(t)
 				s.wait = button ~= nil and s.bought ~= nil and button.born ~= nil and t - button.born < 0.35
 			end
 			if button and not s.wait then
-				if plot.cash >= button.price then
+				if plot.cash >= self:price(plr, button) then
 					if self:buy(plr, plot, button) then
 						s.button, s.bought = nil, t
 					end
@@ -411,6 +456,11 @@ function Game:step(t)
 			end
 		else
 			s.pad, s.button = nil, nil
+		end
+		if self.progress then
+			local feet = at and point(at)
+			if feet then feet.y -= FEET end
+			self.progress:step(plr, plot, feet, clock)
 		end
 		self:show(plr)
 	end
@@ -458,10 +508,10 @@ function Tycoon.Start()
 	local mine = setmetatable({
 		on = true, state = state, Rules = require(system:WaitForChild("Rules")), Read = require(system:WaitForChild("Read")),
 		event = G.EnsureRemote("TycoonEvent", "RemoteEvent"), showJoin = G.Remote("ShowJoinUI"), team = theTeam(),
-		plots = {}, plotOf = {}, inside = {}, saves = {}, stood = {}, pending = {}, queue = {}, deadAt = {}, asked = {},
-		G = G, now = now, Ice = require(system:WaitForChild("Ice")),
+		plots = {}, plotOf = {}, inside = {}, saves = {}, stood = {}, pending = {}, queue = {}, deadAt = {}, asked = {}, away = {},
+		G = G, now = now, Ice = require(system:WaitForChild("Ice")), Growth = require(system:WaitForChild("Growth")), Goals = require(system:WaitForChild("Goals")),
 	}, Game)
-	game_ = mine
+	game_, NEW = mine, mine.Growth.New()
 	mine.store = Instance.new("Folder")
 	mine.store.Name = "TycoonStore"
 	mine.store.Parent = ServerStorage
@@ -474,7 +524,7 @@ function Tycoon.Start()
 			G.Set(key, value, true)
 		end
 	end
-	pcall(G.SetScoreColumns, { { attr = "TycoonCash", label = "CASH", short = true }, { attr = "TycoonRate", label = "A SECOND", short = true } })
+	pcall(G.SetScoreColumns, { { attr = "TycoonCash", label = "CASH", short = true }, { attr = "TycoonRate", label = "A SECOND", short = true }, { attr = "TycoonRebirths", label = "REBORN", wide = true } })
 
 	-- NOBODY HURTS ANYBODY. (What falls on you, or you off it, is another matter.)
 	takeOff = G.AddDamageGuard(function(_, _, opts, victim)
@@ -530,14 +580,25 @@ function Tycoon.Start()
 			if mine.on then mine:enter(plr) end
 		end)
 	end)
-	track(mine.event.OnServerEvent:Connect(function(plr, op)
+	track(mine.event.OnServerEvent:Connect(function(plr, op, a, b)
 		if not mine.on then return end
-		if op == "home" or op == "drop" then
-			-- (Asked for, not done: Mine says whether.)
+		local wait = WAITS[op]
+		if wait then
+			-- (Asked for, not done: Mine and Progress say whether.)
 			local asked = mine.asked[plr]
-			if not mine.pit or mine.inside[plr] ~= true or asked and os.clock() - asked < 0.3 then return end
+			if not mine.pit or mine.inside[plr] ~= true or not mine.plotOf[plr] or asked and os.clock() - asked < wait then return end
 			mine.asked[plr] = os.clock()
-			if op == "home" then mine.pit:home(plr) else mine.pit:letGo(plr) end
+			if op == "home" then
+				mine.pit:home(plr)
+			elseif op == "drop" then
+				mine.pit:letGo(plr)
+			elseif op == "level" then
+				mine.progress:level(plr, a, b)
+			elseif op == "rebirth" then
+				mine.progress:rebirth(plr, a)
+			elseif op == "travel" then
+				mine.progress:travel(plr, a)
+			end
 			return
 		end
 		if op ~= "ready" then return end
@@ -620,6 +681,7 @@ function Tycoon.Stop()
 		if g.shut then pcall(g.shut) end
 		if g.drones then g.drones:stop() end
 		if g.pit then g.pit:stop() end
+		if g.progress then g.progress:stop() end
 		for _, plot in ipairs(g.plots) do
 			-- (The map as it was built, for whatever is played on it next.)
 			if plot.model:IsDescendantOf(workspace) then
@@ -657,6 +719,43 @@ function Tycoon.Reset(plr) return game_ ~= nil and game_:reset(plr) end
 function Tycoon.Running() return game_ end
 -- A blizzard now, for so many seconds (0: over).
 function Tycoon.Blizzard(seconds) return game_ ~= nil and game_.pit ~= nil and game_.pit:blow(seconds) end
+
+-- One of the pack's Items used (Items/Thermos, Dynamite): the seconds until the next, or false.
+function Tycoon.UseItem(plr, item)
+	return game_ ~= nil and game_.pit ~= nil and game_.pit:use(plr, item)
+end
+
+-- FOR TRYING THINGS OUT. How often they have been reborn (their plot starts over with it).
+function Tycoon.Rebirths(plr, times)
+	local g = game_
+	local plot = g and g.plotOf[plr]
+	if not plot then return false end
+	local state = g:grown(plr)
+	state.times, state.levels = math.clamp(math.floor(times), 0, 1000), {}
+	g.pit:clear(plr)
+	plot:give(plr, plot.cash, {}, plot.stats, state.times)
+	g:equip(plr)
+	g:sign(plot)
+	g.progress:begin(plr)
+	g:keep(plr)
+	g:show(plr)
+	return true
+end
+-- Every place found, every relic, every outpost.
+function Tycoon.Explore(plr)
+	local g = game_
+	if not (g and g.plotOf[plr]) then return false end
+	local s = g:grown(plr)
+	for area in pairs(g.progress.world.areas) do s.found[area] = true end
+	for area in pairs(g.progress.posts) do s.posts[area] = true end
+	for number in pairs(g.progress.relics) do s.relics[number] = true end
+	g.progress:say(plr)
+	g:keep(plr)
+	g:show(plr)
+	return true
+end
+-- A motherlode, now.
+function Tycoon.Lode() return game_ ~= nil and game_.progress ~= nil and not game_.progress.lodeOn and game_.progress:lode(now()) end
 
 -- Everything that is up for sale to them, bought, for nothing.
 function Tycoon.BuyAll(plr)

@@ -74,6 +74,7 @@ end
 function Plot:up(inst) return inst:IsDescendantOf(workspace) end
 
 -- Everything as `have` says: bought things in, the buttons that are up out.
+-- (`times`: how often its owner has been reborn; what is for later lives is not for sale.)
 function Plot:arrange()
 	local Rules = self.kit.Rules
 	self.built += 1
@@ -81,7 +82,7 @@ function Plot:arrange()
 		for _, inst in ipairs(self.things[name] or {}) do put(inst, self.home[inst]) end
 	end
 	for _, b in ipairs(self.buttons) do
-		local open = Rules.Open(b, self.have)
+		local open = Rules.Open(b, self.have, self.times or 0)
 		if open and not b.open then b.born = os.clock() end
 		b.open = open
 		put(b.inst, b.open and self.home[b.inst] or self.store)
@@ -123,7 +124,7 @@ function Plot:readLines()
 		if not line then
 			-- (A moment apart, or a whole plot coming back would drop in step.)
 			-- (A dock's drones begin when they know their way: Drones.)
-			line = { from = l.tier and self.kit.flies and math.huge or now + 0.4 + new * 0.37 % 1.5, paid = 0, tier = l.tier }
+			line = { from = l.drone and self.kit.flies and math.huge or now + 0.4 + new * 0.37 % 1.5, paid = 0, tier = l.tier, drone = l.drone }
 			new += 1
 			self.lines[l.inst] = line
 		end
@@ -185,7 +186,7 @@ function Plot:hopperAt(at)
 end
 
 -- What the machines behind the hopper make of a dollar.
-function Plot:times()
+function Plot:makes()
 	local h = self.hoppers[1]
 	return h and self.kit.Ice.Made(100, h.way.met) / 100 or 1
 end
@@ -211,9 +212,9 @@ function Plot:buy(button)
 end
 
 -- Whoever it is given to, with what they had.
-function Plot:give(plr, cash, have, stats)
+function Plot:give(plr, cash, have, stats, times)
 	self:clear()
-	self.owner, self.cash, self.stats = plr, cash, stats or {}
+	self.owner, self.cash, self.stats, self.times = plr, cash, stats or {}, times or 0
 	for name in pairs(have) do
 		-- (What this map has no more is left out, and comes back if it does.)
 		if self.things[name] then self.have[name] = true end
@@ -225,7 +226,7 @@ end
 
 function Plot:free()
 	self:clear()
-	self.owner = nil
+	self.owner, self.times = nil, 0
 	self.model:SetAttribute("Owner", nil)
 	self.model:SetAttribute("OwnerName", nil)
 	self:arrange()

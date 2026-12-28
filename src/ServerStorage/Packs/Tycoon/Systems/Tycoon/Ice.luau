@@ -22,21 +22,46 @@ local floor, max, min, sqrt, ceil = math.floor, math.max, math.min, math.sqrt, m
 -- colour, material, glow: how it looks (Material's name); mark: its colour on a screen
 
 Ice.TIERS = {
-	common = { order = 1, label = "GLACIER ICE", value = 6, melt = 45, pick = 1, hard = 2,
+	common = { label = "GLACIER ICE", value = 6, melt = 45, pick = 1, hard = 2,
 		colour = { 176, 220, 245 }, mark = { 196, 230, 250 }, material = "Ice" },
-	uncommon = { order = 2, label = "DEEP FROST", value = 30, melt = 70, pick = 2, hard = 4,
+	blue = { label = "LAKE ICE", value = 14, melt = 50, pick = 1, hard = 3,
+		colour = { 52, 120, 214 }, mark = { 96, 160, 255 }, material = "Glass" },
+	uncommon = { label = "DEEP FROST", value = 30, melt = 70, pick = 2, hard = 4,
 		colour = { 60, 225, 255 }, mark = { 48, 200, 255 }, material = "Neon", glow = true },
-	rare = { order = 3, label = "VOLCANIC PERMAFROST", value = 160, melt = 60, pick = 3, hard = 8,
+	amber = { label = "AMBER ICE", value = 80, melt = 65, pick = 2, hard = 7,
+		colour = { 236, 150, 40 }, mark = { 255, 184, 76 }, material = "Glass", glow = true },
+	rare = { label = "VOLCANIC PERMAFROST", value = 240, melt = 60, pick = 3, hard = 10,
 		colour = { 74, 40, 52 }, mark = { 255, 132, 60 }, material = "Glass", glow = true, fire = true },
-	mythic = { order = 4, label = "COSMIC ICE", value = 1200, melt = 60, pick = 3, hard = 12,
+	gold = { label = "GOLD-VEINED ICE", value = 700, melt = 75, pick = 3, hard = 16,
+		colour = { 255, 206, 84 }, mark = { 255, 214, 96 }, material = "Foil", glow = true },
+	mythic = { label = "COSMIC ICE", value = 2400, melt = 60, pick = 3, hard = 22,
 		colour = { 178, 120, 255 }, mark = { 196, 130, 255 }, material = "ForceField", glow = true, sparkle = true },
+	aurora = { label = "AURORA CRYSTAL", value = 6500, melt = 80, pick = 4, hard = 34,
+		colour = { 84, 255, 176 }, mark = { 110, 255, 190 }, material = "Neon", glow = true, sparkle = true },
+	black = { label = "BLACK ICE", value = 4e4, melt = 60, pick = 5, hard = 70,
+		colour = { 22, 20, 34 }, mark = { 150, 120, 220 }, material = "Glass", glow = true },
+	tide = { label = "TIDE GLASS", value = 2.5e5, melt = 80, pick = 6, hard = 150,
+		colour = { 30, 170, 160 }, mark = { 60, 224, 208 }, material = "Glass", glow = true },
+	ancient = { label = "ANCIENT ICE", value = 1.8e6, melt = 90, pick = 6, hard = 260,
+		colour = { 206, 186, 140 }, mark = { 240, 220, 170 }, material = "Marble", glow = true, sparkle = true },
+	storm = { label = "THUNDER ICE", value = 1.6e7, melt = 55, pick = 7, hard = 600,
+		colour = { 250, 240, 120 }, mark = { 255, 246, 130 }, material = "Neon", glow = true, sparkle = true },
+	zero = { label = "ABSOLUTE ZERO", value = 2e8, melt = 120, pick = 8, hard = 1500,
+		colour = { 236, 250, 255 }, mark = { 255, 255, 255 }, material = "ForceField", glow = true, sparkle = true },
 }
 Ice.SIZE = 1.7               -- studs: a whole piece
-Ice.ORDER = { "common", "uncommon", "rare", "mythic" }
+Ice.ORDER = { "common", "blue", "uncommon", "amber", "rare", "gold", "mythic", "aurora", "black", "tide", "ancient", "storm", "zero" }
+for i, name in ipairs(Ice.ORDER) do Ice.TIERS[name].order = i end
 
 -- What each pick is called, by the ice it is needed for.
-Ice.PICKS = { "ICE PICK", "STEEL PICK", "REINFORCED PICK", "CRYSTAL PICK" }
-Ice.PICK_CLASS = { "IcePick", "SteelPick", "ReinforcedPick", "CrystalPick" }     -- (the pack's Weapons)
+Ice.PICKS = { "ICE PICK", "STEEL PICK", "REINFORCED PICK", "CRYSTAL PICK", "AURORA PICK", "OBSIDIAN PICK", "TIDEBREAKER", "THUNDERHEAD" }
+Ice.PICK_CLASS = { "IcePick", "SteelPick", "ReinforcedPick", "CrystalPick", "AuroraPick", "ObsidianPick", "Tidebreaker", "Thunderhead" }     -- (the pack's Weapons)
+
+-- "A STEEL PICK", "AN ICE PICK": the least that breaks a kind of ice.
+function Ice.PickFor(tier)
+	local name = Ice.PICKS[Ice.Of(tier).pick] or Ice.PICKS[1]
+	return (string.find(name, "^[AEIOU]") and "AN " or "A ") .. name
+end
 
 function Ice.IsPick(class)
 	for i, name in ipairs(Ice.PICK_CLASS) do if name == class then return i end end
@@ -56,11 +81,13 @@ function Ice.Of(name) return Ice.TIERS[Ice.Tier(name)] end
 -- WHAT YOU HAVE BOUGHT: PERKS
 --=====================================================================
 -- A bought thing tagged tycoon_perk says what its owner gets by having it. The best of
--- each counts, never the sum: a new sled takes the old one's place.
+-- each counts, never the sum: a new sled takes the old one's place. (But for Sells, what
+-- everything sold is worth more by: those are multiplied together.)
 
-Ice.BARE = { pick = 1, power = 1, carry = 3, melt = 1, speed = 1, feed = 0.6 }
+Ice.BARE = { pick = 1, power = 1, carry = 3, melt = 1, speed = 1, feed = 0.6, sells = 1 }
 
--- list: { { Pick, Power, Carry, Melt, Speed, Feed, Sled } }, as the attributes are.
+-- list: { { Pick, Power, Carry, Melt, Speed, Feed, Sled, Sells, Item } }, as the attributes
+-- are. items: the names of what they are given to hold (Item), in order.
 function Ice.Perks(list)
 	local p = {}
 	for k, v in pairs(Ice.BARE) do p[k] = v end
@@ -74,8 +101,14 @@ function Ice.Perks(list)
 		end
 		p.melt = min(p.melt, max(tonumber(a.Melt) or 1, 0))
 		p.speed = max(p.speed, tonumber(a.Speed) or 1)
-		p.feed = min(p.feed, max(tonumber(a.Feed) or p.feed, 0.05))
+		p.feed = min(p.feed, max(tonumber(a.Feed) or p.feed, 0.02))
+		p.sells = p.sells * max(tonumber(a.Sells) or 1, 0)
+		if type(a.Item) == "string" and a.Item ~= "" then
+			p.items = p.items or {}
+			table.insert(p.items, a.Item)
+		end
 	end
+	if p.items then table.sort(p.items) end
 	p.pick = min(floor(p.pick), #Ice.PICKS)
 	return p
 end
@@ -86,6 +119,13 @@ function Ice.Blows(tier, perks)
 	local t = Ice.Of(tier)
 	if (perks and perks.pick or 1) < t.pick then return nil end
 	return max(ceil(t.hard / max(perks and perks.power or 1, 0.1) - 1e-6), 1)
+end
+
+-- ...and how many come off at one blow: a pick with far more behind it than the ice takes
+-- brings down several.
+Ice.OFF = 6
+function Ice.Off(tier, perks)
+	return max(min(floor((perks and perks.power or 1) / Ice.Of(tier).hard + 1e-6), Ice.OFF), 1)
 end
 
 -- In numbers, for whoever swings: what a blow does, and what a piece takes. (As many of the
@@ -183,8 +223,8 @@ function Ice.Node(tier, chunks, regrow)
 	return { tier = Ice.Tier(tier), chunks = chunks, left = chunks, hurt = 0, regrow = max(tonumber(regrow) or 10, 0.5), next = nil }
 end
 
--- A blow. Returns "piece" (one came off), "hit", "hard" (that pick is not enough),
--- "none" (nothing of it is left).
+-- A blow. Returns "piece" (and how many came off), "hit", "hard" (that pick is not
+-- enough), "none" (nothing of it is left).
 function Ice.Strike(node, perks, now)
 	if node.left <= 0 then return "none" end
 	local need = Ice.Blows(node.tier, perks)
@@ -193,9 +233,18 @@ function Ice.Strike(node, perks, now)
 	node.hurt = node.hurt + 1 / need
 	if node.hurt < 1 - 1e-6 then return "hit" end
 	node.hurt = 0
-	node.left = node.left - 1
+	local n = min(Ice.Off(node.tier, perks), node.left)
+	node.left = node.left - n
 	node.next = node.next or now + node.regrow
-	return "piece"
+	return "piece", n
+end
+
+-- All that is left of it at once (dynamite), however hard it is: how many pieces.
+function Ice.Blast(node, now)
+	local n = node.left
+	node.left, node.hurt = 0, 0
+	if n > 0 then node.next = node.next or now + node.regrow end
+	return n
 end
 
 -- A piece off it without a blow (a drone): whether there was one. It has its own time to
@@ -204,7 +253,7 @@ function Ice.Take(node, now)
 	if node.left <= 0 then return false end
 	node.left = node.left - 1
 	node.due = node.due or {}
-	table.insert(node.due, now + node.regrow)
+	table.insert(node.due, now + min(node.regrow, Ice.DRONE.back))
 	return true
 end
 
@@ -267,7 +316,11 @@ function Ice.Made(value, met)
 	return value, makes
 end
 
-Ice.PRODUCTS = { Water = "BOTTLED GLACIER WATER", Cubes = "ICE CUBES", Sculpture = "CRYSTAL SCULPTURE" }
+Ice.PRODUCTS = {
+	Water = "BOTTLED GLACIER WATER", Cubes = "ICE CUBES", Sculpture = "CRYSTAL SCULPTURE",
+	Block = "SAWN BLOCKS", Crate = "PACKED CRATES", Ingot = "FROST INGOTS", Coin = "MINTED COINS",
+	Gem = "CUT GEMS", Vial = "PURE ESSENCE", Cell = "FROST CELLS", Core = "GLACIER CORES",
+}
 
 -- A LOAD TIPPED IN: when each piece drops onto the belt, `feed` seconds between two, after
 -- whatever the hopper still has in it. `free`: when it is next free. The times, and `free` then.
@@ -304,9 +357,10 @@ end
 -- A dock's drones take turns, so that a piece is let go of over it every `every` seconds
 -- however far they have to go. speed: studs a second they like to fly; digs: seconds at
 -- the ice; most: drones to a dock (further than they can do, they fly faster); keep: how
--- many pieces of a place they leave alone.
+-- many pieces of a place they leave alone; back: seconds at most for a piece they took to
+-- grow again (six full tycoons fly to the same twelve lumps of storm ice).
 
-Ice.DRONE = { speed = 34, digs = 1.3, most = 5, keep = 2 }
+Ice.DRONE = { speed = 34, digs = 1.3, most = 9, keep = 2, back = 5 }
 
 -- How many, for a way `long` studs.
 function Ice.Drones(long, every)
@@ -353,7 +407,7 @@ function Ice.Earns(tier, perks, far, met, run, swing, rate)
 	local blows = Ice.Blows(tier, perks)
 	if not blows then return 0 end
 	local t = Ice.Of(tier)
-	local digging = perks.carry * blows / (swing or 1.25) + perks.carry * 0.25
+	local digging = perks.carry / Ice.Off(tier, perks) * blows / (swing or 1.25) + perks.carry * 0.18
 	local home = far / ((run or 20) * (perks.speed or 1))
 	local melts = (rate or 1) * perks.melt / t.melt
 	local n = 0

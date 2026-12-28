@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""tools/build_picks.py: the Tycoon pack's four picks (Packs/Tycoon/Weapons/*Pick.model.json).
+"""tools/build_picks.py: the Tycoon pack's eight picks (Packs/Tycoon/Weapons/*.model.json) and
+the two things to use beside them (Packs/Tycoon/Items/*.model.json).
 
 Each is a handle along Z, the hand at its -Z end (Grip) and the head at +Z: a point that
 curves down to -X, an adze at +X. What the point does in your hands follows from that:
@@ -10,7 +11,7 @@ import json
 import math
 import os
 
-OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src/ServerStorage/Packs/Tycoon/Weapons")
+PACK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src/ServerStorage/Packs/Tycoon")
 GRIP = (0.1, 0.1, 0.11)
 
 
@@ -61,11 +62,41 @@ PICKS = {
     "SteelPick": pick((0.32, 0.24, 0.18), (0.62, 0.66, 0.72)),
     "ReinforcedPick": pick((0.16, 0.16, 0.18), (0.2, 0.21, 0.24), (1.0, 0.42, 0.12)),
     "CrystalPick": pick((0.14, 0.18, 0.26), (0.55, 0.86, 1.0), (0.45, 0.92, 1.0)),
+    "AuroraPick": pick((0.12, 0.2, 0.2), (0.36, 0.9, 0.7), (0.4, 1.0, 0.72)),
+    "ObsidianPick": pick((0.2, 0.12, 0.3), (0.1, 0.08, 0.14), (0.66, 0.42, 1.0)),
+    "Tidebreaker": pick((0.42, 0.36, 0.26), (0.1, 0.56, 0.54), (0.24, 0.9, 0.84)),
+    "Thunderhead": pick((0.1, 0.1, 0.14), (0.86, 0.8, 0.3), (1.0, 0.96, 0.4)),
+}
+
+# Held the same way: along Z, the hand round the middle, the top at +Z.
+def model(*parts):
+    return {"className": "Model", "children": list(parts)}
+
+
+ITEMS = {
+    "Thermos": model(
+        part("Flask", (0.42, 0.42, 1.0), (0, 0, 0), (0.12, 0.34, 0.6)),
+        part("Band", (0.46, 0.46, 0.12), (0, 0, 0.22), (0.86, 0.88, 0.92)),
+        part("Foot", (0.44, 0.44, 0.1), (0, 0, -0.5), (0.86, 0.88, 0.92)),
+        part("Neck", (0.32, 0.32, 0.12), (0, 0, 0.56), (0.86, 0.88, 0.92)),
+        part("Cap", (0.38, 0.38, 0.26), (0, 0, 0.74), (0.93, 0.95, 0.98), "SmoothPlastic"),
+        part("Flake", (0.44, 0.16, 0.16), (0, 0, -0.14), (0.7, 0.94, 1.0), "Neon", turn=0, CastShadow=False),
+    ),
+    "Dynamite": model(
+        part("Stick", (0.24, 0.24, 1.1), (0, 0, 0), (0.72, 0.14, 0.12), "SmoothPlastic"),
+        part("Stick2", (0.24, 0.24, 1.1), (0.24, 0, -0.02), (0.66, 0.12, 0.1), "SmoothPlastic"),
+        part("Stick3", (0.24, 0.24, 1.1), (0.12, 0.22, -0.01), (0.78, 0.17, 0.14), "SmoothPlastic"),
+        part("Tape", (0.52, 0.5, 0.14), (0.12, 0.1, 0.22), (0.12, 0.12, 0.13), "Fabric"),
+        part("Tape2", (0.52, 0.5, 0.14), (0.12, 0.1, -0.3), (0.12, 0.12, 0.13), "Fabric"),
+        part("Fuse", (0.06, 0.06, 0.34), (0.12, 0.1, 0.7), (0.8, 0.74, 0.6), "Fabric"),
+        part("Spark", (0.12, 0.12, 0.1), (0.12, 0.1, 0.9), (1.0, 0.76, 0.3), "Neon", CastShadow=False),
+    ),
 }
 
 if __name__ == "__main__":
-    for name, model in PICKS.items():
-        with open(os.path.join(OUT, name + ".model.json"), "w") as f:
-            json.dump(model, f, indent=1)
-            f.write("\n")
-        print(name, len(model["children"]), "parts")
+    for folder, models in (("Weapons", PICKS), ("Items", ITEMS)):
+        for name, one in models.items():
+            with open(os.path.join(PACK, folder, name + ".model.json"), "w") as f:
+                json.dump(one, f, indent=1)
+                f.write("\n")
+            print(name, len(one["children"]), "parts")

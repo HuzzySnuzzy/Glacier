@@ -79,7 +79,7 @@ end
 function MineHud.Word(tier, pick, full, reach, left, swing, take)
 	local t = Ice.Of(tier)
 	if left <= 0 then return "MINED OUT: IT GROWS BACK", "dim", false end
-	if pick < t.pick then return ("NEEDS A %s"):format(Ice.PICKS[t.pick]), "bad", false end
+	if pick < t.pick then return "NEEDS " .. Ice.PickFor(tier), "bad", false end
 	if not reach then return "COME CLOSER", "dim", false end
 	if take then return take, "warn", false end
 	if full then return "NO ROOM: RUN IT HOME", "warn", true end
@@ -137,7 +137,7 @@ function MineHud:Step(dt, at, look, eye, have, room, swing, take)
 	local away = math.sqrt((x - eye.X) ^ 2 + (z - eye.Z) ^ 2)
 	self.spot.CFrame = CFrame.new(x, math.min(at.Y + OVER, eye.Y + away * UP), z)
 
-	put(self.name, "Text", Ice.Of(tier).label)
+	put(self.name, "Text", inst:GetAttribute("Rich") and "MOTHERLODE x2" or Ice.Of(tier).label)
 	put(self.name, "TextColor3", Shapes.Mark(tier))
 	put(self.worth, "Text", Rules.Money(Ice.Of(tier).value * (tonumber(self.kit.plr:GetAttribute("TycoonTimes")) or 1)))
 	put(self.say, "Text", words)
@@ -182,6 +182,9 @@ end
 -- NUMBERS
 --=====================================================================
 
+-- What a blow did: 36, 4.2K, 1.7M.
+function MineHud.Short(n) return (string.gsub(Rules.Money(math.floor((tonumber(n) or 0) + 0.5)), "%$", "")) end
+
 function MineHud:done(i)
 	local f = table.remove(self.floats, i)
 	f.board.Enabled = false
@@ -225,8 +228,9 @@ function MineHud:float(dt)
 	end
 end
 
--- A blow of theirs, as the server has it (Mine:swing): "hit", "piece" or "hard"; what it did.
-function MineHud:Blow(inst, what, at, harm)
+-- A blow of theirs, as the server has it (Mine:swing): "hit", "piece" or "hard"; what it did;
+-- how many pieces came off, and whether that is twice what it would have been (SHATTER).
+function MineHud:Blow(inst, what, at, harm, pieces, lucky)
 	if typeof(at) ~= "Vector3" or typeof(inst) ~= "Instance" then return end
 	local tier = Ice.Tier(inst:GetAttribute("Tier"))
 	self.flash, self.bad = 1, what == "hard"
@@ -235,8 +239,10 @@ function MineHud:Blow(inst, what, at, harm)
 		self.kit.sound("ui_error")
 		return
 	end
-	self:number(at, tostring(math.floor((tonumber(harm) or 0) + 0.5)), what == "piece" and GOLD or WHITE, what == "piece" and 50 or 40)
-	if what == "piece" then self:number(at, "+1 " .. Ice.Of(tier).label, Shapes.Mark(tier), 30, 1.3, true) end
+	self:number(at, MineHud.Short(harm), what == "piece" and GOLD or WHITE, what == "piece" and 50 or 40)
+	if what == "piece" then
+		self:number(at, ("%s+%d %s"):format(lucky and "SHATTER  " or "", math.max(math.floor(tonumber(pieces) or 1), 1), Ice.Of(tier).label), Shapes.Mark(tier), 30, 1.3, true)
+	end
 end
 
 return MineHud

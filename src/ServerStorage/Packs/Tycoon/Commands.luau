@@ -66,6 +66,32 @@ return {
 				return told(m.Reset(plr), plr.Name .. " starts over")
 			end),
 		},
+		tycoon_rebirths = {
+			help = "how often they have been reborn (their plot starts over): tycoon_rebirths 3 [player]",
+			args = { "number", "string?" }, cheat = true, level = "Admin",
+			run = on(function(m, ctx, times, name)
+				local plr, why = who(ctx, name)
+				if not plr then return false, why end
+				return told(m.Rebirths(plr, tonumber(times) or 0), plr.Name .. " has been")
+			end),
+		},
+		tycoon_explore = {
+			help = "every place found, every relic and every outpost theirs: tycoon_explore [player]",
+			args = { "string?" }, cheat = true, level = "Admin",
+			run = on(function(m, ctx, name)
+				local plr, why = who(ctx, name)
+				if not plr then return false, why end
+				return told(m.Explore(plr), "all of it is theirs")
+			end),
+		},
+		tycoon_lode = {
+			help = "a motherlode somewhere, now",
+			args = {}, level = "Admin",
+			run = on(function(m)
+				if not m.Lode() then return false, "there is one already, or nowhere for one" end
+				return true, "somewhere on the map"
+			end),
+		},
 		tycoon_blizzard = {
 			help = "a blizzard, now: tycoon_blizzard [seconds] (0: over)",
 			args = { "number?" }, level = "Admin",
@@ -82,7 +108,12 @@ return {
 		items = {
 			{ label = "+$1,000", run = "tycoon_cash 1000" },
 			{ label = "+$100,000", run = "tycoon_cash 100000" },
+			{ label = "+$1 billion", run = "tycoon_cash 1000000000" },
 			{ label = "Buy Everything", run = "tycoon_buyall" },
+			{ label = "Find Everything", run = "tycoon_explore" },
+			{ label = "Been Reborn 3 Times", run = "tycoon_rebirths 3" },
+			{ label = "Been Reborn 7 Times", run = "tycoon_rebirths 7" },
+			{ label = "Motherlode Now", run = "tycoon_lode" },
 			{ label = "Start My Tycoon Over", run = "tycoon_reset" },
 			{ label = "Blizzard Now", run = "tycoon_blizzard 75" },
 			{ label = "Blizzard Over", run = "tycoon_blizzard 0" },

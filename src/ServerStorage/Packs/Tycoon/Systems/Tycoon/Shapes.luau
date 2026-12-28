@@ -27,6 +27,17 @@ local ICE = {
 	uncommon = { { { S * 0.62, S * 0.9, S * 0.62 }, at(0, 0, 0) * A(0.1, 0.4, 0.14), "tier", "Neon" }, { { S * 0.8, S * 0.7, S * 0.8 }, at(0, -0.06, 0) * A(0.3, 0.2, 0.5), "tier", "Glass", { Transparency = 0.5 } } },
 	rare = { { { S * 0.86, S * 0.8, S * 0.86 }, at(0, 0, 0), "tier", "Glass", { Transparency = 0.05 } }, { { S * 0.9, S * 0.24, S * 0.62 }, at(0, 0.05, 0) * A(0.35, 0.6, 0.4), Color3.fromRGB(255, 108, 34), "Neon" } },
 	mythic = { { { S * 0.56, S * 0.86, S * 0.56 }, at(0, 0, 0) * A(0.2, 0.5, 0.2), Color3.fromRGB(214, 160, 255), "Neon" }, { { S, S, S }, at(0, 0, 0), "tier", "ForceField", { Transparency = -0.4 } } },
+	-- (A slab, clear through.)
+	blue = { { { S * 0.92, S * 0.62, S * 0.8 }, at(0, -0.05, 0) * A(0.06, 0.2, 0.05), "tier", "Glass", { Transparency = 0.12 } }, { { S * 0.6, S * 0.16, S * 0.7 }, at(0, 0.5, 0) * A(0.05, 0.5, 0.05), WHITE, "Ice" } },
+	-- (With something in it.)
+	amber = { { { S * 0.82, S * 0.82, S * 0.82 }, at(0, 0, 0) * A(0.1, 0.3, 0.1), "tier", "Glass", { Transparency = 0.35 } }, { { S * 0.24, S * 0.16, S * 0.42 }, at(0, 0, 0) * A(0.4, 0.8, 0.2), Color3.fromRGB(48, 30, 18), "SmoothPlastic" } },
+	gold = { { { S * 0.84, S * 0.8, S * 0.84 }, at(0, 0, 0), Color3.fromRGB(206, 226, 240), "Ice" }, { { S * 0.88, S * 0.16, S * 0.5 }, at(0, 0.1, 0) * A(0.4, 0.5, 0.5), "tier", "Foil" }, { { S * 0.3, S * 0.86, S * 0.3 }, at(0.3, 0, 0.3) * A(0.2, 0, 0.3), "tier", "Neon" } },
+	aurora = { { { S * 0.4, S, S * 0.4 }, at(0, 0.05, 0) * A(0.05, 0.4, 0.08), "tier", "Neon" }, { { S * 0.34, S * 0.74, S * 0.34 }, at(0.42, -0.14, 0.1) * A(0.1, 0.3, -0.36), Color3.fromRGB(110, 190, 255), "Neon" }, { { S * 0.3, S * 0.64, S * 0.3 }, at(-0.42, -0.2, -0.1) * A(-0.1, 0.6, 0.4), Color3.fromRGB(196, 130, 255), "Neon" } },
+	black = { { { S * 0.86, S * 0.86, S * 0.86 }, at(0, 0, 0) * A(0.3, 0.4, 0.2), "tier", "Glass" }, { { S * 0.9, S * 0.05, S * 0.9 }, at(0, 0.1, 0) * A(0.6, 0.3, 0.3), Color3.fromRGB(130, 90, 230), "Neon" } },
+	tide = { { { S * 0.9, S * 0.84, S * 0.9 }, at(0, 0, 0), "tier", "Glass", { Transparency = 0.25 } }, { { S * 0.7, S * 0.3, S * 0.72 }, at(0, -0.2, 0) * A(0.2, 0.4, 0.14), Color3.fromRGB(190, 255, 246), "Neon", { Transparency = 0.3 } } },
+	ancient = { { { S * 0.86, S * 0.7, S * 0.86 }, at(0, -0.08, 0), "tier", "Marble" }, { { S * 0.9, S * 0.1, S * 0.9 }, at(0, 0.12, 0), Color3.fromRGB(255, 214, 120), "Neon" }, { { S * 0.5, S * 0.24, S * 0.5 }, at(0, 0.62, 0) * A(0, 0.78, 0), "tier", "Marble" } },
+	storm = { { { S * 0.5, S * 0.96, S * 0.5 }, at(0, 0, 0) * A(0.3, 0.2, 0.4), "tier", "Neon" }, { { S * 0.5, S * 0.96, S * 0.5 }, at(0, 0, 0) * A(-0.4, 0.9, -0.3), WHITE, "Neon", { Transparency = 0.35 } }, { { S * 0.9, S * 0.9, S * 0.9 }, at(0, 0, 0) * A(0.2, 0.5, 0.1), Color3.fromRGB(96, 110, 150), "Glass", { Transparency = 0.6 } } },
+	zero = { { { S * 0.6, S * 0.6, S * 0.6 }, at(0, 0, 0) * A(0.6, 0.78, 0), WHITE, "Neon" }, { { S, S, S }, at(0, 0, 0), "tier", "ForceField", { Transparency = -0.6 } }, { { S * 0.76, S * 0.76, S * 0.76 }, at(0, 0, 0) * A(0.2, 0.2, 0.9), Color3.fromRGB(190, 236, 255), "Glass", { Transparency = 0.55 } } },
 }
 
 local KINDS = {
@@ -43,6 +54,27 @@ local KINDS = {
 		return { { { 1.3, 0.3, 1.3 }, at(0, -0.72, 0), DARK, "Metal" }, { { 0.62, 1.7, 0.62 }, at(0, 0.2, 0) * A(0, 0.78, 0), "tier", "Neon" },
 			{ { 0.42, 1.1, 0.42 }, at(0.4, -0.05, 0.22) * A(0.2, 0.3, -0.34), WHITE, "Glass", { Transparency = 0.2 } }, { { 0.36, 0.9, 0.36 }, at(-0.38, -0.12, -0.2) * A(-0.2, 0.5, 0.4), WHITE, "Glass", { Transparency = 0.2 } } }
 	end,
+	-- ...and of the machines further on: cut square, in a crate, cast, struck, cut again.
+	Block = function() return { { { 1.5, 1.2, 1.5 }, at(0, 0, 0), "tier", "Ice" }, { { 1.54, 0.12, 1.54 }, at(0, 0.3, 0), WHITE, "SmoothPlastic", { Transparency = 0.4 } } } end,
+	Crate = function()
+		return { { { 1.7, 1.2, 1.7 }, at(0, -0.1, 0), PLANK, "WoodPlanks" }, { { 1.4, 0.5, 1.4 }, at(0, 0.6, 0), "tier", "Ice" }, { { 1.8, 0.2, 1.8 }, at(0, -0.5, 0), WOOD, "Wood" }, { { 1.8, 0.2, 1.8 }, at(0, 0.36, 0), WOOD, "Wood" } }
+	end,
+	Ingot = function() return { { { 0.8, 0.5, 1.8 }, at(0, -0.3, 0), "tier", "Metal" }, { { 0.6, 0.3, 1.5 }, at(0, 0, 0), "tier", "Metal" }, { { 0.3, 0.06, 0.9 }, at(0, 0.17, 0), WHITE, "Neon", { Transparency = 0.3 } } } end,
+	Coin = function()
+		local out = {}
+		for i = 0, 2 do table.insert(out, { { 0.24, 1.3, 1.3 }, at(i * 0.1 - 0.1, -0.5 + i * 0.26, 0) * A(0, 0, math.pi / 2), i == 1 and WHITE or "tier", "Metal", { Shape = Enum.PartType.Cylinder } }) end
+		return out
+	end,
+	Gem = function() return { { { 0.94, 0.94, 0.94 }, at(0, 0.05, 0) * A(0.615, 0.785, 0), "tier", "Glass", { Transparency = 0.1 } }, { { 0.66, 0.66, 0.66 }, at(0, 0.05, 0) * A(0.615, 0.785, 0), WHITE, "Neon", { Transparency = 0.35 } } } end,
+	Vial = function()
+		return { { { 1.3, 0.66, 0.66 }, at(0, -0.1, 0) * A(0, 0, math.pi / 2), WHITE, "Glass", { Shape = Enum.PartType.Cylinder, Transparency = 0.55 } }, { { 0.9, 0.5, 0.5 }, at(0, -0.24, 0) * A(0, 0, math.pi / 2), "tier", "Neon", { Shape = Enum.PartType.Cylinder } },
+			{ { 0.24, 0.72, 0.72 }, at(0, 0.62, 0) * A(0, 0, math.pi / 2), DARK, "Metal", { Shape = Enum.PartType.Cylinder } } }
+	end,
+	Cell = function()
+		return { { { 0.9, 0.9, 0.9 }, at(0, 0, 0), "tier", "Neon", { Shape = Enum.PartType.Ball } }, { { 0.26, 1.2, 1.2 }, at(0, 0.6, 0) * A(0, 0, math.pi / 2), STEEL, "Metal", { Shape = Enum.PartType.Cylinder } }, { { 0.26, 1.2, 1.2 }, at(0, -0.6, 0) * A(0, 0, math.pi / 2), STEEL, "Metal", { Shape = Enum.PartType.Cylinder } },
+			{ { 0.16, 1.1, 0.16 }, at(0.5, 0, 0), STEEL, "Metal" }, { { 0.16, 1.1, 0.16 }, at(-0.5, 0, 0), STEEL, "Metal" } }
+	end,
+	Core = function() return { { { 1.1, 1.1, 1.1 }, at(0, 0, 0), WHITE, "Neon", { Shape = Enum.PartType.Ball } }, { { 1.7, 1.7, 1.7 }, at(0, 0, 0), "tier", "ForceField", { Shape = Enum.PartType.Ball, Transparency = -0.4 } }, { { 0.14, 2, 2 }, at(0, 0, 0) * A(0.4, 0, 0.5), "tier", "Neon", { Shape = Enum.PartType.Cylinder, Transparency = 0.5 } } } end,
 	-- What it is hauled on: its middle over the snow, its front to -Z.
 	Wood = function()
 		return { { { 3, 0.25, 4.8 }, at(0, 0.75, 0), PLANK, "WoodPlanks" }, { { 0.25, 0.5, 5.6 }, at(-1.2, 0.3, 0), WOOD, "Wood" }, { { 0.25, 0.5, 5.6 }, at(1.2, 0.3, 0), WOOD, "Wood" },
@@ -62,6 +94,17 @@ local KINDS = {
 			{ { 0.35, 1, 6 }, at(-2, 1.6, -0.4), RED, "SmoothPlastic" }, { { 0.35, 1, 6 }, at(2, 1.6, -0.4), RED, "SmoothPlastic" }, { { 4.2, 1.2, 0.8 }, at(0, 1.7, -3.7), RED, "SmoothPlastic" },
 			{ { 2.4, 1.3, 1.2 }, at(0, 1.7, 3.3), STEEL, "Metal" }, { { 2.6, 0.3, 0.2 }, at(0, 1.9, -4.15), WARM, "Neon" }, { { 0.3, 2.4, 2.4 }, at(0, 2.6, 4) * A(0, math.pi / 2, 0), PALE, "Metal", { Shape = Enum.PartType.Cylinder, Transparency = 0.4 } } }
 	end,
+	-- (Neither of these touches the ground.)
+	Hover = function()
+		local glow = Color3.fromRGB(90, 255, 190)
+		return { { { 4.2, 0.5, 7.6 }, at(0, 1.3, 0), DARK, "Metal" }, { { 3.4, 0.3, 6.6 }, at(0, 0.85, 0), glow, "Neon" }, { { 0.4, 0.9, 7 }, at(-2.2, 1.9, 0), PALE, "Metal" }, { { 0.4, 0.9, 7 }, at(2.2, 1.9, 0), PALE, "Metal" },
+			{ { 4.2, 1.1, 0.5 }, at(0, 2, -3.8), PALE, "Metal" }, { { 0.9, 0.9, 1.2 }, at(-2.2, 1.2, 3.9), glow, "Neon" }, { { 0.9, 0.9, 1.2 }, at(2.2, 1.2, 3.9), glow, "Neon" } }
+	end,
+	Cargo = function()
+		local glow, gold = Color3.fromRGB(255, 240, 110), Color3.fromRGB(226, 172, 60)
+		return { { { 4.8, 0.6, 9 }, at(0, 1.5, 0), DARK, "DiamondPlate" }, { { 3.8, 0.3, 8 }, at(0, 1, 0), glow, "Neon" }, { { 0.4, 1.2, 8.4 }, at(-2.5, 2.3, 0), gold, "Metal" }, { { 0.4, 1.2, 8.4 }, at(2.5, 2.3, 0), gold, "Metal" },
+			{ { 4.8, 1.4, 0.5 }, at(0, 2.4, -4.4), gold, "Metal" }, { { 3, 1.6, 1 }, at(0, 2.1, 4.7), STEEL, "Metal" }, { { 1.1, 1.1, 1 }, at(-1.6, 1.6, 5), glow, "Neon" }, { { 1.1, 1.1, 1 }, at(1.6, 1.6, 5), glow, "Neon" } }
+	end,
 	Drone = function()
 		local list = { { { 1.7, 0.6, 1.7 }, at(0, 0, 0), DARK, "Metal" }, { { 1, 0.5, 1 }, at(0, 0.42, 0), "tier", "Neon", { Shape = Enum.PartType.Ball } }, { { 0.3, 0.8, 0.3 }, at(0, -0.6, 0), STEEL, "Metal" } }
 		for _, sx in ipairs({ -1, 1 }) do
@@ -74,8 +117,10 @@ local KINDS = {
 	end,
 }
 
--- Where the i-th of what is on a sled stands: two across, four or five along, and up.
-Shapes.DECK = { Wood = { y = 0.9, long = 2 }, Steel = { y = 0.95, long = 3 }, Insulated = { y = 1.05, long = 3 }, Motor = { y = 1.2, long = 3 } }
+-- Where the i-th of what is on a sled stands: two across, so many along, and up; past
+-- MOST of them no more are drawn (it is a full sled either way).
+Shapes.DECK = { Wood = { y = 0.9, long = 2 }, Steel = { y = 0.95, long = 3 }, Insulated = { y = 1.05, long = 3 }, Motor = { y = 1.2, long = 3 }, Hover = { y = 1.6, long = 4 }, Cargo = { y = 1.85, long = 5 } }
+Shapes.MOST = 30
 function Shapes.OnDeck(sled, i)
 	local d = Shapes.DECK[sled] or Shapes.DECK.Wood
 	local layer = math.floor((i - 1) / (d.long * 2))

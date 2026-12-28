@@ -1,0 +1,513 @@
+{
+ "className": "Model",
+ "children": [
+  {
+   "name": "Handle",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     0.2,
+     0.16,
+     2.6
+    ],
+    "Color": [
+     0.42,
+     0.36,
+     0.26
+    ],
+    "Material": "Wood",
+    "Anchored": true,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0,
+       0,
+       0
+      ],
+      "orientation": [
+       [
+        1.0,
+        0.0,
+        0.0
+       ],
+       [
+        0.0,
+        1.0,
+        0.0
+       ],
+       [
+        0.0,
+        0.0,
+        1.0
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "Grip",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     0.24,
+     0.2,
+     0.7
+    ],
+    "Color": [
+     0.1,
+     0.1,
+     0.11
+    ],
+    "Material": "Fabric",
+    "Anchored": true,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0,
+       0,
+       -0.85
+      ],
+      "orientation": [
+       [
+        1.0,
+        0.0,
+        0.0
+       ],
+       [
+        0.0,
+        1.0,
+        0.0
+       ],
+       [
+        0.0,
+        0.0,
+        1.0
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "Pommel",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     0.26,
+     0.22,
+     0.1
+    ],
+    "Color": [
+     0.1,
+     0.56,
+     0.54
+    ],
+    "Material": "Metal",
+    "Anchored": true,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0,
+       0,
+       -1.25
+      ],
+      "orientation": [
+       [
+        1.0,
+        0.0,
+        0.0
+       ],
+       [
+        0.0,
+        1.0,
+        0.0
+       ],
+       [
+        0.0,
+        0.0,
+        1.0
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "Collar",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     0.34,
+     0.26,
+     0.4
+    ],
+    "Color": [
+     0.1,
+     0.56,
+     0.54
+    ],
+    "Material": "Metal",
+    "Anchored": true,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0,
+       0,
+       1.08
+      ],
+      "orientation": [
+       [
+        1.0,
+        0.0,
+        0.0
+       ],
+       [
+        0.0,
+        1.0,
+        0.0
+       ],
+       [
+        0.0,
+        0.0,
+        1.0
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "Head",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     0.5,
+     0.2,
+     0.26
+    ],
+    "Color": [
+     0.1,
+     0.56,
+     0.54
+    ],
+    "Material": "Metal",
+    "Anchored": true,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -0.34,
+       0,
+       1.13
+      ],
+      "orientation": [
+       [
+        0.994522,
+        0.0,
+        -0.104528
+       ],
+       [
+        0.0,
+        1.0,
+        0.0
+       ],
+       [
+        0.104528,
+        0.0,
+        0.994522
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "Neck",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     0.44,
+     0.16,
+     0.21
+    ],
+    "Color": [
+     0.1,
+     0.56,
+     0.54
+    ],
+    "Material": "Metal",
+    "Anchored": true,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -0.74,
+       0,
+       1.06
+      ],
+      "orientation": [
+       [
+        0.965926,
+        0.0,
+        -0.258819
+       ],
+       [
+        0.0,
+        1.0,
+        0.0
+       ],
+       [
+        0.258819,
+        0.0,
+        0.965926
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "Point",
+   "className": "WedgePart",
+   "properties": {
+    "Size": [
+     0.11,
+     0.17,
+     0.52
+    ],
+    "Color": [
+     0.1,
+     0.56,
+     0.54
+    ],
+    "Material": "Metal",
+    "Anchored": true,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -1.16,
+       0,
+       0.92
+      ],
+      "orientation": [
+       [
+        0.0,
+        0.422618,
+        0.906308
+       ],
+       [
+        -1.0,
+        0.0,
+        0.0
+       ],
+       [
+        0.0,
+        -0.906308,
+        0.422618
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "Heel",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     0.34,
+     0.18,
+     0.2
+    ],
+    "Color": [
+     0.1,
+     0.56,
+     0.54
+    ],
+    "Material": "Metal",
+    "Anchored": true,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0.3,
+       0,
+       1.12
+      ],
+      "orientation": [
+       [
+        0.990268,
+        0.0,
+        0.139173
+       ],
+       [
+        0.0,
+        1.0,
+        0.0
+       ],
+       [
+        -0.139173,
+        0.0,
+        0.990268
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "Adze",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     0.3,
+     0.4,
+     0.08
+    ],
+    "Color": [
+     0.1,
+     0.56,
+     0.54
+    ],
+    "Material": "Metal",
+    "Anchored": true,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0.56,
+       0,
+       1.06
+      ],
+      "orientation": [
+       [
+        0.951057,
+        0.0,
+        0.309017
+       ],
+       [
+        0.0,
+        1.0,
+        0.0
+       ],
+       [
+        -0.309017,
+        0.0,
+        0.951057
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "Glow",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     0.3,
+     0.28,
+     0.07
+    ],
+    "Color": [
+     0.24,
+     0.9,
+     0.84
+    ],
+    "Material": "Neon",
+    "Anchored": true,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       0,
+       0,
+       1.2
+      ],
+      "orientation": [
+       [
+        1.0,
+        0.0,
+        0.0
+       ],
+       [
+        0.0,
+        1.0,
+        0.0
+       ],
+       [
+        0.0,
+        0.0,
+        1.0
+       ]
+      ]
+     }
+    },
+    "CastShadow": false
+   }
+  },
+  {
+   "name": "Vein",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     0.42,
+     0.17,
+     0.05
+    ],
+    "Color": [
+     0.24,
+     0.9,
+     0.84
+    ],
+    "Material": "Neon",
+    "Anchored": true,
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "CFrame": {
+     "CFrame": {
+      "position": [
+       -0.74,
+       0,
+       1.08
+      ],
+      "orientation": [
+       [
+        0.965926,
+        0.0,
+        -0.258819
+       ],
+       [
+        0.0,
+        1.0,
+        0.0
+       ],
+       [
+        0.258819,
+        0.0,
+        0.965926
+       ]
+      ]
+     }
+    },
+    "CastShadow": false
+   }
+  }
+ ]
+}

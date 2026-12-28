@@ -1,5 +1,5 @@
 -- Ice Pick -- the Tycoon pack's tool: what everybody starts with, and what the other
--- three are made from.
+-- seven are made from.
 --
 -- A melee weapon to the engine, so it is held, swung, seen in your hands and on your
 -- body as any other is; a swing near ice is a blow to it (Gamemodes/Tycoon/Mine). What
@@ -18,8 +18,8 @@ return {
 	holdLike = Knife,
 	-- Where along its handle your hand closes: in the wrapping (first person).
 	holdAt = Vector3.new(0, 0, -0.9),
-	-- Where the arms and it are in your view: straight ahead of you, not off to the left. (The
-	-- engine's viewmodel_offset_x is -0.8, and this goes on top: 0 between them.)
+	-- Where the arms and it are in your view: x at 0. (The engine's own viewmodel_offset_x is
+	-- -0.8, and this goes on top of it.)
 	viewmodelOffset = CFrame.new(0.8, 0, 0),
 	-- In a body's hand (yours from behind, everybody else's): by the grip, the head up and
 	-- a little forward, the point ahead.

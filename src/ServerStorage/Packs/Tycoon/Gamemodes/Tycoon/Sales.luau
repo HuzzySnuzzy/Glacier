@@ -38,7 +38,7 @@ function Sales.Open(g)
 	-- (true: handed over. Anything else, and Roblox asks again later.)
 	sells("shift", function(plr)
 		local plot = g.plotOf[plr]
-		return plot ~= nil and g:pay(plr, math.max(math.floor(plot.rate * g:share(plr) * SHIFT), LEAST))
+		return plot ~= nil and g:pay(plr, math.max(math.floor(plot.rate * g:lines(plr) * SHIFT), LEAST))
 	end)
 	sells("storm", function() return g.pit ~= nil and g.pit:blow(STORM) end)
 	G.DefineShop("Tycoon", list)

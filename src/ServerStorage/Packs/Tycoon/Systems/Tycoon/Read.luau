@@ -6,6 +6,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local Rules = require(script.Parent:WaitForChild("Rules"))
 local Ice = require(script.Parent:WaitForChild("Ice"))
+local Growth = require(script.Parent:WaitForChild("Growth"))
 
 local Read = {}
 
@@ -47,6 +48,7 @@ function Read.Button(inst)
 	return {
 		inst = inst, name = inst.Name, buys = buys, after = Rules.Names(inst:GetAttribute("After")), price = Rules.Price(inst:GetAttribute("Price")),
 		label = type(label) == "string" and label ~= "" and string.upper(label) or Rules.Label(buys[1] or inst.Name),
+		times = math.max(num(inst, "Rebirths", 0), 0),
 	}
 end
 
@@ -91,17 +93,20 @@ local function works(plot, only)
 	return belts, ups, ends
 end
 
--- THE LINES: the way of each dropper's blocks as the plot is: { { inst, every, size, way, tier } }.
--- One that a drone feeds (Drone, a kind of ice) drops pieces of that, and is worth what
--- those are when it says nothing else.
+-- THE LINES: the way of each dropper's blocks as the plot is: { { inst, every, size, way, tier,
+-- drone } }. One that a drone feeds (Drone, a kind of ice) drops pieces of that, one that
+-- bores for it (Ore) makes them itself; either is worth what those are when it says nothing
+-- else. drone: it is fetched from somewhere, by something that flies.
 function Read.Lines(plot, only)
 	local belts, ups, ends = works(plot, only)
 	local out = {}
 	for _, inst in ipairs(Read.Tagged(plot, "tycoon_dropper", only)) do
-		local tier = type(inst:GetAttribute("Drone")) == "string" and Ice.Tier(inst:GetAttribute("Drone")) or nil
+		local drone, ore = inst:GetAttribute("Drone"), inst:GetAttribute("Ore")
+		drone = type(drone) == "string" and drone ~= "" and drone or nil
+		local tier = drone and Ice.Tier(drone) or type(ore) == "string" and ore ~= "" and Ice.Tier(ore) or nil
 		local size = math.max(num(inst, "BlockSize", tier and Ice.SIZE or 1.2), 0.2)
 		local way = Rules.Way({ box = Read.Box(inst), value = num(inst, "Value", tier and Ice.Of(tier).value or Rules.VALUE) }, belts, ups, ends, size)
-		table.insert(out, { inst = inst, every = math.max(num(inst, "Every", Rules.EVERY), 0.1), size = size, way = way, tier = tier })
+		table.insert(out, { inst = inst, every = math.max(num(inst, "Every", Rules.EVERY), 0.1), size = size, way = way, tier = tier, drone = drone ~= nil })
 	end
 	return out
 end
@@ -118,7 +123,7 @@ function Read.Hoppers(plot, only)
 end
 
 -- WHAT ITS OWNER GETS BY WHAT IS THERE (Ice.Perks).
-local PERKS = { "Pick", "Power", "Carry", "Sled", "Melt", "Speed", "Feed" }
+local PERKS = { "Pick", "Power", "Carry", "Sled", "Melt", "Speed", "Feed", "Sells", "Item" }
 function Read.Perks(plot, only)
 	local list = {}
 	for _, inst in ipairs(CollectionService:GetTagged("tycoon_perk")) do
@@ -143,11 +148,38 @@ function Read.Node(inst)
 	}
 end
 
+-- area: the place it is, by its key (Goals, outposts); times: rebirths before anybody can
+-- mine there.
+local function word(inst, name)
+	local v = inst:GetAttribute(name)
+	return type(v) == "string" and v ~= "" and v or nil
+end
 function Read.Zone(inst)
 	local box = Read.Box(inst)
-	local label = inst:GetAttribute("Label")
-	return { inst = inst, box = box, melt = math.max(num(inst, "Melt", 1), 0), label = type(label) == "string" and label ~= "" and label or nil,
-		big = box.size.x * box.size.y * box.size.z }
+	return { inst = inst, box = box, melt = math.max(num(inst, "Melt", 1), 0), label = word(inst, "Label"), area = word(inst, "Area"),
+		times = math.max(num(inst, "Rebirths", 0), 0), big = box.size.x * box.size.y * box.size.z }
+end
+
+-- The smallest zone a point is in (`zones` the smallest first); nil: out in the open.
+function Read.ZoneAt(zones, p)
+	for _, z in ipairs(zones) do
+		if Rules.Within(z.box, p) then return z end
+	end
+	return nil
+end
+
+-- THINGS OUT IN THE WORLD: relics (tycoon_relic: Number, Label), boards to build an outpost
+-- at (tycoon_post: Area, Label, Price), gates that open after so many rebirths (tycoon_gate).
+function Read.Relic(inst)
+	return { inst = inst, at = Read.Box(inst).at, number = math.floor(num(inst, "Number", 0)), label = word(inst, "Label") or "RELIC" }
+end
+function Read.Post(inst)
+	local pad = inst:FindFirstChild("Pad", true) or inst
+	return { inst = inst, box = Read.Box(pad), at = Read.Box(inst).at, area = word(inst, "Area") or inst.Name, label = word(inst, "Label") or "OUTPOST",
+		price = Rules.Price(inst:GetAttribute("Price")) }
+end
+function Read.Gate(inst)
+	return { inst = inst, box = Read.Box(inst), times = math.max(num(inst, "Rebirths", 1), 0), area = word(inst, "Area"), label = word(inst, "Label") or "GATE" }
 end
 
 -- WHAT THERE IS TO MINE on a map: { nodes, zones }, for ByHand.
@@ -159,37 +191,57 @@ function Read.Ice(map)
 	return out
 end
 
+-- How far every kind of ice is from a hopper, the nearest first, and what it is like there.
+-- (Worked out once for each hopper: the plot's checks ask again with everything bought.)
+local function distances(ice, hopper)
+	ice.from = ice.from or {}
+	local known = ice.from[hopper.inst]
+	if known then return known end
+	known = {}
+	for _, n in ipairs(ice.nodes) do
+		if not n.only then
+			if n.zone == nil then n.zone = Read.ZoneAt(ice.zones, n) or false end
+			local list = known[n.node.tier] or {}
+			known[n.node.tier] = list
+			table.insert(list, { far = math.sqrt((n.x - hopper.box.at.x) ^ 2 + (n.z - hopper.box.at.z) ^ 2),
+				melt = n.zone and n.zone.melt or 1, times = n.zone and n.zone.times or 0 })
+		end
+	end
+	for _, list in pairs(known) do table.sort(list, function(a, b) return a.far < b.far end) end
+	ice.from[hopper.inst] = known
+	return known
+end
+
 -- WHAT ITS OWNER EARNS BY HAND, dollars a second, with what is there: the best ice their
 -- pick breaks, the nearest of it, run home on what they have and through the machines
 -- there are; by somebody who takes their time over it. Also which ice that is.
--- (Not what a blizzard brings: nobody can count on that.)
-function Read.ByHand(plot, only, ice)
+-- (Not what a blizzard brings: nobody can count on that.) `state`: how far they have grown
+-- (Growth); without it, somebody new, for whom nothing is shut.
+function Read.ByHand(plot, only, ice, state)
 	local hopper = Read.Hoppers(plot, only)[1]
 	if not hopper or hopper.way.ends ~= "paid" then return 0, nil end
 	local perks = Read.Perks(plot, only)
+	if state then perks = Growth.Perks(perks, state) end
+	return Read.Hand(perks, distances(ice, hopper), hopper.way.met, state)
+end
+
+function Read.Hand(perks, known, met, state)
 	local best, what = 0, nil
 	for _, tier in ipairs(Ice.ORDER) do
 		local far = {}
-		for _, n in ipairs(ice.nodes) do
-			if n.node.tier == tier and not n.only then
-				local melt = 1
-				for _, z in ipairs(ice.zones) do
-					if Rules.Within(z.box, n) then melt = z.melt break end
-				end
-				table.insert(far, { far = math.sqrt((n.x - hopper.box.at.x) ^ 2 + (n.z - hopper.box.at.z) ^ 2), melt = melt })
-			end
+		for _, f in ipairs(known[tier] or {}) do
+			if not state or f.times <= state.times then table.insert(far, f) end
 		end
-		table.sort(far, function(a, b) return a.far < b.far end)
 		-- (Several, as they take one down and go on to the next.)
 		local of = math.min(tier == "common" and 3 or 6, #far)
 		if of > 0 then
 			local sum = 0
 			for i = 1, of do sum = sum + far[i].far end
-			local e = Ice.Earns(tier, perks, sum / of, hopper.way.met, 20, 1.25, far[1].melt) * 0.7
+			local e = Ice.Earns(tier, perks, sum / of, met, 20, 1.25, far[1].melt) * 0.7
 			if e > best then best, what = e, tier end
 		end
 	end
-	return best, what
+	return best * perks.sells * (state and Growth.Value(state) or 1), what
 end
 
 function Read.Income(lines)

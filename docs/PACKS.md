@@ -1095,7 +1095,7 @@ pad.Remove()
   that.
 - **The instrument in the corner** shows them: `icon` is one of its own (`scores`, `person`,
   `drop`, `torch`, `inspect`, `classes`, `bomb`, `bag`, `spare`), a piece of your skin
-  (`icon_<name>`), an id, or a list of these, the first there is. `state` says whether it would do
+  (`icon_<name>`), one of the engine's own sheet (`HudKit`: `book`, `lock`, `pin`...), an id, or a list of these, the first there is. `state` says whether it would do
   anything now (`use`), whether it is on (`on`), and a number by it (`count`).
 - **`show`** puts your own count on it in place of a gun's rounds: `have`, `of`, `name`,
   `warn = "low"` or `"out"`, and `rounds`, a colour for each. **`middle`** is what stands over the

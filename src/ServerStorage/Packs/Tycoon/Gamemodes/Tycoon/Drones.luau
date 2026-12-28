@@ -256,7 +256,7 @@ function Drones:step(t)
 		for _, dock in pairs(self.docks) do self:ask(dock) end
 		for _, plot in ipairs(self.game.plots) do
 			for inst, line in pairs(plot.lines) do
-				if line.tier and not self.docks[inst] then
+				if line.drone and not self.docks[inst] then
 					local at = xyz(inst:IsA("Model") and inst:GetPivot().Position or inst.Position)
 					at.y += UP
 					local dock = { inst = inst, line = line, plot = plot, tier = line.tier, home = at, places = {}, slots = {} }

@@ -129,156 +129,82 @@ order, left = Rules.Play({ b }, function() return 0 end)
 ok(#order == 0 and #left == 1, "stuck")
 
 ---------------------------------------------------------------- THE MAP: read by Read itself, off its file
-local function decode(s)
-	local i = 1
-	local value
-	local function skip() i = string.find(s, "[^ \n\r\t]", i) or #s + 1 end
-	local function str()
-		local j = i + 1
-		while true do
-			local ch = string.sub(s, j, j)
-			if ch == "\\" then j = j + 2 elseif ch == '"' then break else j = j + 1 end
-		end
-		local out = string.gsub(string.sub(s, i + 1, j - 1), "\\(.)", "%1")
-		i = j + 1
-		return out
-	end
-	function value()
-		skip()
-		local ch = string.sub(s, i, i)
-		if ch == "{" then
-			local out = {}
-			i = i + 1
-			skip()
-			while string.sub(s, i, i) ~= "}" do
-				skip()
-				local k = str()
-				skip()
-				i = i + 1
-				out[k] = value()
-				skip()
-				if string.sub(s, i, i) == "," then i = i + 1 end
-				skip()
-			end
-			i = i + 1
-			return out
-		elseif ch == "[" then
-			local out = {}
-			i = i + 1
-			skip()
-			while string.sub(s, i, i) ~= "]" do
-				out[#out + 1] = value()
-				skip()
-				if string.sub(s, i, i) == "," then i = i + 1 end
-				skip()
-			end
-			i = i + 1
-			return out
-		elseif ch == '"' then return str()
-		elseif string.sub(s, i, i + 3) == "true" then i = i + 4 return true
-		elseif string.sub(s, i, i + 4) == "false" then i = i + 5 return false
-		elseif string.sub(s, i, i + 3) == "null" then i = i + 4 return nil end
-		local a_, b_ = string.find(s, "^-?[%d%.eE%+%-]+", i)
-		i = b_ + 1
-		return tonumber(string.sub(s, a_, b_))
-	end
-	return value()
-end
-
-local V = {}
-V.__index = V
-V.__mul = function(p, k) return setmetatable({ X = p.X * k, Y = p.Y * k, Z = p.Z * k }, V) end
-local function v3(x_, y_, z_) return setmetatable({ X = x_, Y = y_, Z = z_ }, V) end
-local tags = {}
-local Inst = {}
-Inst.__index = Inst
-function Inst:IsA(class) return self.ClassName == class or class == "BasePart" and (self.ClassName == "Part" or self.ClassName == "WedgePart") end
-function Inst:IsDescendantOf(o)
-	local p = self.Parent
-	while p do if p == o then return true end p = p.Parent end
-	return false
-end
-function Inst:GetAttribute(k) local v = self.attrs[k] return v end
-function Inst:GetDescendants()
-	local out = {}
-	local function go(p) for _, ch in ipairs(p.kids) do out[#out + 1] = ch go(ch) end end
-	go(self)
-	return out
-end
-function Inst:GetBoundingBox()
-	local lo, hi = { 1e9, 1e9, 1e9 }, { -1e9, -1e9, -1e9 }
-	for _, d in ipairs(self:GetDescendants()) do
-		if d.CFrame then
-			for i, axis in ipairs({ "X", "Y", "Z" }) do
-				local r = d.CFrame.rows[i]
-				local h = (math.abs(r[1]) * d.Size.X + math.abs(r[2]) * d.Size.Y + math.abs(r[3]) * d.Size.Z) / 2
-				lo[i], hi[i] = math.min(lo[i], d.CFrame.Position[axis] - h), math.max(hi[i], d.CFrame.Position[axis] + h)
-			end
-		end
-	end
-	return { Position = v3((lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2, (lo[3] + hi[3]) / 2), RightVector = v3(1, 0, 0), UpVector = v3(0, 1, 0), LookVector = v3(0, 0, -1) },
-		v3(hi[1] - lo[1], hi[2] - lo[2], hi[3] - lo[3])
-end
-local function build(node, parent, name)
-	local p = node.properties or {}
-	local inst = setmetatable({ ClassName = node.className, Name = node.name or name, Parent = parent, attrs = node.attributes or {}, kids = {} }, Inst)
-	if p.Size and p.CFrame then
-		local cf = p.CFrame.CFrame
-		local o = cf.orientation
-		inst.Size = v3(p.Size[1], p.Size[2], p.Size[3])
-		inst.CFrame = { rows = o, Position = v3(cf.position[1], cf.position[2], cf.position[3]), RightVector = v3(o[1][1], o[2][1], o[3][1]),
-			UpVector = v3(o[1][2], o[2][2], o[3][2]), LookVector = v3(-o[1][3], -o[2][3], -o[3][3]) }
-	end
-	for _, tag in ipairs(p.Tags and p.Tags.Tags or {}) do
-		tags[tag] = tags[tag] or {}
-		table.insert(tags[tag], inst)
-	end
-	for _, k in ipairs(node.children or {}) do table.insert(inst.kids, build(k, inst)) end
-	return inst
-end
-
-local Read
-do
-	local src = assert(io.open(PACK .. "Systems/Tycoon/Read.luau")):read("*a")
-	local env = setmetatable({
-		game = { GetService = function() return { GetTagged = function(_, tag) return tags[tag] or {} end } end },
-		script = { Parent = { WaitForChild = function(_, k) return k end } },
-		require = function(k) return assert(({ Rules = Rules, Ice = Ice })[k], k) end,
-	}, { __index = _G })
-	Read = assert(loadstring(src, "Read"))
-	setfenv(Read, env)
-	Read = Read()
-end
-
 for _, name in ipairs({ "TY_IceWorks" }) do
-	tags = {}
-	local f = assert(io.open(PACK .. "Maps/" .. name .. ".model.json"))
-	local map = build(decode(f:read("*a")), nil, name)
-	f:close()
+	local M = dofile(root .. "/tools/tycoon_map.lua")(root, name)
+	local Read, Growth, Goals, tags, map = M.Read, M.Growth, M.Goals, M.tags, M.map
+	Rules, Ice = M.Rules, M.Ice
 	local plots = tags.tycoon_plot or {}
+	table.sort(plots, function(a_, b_) return a_.Name < b_.Name end)
 	eq(#plots, 6, name .. ": plots")
 	ok(#(tags.spawn_any or {}) >= 4, name .. ": somewhere to stand for whoever has no plot")
-	-- The ice, out on the map.
-	local nodes, kinds = {}, {}
-	for _, inst in ipairs(tags.tycoon_ice or {}) do
-		local n_ = Read.Node(inst)
-		nodes[#nodes + 1] = n_
-		kinds[n_.node.tier] = (kinds[n_.node.tier] or 0) + 1
-		eq(n_.only, n_.node.tier == "mythic", name .. ": " .. inst.Name .. " only in a blizzard")
+
+	-- THE PLACES: each with its own ice, an outpost to build, and a gate if it is for the reborn.
+	local ice = Read.Ice(map)
+	local areas, tiers, labels = {}, {}, {}
+	for _, z_ in ipairs(ice.zones) do
+		if z_.area then
+			ok(not areas[z_.area], name .. ": one place called " .. z_.area)
+			areas[z_.area] = z_
+			ok(z_.label ~= nil and not labels[z_.label], name .. ": " .. z_.area .. " has a name of its own")
+			labels[z_.label or ""] = true
+		end
+	end
+	local gates, posts = {}, {}
+	for _, inst in ipairs(tags.tycoon_gate or {}) do
+		local g = Read.Gate(inst)
+		gates[g.area] = g
+		ok(areas[g.area] and areas[g.area].times == g.times and g.times > 0, name .. ": the gate to " .. tostring(g.area) .. " opens as its ice does")
+	end
+	for _, inst in ipairs(tags.tycoon_post or {}) do
+		local p = Read.Post(inst)
+		ok(areas[p.area] and not posts[p.area], name .. ": an outpost for " .. p.area)
+		ok(p.price > 0 and p.box ~= nil, name .. ": " .. p.area .. "'s outpost costs something")
+		posts[p.area] = p
+	end
+	local many = 0
+	for key, z_ in pairs(areas) do
+		many = many + 1
+		ok(posts[key] ~= nil, name .. ": " .. key .. " has an outpost")
+		ok(z_.times == 0 or gates[key] ~= nil, name .. ": " .. key .. " is shut until " .. z_.times .. " rebirths, so it has a gate")
+	end
+	ok(many >= 12, name .. ": twelve places to go")
+
+	-- THE ICE, out on the map.
+	local kinds, held = {}, {}
+	for _, n_ in ipairs(ice.nodes) do
+		local tier = n_.node.tier
+		kinds[tier] = (kinds[tier] or 0) + 1
+		local z_ = Read.ZoneAt(ice.zones, { x = n_.x, y = n_.y, z = n_.z })
+		if z_ and z_.area then held[z_.area] = true end
+		if tier ~= "mythic" then ok(not n_.only, name .. ": " .. n_.inst.Name .. " is there all the time") end
 		local shards = 0
-		for _, k in ipairs(inst.kids) do if string.find(k.Name, "^Shard%d+$") then shards = shards + 1 end end
-		eq(shards, n_.node.chunks, name .. ": as many shards to " .. inst.Name .. " as pieces")
+		for _, k in ipairs(n_.inst.kids) do if string.find(k.Name, "^Shard%d+$") then shards = shards + 1 end end
+		eq(shards, n_.node.chunks, name .. ": as many shards to " .. n_.inst.Name .. " as pieces")
 	end
-	ok((kinds.common or 0) >= 18 and (kinds.uncommon or 0) >= 12 and (kinds.rare or 0) >= 8 and (kinds.mythic or 0) >= 4, name .. ": ice of every kind")
-	local zones = {}
-	for _, inst in ipairs(tags.tycoon_zone or {}) do zones[#zones + 1] = Read.Zone(inst) end
-	eq(#zones, 2, name .. ": two places it melts at its own pace")
-	for _, n_ in ipairs(nodes) do
-		local melt = 1
-		for _, z_ in ipairs(zones) do if Rules.Within(z_.box, { x = n_.x, y = 3, z = n_.z }) then melt = z_.melt end end
-		eq(melt, ({ common = 1, uncommon = 0.5, rare = 1.5, mythic = 1 })[n_.node.tier], name .. ": where " .. n_.inst.Name .. " stands")
+	for _, tier in ipairs(Ice.ORDER) do ok((kinds[tier] or 0) >= 4, name .. ": enough " .. tier .. " ice") end
+	for key in pairs(areas) do ok(held[key], name .. ": something to mine in " .. key) end
+
+	-- RELICS: numbered from one, a stand for each on every plot.
+	local relics = {}
+	for _, inst in ipairs(tags.tycoon_relic or {}) do
+		local r = Read.Relic(inst)
+		ok(r.number >= 1 and not relics[r.number], name .. ": relic " .. r.number .. " once")
+		relics[r.number] = r
 	end
-	local rates, ice = {}, Read.Ice(map)
+	eq(#relics, 12, name .. ": twelve relics")
+	eq(#(tags.tycoon_stand or {}), 12 * #plots, name .. ": a stand for every relic on every plot")
+
+	-- THE GOALS are about what is there.
+	do
+		local things = {}
+		for _, b_ in ipairs(Read.Buttons(plots[1])) do for _, t in ipairs(b_.buys) do things[t] = true end end
+		local world = { things = things, areas = {}, tiers = {}, relics = #relics, posts = many }
+		for key in pairs(areas) do world.areas[key] = true end
+		for tier in pairs(kinds) do world.tiers[tier] = true end
+		for _, g in ipairs(Goals.LIST) do ok(Goals.Fits(g, world), name .. ": goal " .. g.key .. " is about something that is there") end
+	end
+
+	local rates = {}
 	for _, plot in ipairs(plots) do
 		local where = name .. " " .. plot.Name
 		local buttons = Read.Buttons(plot)
@@ -290,10 +216,10 @@ for _, name in ipairs({ "TY_IceWorks" }) do
 			for _, inst in ipairs(list) do home[inst] = thing end
 		end
 		for _, w in ipairs(Rules.Wrong(buttons, set)) do ok(false, where .. ": " .. w[1]) end
-		for tag, most in pairs({ tycoon_spawn = 1, tycoon_sign = 1, tycoon_collector = 1, tycoon_hopper = 1, tycoon_pad = 0 }) do
+		for tag, most in pairs({ tycoon_spawn = 1, tycoon_sign = 1, tycoon_hopper = 1, tycoon_pad = 0 }) do
 			eq(#Read.Tagged(plot, tag), most, where .. ": " .. tag)
 		end
-		-- As it is with those things bought.
+		eq(#Read.Tagged(plot, "tycoon_collector"), 5, where .. ": a bay in the yard and one in each hall")
 		local function up(h)
 			return function(inst)
 				local p = inst
@@ -304,45 +230,67 @@ for _, name in ipairs({ "TY_IceWorks" }) do
 				return true
 			end
 		end
-		local function lines(h) return Read.Lines(plot, up(h)) end
-		-- By hand: the best there is for that pick and sled, somebody not too quick about it.
-		local function byHand(h) return Read.ByHand(plot, up(h), ice) end
-		local function earns(h) return Read.Income(lines(h)) + (byHand(h)) end
-		ok(buttons[1].price > 0 and buttons[1].price / earns({}) < 60, where .. ": the first within a minute of coming in")
-		local order_, left_, all = Rules.Play(buttons, earns)
+		local order_, left_, all = Rules.Play(buttons, function() return 1 end)
 		eq(#left_, 0, where .. ": everything can be bought")
-		-- At no point does anything it makes go to waste.
-		local h = {}
-		for _, o in ipairs(order_) do
-			for _, thing in ipairs(o.button.buys) do h[thing] = true end
-			for _, l in ipairs(lines(h)) do
-				eq(l.way.ends, "paid", where .. ": " .. l.inst.Parent.Name .. "'s blocks, after " .. o.button.name)
+		-- At no point does anything it makes go to waste. (Every plot is the same one put down
+		-- again: one of each side is looked over a step at a time.)
+		if plot == plots[1] or plot == plots[#plots] then
+			local h = {}
+			for _, o in ipairs(order_) do
+				local touched = false
+				for _, thing in ipairs(o.button.buys) do h[thing] = true end
+				for _, tag in ipairs({ "tycoon_dropper", "tycoon_conveyor", "tycoon_upgrader", "tycoon_collector" }) do
+					for _, inst in ipairs(Read.Tagged(plot, tag, up(h))) do
+						for _, thing in ipairs(o.button.buys) do if inst.Name == thing or inst.Parent.Name == thing then touched = true end end
+					end
+				end
+				if touched then
+					for _, l in ipairs(Read.Lines(plot, up(h))) do eq(l.way.ends, "paid", where .. ": " .. l.inst.Parent.Name .. "'s ice, after " .. o.button.name) end
+					eq(Read.Hoppers(plot, up(h))[1].way.ends, "paid", where .. ": what goes in the hopper, after " .. o.button.name)
+				end
 			end
-			eq(Read.Hoppers(plot, up(h))[1].way.ends, "paid", where .. ": what goes in the hopper, after " .. o.button.name)
-		end
-		local done = order_[#order_].at
-		ok(done > 30 * 60 and done < 80 * 60, where .. (": all of it in %.0f minutes"):format(done / 60))
-		-- No long wait for any one thing, or everybody has gone home by it.
-		local was = 0
-		for _, o in ipairs(order_) do
-			ok(o.at - was < 11 * 60, where .. (": %.1f minutes of nothing before %s"):format((o.at - was) / 60, o.button.name))
-			was = o.at
 		end
 		local perks = Read.Perks(plot, up(all))
-		ok(perks.pick == 4 and perks.melt == 0 and perks.sled == "Motor" and perks.carry == 24, where .. ": the best of everything at the end")
-		for _, l in ipairs(lines(all)) do eq(#l.way.met, 3, where .. ": " .. l.inst.Parent.Name .. "'s ice goes through all three machines") end
-		rates[#rates + 1] = Read.Income(lines(all))
-		if SHOW and plot == plots[1] then
-			local hh = {}
-			for _, o in ipairs(order_) do
-				for _, thing in ipairs(o.button.buys) do hh[thing] = true end
-				local hand, what = byHand(hh)
-				print(("%6.1f min  %-16s %-8s then %s a second by hand (%s), %s by drones"):format(o.at / 60, o.button.label, Rules.Money(o.button.price), Rules.Rate(hand), tostring(what), Rules.Rate(Read.Income(lines(hh)))))
-			end
-			for _, l in ipairs(lines(all)) do print(l.inst.Parent.Name, l.way.value, ("%.1f s"):format(l.way.travel), #l.way.points .. " points") end
+		ok(perks.pick == 8 and perks.melt == 0 and perks.sled == "Cargo" and perks.carry == 48 and #perks.items == 2, where .. ": the best of everything at the end")
+		local lines, drones = Read.Lines(plot, up(all)), 0
+		for _, l in ipairs(lines) do
+			eq(l.way.ends, "paid", where .. ": " .. l.inst.Parent.Name .. "'s ice is sold")
+			eq(#l.way.met, 3, where .. ": " .. l.inst.Parent.Name .. "'s ice goes through three machines")
+			if l.drone then drones = drones + 1 end
 		end
+		ok(#lines == 15 and drones == 7, where .. ": eight bores and seven docks")
+		rates[#rates + 1] = Read.Income(lines)
 	end
-	for i = 2, #rates do ok(near(rates[i], rates[1], 0.01), name .. ": every plot earns the same") end
+	for i = 2, #rates do ok(near(rates[i], rates[1], rates[1] * 1e-6), name .. ": every plot earns the same") end
+
+	-- PLAYED, LIFE AFTER LIFE (tools/tycoon_pace.lua), by somebody who never wastes a second:
+	-- so most people take half as long again, or twice.
+	local P = dofile(root .. "/tools/tycoon_pace.lua")(M)
+	local state, start, got = Growth.New(), 0, {}
+	ok(P.buttons[1].price / P.income({}, state) < 60, name .. ": the first thing within a minute of coming in")
+	for life, buff in ipairs({ "value", "lines", "power", "value", "fresh", "lines", "value", "power", "lines", "value" }) do
+		local r, why = P.play(state, start)
+		ok(r ~= nil, name .. ": life " .. life .. ": " .. tostring(why))
+		if not r then break end
+		local min_, wait = r.seconds / 60, r.longest / 60
+		if SHOW then print(("life %2d: %5.1f min, %d%% built, longest wait %.1f min, %s a second"):format(life, min_, Rules.Built(P.buttons, r.have, state.times), wait, Rules.Rate(r.income))) end
+		if life == 1 then
+			ok(min_ > 18 and min_ < 32, name .. (": the first life in %.0f minutes"):format(min_))
+			ok(r.have.Foundry and r.have.CrystalPick, name .. ": the first life gets as far as the Foundry and the Crystal Pick")
+		else
+			ok(min_ > 7 and min_ < 20, name .. (": life %d in %.0f minutes"):format(life, min_))
+		end
+		ok(wait < 5, name .. (": life %d, %.1f minutes of nothing to buy"):format(life, wait))
+		ok(Rules.Built(P.buttons, r.have, state.times) >= 60, name .. ": life " .. life .. " gets to see most of its plot")
+		-- Something new to buy in every life there is something new for.
+		local fresh = 0
+		for thing in pairs(r.have) do if not got[thing] then got[thing] = true fresh = fresh + 1 end end
+		for _, z_ in pairs(areas) do if z_.times == state.times and life > 1 then fresh = fresh + 1 end end
+		if life <= 8 then ok(fresh > 0, name .. ": something new in life " .. life .. ", to buy or to go to") end
+		state.relics[life] = true
+		start = Growth.Rebirth(state, buff)
+	end
+	for _, b_ in ipairs(P.buttons) do for _, t in ipairs(b_.buys) do ok(got[t], name .. ": " .. t .. " is had some time in ten lives") end end
 end
 
 if bad == 0 then print("test_tycoon: " .. n .. " ok") else os.exit(1) end
