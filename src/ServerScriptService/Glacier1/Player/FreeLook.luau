@@ -7,7 +7,8 @@
 --     A controller's right stick and a finger turn it as they always did
 --   * you walk by where it looks, and turn the way you walk; stand still, and you go on
 --     facing where you faced
---   * what you do goes to where the cursor is (a gun), and you turn to it as you do it.
+--   * what you do goes to where the cursor is (a gun). You stay facing your own way, or
+--     with cl_camera_turn 1 turn to it as you do it.
 --     Something you swing goes to what the cursor is on if that is near, else straight
 --     ahead of you. By stick or finger a gun goes where the camera looks, a swing ahead
 --   * CTRL LOCKS IT behind your shoulder and lets it go again (the command camlock), like
@@ -177,7 +178,7 @@ function FreeLook.Step(dt)
 	local way = wish and wish.Magnitude > 0.1 and math.deg(math.atan2(-wish.X, -wish.Z)) or nil
 	State.faceX, State.faceY = CameraZoom.Facing(facing, dt, {
 		loose = on, eyes = not out(), camX = camX, camY = camY, way = way,
-		acting = aimX ~= nil and acting(), aimX = aimX, aimY = aimY, now = os.clock(),
+		acting = aimX ~= nil and Config.cl_camera_turn == true and acting(), aimX = aimX, aimY = aimY, now = os.clock(),
 	})
 	-- (With nothing to aim at, what you do goes straight ahead of you.)
 	State.aimX, State.aimY = aimX or on and State.faceX or nil, aimY or on and 0 or nil

@@ -24,9 +24,10 @@ Scrolled out, the camera is loose, as Roblox's own is: hold the **right mouse bu
 turn it about you. The cursor is on the screen otherwise. You walk by where the camera looks
 and turn the way you walk; stand still and you keep facing where you were.
 
-- **What you do goes to the cursor.** A gun shoots at what is under it, and you turn to it as
-  you fire. A pick or a knife goes to what is under it if that is near (16 studs), else
+- **What you do goes to the cursor.** A gun shoots at what is under it. A pick or a knife goes to what is under it if that is near (16 studs), else
   straight ahead of you. **E** takes what is in front of you, or what the cursor is on.
+- **You stay facing your own way** as you do it. `cl_camera_turn 1` (Settings: *Turn to the mouse*)
+  has you turn to the cursor as you shoot or swing.
 - **Ctrl** locks the camera behind your shoulder, and lets it go again, like Roblox's shift
   lock: the mouse looks, and you face where it does. It stays as you left it when you scroll in
   and out. In your own eyes there is nothing to lock, and Ctrl dives as it does everywhere;
@@ -46,6 +47,7 @@ and turn the way you walk; stand still and you keep facing where you were.
 | `sv_camera_zoom_max` | 45 | studs, the furthest (Tycoon: 60) |
 | `sv_camera_zoom_free` | 1 | scrolled out it goes round you; 0: always behind you |
 | `cl_camera_free` | 1 | the same, yours (Settings: Free camera zoomed out) |
+| `cl_camera_turn` | 0 | 1: you turn to the mouse as you shoot or swing (Settings: Turn to the mouse) |
 | `cl_camera_zoom_wheel` | 1 | 0: your wheel goes on changing weapon (Settings: Scroll to zoom) |
 | `cl_camera_zoom_stick` | 1 | 0: R3 goes on being the quick melee (Settings: Right stick press zooms) |
 | `cl_camera_zoom_speed` | 1 | how far a notch goes |
