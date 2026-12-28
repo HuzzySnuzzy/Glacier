@@ -166,8 +166,7 @@ end }
 script = { Parent = finder() }
 require = function(n) return assert(stubs[n], "no stand-in for " .. tostring(n)) end
 
-stubs.HandHeld = { TAG = "GlacierHandHeld" }
-function M:HasTag(k) return self.attrs["tag:" .. k] == true end
+stubs.LocalHide = { AWAY = "PutAway" }
 stubs.R15Skin = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/R15Skin.luau"))()
 local Wet = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/Wetness.luau"))()
 local function run(s) for _ = 1, math.ceil(s / 0.1) do clock = clock + 0.1 Wet.Update(0.1, cold) end end
@@ -254,14 +253,43 @@ do
 	run(10)
 	check(chest.Color.G < 0.36 and chest.Reflectance > 0.12 and skin:FindFirstChild("Shirt").Color3.R < 0.7, "an R15 body over one gets wet")
 	check(count(skin, "GlacierWet") > 0 and chest:FindFirstChild("GlacierWetDrip").Rate > 1, "beads and drips on it")
-	-- (What it wears in its hand: put away as it holds something, so left dry.)
+	-- (What it wears in its hand: put away while it holds something, so not then.)
 	PROPS.Accessory = {}
-	local cup, hat = make("Accessory", "Cup", skin, {}), make("Accessory", "Hat", skin, {})
-	cup.attrs["tag:GlacierHandHeld"] = true
-	make("Part", "Handle", cup, { Position = vec(9, 5, 0) })
-	make("Part", "Handle", hat, { Position = vec(9, 5, 0) })
+	local function wear(name, size)
+		local acc = make("Accessory", name, skin, {})
+		return make("Part", "Handle", acc, { Position = vec(9, 5, 0), Size = size or vec(1, 1, 1) }), acc
+	end
+	local cup = wear("Cup")
+	cup.Transparency = 1
+	cup:SetAttribute("PutAway", true)
+	local hat = wear("Hat")
 	run(3)
-	check(count(cup:FindFirstChild("Handle"), "GlacierWet") == 0 and count(hat:FindFirstChild("Handle"), "GlacierWet") > 0, "a hat gets wet, not what is worn in the hand")
+	check(count(cup, "GlacierWet") == 0 and count(hat, "GlacierWet") == 6, "a hat gets wet, not what is worn in the hand while that holds a gun")
+	local gun = m:FindFirstChild("Holding")
+	gun.Parent = nil
+	cup.Transparency = 0
+	cup:SetAttribute("PutAway", nil)
+	run(6)
+	check(count(cup, "GlacierWet") == 6, "with its hands empty that too")
+	-- EVERY LIMB of it, however much bigger the hair, the pack and the rest it wears are.
+	for _, name in ipairs(stubs.R15Skin.PARTS) do
+		if not skin:FindFirstChild(name) then make("Part", name, skin, { Size = name:find("Hand") and vec(1, 0.3, 1) or vec(1, 1.1, 1) }) end
+	end
+	local big = {}
+	for i = 1, 12 do big[i] = wear("Pack" .. i, vec(3, 3, 3 + i / 10)) end
+	run(8)
+	for _, name in ipairs(stubs.R15Skin.PARTS) do
+		check(name == "Head" or count(skin:FindFirstChild(name), "GlacierWet") == 6, "beads on its " .. name)
+	end
+	local worn = 0
+	for i = 1, 12 do worn = worn + (count(big[i], "GlacierWet") > 0 and 1 or 0) end
+	check(worn >= 4 and worn < 12 and count(big[12], "GlacierWet") == 6, "and on the biggest of what it wears: " .. worn)
+	-- (Put away: none new put on it.)
+	local bag = wear("Bag", vec(4, 4, 4))
+	bag:SetAttribute("PutAway", true)
+	run(5)
+	check(count(bag, "GlacierWet") == 0, "nothing put on what is out of sight")
+	gun.Parent = m
 	for _, name in ipairs({ "Torso", "Left Arm", "Head" }) do check(count(m:FindFirstChild(name), "GlacierWet") == 0, "none on the hidden " .. name) end
 	check(m:FindFirstChild("Torso").Reflectance == 0.05, "which is left as it was")
 	over:Destroy()

@@ -58,8 +58,8 @@ local Modules = ReplicatedStorage:WaitForChild("GlacierModules")
 local Config = require(Modules:WaitForChild("Config"))
 local Gunsmith = require(Modules:WaitForChild("Gunsmith"))
 local R15Skin = require(Modules:WaitForChild("R15Skin"))
-local HandHeld = require(Modules:WaitForChild("HandHeld"))
 local State = require(script.Parent.State)
+local LocalHide = require(script.Parent:WaitForChild("LocalHide"))
 local Rain = require(script.Parent:WaitForChild("Rain"))
 local Ragdoll = require(script.Parent:WaitForChild("Ragdoll"))
 local Live = require(script.Parent:WaitForChild("LivePictures"))
@@ -85,7 +85,9 @@ local MOST = 24            -- bodies at once, the nearest
 local BEADS_NEAR = 24      -- studs, and
 local BEADS_KEEP = 34      -- studs: one that has them keeps them to here
 local BEADS_MOST = 5       -- bodies, that get beads
-local BEAD_PARTS = { mine = 16, other = 8 }   -- the biggest parts of each that do
+local BEAD_PARTS = { mine = 16, own = 16, other = 6 }   -- of each: every limb, and so many
+                           -- of the rest (its gun, what it wears), the biggest
+local BEADS_AT_ONCE = 16   -- parts given them in one go; the rest the next times round
 local BEAD_SIZE = 256      -- pixels a side of a live picture of beads
 local TEST_SIZE = 8        -- of one that only finds out whether a Texture will have one
 local SPARE_MOST = 8       -- of what they are drawn in, kept to be used again
@@ -264,13 +266,12 @@ local function lookOver(model, rec)
 	for _, d in ipairs(model:GetDescendants()) do
 		local kind, item = KINDS[d.ClassName], rec.items[d]
 		if kind and not item then
-			-- (One already wet stays so: a barrel glowing hot looks like glass.)
+			-- (One already wet stays so: a barrel glowing hot looks like glass. And so
+			-- does what is worn in a hand that holds a gun, put away: Player/HandsFull.)
 			if (kind == "part" and Gunsmith.IsGlass(d)) or (kind == "mesh" and d.TextureId == "") then kind = nil end
 		end
-		-- (Nor what an R15 body is over, nor what is worn in the hand and put away as it
-		-- holds something: beads would hang in the air there.)
-		local on = kind == "part" and d or d.Parent
-		if on:GetAttribute(R15Skin.HID) ~= nil or on.Name == "Handle" and on.Parent:HasTag(HandHeld.TAG) then kind = nil end
+		-- (Nor what an R15 body is over: beads would hang in the air there.)
+		if (kind == "part" and d or d.Parent):GetAttribute(R15Skin.HID) ~= nil then kind = nil end
 		if kind then
 			local holder = d.Parent
 			if not item or item.on ~= holder then
@@ -663,7 +664,8 @@ local function beadsOff(rec)
 	if rec.round then shellBare(rec.round) end
 end
 
--- The parts that get beads, biggest first.
+-- The parts that get beads: the limbs, then the rest, biggest first of each. (An R15 body
+-- has fifteen; by size alone a head of hair and a backpack left its arms bare.)
 local function beadParts(rec)
 	if rec.beadParts then return rec.beadParts end
 	local list = {}
@@ -671,9 +673,14 @@ local function beadParts(rec)
 		-- Not a hat or a hair mesh: a picture on it would be all seams.
 		local ok = item.kind == "part" and inst ~= rec.round and math.min(inst.Size.X, inst.Size.Y, inst.Size.Z) > 0.03
 			and (item.gun or inst:FindFirstChildWhichIsA("SpecialMesh") == nil or inst.Name == "Head")
-		if ok then table.insert(list, { part = inst, gun = item.gun, big = inst.Size.X * inst.Size.Y + inst.Size.Y * inst.Size.Z + inst.Size.X * inst.Size.Z }) end
+		if ok then table.insert(list, { part = inst, gun = item.gun,
+			limb = not item.gun and (R15Skin.LIMBS[inst.Name] or R15Skin.R6OF[inst.Name]) ~= nil,
+			big = inst.Size.X * inst.Size.Y + inst.Size.Y * inst.Size.Z + inst.Size.X * inst.Size.Z }) end
 	end
-	table.sort(list, function(a, b) return a.big > b.big end)
+	table.sort(list, function(a, b)
+		if a.limb ~= b.limb then return a.limb end
+		return a.big > b.big
+	end)
 	rec.beadParts = list
 	return list
 end
@@ -728,6 +735,8 @@ local function beadsOn(rec, much)
 	rec.beads = rec.beads or {}
 	-- On what has none yet: all of it the first time, then a gun just drawn,
 	-- or what has gone under since. Off what has dried while the rest has not.
+	-- (None on what is put away meanwhile: Player/HandsFull.)
+	local function shows(part) return part.Parent ~= nil and part:GetAttribute(LocalHide.AWAY) == nil end
 	local function wants(part) return much[FROST] > 0 or wetAt(rec, part) >= much[WET] * 0.5 end
 	local function done(part) return much[FROST] <= 0 and much[WET] > 0 and wetAt(rec, part) <= 0 end
 	if rec.round then
@@ -736,14 +745,14 @@ local function beadsOn(rec, much)
 	for part in pairs(rec.beads) do
 		if done(part) then partBare(rec, part) end
 	end
-	local left = rec.mine and BEAD_PARTS.mine or BEAD_PARTS.other
+	local left, now = rec.mine and BEAD_PARTS.mine or rec.own and BEAD_PARTS.own or BEAD_PARTS.other, BEADS_AT_ONCE
 	for _, entry in ipairs(beadParts(rec)) do
-		if left <= 0 then break end
+		if now <= 0 or left <= 0 and not entry.limb then break end
 		local part = entry.part
-		if wants(part) then
-			left = left - 1
-			if part.Parent and not rec.beads[part] then
-				rec.beads[part] = true
+		if shows(part) and wants(part) then
+			if not entry.limb then left = left - 1 end
+			if not rec.beads[part] then
+				rec.beads[part], now = true, now - 1
 				for _, face in ipairs(FACES) do
 					beadTexture(part, face, entry.gun and TILE.gun or TILE.body, rec.look, part.LocalTransparencyModifier).Parent = part
 				end
@@ -1125,6 +1134,7 @@ local function see(r, who)
 		bodies[model] = rec
 	end
 	if not rec then return end
+	rec.own = who.own
 	local gun = model:FindFirstChild("LocalWeapon") or model:FindFirstChild("Holding")
 	weather(rec, dt, amount, frost * (1 - GUN_HEAT * BarrelHeat.Of(gun)), Temperature.Heat(warmth))
 	if wetness <= 0 then rec.wet, rec.all, rec.dips = 0, nil, {} end
