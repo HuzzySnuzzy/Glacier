@@ -30,6 +30,7 @@ local Emblems = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitFor
 local TouchHud = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
 local ButtonIcons = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
 local Press = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Press"))
+local R15Skin = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("R15Skin"))
 local State  = require(script.Parent.State)
 local LocalHide = require(script.Parent.LocalHide)
 local Gamepad = require(script.Parent.Gamepad)
@@ -288,7 +289,8 @@ end
 --=====================================================================
 -- Seen from inside their head, a body is a wall of torso and the inside of
 -- a skull. In first person the watched player's body is hidden except their
--- arms and what they hold, which is what their own screen shows them.
+-- arms and what they hold, which is what their own screen shows them; with
+-- empty hands, what is worn on those arms too (Player/Character).
 -- Local only (LocalTransparencyModifier), put back on any change of target
 -- or mode, and when spectating ends. spec_firstPersonBody 1 shows it all.
 
@@ -299,6 +301,7 @@ local ARM_PARTS = {
 }
 
 local hiddenPuppet = nil
+local hiddenBare = false -- ...with nothing in its hands
 local hiddenParts = {}   -- [BasePart | Decal] = true, everything we turned invisible
 local lastHideScan = 0
 
@@ -307,17 +310,20 @@ local function keptInFirstPerson(d)
 	local node = d
 	while node and node ~= hiddenPuppet do
 		if node:GetAttribute("IsEquippedWeapon") then return true end
-		if node:IsA("BasePart") and ARM_PARTS[node.Name] then
-			-- An arm, but not a watch or bracelet worn on it.
-			return node:FindFirstAncestorOfClass("Accessory") == nil
+		if node:IsA("Accessory") then
+			-- A watch, a bracelet, a sword that is only worn: with empty hands.
+			local limb = hiddenBare and R15Skin.WornOn(d)
+			return limb ~= nil and limb ~= false and ARM_PARTS[limb.Name] == true
 		end
+		if node:IsA("BasePart") and ARM_PARTS[node.Name] then return true end
 		node = node.Parent
 	end
 	return false
 end
 
 local function hideBodyOf(puppet)
-	if hiddenPuppet == puppet then
+	local bare = puppet ~= nil and puppet:FindFirstChild("Holding") == nil
+	if hiddenPuppet == puppet and hiddenBare == bare then
 		-- New parts (an accessory loading late) since last time; twice a
 		-- second is plenty, and a walk over every part each frame is not.
 		if puppet and os.clock() - lastHideScan >= 0.5 then
@@ -344,7 +350,7 @@ local function hideBodyOf(puppet)
 		end
 	end
 	table.clear(hiddenParts)
-	hiddenPuppet = puppet
+	hiddenPuppet, hiddenBare = puppet, bare
 	lastHideScan = 0   -- a new body is hidden now, not on the next half-second
 	if puppet then hideBodyOf(puppet) end
 end

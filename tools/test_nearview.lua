@@ -59,7 +59,15 @@ end
 check(M.See(0, math.huge) == 0 and M.See(0.1, 0.6) == 0, "an arm where it belongs is solid")
 check(M.See(1, 0.5) == M.MOST and M.See(0.02, 0.05) == M.MOST, "one that fills the screen, or touches the eye, is not")
 check(M.Shove(0.05) == 0 and M.Shove(0.9) == 1, "moved only when it takes some")
-check(M.Part(0.5) == 1 and M.Part(3) == 0 and M.Part(1.6) > 0.3 and M.Part(1.6) < 0.9, "from outside: gone right at it, whole a step away")
+check(M.Part(1.5, 4) == 1 and M.Part(4.1, 4) == 0 and M.Part(2.8, 4) > 0.3 and M.Part(2.8, 4) < 0.7, "from outside: gone right at it, whole four studs away")
+for _, from in ipairs({ 0.4, 1, 2.5 }) do
+	check(M.See(0, from + 0.01, from) == 0 and M.See(0, from * 0.39, from) == M.MOST, "fades from the distance it is told, gone at two fifths")
+	local last = M.MOST
+	for d = 0, from + 0.2, 0.05 do local s = M.See(0, d, from) check(s <= last + 1e-9, "never the other way") last = s end
+end
+check(M.See(0, 0, 0) == 0 and M.Part(0, 0) == 0 and M.See(1, 0, 0) == M.MOST, "0: not by how near, only by how much it takes")
+taken, near = M.Look({ box(0, 0, -3, 0.5, 0.5, 0.5) }, 1, wide, tall, 3)
+check(taken == 0 and math.abs(near - 2.5) < 0.1, ("looked for as far off as it is asked: %.2f"):format(near))
 -- The same at any frame rate.
 for _, to in ipairs({ 0, 1 }) do
 	local a, b = 1 - to, 1 - to
@@ -71,7 +79,7 @@ end
 --=====================================================================
 -- THE VIEWMODEL, SWUNG
 --=====================================================================
-local V = { cl_nearview = true, vm_armclear = 0.8 }
+local V = { cl_nearview = true, vm_armclear = 0.8, avi_fadeoutdist = 1, avi_fadeoutdist_third = 4 }
 local mods = { Config = V, NearView = M, WallPush = assert(loadfile(MODULES .. "WallPush.luau"))() }
 local cam = { FieldOfView = 70, ViewportSize = { X = 1600, Y = 900 }, CFrame = CFrame.new(vec(10, 5, -3)) * rot(Y, 40) * rot(X, -10) }
 workspace = { CurrentCamera = cam }
@@ -188,6 +196,21 @@ check(A.Body({ mine }, 1) == 0, "an arm at your side is solid")
 mine.CFrame = cam.CFrame * CFrame.new(vec(-0.2, 0, -0.8))
 check(A.Body({ mine }, 1) > 0.7, "one across your eyes is not")
 check(A.Body({}, 5) == 0, "none shown")
+-- From how far off is a setting; one of its own for the camera outside you.
+mine.CFrame = cam.CFrame * CFrame.new(vec(-0.75, -1.1, -1.35))
+check(A.Body({ mine }, 5) == 0, "one as near as a run brings it is solid")
+V.avi_fadeoutdist = 2
+check(A.Body({ mine }, 5) > 0.5, "further off by the setting")
+V.avi_fadeoutdist = 1
+check(A.Body({}, 5) == 0, "")
+mine.CFrame = cam.CFrame * CFrame.new(vec(-0.95, -0.9, -1))
+local some = A.Body({ mine }, 5)
+V.avi_fadeoutdist = 0.4
+local before = A.Body({ mine }, 5)
+V.avi_fadeoutdist = 1
+check(some > 0.2 and before < 0.05, ("sooner than it was: %.2f, was %.2f"):format(some, before))
+A.Body({}, 5)
+check(A.Part(mine, cam.CFrame.Position + vec(0, 0, 0)) == 1, "")
 check(A.Part(mine, cam.CFrame.Position) == 1 and A.Part(mine, cam.CFrame.Position + vec(0, 9, 0)) == 0, "from outside, by how near it is")
 
 --=====================================================================
@@ -204,6 +227,7 @@ do
 		function o:FindFirstAncestorOfClass(c) local a = self.Parent while a do if a.ClassName == c then return a end a = a.Parent end end
 		function o:FindFirstChild(k) for _, d in ipairs(all) do if d.Parent == self and d.Name == k then return d end end end
 		function o:GetDescendants() return all end
+		function o:GetChildren() local out = {} for _, d in ipairs(all) do if d.Parent == self then table.insert(out, d) end end return out end
 		o.DescendantAdded, o.DescendantRemoving = signal(), signal()
 		if parent then table.insert(all, o) end
 		return o
@@ -220,10 +244,23 @@ do
 	local sleeve = thing("Decal", "Camo", arm)
 	local hat = thing("Accessory", "Hat", puppet)
 	local brim = thing("Part", "Handle", hat, eye + vec(0, 0.8, 0), vec(1.4, 0.4, 1.4))
+	-- A sword in the hand, a bracelet, a boot: each welded to its limb, as Roblox does.
+	local leg = thing("Part", "RightFoot", puppet, eye + vec(0.5, -4.5, 0), vec(1, 0.4, 1))
+	local function wear(name, limb, at, size)
+		local acc = thing("Accessory", name, puppet)
+		local handle = thing("Part", "Handle", acc, at, size)
+		local weld = thing("Weld", "AccessoryWeld", handle)
+		weld.Part0, weld.Part1, weld.C0, weld.C1 = handle, limb, CFrame.new(), CFrame.new()
+		local isa = weld.IsA
+		weld.IsA = function(w, c) return c == "JointInstance" or isa(w, c) end
+		return handle
+	end
+	local sword, band, boot = wear("Sword", arm, eye + vec(1.5, -2.4, 1), vec(0.2, 0.2, 3)), wear("Bracelet", arm, eye + vec(1.5, -2.2, 0), vec(1.1, 0.2, 1.1)), wear("Boot", leg, eye + vec(0.5, -4.5, 0), vec(1, 1, 1))
+	local gem = thing("Decal", "Gem", sword)
 	local State = { playerPuppet = puppet, isThirdPerson = false, selfFade = 0 }
-	local config = { cl_firstPersonBody = 3, cl_showViewmodelMode = 0, cl_nearview = true }
+	local config = { cl_firstPersonBody = 3, cl_showViewmodelMode = 0, cl_nearview = true, avi_fadeoutdist_third = 4 }
 	local here = { State = State, LocalHide = { IsEffect = function() return false end, WithPart = function() end },
-		Knife = { HidesArms = function() return false end }, CardHand = { Out = function() return false end }, ArmsClear = A, Config = config, Inventory = {} }
+		Knife = { HidesArms = function() return false end }, CardHand = { Out = function() return false end }, ArmsClear = A, Config = config, Inventory = {}, R15Skin = T.M }
 	local services = { WaitForChild = function(_, k) return { WaitForChild = function(_, j) return j end } end }
 	local env = setmetatable({
 		require = function(k) return assert(here[k], k) end, script = { Parent = setmetatable({}, { __index = function(_, k) return k end }) },
@@ -238,9 +275,25 @@ do
 	run()
 	check(of(head) == 1 and of(face) == 1 and of(chest) == 1 and of(brim) == 1, "first person: no head, body or hat")
 	check(of(arm) == 0 and of(sleeve) == 0, "empty hands: your arms, solid at your side")
+	check(of(sword) == 0 and of(gem) == 0 and of(band) == 0, "with the sword in your hand and the bracelet on your wrist")
+	check(of(boot) == 1, "the boots with the legs, which are not asked for")
+	config.cl_firstPersonBody = 2
+	run()
+	check(of(boot) == 0 and of(leg) == 0 and of(brim) == 1, "with those")
+	config.cl_firstPersonBody = 3
+	run()
+	-- The sword swings up before your eyes: it goes, the arm stays; and back.
+	local rest = sword.CFrame
+	sword.CFrame = cam.CFrame * CFrame.new(vec(0.1, 0, -1.6))
+	run()
+	check(of(sword) == 1 and of(gem) == 1 and of(arm) == 0 and of(band) == 0, ("only what is in your eyes: sword %.2f arm %.2f"):format(of(sword), of(arm)))
+	sword.CFrame = rest
+	run(120)
+	check(of(sword) == 0 and of(gem) == 0, "the sword again")
 	arm.CFrame = cam.CFrame * CFrame.new(vec(0, 0, -0.9))
 	run()
 	check(of(arm) == 1 and of(sleeve) == 1, ("across your eyes: not drawn, %.2f"):format(of(arm)))
+	check(of(band) == 1 and of(sword) == 1, "nor what is on it")
 	V.cl_nearview, config.cl_nearview = false, false
 	run()
 	check(of(arm) == 1, "with the setting off too: it is nobody's idea of a view")
@@ -286,8 +339,10 @@ do
 	State.currentWeaponStats = pick
 	run()
 	check(of(arm) == 1 and of(sleeve) == 1, "nor your arms, holding something")
+	check(of(sword) == 1 and of(band) == 1 and of(gem) == 1, "nor what is on them")
 	State.currentWeaponStats = nil
 	run()
+	check(of(sword) == 0 and of(band) == 0, "empty again: there they are")
 	check(A.Off(true) == nil, "arms at your sides are left where they are")
 	-- The avatar's own arms (Player/R15Drive puts them where Off says): moved off, and seen.
 	local at = cam.CFrame * CFrame.new(vec(0.3, -0.75, -0.95))
@@ -299,7 +354,7 @@ do
 		far = by and by.Magnitude or 0
 		if i > 180 then last = last or far seen = math.max(seen, math.abs(far - last)) end
 	end
-	check(far > 0.05 and seen < 0.02, ("one in your way is moved off, %.2f, and stays there (%.3f)"):format(far, seen))
+	check(far > 0.05 and seen < 0.001, ("one in your way is moved off, %.2f, and stays there (%.3f)"):format(far, seen))
 	arm.CFrame = CFrame.new(eye + vec(1.5, -2, 0))
 	for _ = 1, 120 do A.Off(true) run(1) end
 	check(A.Off(true) == nil, "and comes back")

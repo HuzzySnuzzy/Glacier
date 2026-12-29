@@ -355,8 +355,8 @@ to move, or nudge them), or the game's guess: the end furthest from the
 grip and a third of the way back. A weapon with a `Melee` viewmodel
 animation of its own swings that instead (a rifle butt). A melee weapon in
 your hands goes down like a gun does, and is the blade that comes up. With
-empty hands the arms you see are your body's own (`cl_firstPersonBody`): they
-are out of sight until the knife is away again. Everyone else sees your right arm
+empty hands the arms you see are your body's own (`cl_firstPersonBody`), with
+what is worn on them: they are out of sight until the knife is away again. Everyone else sees your right arm
 swipe, or stab after a lunge (BodyPose's `Swipe` and `Stab` acts), with
 the knife -- its own model -- and its trail in your hand.
 
@@ -949,7 +949,10 @@ Bodies: Ears move), 0 to 2. (`GlacierModules/Ears`.)
 
 **Held in the hand.** An accessory an avatar carries in its hand (a sword, a
 cup, a plush) is out of sight while the body holds a weapon or an item, and
-back when its hands are empty; first person arms never wear one. It is known
+back when its hands are empty. In first person you see it then too, in your own
+hand, with whatever else is worn on your arms (a glove, a bracelet, a watch);
+hats, hair and what is on your back stay hidden, as the camera is inside them.
+A weapon's or a card's arms never wear one. It is known
 by where it hangs and its shape: on an arm, about the hand, and more than a
 glove, a sleeve or a bracelet is; and by its name, its own or the catalog's.
 Wrong about one? The attribute `HandHeld` on the accessory, true or false.

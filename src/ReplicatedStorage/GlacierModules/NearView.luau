@@ -7,12 +7,13 @@
 --
 --   IN FIRST PERSON the arms are looked for along a net of lines from the eye. Nearer
 --   counts for more, and only the middle of the screen counts for how much is taken.
---     NearView.Look(boxes, n, tanX, tanY)  the share taken (0..1), and how near the
---                                   nearest is on the screen (studs)
+--     NearView.Look(boxes, n, tanX, tanY, reach)  the share taken (0..1), and how near the
+--                                   nearest is on the screen (studs; as far as `reach`)
 --     NearView.Shove(taken)         how far away they are moved, 0..1 of the setting
---     NearView.See(taken, near)     how see-through what is still in the way goes
+--     NearView.See(taken, near, from)  how see-through what is still in the way goes: from
+--                                   so many studs off (0: by how much it takes alone)
 --   IN THIRD PERSON each part of you by itself, by how near the camera it is:
---     NearView.Part(distance)       how see-through
+--     NearView.Part(distance, from) how see-through
 --   NearView.Ease(was, want, dt)    there quickly, back slowly
 --
 -- A box is { x, y, z, rx, ry, rz, ux, uy, uz, bx, by, bz, hx, hy, hz }: its middle, its
@@ -27,7 +28,8 @@ local min, max, abs, sqrt, huge = math.min, math.max, math.abs, math.sqrt, math.
 NearView.FAR = 1.9            -- studs along a line: further than this is where arms belong
 NearView.CLOSE = 0.9          -- ...nearer than this counts whole
 NearView.MOST = 0.88          -- never quite gone in first person: you see it is your arm
-NearView.GONE, NearView.STARTS = 1, 2.6     -- third person: studs from the camera
+NearView.STARTS = 0.4         -- studs off at which it starts to go see-through, unless told (See, Part),
+NearView.GONE = 0.4           -- ...and the share of that at which it is all the way there
 
 local ACROSS, DOWN = 11, 7    -- the net
 local MIDDLE = 0.72           -- the part of the screen, out from its middle, that counts as taken
@@ -56,14 +58,15 @@ local function met(b, dx, dy)
 	return near
 end
 
-function NearView.Look(boxes, n, tanX, tanY)
+function NearView.Look(boxes, n, tanX, tanY, reach)
 	local close = 0
+	reach = max(NearView.FAR, reach or 0)
 	-- (Those that could be in the way at all: some of it ahead of the eye, and near.)
 	for i = 1, n do
 		local b = boxes[i]
 		local deep = abs(b[6]) * b[13] + abs(b[9]) * b[14] + abs(b[12]) * b[15]
 		b.on = b[3] - deep < 0 and sqrt(b[1] * b[1] + b[2] * b[2] + b[3] * b[3])
-			- sqrt(b[13] * b[13] + b[14] * b[14] + b[15] * b[15]) < NearView.FAR
+			- sqrt(b[13] * b[13] + b[14] * b[14] + b[15] * b[15]) < reach
 		if b.on then close = close + 1 end
 	end
 	if close == 0 then return 0, huge end
@@ -92,12 +95,13 @@ end
 
 function NearView.Shove(taken) return smooth(0.12, 0.5, taken) end
 
-function NearView.See(taken, near)
-	return max(smooth(0.22, 0.6, taken), 1 - smooth(0.12, 0.4, near)) * NearView.MOST
+function NearView.Part(distance, from)
+	from = from or NearView.STARTS
+	return from > 0 and 1 - smooth(from * NearView.GONE, from, distance) or 0
 end
 
-function NearView.Part(distance)
-	return 1 - smooth(NearView.GONE, NearView.STARTS, distance)
+function NearView.See(taken, near, from)
+	return max(smooth(0.22, 0.6, taken), NearView.Part(near, from)) * NearView.MOST
 end
 
 -- Out of the way before it is in it; back without a flicker.

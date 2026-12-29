@@ -81,6 +81,7 @@ local State = { playerBody = {} }
 local mods = { Config = Config, State = State, LocalHide = { IsEffect = function() return false end, Set = function() end }, Gamepad = { UsingPad = function() return false end },
 	SlowMotionFX = { Push = function() return 0 end }, Emblems = { Name = function(name) return name end, MarkOf = function() end } }
 mods.TouchHud = { Using = function() return false end }
+mods.R15Skin = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/R15Skin.luau"))()
 mods.Press = { Owned = function() return false end, Used = function() return false end }
 mods.ButtonIcons = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/ButtonIcons.luau"))()
 mods.ButtonIcons.SHEET = 0
@@ -157,6 +158,27 @@ run(0.5)
 check(Spectate.target == foe and at(40, -40), "then the eyes of whoever got you, on the other side though they are")
 check(math.abs(cam.CFrame.yaw - math.rad(90)) < 1e-6 and math.abs(math.deg(cam.CFrame.pitch) + 20) < 1e-6, "looking where they look")
 check(foe.puppet:FindFirstChild("Torso").LocalTransparencyModifier == 1 and foe.puppet:FindFirstChild("Right Arm").LocalTransparencyModifier == nil, "their arms and gun, not the inside of their head")
+-- What is worn on their arms: with empty hands, as they see it themselves; and not the hat.
+do
+	local function wear(name, limb)
+		local handle = inst("Part", "Handle", nil, { CFrame = CFrame.new(Vector3.new()) })
+		local weld = inst("Weld", "AccessoryWeld", nil, { Part0 = handle, Part1 = foe.puppet:FindFirstChild(limb), C0 = { Inverse = function() end }, C1 = setmetatable({}, { __mul = function() return true end }) })
+		weld.IsA = function(_, c) return c == "JointInstance" end
+		weld.Parent = handle table.insert(handle.kids, weld)
+		local acc = inst("Accessory", name, { handle })
+		acc.Parent = foe.puppet table.insert(foe.puppet.kids, acc)
+		return handle
+	end
+	local cup, hat = wear("Cup", "Right Arm"), wear("Hat", "Head")
+	run(1)
+	check(cup.LocalTransparencyModifier ~= 1 and hat.LocalTransparencyModifier == 1, "the cup in their hand, not their hat")
+	local gun = inst("Model", "Holding") gun.Parent = foe.puppet table.insert(foe.puppet.kids, gun)
+	run(0.1)
+	check(cup.LocalTransparencyModifier == 1 and hat.LocalTransparencyModifier == 1, "a gun drawn: the gun alone")
+	table.remove(foe.puppet.kids)
+	run(0.1)
+	check(cup.LocalTransparencyModifier == 0 and hat.LocalTransparencyModifier == 1, "and put away again")
+end
 press("MouseButton1") press("MouseButton2") press("Touch") run(0.1)
 check(Spectate.target == foe, "nobody else, whatever is pressed")
 fall(foe.puppet) run(1)

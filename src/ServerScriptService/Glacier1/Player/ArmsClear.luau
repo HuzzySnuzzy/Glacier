@@ -11,8 +11,9 @@
 --   * with cl_nearview on, what is in the way even so goes see-through: only the arms, not
 --     what they hold. (It is off unless you turn it on.)
 --   * empty hands, your own body's arms (cl_firstPersonBody): moved off the same way where
---     they are the avatar's own (Off, for Player/R15Drive); and still right at your eyes,
---     not drawn at all, whatever cl_nearview is (Body, for Player/Character).
+--     they are the avatar's own (Off, for Player/R15Drive); and what still comes nearer
+--     than avi_fadeoutdist fades until it is not drawn at all, whatever cl_nearview is
+--     (Body, for Player/Character). What is worn on them, each piece by itself (Worn).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -25,6 +26,7 @@ local ArmsClear = {}
 
 local ARMS = { "Left Arm", "Right Arm" }
 local STEP = 0.05            -- see-through in steps of this: written only when it changes
+local HOLD = 0.045           -- studs: moved off as far as it should be, give or take this, it stays put
 local DOWN = 0.35            -- of the way it is moved off, this much of it down as well
 
 local boxes = {}             -- (used again each frame)
@@ -46,6 +48,12 @@ local function box(i, cf, size)
 	b[10], b[11], b[12] = r02, r12, r22
 	b[13], b[14], b[15] = size.X / 2, size.Y / 2, size.Z / 2
 	return b
+end
+
+-- How far off to go: where it is, when that is near enough. (An arm's edge right on one of
+-- the lines it is looked for along is now hit, now missed: it would tremble.)
+local function settled(was, want)
+	return want > 0 and math.abs(want - was) < HOLD and was or want
 end
 
 local function lens(cam)
@@ -80,7 +88,7 @@ function ArmsClear.Place(vm, cf, stats, aimed, dt)
 	local most = math.clamp(tonumber(Config.vm_armclear) or 0, 0, 3)
 	local want = 0
 	if most > 0 and (stats == nil or WallPush.IsBlade(stats)) then want = NearView.Shove(taken) * most end
-	shoved = NearView.Ease(shoved, want, dt)
+	shoved = NearView.Ease(shoved, settled(shoved, want), dt)
 	if shoved > 0 then
 		for i = 1, n do
 			local b = boxes[i]
@@ -92,12 +100,18 @@ function ArmsClear.Place(vm, cf, stats, aimed, dt)
 	return cf + cam.CFrame:VectorToWorldSpace(Vector3.new(0, -DOWN * shoved, -shoved))
 end
 
+-- In steps, so that it is written only when it changes.
+local function stepped(v) return math.floor(v / STEP + 0.5) * STEP end
+
+-- How far off your own body starts to fade: in your eyes, and from outside.
+local function fadesFrom(name) return math.clamp(tonumber(Config[name]) or 0, 0, 20) end
+
 -- The arms as see-through as they should be. `left`: something else has them hidden (a
 -- scope, a shield held in view) and puts them back itself.
 function ArmsClear.Show(vm, left)
 	if shownOn ~= vm or left then shownOn, shown = vm, 0 end
 	if left then return end
-	local want = math.floor(see / STEP + 0.5) * STEP
+	local want = stepped(see)
 	if want == shown then return end
 	shown = want
 	for _, name in ipairs(ARMS) do
@@ -118,8 +132,8 @@ function ArmsClear.Body(parts, dt, now)
 	local cam = workspace.CurrentCamera
 	local want, off = 0, 0
 	if cam and #parts > 0 then
-		local from = cam.CFrame
-		for i, part in ipairs(parts) do box(i, from:ToObjectSpace(part.CFrame), part.Size) end
+		local eye = cam.CFrame
+		for i, part in ipairs(parts) do box(i, eye:ToObjectSpace(part.CFrame), part.Size) end
 		local tanX, tanY = lens(cam)
 		if moved then
 			-- By where they would be, as above.
@@ -133,11 +147,29 @@ function ArmsClear.Body(parts, dt, now)
 				b[2], b[3] = b[2] - DOWN * moved, b[3] - moved
 			end
 		end
-		want = NearView.See(NearView.Look(boxes, #parts, tanX, tanY)) / NearView.MOST
+		local from = fadesFrom("avi_fadeoutdist")
+		local taken, near = NearView.Look(boxes, #parts, tanX, tanY, from)
+		want = NearView.See(taken, near, from) / NearView.MOST
 	end
-	away = now and off or NearView.Ease(away, off, dt)
+	away = now and off or NearView.Ease(away, settled(away, off), dt)
 	body = now and want or NearView.Ease(body, want, dt)
-	return math.floor(body / STEP + 0.5) * STEP
+	return stepped(body)
+end
+
+-- The same for one thing worn on them, by itself: a sword in the hand may be in your eyes
+-- when the arm is not. `rec`: a table of its own, where how see-through it is is kept.
+function ArmsClear.Worn(part, rec, dt, now)
+	local cam = workspace.CurrentCamera
+	local want = 0
+	if cam then
+		box(1, cam.CFrame:ToObjectSpace(part.CFrame), part.Size)
+		local tanX, tanY = lens(cam)
+		local from = fadesFrom("avi_fadeoutdist")
+		local taken, near = NearView.Look(boxes, 1, tanX, tanY, from)
+		want = NearView.See(taken, near, from) / NearView.MOST
+	end
+	rec.through = now and want or NearView.Ease(rec.through or 0, want, dt)
+	return stepped(rec.through)
 end
 
 -- How far off your eyes your own body's arms go (a Vector3 in the world), nil: not at all.
@@ -154,7 +186,7 @@ function ArmsClear.Part(part, at)
 	local p = part.CFrame:PointToObjectSpace(at)
 	local h = part.Size * 0.5
 	local x, y, z = math.max(math.abs(p.X) - h.X, 0), math.max(math.abs(p.Y) - h.Y, 0), math.max(math.abs(p.Z) - h.Z, 0)
-	return math.floor(NearView.Part(math.sqrt(x * x + y * y + z * z)) / STEP + 0.5) * STEP
+	return stepped(NearView.Part(math.sqrt(x * x + y * y + z * z), fadesFrom("avi_fadeoutdist_third")))
 end
 
 return ArmsClear

@@ -670,12 +670,19 @@ Define("cl_showViewmodelMode", 0, FCVAR.CLIENT)           -- 0 show, 1 hide, 2 s
 -- YOUR OWN BODY IN FIRST PERSON (Character.UpdateVisibility): 0 nothing,
 -- 1 legs, 2 legs and arms, 3 arms. Arms while your hands are empty -- the
 -- viewmodel is only drawn while something is held, so these are your arms
--- then, crouching and walking as the body does. Head, torso and accessories
--- never: the camera is inside them.
+-- then, crouching and walking as the body does, with what is worn on them or
+-- held in the hand (a sword, a cup, a bracelet). Head and torso, and what is
+-- worn on those, never: the camera is inside them.
 Define("cl_firstPersonBody", 3, FCVAR.CLIENT)
 -- What of your own body or arms comes right up to the camera goes see-through, in first
 -- person and third (GlacierModules/NearView). Off unless a player wants it.
 Define("cl_nearview", false, FCVAR.CLIENT)
+-- How far from the camera, in studs, your avatar's parts start to fade; gone at two fifths
+-- of that. In first person (your arms with empty hands; they are 1.1 or more off standing,
+-- walking and running), whatever cl_nearview is; and from outside, with that on. 0: never
+-- by how near they are.
+Define("avi_fadeoutdist", 1, FCVAR.CLIENT)
+Define("avi_fadeoutdist_third", 4, FCVAR.CLIENT)
 Define("cl_sharedWeaponAnims", true, FCVAR.CLIENT)        -- puppet reuses viewmodel weapon poses
 Define("cl_lookPose", true, FCVAR.CLIENT)                -- players' arms and heads aim with their view (Player/LookPose)
 Define("cl_plantFeet", true, FCVAR.CLIENT)               -- your body's feet stand on the floor in whatever pose plays (a shallow crouch no longer floats)

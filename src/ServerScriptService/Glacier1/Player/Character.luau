@@ -5,6 +5,7 @@
 	local CardHand = require(script.Parent.CardHand)
 	local ArmsClear = require(script.Parent.ArmsClear)
 	local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Config"))
+	local R15Skin = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("R15Skin"))
 	local Character = {}
 	local Inventory = require(game.ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 	local plr = game.Players.LocalPlayer
@@ -112,7 +113,8 @@
 	-- WHAT YOU SEE OF YOURSELF. Third person, or sitting in a car (whose
 	-- camera is always outside it): all of it. First person: what
 	-- cl_firstPersonBody asks for -- legs, legs and arms, arms or nothing --
-	-- and never the head, torso or accessories, which the camera sits inside.
+	-- with what is worn on those (a sword in the hand, a bracelet, a boot), and
+	-- never the head or torso or anything on them, which the camera sits inside.
 	-- The viewmodel is only drawn while something is held (Visuals), so with
 	-- empty hands these ARE your arms, animated as the body is -- crouch
 	-- included. While a viewmodel is on screen they give way to its hands;
@@ -130,6 +132,11 @@
 	local seenBody = { puppet = nil, dirty = true, conns = {}, list = nil, effects = nil, key = nil, held = nil, limbs = {} }
 
 	local function matters(d)
+		-- (An accessory's joint: which limb it is on.)
+		if d:IsA("JointInstance") or d:IsA("RigidConstraint") then
+			local on = d.Parent and d.Parent.Parent
+			return on ~= nil and on:IsA("Accessory")
+		end
 		return d:IsA("BasePart") or d:IsA("Decal") or d:IsA("Model") or LocalHide.IsEffect(d)
 	end
 	local function watchBody(puppet)
@@ -146,9 +153,10 @@
 		local list, effects = {}, {}
 		for _, child in ipairs(puppet:GetDescendants()) do
 			if child:IsA("BasePart") and child.Name ~= "HumanoidRootPart" then
-				local role
+				local role, on
 				if child:FindFirstAncestorOfClass("Accessory") then
-					role = "hat"
+					on = R15Skin.WornOn(child)
+					role = on and (ARM_PARTS[on.Name] and "arm" or LEG_PARTS[on.Name] and "leg") or "hat"
 				elseif heldByPuppet(child, puppet) or ARM_PARTS[child.Name] then
 					role = "arm"
 				elseif LEG_PARTS[child.Name] or gearOnLeg(child, puppet) then
@@ -156,7 +164,7 @@
 				else
 					role = "core"   -- head, torso
 				end
-				table.insert(list, { child, role, limb = ARM_PARTS[child.Name] == true and role == "arm" })
+				table.insert(list, { child, role, limb = ARM_PARTS[child.Name] == true and role == "arm", worn = on ~= nil and role == "arm" })
 			elseif child:IsA("Decal") and child.Name == "face" then
 				table.insert(list, { child, "face" })
 			elseif child:IsA("Decal") then
@@ -220,9 +228,19 @@
 				if e.limb and e[1].Transparency < 1 then table.insert(limbs, e[1]) end
 			end
 		end
-		local clear = ArmsClear.Body(limbs, dt, seenBody.whole ~= whole)
+		local came = seenBody.whole ~= whole
+		local clear = ArmsClear.Body(limbs, dt, came)
 		seenBody.whole = whole
 		local key = (whole and "w" or "-") .. (showArms and "a" or "-") .. (showLegs and "l" or "-") .. fade .. "/" .. clear
+		-- (And what is on them: gone with them, or by itself.)
+		if showArms and not whole then
+			for _, e in ipairs(seenBody.list) do
+				if e.worn then
+					e.clear = math.max(clear, e[1].Transparency < 1 and ArmsClear.Worn(e[1], e, dt, came or e.clear == nil) or 0)
+					key = key .. "/" .. e.clear
+				end
+			end
+		end
 		if relook or key ~= seenBody.key then
 			seenBody.key = key
 			local shown = whole and fade or 0
@@ -239,7 +257,7 @@
 						inst.LocalTransparencyModifier = e.seen
 					end
 				else
-					e.base = show[role] and (e.limb and math.max(shown, clear) or shown) or 1
+					e.base = show[role] and (whole and shown or e.limb and clear or e.worn and e.clear or 0) or 1
 					e.seen = e.base
 					inst.LocalTransparencyModifier = e.base
 				end
@@ -250,7 +268,7 @@
 		local eye = workspace.CurrentCamera.CFrame.Position
 		local root = puppet.PrimaryPart
 		local near = State.isThirdPerson and State.inVehicle ~= true and State.menuShot ~= true
-			and Config.cl_nearview == true and root ~= nil and (root.Position - eye).Magnitude < 9
+			and Config.cl_nearview == true and root ~= nil and (root.Position - eye).Magnitude < 6 + (tonumber(Config.avi_fadeoutdist_third) or 0)
 		if near or seenBody.near then
 			seenBody.near = near
 			for _, e in ipairs(seenBody.list) do

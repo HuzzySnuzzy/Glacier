@@ -614,7 +614,7 @@ for _, cvar in ipairs({
 	"wp_autoReloadOnEmpty", "cl_scope_hold", "cl_ads_hold",
 	"cl_vehicle_sensitivity", "cl_vehicle_camdist",
 	-- Camera, crosshair, HUD
-	"fov", "cl_showViewmodelMode", "cl_firstPersonBody", "cl_nearview", "cl_bobEnabled",
+	"fov", "cl_showViewmodelMode", "cl_firstPersonBody", "cl_nearview", "avi_fadeoutdist", "avi_fadeoutdist_third", "cl_bobEnabled",
 	"cl_crosshair", "cl_dynamiccrosshair", "cl_crosshairsize", "cl_crosshairgap", "cl_crosshairthickness",
 	"cl_crosshairdot", "cl_crosshaircolor", "cl_crosshairHitMarker",
 	"cl_hud", "cl_hud_motion", "cl_hud_dial", "cl_hud_device_size", "cl_hotbar", "cl_tutorial", "cl_medals", "cl_scoreboard", "cl_minimap", "cl_names", "cl_names_friends", "cl_lowhealth", "cl_chat", "cl_chat_size",
@@ -1495,7 +1495,9 @@ toggle("cl_bob_sync", "In step with your legs", "Bob at the pace of your body's 
 slider("cl_bob_rate", "Stride pace", "Quicker or slower steps than the legs (modern).", 0.5, 1.5, 0.05, times, { needs = "cl_bobEnabled", keywords = "bob rate pace stride speed" })
 slider("cl_bobamt_vert", "Up and down (Source)", "How far it bobs vertically, Source style.", 0, 8, 0.1, two, { needs = "cl_bobEnabled" })
 slider("cl_bobamt_lat", "Side to side (Source)", "How far it bobs sideways, Source style.", 0, 8, 0.1, two, { needs = "cl_bobEnabled" })
-toggle("cl_nearview", "See through what is too close", "Your own arms and body go see-through while an animation has them right at the camera, in first person and third. Off: they stay solid.", { keywords = "transparent arm camera clip sleeve near" })
+slider("avi_fadeoutdist", "Fade out arms nearer than", "First person, with empty hands: your own arms, and what is on them or in your hand, start to fade this near the camera (studs), and are gone at two fifths of it. Walking and running they are 1.1 or more away. 0: never by how near they are.", 0, 3, 0.05, two, { keywords = "fade distance arm close camera avatar transparent" })
+toggle("cl_nearview", "See through what is too close", "Your own body goes see-through right at the camera in third person, and the arms on your weapon in first. Off: they stay solid.", { keywords = "transparent arm camera clip sleeve near" })
+slider("avi_fadeoutdist_third", "Fade out body nearer than", "Third person: whatever of you is nearer the camera than this (studs) starts to fade.", 0, 10, 0.25, two, { needs = "cl_nearview", keywords = "fade distance body close camera avatar transparent third person" })
 section("Third person")
 toggle("cl_camera_zoom_wheel", "Scroll to zoom", "In modes that allow it, the mouse wheel takes the camera out of your eyes and back in. Off: the wheel changes weapon there too.", { keywords = "zoom wheel scroll camera third person" })
 toggle("cl_camera_free", "Free camera zoomed out", "In modes that allow it, the zoomed out camera goes round you as Roblox's does: hold the right mouse button to turn it, Ctrl to lock it behind you and let it go. Off: always behind you.", { keywords = "camera free lock shift lock orbit pan third person ctrl" })

@@ -101,6 +101,14 @@ function R15Skin.HeldBy(handle)
 	return nil
 end
 
+-- The limb that something worn (a part of an accessory) hangs on. Nil: on none, or not worn.
+function R15Skin.WornOn(part)
+	local acc = part:FindFirstAncestorOfClass("Accessory")
+	local handle = acc and acc:FindFirstChild("Handle")
+	if not (handle and handle:IsA("BasePart")) then return nil end
+	return (R15Skin.HeldBy(handle))
+end
+
 -- Those limbs (R6 names) of an R15 body gone from sight, with what is worn on them:
 -- legs shot off, a head that is not to be seen.
 function R15Skin.HideLimbs(skin, names)
