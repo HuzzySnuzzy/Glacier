@@ -1152,6 +1152,7 @@ Define("avi_gear_jiggle_scale", 1, FCVAR.CLIENT)    -- how much, every piece at 
 Define("avi_gear_sounds", true, FCVAR.CLIENT)       -- and rattles on their steps
 Define("avi_tail_sway", 1, FCVAR.CLIENT)            -- tails people wear on the hip or back sway as they move, 0..2 (Player/WornSway; 0 still)
 Define("avi_ear_move", 1, FCVAR.CLIENT)             -- ears people wear (cat ears, bunny ears) move, 0..2 (Player/WornSway; 0 still)
+Define("avi_breath", 1, FCVAR.CLIENT)               -- breath shows in the cold, 0..2 (Player/Breath; 0 none)
 Define("avi_hide_handheld", true, FCVAR.REPLICATED)  -- an accessory in the hand is out of sight while the hand holds something (Player/HandsFull)
 Define("avi_holster_anims", true, FCVAR.CLIENT)     -- a body's gun swapped: stowed and drawn by hand (Player/HolsterDraw)
 Define("cl_weather_ground", true, FCVAR.CLIENT)     -- weather fog drifts along the floor too (Player/Weather)

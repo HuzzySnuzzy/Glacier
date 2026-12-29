@@ -617,7 +617,8 @@ to every mesh in the map, as they are. Worth knowing:
 Boxes of any size, made on the Dev Tools Regions tab, with a name and their
 own lighting, atmosphere, sky and ambience, faded in as you enter -- and
 their own gravity (0.16 for the Moon, 0 for none), temperature (21 degrees is
-comfortable; a cold one freezes bodies and guns, a hot one looks and feels it)
+comfortable; a cold one shows people's breath, then freezes bodies and guns, a hot one
+looks and feels it)
 and air (none: Entropy Station's breath runs out). A map has a default region under the rest, and
 the engine has one under every map (`ReplicatedStorage.GlacierContent.DefaultRegion`,
 ambience ids empty until you set them). Entropy Station shows a region's

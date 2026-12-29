@@ -60,6 +60,7 @@ everybody: the console of its host, Dev Tools, or a pack's mode while it runs
 | `avi_tail_sway` | 1 | player | how much tails sway, 0 to 2 |
 | `avi_ear_move` | 1 | player | how much ears move, 0 to 2 |
 | `avi_hide_handheld` | 1 | server | an accessory in the hand is out of sight while the hand holds something |
+| `avi_breath` | 1 | player | breath shows in the cold, 0 to 2 ([REGIONS.md](REGIONS.md)) |
 | `avi_weather` | 0 | player | rain, water and frost show on everyone, not only on your own arms and gun |
 
 ## Falling down

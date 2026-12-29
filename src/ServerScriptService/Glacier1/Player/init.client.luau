@@ -48,6 +48,7 @@ local BodyFun = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitFor
 local RegionFX = require(script.RegionFX)
 local Wetness = require(script.Wetness)              -- bodies and guns wet in the rain, frozen in the cold
 local FrostEdge = require(script.FrostEdge)          -- and the edges of your view
+local Breath    = require(script.Breath)             -- breath that shows in the cold
 local Heat = require(script.Heat)                    -- somewhere hot
 local LivePictures = require(script.LivePictures)    -- pictures that change on a gun without touching it
 local Weather = require(script.Weather)              -- the server's weather (fog) rolled in and out
@@ -568,6 +569,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	Weather.Update(deltaTime)       -- the fog over the region's, before the frame is drawn
 	draw(Wetness.Update, deltaTime, Weather.Cold())   -- what is out in its rain, or its frost
 	draw(FrostEdge.Update, deltaTime)
+	draw(Breath.Update, deltaTime, Weather.Cold())
 	draw(Heat.Update, deltaTime)          -- a hot region's warm light and rising air
 	draw(LivePictures.Update)           -- after what draws them: moving camos, beads of rain, frost
 	-- Being shot at: the screen's drain and blur (Player/Suppression).

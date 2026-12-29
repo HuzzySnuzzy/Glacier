@@ -198,6 +198,16 @@ G.SetWeather("downpour")   -- or one by name: rain, downpour, snow, fog, freeze
   `frost` and `frostedge` in `GlacierModules/RainImages`; without them there
   is only the paleness and the cold air. For each player:
   `cl_weather_frost` (0-2, Options, World: Frost). `weather freeze` tries it.
+- **breath** (`Player/Breath`): a small cloud out of the mouth of everybody near
+  -- players, bots, NPCs, you in first person -- each time they breathe out: slow
+  standing about, fast and hard after a run and for a while once they stop
+  (`GlacierModules/Breathing`). The wind takes it. It shows wherever it is under 10
+  degrees, more the colder, and in a weather with `frost` wherever that is not a hot
+  room. None from the dead (an NPC of the zombie faction, unless its kind says
+  `breath = true`, [NPC.md](NPC.md)), under water, or where there is no air; a puppet
+  with the attribute `Breath` false has none either. Its picture is the gun smoke's
+  (`puff` in `GlacierModules/WeaponFXImages`). For each player: `avi_breath` (0-2,
+  Options, World: Breath in the cold).
 - **by name**: `GlacierModules/WeatherKinds` holds them; add your own.
   `weather <name>` (console, cheats) tries one; `weather clear` ends it.
 - One weather after another blends straight across.
@@ -279,6 +289,7 @@ these:
 | -10 and under | bodies, arms and guns freeze over all the way, the edges of your view with them; barrels cool fastest |
 | 0 and under | rain is snow (sleet from 3) |
 | 5 | the frost starts, from here down |
+| 10 | people's breath starts to show, from here down; all of it from 0 |
 | 21 | comfortable: nothing |
 | 30 | the heat starts, from here up |
 | 50 and over | the light is warm, air rises off the floor (`Player/Heat`); barrels cool at half the pace, wet and frost are soon gone, and a cold weather's frost stays off |
@@ -288,7 +299,7 @@ the room that is cold), and firing warms a gun there as it does in the weather.
 A region inside another that sets none has the outer one's, so a heated hut in
 the snow needs its own. It hurts nobody: put a `Trigger` with `HurtPerSecond`
 over it for that ([MOVERS.md](MOVERS.md)). For each player: `cl_weather_frost`
-and `cl_weather_heat` (0-2, Options, World: Frost, Heat).
+and `cl_weather_heat` (0-2, Options, World: Frost, Heat), and `avi_breath`.
 
 **The whole map warmer or colder, while it is played:**
 `Glacier.SetTemperature(-15)` (server), or `temperature -15` in the console

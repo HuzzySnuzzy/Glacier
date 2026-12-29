@@ -6,6 +6,7 @@
 --   -10 and under   everything in it is frozen over (Player/Wetness, FrostEdge)
 --     5             ...from here down, by degrees
 --     3 to 0        rain turns to snow (Player/Rain)
+--    10 to 0        people's breath shows, more and more (Player/Breath)
 --    21             comfortable: nothing
 --    30             warm from here up, by degrees: a warm light, air rising off
 --    50 and over    the floor (Player/Heat), and guns slow to cool
@@ -18,6 +19,7 @@ Temperature.COMFORTABLE = 21
 Temperature.COLD, Temperature.FROZEN = 5, -10
 Temperature.WARM, Temperature.HOT = 30, 50
 Temperature.SLEET, Temperature.SNOW = 3, 0
+Temperature.CHILL = 10
 
 local function share(v) return math.max(0, math.min(v, 1)) end
 
@@ -48,6 +50,12 @@ end
 function Temperature.Snow(t, weather)
 	return math.max(share((Temperature.SLEET - t) / (Temperature.SLEET - Temperature.SNOW)),
 		share((share(weather or 0) - 0.3) / 0.35) * (1 - Temperature.Heat(t)))
+end
+
+-- How much of somebody's breath shows, 0..1: by how cold it is, or by a freezing
+-- weather's frost where it is not hot.
+function Temperature.Breath(t, weather)
+	return math.max(share((Temperature.CHILL - t) / Temperature.CHILL), share(weather or 0) * (1 - Temperature.Heat(t)))
 end
 
 -- Times as fast a hot barrel cools.

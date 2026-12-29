@@ -186,6 +186,8 @@ local DEFAULTS = {
 	deathEffect = nil,    -- "shatter": it breaks like glass on every screen when it dies (no
 	                      -- ragdoll, no blood pool) -- give it a short corpseTime
 	bloodColor = nil,     -- a Color3: what its hits throw (ice, oil...); nil: blood
+	breath = nil,         -- whether its breath shows in the cold (Player/Breath); nil: unless its
+	                      -- faction is "zombie" (the dead have none)
 	agentRadius = 1.8,    -- the width pathfinding plans for
 	jumps = true,         -- false: never jumps -- walks up steps (STEP_UP) and no higher; its routes leave jumps out
 	drops = 0,            -- studs it drops, over a rail or off a ledge, to land by whoever it is after
@@ -3987,6 +3989,9 @@ function API.Spawn(name, where, opts)
 		puppet:SetAttribute("DeathEffect", "Shatter")
 	end
 	if typeof(def.bloodColor) == "Color3" then puppet:SetAttribute("BloodColor", def.bloodColor) end
+	local breathes = def.breath
+	if breathes == nil then breathes = def.faction ~= "zombie" end
+	if breathes == false then puppet:SetAttribute("Breath", false) end
 	-- ANY SHAPE: every screen draws it from its own animations and hits it
 	-- part by part (FreeBody); a part marked "none" is not hit at all.
 	if free then
