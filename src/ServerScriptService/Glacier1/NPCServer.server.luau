@@ -336,6 +336,7 @@ local API = {}
 -- What a kind's own body model needs (GlacierModules.NPCRig). On API, not a
 -- local: this script is at Lua's 200-local limit.
 API.Rig = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("NPCRig"))
+API.OnFeet = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Footing")).STANDS
 
 -- WHO HUNTS WHOM, for a kind that names its faction and not its `hunts`:
 -- every human NPC goes for every zombie, of whatever kind, and every zombie
@@ -4443,6 +4444,13 @@ function API.SampleAt(model, t)
 	local npc = live[model]
 	if not npc then return nil end
 	return sampleHistory(npc, t)
+end
+
+-- How high what it stands on is, its root at cf; nil: it is off the ground, or lying.
+function API.FloorOf(model, cf)
+	local npc = live[model]
+	if not (npc and API.OnFeet[(animState(npc))]) then return nil end
+	return cf.Position.Y - rootHeight(npc)
 end
 
 -- Every living NPC's root as it was at server time t: { model, cf }. What

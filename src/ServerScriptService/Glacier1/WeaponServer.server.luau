@@ -42,6 +42,7 @@ local Health    = require(script.Parent:WaitForChild("Health"))
 local Explosions = require(script.Parent:WaitForChild("Explosions"))
 -- What a special weapon does besides its round: chain lightning, an air blast.
 local Specials  = require(script.Parent:WaitForChild("Specials"))
+local FootDrop  = require(script.Parent:WaitForChild("FootDrop"))     -- on a slope, how much lower a body is drawn
 local Registry  = require(script.Parent:WaitForChild("Registry"))
 local Inventory = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 -- Canonical class resolution: the packet carries the lowercase `name` while
@@ -208,12 +209,12 @@ end
 
 -- (box, tall: their collision box, from the root to its middle and how tall:
 -- Player/BodyBoxes. Neither: they are in nobody's way.)
-local function record(p, cf, crouched, grounded, box, tall)
+local function record(p, cf, crouched, grounded, box, tall, anim)
 	local h = history[p]
 	if not h then return end
 
 	local now = workspace:GetServerTimeNow()
-	table.insert(h, { t = now, cf = cf, crouched = crouched, grounded = grounded, pose = poses[p], box = box, tall = tall })
+	table.insert(h, { t = now, cf = cf, crouched = crouched, grounded = grounded, pose = poses[p], box = box, tall = tall, anim = anim })
 
 	while #h > 1 and now - h[1].t > HISTORY_SECONDS do
 		table.remove(h, 1)
@@ -221,16 +222,17 @@ local function record(p, cf, crouched, grounded, box, tall)
 end
 
 -- Transform at a past instant, interpolated between the two bracketing
--- samples. Returns nil if we have no history at all for this player.
+-- samples, and how they were then (crouched, on the ground, their pose, the sample
+-- itself). Returns nil if we have no history at all for this player.
 local function sampleAt(p, t)
 	local h = history[p]
 	if not h or #h == 0 then return nil end
 
 	if t >= h[#h].t then
-		return h[#h].cf, h[#h].crouched, h[#h].grounded, h[#h].pose
+		return h[#h].cf, h[#h].crouched, h[#h].grounded, h[#h].pose, h[#h]
 	end
 	if t <= h[1].t then
-		return h[1].cf, h[1].crouched, h[1].grounded, h[1].pose
+		return h[1].cf, h[1].crouched, h[1].grounded, h[1].pose, h[1]
 	end
 
 	for i = 1, #h - 1 do
@@ -239,11 +241,11 @@ local function sampleAt(p, t)
 			local span = b.t - a.t
 			local alpha = span > 0 and (t - a.t) / span or 0
 			local near = (alpha < 0.5) and a or b
-			return a.cf:Lerp(b.cf, alpha), near.crouched, near.grounded, near.pose
+			return a.cf:Lerp(b.cf, alpha), near.crouched, near.grounded, near.pose, near
 		end
 	end
 
-	return h[#h].cf, h[#h].crouched, h[#h].grounded, h[#h].pose
+	return h[#h].cf, h[#h].crouched, h[#h].grounded, h[#h].pose, h[#h]
 end
 
 -- Horizontal speed in studs/sec around a past instant. Derived from history
@@ -277,7 +279,7 @@ if PuppetSync then
 		if type(packet.POSE) == "table" then acceptPose(p, packet.POSE) end
 		local box, tall = packet.BOX, packet.TALL
 		if not (typeof(box) == "Vector3" and box.Magnitude <= 4 and type(tall) == "number" and tall > 0 and tall < 20) then box, tall = nil, nil end
-		record(p, packet.CFRAME, packet.CROUCHED == true, packet.GROUNDED ~= false, box, tall)
+		record(p, packet.CFRAME, packet.CROUCHED == true, packet.GROUNDED ~= false, box, tall, packet.ANIM)
 	end)
 else
 	warn("[WeaponServer] PuppetSync missing -- no lag compensation history.")
@@ -561,8 +563,21 @@ local function boxesOfPuppet(puppet, cf, pose)
 	return out
 end
 
-local function boxesFor(p, cf, pose)
-	return boxesOfPuppet(puppetOf(p), cf, pose)
+-- `was`: their sample then (sampleAt), for how much lower they were drawn on a slope.
+local function boxesFor(p, cf, pose, was)
+	local puppet = puppetOf(p)
+	if was and was.box and was.grounded and FootDrop.STANDS[was.anim] then
+		cf = cf - Vector3.new(0, FootDrop.Of(puppet, cf, cf.Position.Y + was.box.Y - was.tall / 2), 0)
+	end
+	return boxesOfPuppet(puppet, cf, pose)
+end
+
+-- An NPC's, its root at cf. (Its pose the server does not know: at rest.)
+local function npcBoxes(model, cf)
+	local npc = Registry.NPC
+	local floor = npc and type(npc.FloorOf) == "function" and npc.FloorOf(model, cf) or nil
+	if floor then cf = cf - Vector3.new(0, FootDrop.Of(model, cf, floor), 0) end
+	return boxesOfPuppet(model, cf, nil)
 end
 
 -- NPC BODIES, rewound like players': NPCServer keeps where each puppet's
@@ -629,7 +644,7 @@ local function claimedNpcHit(packet, origin, dir, viewTime, limit)
 	local ok, cf = pcall(npc.SampleAt, model, viewTime)
 	if not ok or typeof(cf) ~= "CFrame" then return nil end
 
-	local boxes = boxesOfPuppet(model, cf, nil)
+	local boxes = npcBoxes(model, cf)
 	local claimed = type(packet.npcPart) == "string" and packet.npcPart or nil
 	local nearest, nearestDist = nil, math.huge
 	for _, box in ipairs(boxes) do
@@ -645,6 +660,20 @@ local function claimedNpcHit(packet, origin, dir, viewTime, limit)
 	return nil
 end
 
+-- BROAD PHASE: a body nowhere near a stretch is not rewound or box-tested.
+-- "Near" is CULL_RADIUS studs from the stretch, plus as far as it could have
+-- moved between the time tested and its latest known place.
+local CULL_RADIUS = 12
+local CULL_SPEED = 60   -- studs/s: faster than anyone moves
+
+local function segmentDistance(p, a, b)
+	local ab = b - a
+	local len2 = ab:Dot(ab)
+	if len2 < 1e-8 then return (p - a).Magnitude end
+	local k = math.clamp((p - a):Dot(ab) / len2, 0, 1)
+	return (p - (a + ab * k)).Magnitude
+end
+
 -- The nearest NPC box a ray enters before `limit`: dist, model, part.
 local function npcHit(origin, dir, t, limit, skip, through)
 	local bestT, bestModel, bestPart = limit, nil, nil
@@ -653,7 +682,9 @@ local function npcHit(origin, dir, t, limit, skip, through)
 		local model = e.model
 		if model ~= skip and model.Parent and not model:GetAttribute("Dead")
 			and not (through and through(model)) then
-			for _, box in ipairs(boxesOfPuppet(model, e.cf, nil)) do
+			-- (Only one the round comes near is looked under.)
+			local near = segmentDistance(e.cf.Position, origin, origin + dir * reach) < CULL_RADIUS
+			for _, box in ipairs(near and npcBoxes(model, e.cf) or boxesOfPuppet(model, e.cf, nil)) do
 				local hitT = rayVsOBB(origin, dir, box.cf, box.size)
 				if hitT and hitT < bestT then
 					bestT, bestModel, bestPart = hitT, model, box.name
@@ -693,20 +724,6 @@ end
 -- rewind), npcTime, through (NPCs the round passes), noPlayers (a turret's:
 -- through every player), claim(from, dir, limit), damage, attacker. Returns { model, part, pos, mult, distance } or
 -- nil; the segments are cut short at a body.
--- BROAD PHASE: a body nowhere near a stretch is not rewound or box-tested.
--- "Near" is CULL_RADIUS studs from the stretch, plus as far as it could have
--- moved between the time tested and its latest known place.
-local CULL_RADIUS = 12
-local CULL_SPEED = 60   -- studs/s: faster than anyone moves
-
-local function segmentDistance(p, a, b)
-	local ab = b - a
-	local len2 = ab:Dot(ab)
-	if len2 < 1e-8 then return (p - a).Magnitude end
-	local k = math.clamp((p - a):Dot(ab) / len2, 0, 1)
-	return (p - (a + ab * k)).Magnitude
-end
-
 local function playerNear(other, from, to, t)
 	local h = history[other]
 	local latest = h and h[#h]
@@ -801,10 +818,10 @@ local function resolvePath(segments, o)
 			local limit = len + 1e-3
 			for _, other in ipairs(Players:GetPlayers()) do
 				if other ~= o.shooter and not o.noPlayers and playerNear(other, seg.from, seg.to, o.time) then
-					local cf, _, _, pose = sampleAt(other, o.time)
+					local cf, _, _, pose, was = sampleAt(other, o.time)
 					local hum = cf and humanoidOf(other)
 					if hum and hum.Health > 0 and not hitModels[hum.Parent] then
-						for _, box in ipairs(boxesFor(other, cf, pose)) do
+						for _, box in ipairs(boxesFor(other, cf, pose, was)) do
 							local bt = rayVsOBB(seg.from, dir, box.cf, box.size)
 							if bt and bt > at and bt < (t or limit) then
 								t, model, part, traced = bt, hum.Parent, box.name, false
@@ -1081,9 +1098,9 @@ local function debugRewind(shooter, shotTime)
 	if not Config.Values.sv_lagcomp_debug then return end
 	for _, other in ipairs(Players:GetPlayers()) do
 		if other ~= shooter then
-			local cf, _, _, pose = sampleAt(other, shotTime)
+			local cf, _, _, pose, was = sampleAt(other, shotTime)
 			if cf then
-				for _, box in ipairs(boxesFor(other, cf, pose)) do
+				for _, box in ipairs(boxesFor(other, cf, pose, was)) do
 					showBox(box.cf, box.size, box.name == "Head" and Color3.fromRGB(255, 80, 80)
 						or Color3.fromRGB(80, 160, 255))
 				end
@@ -1290,9 +1307,9 @@ local function bodyOnStretch(proj, from, dir, len)
 		if other ~= proj.owner then
 			local hum = humanoidOf(other)
 			if hum and hum.Health > 0 and not proj.hit[hum.Parent] then
-				local cf, _, _, pose = sampleAt(other, now)
+				local cf, _, _, pose, was = sampleAt(other, now)
 				if cf then
-					for _, box in ipairs(boxesFor(other, cf, pose)) do
+					for _, box in ipairs(boxesFor(other, cf, pose, was)) do
 						local t = rayVsOBB(from, dir, box.cf, box.size + Vector3.one * proj.radius * 2)
 						if t and t < bestT then bestT, bestModel, bestPart = t, hum.Parent, box.name end
 					end
@@ -2033,9 +2050,9 @@ WeaponServer.Shot = ShotFired.Event
 -- per R6 part, posed as their client last reported. For anything on the
 -- server's own clock that needs to aim at a player -- an NPC.
 function WeaponServer.BoxesNow(p)
-	local cf, _, _, pose = sampleAt(p, workspace:GetServerTimeNow())
+	local cf, _, _, pose, was = sampleAt(p, workspace:GetServerTimeNow())
 	if not cf then return {} end
-	return boxesFor(p, cf, pose)
+	return boxesFor(p, cf, pose, was)
 end
 
 -- HOW A PLAYER IS MOVING, as the server last heard: position, horizontal

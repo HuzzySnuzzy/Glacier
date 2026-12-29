@@ -1039,6 +1039,9 @@ Define("roblox_allowrespawn", false, FCVAR.REPLICATED)
 Define("avi_r15", false, FCVAR.REPLICATED)
 Define("avi_r15_npcs", true, FCVAR.REPLICATED)
 Define("avi_anims", false, FCVAR.REPLICATED)
+-- avi_footik 1: an R15 body's feet are on the ground there is under each, on slopes, stairs
+-- and rocks, whichever animation plays (Player/FootGround); what a round hits goes with it.
+Define("avi_footik", true, FCVAR.REPLICATED)
 -- avi_animspeed: times how fast those play. 1: as fast as they are measured to need for
 -- the ground they cover (GlacierModules/Stride); 0.8: slower legs, 1.2: quicker ones.
 Define("avi_animspeed", 1, FCVAR.REPLICATED)

@@ -52,6 +52,7 @@ local WallPush = require(ReplicatedStorage.GlacierModules:WaitForChild("WallPush
 local ArmsClear = require(script.Parent:WaitForChild("ArmsClear"))
 local EyeHeight = require(script.Parent.EyeHeight)
 local Lying = require(script.Parent.Lying)
+local FootGround = require(script.Parent:WaitForChild("FootGround"))
 local ZoomCam = require(script.Parent:WaitForChild("ZoomCam"))
 
 local cam = workspace.CurrentCamera
@@ -2840,7 +2841,11 @@ function Visuals.Update(deltaTime)
 	end
 	local yawCF = CFrame.new(renderPos) * CFrame.Angles(0, bodyYaw, 0)
 	local rest = CFrame.new(0, targetHeightOffset + forcedHeight, 0) * CFrame.Angles(State.currentPuppetPitch, 0, 0)
-	puppet.PrimaryPart.CFrame = yawCF * ownLean * rest
+	-- (On a slope the box you move as has air under its middle: an R15 body is seen lower,
+	-- on the ground there. Only seen: what is sent is where you are.)
+	local shown = (State.isThirdPerson and not lying) and renderPos.Y - body.Size.Y / 2 or nil
+	local low = FootGround.Lower(puppet, shown, renderPos, deltaTime * (State.timeScale or 1))
+	puppet.PrimaryPart.CFrame = yawCF * ownLean * rest - Vector3.new(0, low, 0)
 	State.puppetRootCFrame = yawCF * lean * rest   -- what PuppetSync sends: the lean included
 	-- Where your eyes are on it, the middle of its head there: its own arms are seen from it (R15Drive).
 	State.eyeOnBody = puppet.PrimaryPart.CFrame:PointToObjectSpace(renderPos

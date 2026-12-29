@@ -85,12 +85,13 @@ function BodyBoxes.Mine()
 	return State.puppetBox, body.Size.Y
 end
 
--- Another player's, as they are being drawn: root, and what they sent of it.
+-- Another player's, as they are being drawn: root, and what they sent of it. Gives the
+-- middle of their box, and the height of its bottom; nil: they have none now.
 function BodyBoxes.Place(plr, puppet, root, off, tall)
 	local hull = puppet.Parent
 	if not (hull and typeof(off) == "Vector3" and type(tall) == "number" and off.Magnitude <= FAR_OFF) then
 		boxes[plr], sides[plr] = nil, nil
-		return
+		return nil
 	end
 	-- (How wide is not theirs to say, nor that they are a tower.)
 	local scale = puppet:FindFirstChild("BodyScale")
@@ -102,6 +103,7 @@ function BodyBoxes.Place(plr, puppet, root, off, tall)
 	box.puppet, box.at, box.size = puppet, at, size
 	if hull.Size ~= size then hull.Size = size end
 	hull.CFrame = CFrame.new(at)
+	return at, at.Y - size.Y / 2
 end
 
 --=====================================================================

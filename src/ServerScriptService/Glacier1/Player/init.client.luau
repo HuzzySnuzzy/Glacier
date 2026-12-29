@@ -33,6 +33,7 @@ HudMotion.setting = function() return Config.Values.cl_hud_motion end
 local LookPose = require(script.LookPose)
 local BodyPose = require(script.BodyPose)
 local BodyBoxes = require(script.BodyBoxes)
+local FootGround = require(script.FootGround)        -- feet on the ground there is, slopes and stairs
 local BodyWatch = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BodyWatch"))
 local Leaderboard = require(script.Leaderboard)
 local Chat = require(script.Chat)
@@ -858,6 +859,9 @@ local function drawRemote(plr, buf, interp, dt)
 		end
 		if pitch and plr:IsA("Player") then Spectate.NotePitch(plr, pitch) else buf.pitch = pitch end
 		local feet = cf and not plr:IsA("Player") and npcFeet[plr]
+		-- (The floor it stands on, as the server has it: its feet go there.)
+		local floor = feet and feet.placed and not feet.air and cf.Y - feet.placed or nil
+		local at = cf and cf.Position
 		-- (Not in the middle of an act -- a climb, clawing at boards: the
 		-- legs are lifted on purpose, BodyPose.)
 		if feet and feet.placed and not feet.air and Config.avi_plantfeet ~= false
@@ -880,8 +884,11 @@ local function drawRemote(plr, buf, interp, dt)
 				BodyPose.Apply(puppet, remoteHolding[plr], since)
 				LookPose.Apply(puppet, pitch, remoteHolding[plr], since)
 			end
-			puppet.PrimaryPart.CFrame = cf
-			if plr:IsA("Player") then BodyBoxes.Place(plr, puppet, cf, boxAt(buf, renderTime)) end
+			if plr:IsA("Player") then
+				at, floor = BodyBoxes.Place(plr, puppet, cf, boxAt(buf, renderTime))
+			end
+			-- On the ground that is there under an R15 one: on a slope, lower than its box.
+			puppet.PrimaryPart.CFrame = cf - Vector3.new(0, FootGround.Lower(puppet, floor, at, dt), 0)
 			-- An NPC's feet are heard from how it is drawn (Sounds), as far
 			-- off as any step can be.
 			if far <= Sounds.STEPS_HEARD and not plr:IsA("Player") then Sounds.NPCStep(puppet, cf.Position, dt) end

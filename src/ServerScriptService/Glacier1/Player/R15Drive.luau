@@ -30,6 +30,10 @@
 --     them, from where its head is -- which leans and bobs with the run, and the camera
 --     does not -- and off from your eyes if one comes at them all the same (ArmsClear).
 --
+-- ON A SLOPE, ON STAIRS, WITH A ROCK UNDER ONE FOOT (avi_footik): whichever animation the
+-- legs are on, it plays as it is, and each foot is moved by what the ground under it
+-- differs from level (FootGround). On level ground, that is by nothing.
+--
 -- Those off the screen are left as they are, and far ones done less often (BodyDetail).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -45,6 +49,8 @@ local InView     = require(script.Parent:WaitForChild("InView"))
 local LookPose   = require(script.Parent:WaitForChild("LookPose"))
 local BodyPose   = require(script.Parent:WaitForChild("BodyPose"))
 local ArmsClear  = require(script.Parent:WaitForChild("ArmsClear"))
+local FootGround = require(script.Parent:WaitForChild("FootGround"))
+local Footing    = require(Modules:WaitForChild("Footing"))
 local State      = require(script.Parent:WaitForChild("State"))
 
 local R15Drive = {}
@@ -54,6 +60,7 @@ local EASE = 9               -- how quickly one way of moving gives over to anot
 local LIFT_MOST = 0.6        -- studs a foot is picked up at most
 local LIFT_PER = 0.075       -- ...for each radian a second its leg comes forward
 local STEPS = { Walk = true, Sprint = true, CrouchWalk = true }
+local HOPS = 0.1             -- seconds off the ground (a stair, a bump) its feet still go by it
 
 local function toward(from, to, dt, rate)
 	local out = from + (to - from) * (1 - math.exp(-(rate or EASE) * dt))
@@ -322,7 +329,15 @@ local function step(rec, dt)
 		lift[side] = toward(lift[side], want, since, 16)
 	end
 
+	-- The ground under its feet. (Not yours in your own eyes: nobody sees them.)
+	rec.fell = state == "Fall" and rec.fell + since or 0
+	local stands = (Footing.STANDS[state] or (rec.stood and rec.fell > 0 and rec.fell < HOPS)) and not (dead or eyes)
+		and not BodyPose.Busy(puppet)
+		and not (puppet:GetAttribute("Crawling") or puppet:GetAttribute("PoseAct") or puppet:GetAttribute("FreeBody")) or false
+	rec.stood = stands
+
 	local opts, own = rec.opts, rec.own
+	opts.ground = FootGround.Under(puppet, root.CFrame, stands, looks or distance, ease)
 	own.legs, own.waist, own.arms, own.head, own.nod = rec.legs, rec.chest, rec.arms, rec.head, rec.nod
 	opts.grip, opts.turn, opts.look = rec.grip, rec.turn, LookPose.Nod(puppet)
 	local off = ArmsClear.Off(eyes and rec.arms > 0)
@@ -330,6 +345,7 @@ local function step(rec, dt)
 	if opts.eyes and off then opts.eyes = opts.eyes + root.CFrame:VectorToObjectSpace(off) end
 	opts.own = (rec.legs > 0 or rec.arms > 0 or rec.chest > 0 or rec.head > 0 or rec.nod > 0) and own or nil
 	R15Skin.Pose(rig, opts)
+	if opts.ground then FootGround.Done(puppet) end
 end
 
 --=====================================================================
@@ -344,7 +360,7 @@ local function add(skin)
 	bodies[skin] = {
 		skin = skin, puppet = puppet, npc = not (body and string.match(body.Name, "^%-?%d+RawBody$")),
 		owed = {}, tracks = {}, ids = {}, step = {}, aloneFor = 0, gaitFor = 0, changing = 0, lift = { Left = 0, Right = 0 }, ahead = {}, own = {}, opts = {}, show = {},
-		vx = 0, vz = 0, rise = 0, speed = 0, way = 1, turn = 0, legs = 0, arms = 0, chest = 0, head = 0, nod = 0, grip = 0,
+		fell = 0, vx = 0, vz = 0, rise = 0, speed = 0, way = 1, turn = 0, legs = 0, arms = 0, chest = 0, head = 0, nod = 0, grip = 0,
 	}
 	bodies[skin].opts.lift = bodies[skin].lift
 end

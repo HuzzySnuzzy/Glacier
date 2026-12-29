@@ -159,6 +159,7 @@ local function bones(joints, sizes, upper, lower, last)
 	return {
 		upper = upper, lower = lower, last = last, j1 = j1, j2 = j2, j3 = j3,
 		eu = eu, wl = wl, wh = wh,
+		hip = su, knee = el, tread = V3(0, -sizes[last].Y / 2, 0),
 		ox = eu.X - su.X,                    -- the bone is this far beside the joint it turns on
 		a = math.max(math.abs(su.Y - eu.Y), 0.05),
 		b = math.max(math.abs(el.Y - wl.Y), 0.05),
@@ -290,6 +291,57 @@ end
 
 local function turnOf(cf) return cf - cf.Position end
 
+-- The least turn that brings one way round to another (both of length 1).
+local function turnTo(a, b)
+	local axis = a:Cross(b)
+	local sin = axis.Magnitude
+	if sin < 1e-6 then return CFrame.new() end
+	return CFrame.fromAxisAngle(axis / sin, math.atan2(sin, a:Dot(b)))
+end
+
+-- A LEG AS ITS ANIMATION HAS IT, its foot put `lift` studs higher (along `up`) and turned
+-- by `tilt`: hip where it is, the knee bent as much more or less as that takes, the same
+-- way it was bent. With nothing to lift or tilt it is what it was. Also: how much lower
+-- the hip would have to be for it to reach (less than 0: what it has to spare).
+local STRAIGHT = 0.998
+local function stood(g, upper, lower, last, up, lift, tilt)
+	local hip, knee, ankle = upper * g.hip, lower * g.knee, last * g.wh
+	local turn = turnOf(last)
+	local foot = tilt and tilt * turn or turn
+	local to = last * g.tread + up * lift + foot * (g.wh - g.tread)
+
+	local thigh, shin, was, way = knee - hip, ankle - knee, ankle - hip, to - hip
+	local a, b, long, far = thigh.Magnitude, shin.Magnitude, was.Magnitude, way.Magnitude
+	if a < 0.05 or b < 0.05 or long < 0.05 or far < 0.05 then return upper, lower, last, 0 end
+	local most = math.max(long, (a + b) * STRAIGHT)
+	local down = way:Dot(up)
+	local short = -down - math.sqrt(math.max(down * down - far * far + most * most, 0))
+	was, way = was / long, way / far
+	-- (Nor folded up further than it is in the animation, or to under half its length.)
+	far = math.max(math.min(far, most), math.abs(a - b) + 0.05, math.min(long, (a + b) * 0.44))
+	to = hip + way * far
+
+	-- The knee: out to the side it was, and what it is bent further, forward.
+	local bent = thigh - was * thigh:Dot(was)
+	local along = (a * a + far * far - b * b) / (2 * far)
+	local out = math.sqrt(math.max(a * a - along * along, 0))
+	local swung = turnTo(was, way)
+	local ahead = swung * upper.LookVector
+	ahead = ahead - way * ahead:Dot(way)
+	if ahead.Magnitude < 0.1 then
+		ahead = swung * upper.UpVector
+		ahead = ahead - way * ahead:Dot(way)
+	end
+	local side = swung * bent + ahead.Unit * math.max(out - bent.Magnitude, 0)
+	side = side - way * side:Dot(way)
+	side = side.Magnitude > 1e-4 and side.Unit or ahead.Unit
+	local at = hip + way * along + side * out
+
+	local r1 = turnTo(thigh / a, (at - hip).Unit) * turnOf(upper)
+	local r2 = turnTo(shin / b, (to - at).Unit) * turnOf(lower)
+	return CFrame.new(hip - r1 * g.hip) * r1, CFrame.new(at - r2 * g.knee) * r2, CFrame.new(to - foot * g.wh) * foot, short
+end
+
 --=====================================================================
 -- THE POSE
 --=====================================================================
@@ -328,6 +380,12 @@ end
 --   eyes     where the middle of its head should be (in its root's space): the camera's,
 --            for your own body in first person. The avatar's own arms are moved as they are
 --            to where its head sees them, its run leaning it forward or not
+--   ground   ground that is not level under its feet (Player/FootGround): `up`, the world's
+--            up in its root's space; `under(side, sole)`, told where the sole is (there
+--            too): studs the foot goes up, a turn for it or nil, and how far it is planted;
+--            `reach(side, planted, short)`, told how much lower the body would have to be
+--            for the leg to get there. Whichever animation the legs are on, it is that
+--            one, with the ground's difference laid on top
 function R15Skin.Pose(rig, opts)
 	opts = opts or {}
 	local j6, j15 = rig.j6, rig.j15
@@ -344,13 +402,19 @@ function R15Skin.Pose(rig, opts)
 		rig.mine = {}
 	end
 	local wrote = rig.wrote
-	local function put(name, from, cf, w)
+	-- A part's joint for it to be at `cf` (`w` of the avatar's own in it), and where that puts it.
+	local function laid(name, from, cf, w)
 		local j = j15[name]
 		local t = (from * j.C0):Inverse() * cf * j.C1
 		if w and w > 0 then t = w >= 1 and mine[name] or t:Lerp(mine[name], w) end
+		return from * j.C0 * t * j.C1:Inverse(), t
+	end
+	local function put(name, from, cf, w)
+		local at, t = laid(name, from, cf, w)
+		local j = j15[name]
 		j.Transform = t
 		wrote[name] = j.Transform      -- (as it is kept, which is what it is compared with)
-		return from * j.C0 * t * j.C1:Inverse()
+		return at
 	end
 
 	local torso = placed(j6.Torso)
@@ -438,6 +502,17 @@ function R15Skin.Pose(rig, opts)
 				if lift > 0 then eased = eased * CFrame.Angles(-math.min(lift * 0.9, 0.7), 0, 0) end
 				last = CFrame.new(ankle - eased * g.wh) * eased
 			end
+		end
+		local ground = not g.arm and opts.ground
+		if ground then
+			local u0 = laid(g.upper, from, upper, w)
+			local l0 = laid(g.lower, u0, lower, w)
+			local f0 = laid(g.last, l0, last, w)
+			local lift, tilt, planted = ground.under(g.side, f0 * g.tread)
+			local u1, l1, f1, short = stood(g, u0, l0, f0, ground.up, lift, tilt)
+			ground.reach(g.side, planted, short)
+			-- (Nothing to lift or tilt: not a hair different from what it was.)
+			if lift ~= 0 or tilt then upper, lower, last, w = u1, l1, f1, 0 end
 		end
 		local u = put(g.upper, from, upper, w)
 		if seen and g.arm then u = put(g.upper, from, CFrame.new(seen) * u) end

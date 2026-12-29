@@ -1497,6 +1497,7 @@ up again, as Roblox's own backpack does (a mode's to set; Tycoon does).
 
 Everything is R6. `avi_r15 1` puts an R15 body over everybody's in the world, playing the
 same R6 animations live; your own arms, and what a round hits, stay R6.
+Their feet stand on slopes and stairs as they are (`avi_footik`), whichever animation plays.
 `avi_anims 1` lets players walk, run and jump as their own avatar does, and
 `avi_spawneffects 1` plays their Roblox Plus spawn effect. All off by themselves, for a pack
 to turn on: [docs/R15.md](docs/R15.md).

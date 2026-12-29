@@ -31,6 +31,7 @@ everybody: the console of its host, Dev Tools, or a pack's mode while it runs
 | `avi_r15_npcs` | 1 | server | 0: players only |
 | `avi_anims` | 0 | server | on R15, a player moves with their own avatar's animations |
 | `avi_animspeed` | 1 | server | times how fast those play |
+| `avi_footik` | 1 | server | on R15, feet are on the ground there is under each, on slopes and stairs, whichever animation plays; what a round hits goes with it |
 | `avi_spawneffects` | 0 | server | a player's Roblox Plus spawn effect plays |
 
 ## Your own, and close to the camera

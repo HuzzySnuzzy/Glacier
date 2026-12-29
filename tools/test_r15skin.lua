@@ -14,6 +14,7 @@ local function check(ok, what) n = n + 1 if not ok then bad = bad + 1 print("FAI
 --=====================================================================
 -- STAND-INS: Vector3, CFrame
 --=====================================================================
+local setmetatable, getmetatable = setmetatable, getmetatable
 local V = {}
 local function vec(x, y, z) return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, V) end
 Vector3 = { new = vec }
@@ -22,9 +23,9 @@ V.__index = function(v, k)
 	if k == "Unit" then return v / v.Magnitude end
 	return V[k]
 end
-V.__add = function(a, b) return vec(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
-V.__sub = function(a, b) return vec(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
-V.__mul = function(a, k) return vec(a.X * k, a.Y * k, a.Z * k) end
+V.__add = function(a, b) return setmetatable({ X = a.X + b.X, Y = a.Y + b.Y, Z = a.Z + b.Z }, V) end
+V.__sub = function(a, b) return setmetatable({ X = a.X - b.X, Y = a.Y - b.Y, Z = a.Z - b.Z }, V) end
+V.__mul = function(a, k) return setmetatable({ X = a.X * k, Y = a.Y * k, Z = a.Z * k }, V) end
 V.__div = function(a, k) return a * (1 / k) end
 V.__tostring = function(v) return ("(%.3f, %.3f, %.3f)"):format(v.X, v.Y, v.Z) end
 function V.Dot(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
@@ -38,10 +39,16 @@ C.__index = function(c, k)
 	if k == "Rotation" then return cf(O, c.RightVector, c.UpVector, c.b) end
 	return C[k]
 end
-local function turn(c, v) return c.RightVector * v.X + c.UpVector * v.Y + c.b * v.Z end
+-- (Written out: nearly all the time these tests take is spent here.)
 C.__mul = function(a, o)
-	if getmetatable(o) == V then return a.Position + turn(a, o) end
-	return cf(a.Position + turn(a, o.Position), turn(a, o.RightVector), turn(a, o.UpVector), turn(a, o.b))
+	local p, r, u, b = a.Position, a.RightVector, a.UpVector, a.b
+	local rx, ry, rz, ux, uy, uz, bx, by, bz = r.X, r.Y, r.Z, u.X, u.Y, u.Z, b.X, b.Y, b.Z
+	local function turned(v, px, py, pz)
+		local x, y, z = v.X, v.Y, v.Z
+		return setmetatable({ X = px + (rx * x + ux * y + bx * z), Y = py + (ry * x + uy * y + by * z), Z = pz + (rz * x + uz * y + bz * z) }, V)
+	end
+	if getmetatable(o) == V then return turned(o, p.X, p.Y, p.Z) end
+	return cf(turned(o.Position, p.X, p.Y, p.Z), turned(o.RightVector, 0, 0, 0), turned(o.UpVector, 0, 0, 0), turned(o.b, 0, 0, 0))
 end
 C.__add = function(a, v) return cf(a.Position + v, a.RightVector, a.UpVector, a.b) end
 C.__sub = function(a, v) return a + v * -1 end

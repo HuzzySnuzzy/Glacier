@@ -241,6 +241,31 @@ mods.Ears = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/Ears.
 mods.HandHeld = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/HandHeld.luau"))()
 mods.WornMarks = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/WornMarks.luau"))()
 local Skins = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Skins.luau"))()
+-- The ground under its feet, the real sums on ground of our own: ground.at(x, z) -> its
+-- height, which way it faces, and the part it is; unseen(x, z): the height of a part laid
+-- over it that is not to be seen.
+local ground = { casts = 0 }
+local floorPart = new("Part", "Ramp", nil, { Position = vec(0, 0, 0) })
+local ghostPart = new("Part", "Unseen", nil, { Position = vec(0, 0, 0), Transparency = 1 })
+RaycastParams = { new = function() return {} end }
+function Players:GetPlayers() return {} end
+function M:Raycast(from, way, params)
+	ground.casts, ground.params = ground.casts + 1, params
+	local best = nil
+	for _, one in ipairs({ { ground.at, floorPart }, { ground.unseen, ghostPart } }) do
+		if one[1] then
+			local h, normal = one[1](from.X, from.Z)
+			if h and h < from.Y and h >= from.Y + way.Y and not (best and best.Position.Y > h) then
+				best = { Position = vec(from.X, h, from.Z), Normal = normal or vec(0, 1, 0), Instance = one[2] }
+			end
+		end
+	end
+	return best
+end
+mods.Footing = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/Footing.luau"))()
+mods.GroundUnder = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/GroundUnder.luau"))()
+mods.FootGround = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/FootGround.luau"))()
+mods.FootDrop = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/FootDrop.luau"))()
 local Drive = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/R15Drive.luau"))()
 Drive.Start()
 
@@ -1035,6 +1060,189 @@ do
 	pass(0.1)
 	run(0.1, 0)
 	check(#warned == said, "nothing wrong said: " .. tostring(warned[said + 1]))
+end
+
+--=====================================================================
+-- FEET ON THE GROUND THERE IS (avi_footik): FootGround and FootDrop on the engine's body
+--=====================================================================
+do
+	local said, clock = #warned, 900
+	os.clock = function() return clock end
+	local FootGround, FootDrop = mods.FootGround, mods.FootDrop
+	local m = puppet("31RawBody")
+	Skins.Wear(m, description("s31"))
+	local skin, base = T.M.Of(m), m.PrimaryPart
+	for _, d in ipairs(skin:GetDescendants()) do if d:IsA("BasePart") then d.LocalTransparencyModifier = 0 end end
+	local slope = math.tan(math.rad(30))
+	local up = vec(0, math.cos(math.rad(30)), math.sin(math.rad(30)))
+	local function ramp(_, z) return -z * slope, up end
+	local floor, at, low, player = slope + 0.02, vec(0, 0, 0), 0, true
+	seen.on, seen.far = true, 5
+	V.avi_anims, V.avi_footik, state[m] = false, true, "Idle"
+	-- As the engine goes about a frame: posed where it was drawn, then put where it is.
+	local function run(s)
+		for _ = 1, math.ceil(s * 60) do
+			clock = clock + 1 / 60
+			LookPose.After(1 / 60)
+			if player then low = FootGround.Lower(m, floor, at, 1 / 60) end
+			base.CFrame = CFrame.new(vec(at.X, (floor or 5) + 3 - low, at.Z))
+			base.Position = base.CFrame.Position
+		end
+	end
+	local function soles()
+		local out, cf = {}, { HumanoidRootPart = base.CFrame }
+		for _, name in ipairs(T.M.PARTS) do local j = jointOf(skin, name) cf[name] = cf[j.Part0.Name] * j.C0 * j.Transform * j.C1:Inverse() end
+		for _, side in ipairs({ "Left", "Right" }) do
+			local foot = cf[side .. "Foot"] * vec(0, -skin:FindFirstChild(side .. "Foot").Size.Y / 2, 0)
+			out[side] = foot.Y - (ground.at and ground.at(foot.X, foot.Z) or 0)
+		end
+		return out
+	end
+	base.CFrame = CFrame.new(vec(0, floor + 3, 0)) base.Position = base.CFrame.Position
+	ground.at = ramp
+	run(1.5)
+	local off = soles()
+	check(low > 0.5 and low < 1.2, ("on a slope: seen %.2f lower than its box"):format(low))
+	check(math.abs(off.Left) < 0.15 and math.abs(off.Right) < 0.15, ("and both feet on it (%.2f, %.2f off)"):format(off.Left, off.Right))
+	check(ground.params.RespectCanCollide == true and ground.params.IgnoreWater == true, "asked of what can be stood on")
+
+	-- What a round hits goes with it: the server's own reckoning, from the box alone.
+	local where = CFrame.new(vec(0, floor + 3, 0))
+	check(math.abs(FootDrop.Of(m, where, floor) - low) < 0.15, ("its hit boxes as low as it is seen (%.2f, seen %.2f)"):format(FootDrop.Of(m, where, floor), low))
+	local before = ground.casts
+	for _ = 1, 8 do FootDrop.Of(m, where, floor) end
+	check(ground.casts == before, "every pellet of a shot: looked under once")
+	check(FootDrop.Of(m, where, nil) == 0, "in the air, lying: where it is")
+	check(FootDrop.STANDS.Walk and FootDrop.STANDS.CrouchIdle and not FootDrop.STANDS.Prone and not FootDrop.STANDS.Slide and not FootDrop.STANDS.Jump, "those it stands in")
+
+	-- And the server's own code for it, taken out of WeaponServer and NPCServer: what the
+	-- player's screen reports, kept, looked up at the time of the shot, and boxed.
+	do
+		local function read(path)
+			local f = assert(io.open(root .. "/src/ServerScriptService/Glacier1/" .. path, "rb"))
+			local s = f:read("*a"):gsub("\r", "")
+			f:close()
+			return s
+		end
+		local function cut(s, head)
+			local from = assert(s:find("\n" .. head, 1, true), head)
+			return s:sub(from, assert(s:find("\nend\n", from, true), head) + 4)
+		end
+		local weapon, npcs = read("WeaponServer.server.luau"), read("NPCServer.server.luau")
+		local now, walks = 10, "Idle"
+		local env = setmetatable({
+			history = { P = {} }, poses = {}, HISTORY_SECONDS = 1, FootDrop = FootDrop, Vector3 = Vector3,
+			workspace = { GetServerTimeNow = function() return now end },
+			puppetOf = function() return m end,
+			boxesOfPuppet = function(_, cf) return cf.Position end,
+			live = { [m] = {} }, animState = function() return walks end, rootHeight = function() return 3 end,
+			API = { OnFeet = mods.Footing.STANDS },
+		}, { __index = _G })
+		env.Registry = { NPC = env.API }
+		local code = cut(weapon, "local function record(") .. cut(weapon, "local function sampleAt(") .. cut(weapon, "local function boxesFor(")
+			.. cut(weapon, "local function npcBoxes(") .. cut(npcs, "function API.FloorOf(") .. "\nreturn record, sampleAt, boxesFor, npcBoxes"
+		local chunk = assert(loadstring(code))
+		setfenv(chunk, env)
+		local record, sampleAt, boxesFor, npcBoxes = chunk()
+		-- Their box is 5 tall, its middle half a stud under their root: it stands on `floor`.
+		local box, tall = vec(0, -0.5, 0), 5
+		local function hit(grounded, anim, b)
+			env.history.P = {}
+			record("P", where, false, grounded, b == nil and box or b or nil, tall, anim)
+			local cf, _, _, pose, was = sampleAt("P", now - 0.05)
+			return where.Position.Y - boxesFor("P", cf, pose, was).Y
+		end
+		check(math.abs(hit(true, "Idle") - low) < 0.15 and math.abs(hit(true, "Walk") - low) < 0.15, ("a player's boxes go with what is seen (%.2f, seen %.2f)"):format(hit(true, "Idle"), low))
+		check(hit(false, "Idle") == 0 and hit(true, "Slide") == 0 and hit(true, nil) == 0 and hit(true, "Idle", false) == 0, "jumping, sliding, nothing said, in nobody's way: where they are")
+		-- Between two moments: the nearer one's.
+		env.history.P = {}
+		record("P", where, false, true, box, tall, "Idle")
+		now = now + 0.1
+		record("P", where, false, false, box, tall, "Jump")
+		local _, _, g1, _, w1 = sampleAt("P", now - 0.09)
+		local _, _, g2, _, w2 = sampleAt("P", now - 0.01)
+		check(g1 == true and w1.anim == "Idle" and g2 == false and w2.anim == "Jump", "as they were at the time of the shot")
+		check(math.abs(where.Position.Y - npcBoxes(m, where).Y - low) < 0.15, "an NPC's the same")
+		walks = "Jump"
+		check(npcBoxes(m, where).Y == where.Position.Y, "one in the air: where it is")
+		env.live[m] = nil
+		check(npcBoxes(m, where).Y == where.Position.Y, "one it does not know: where it is")
+		env.Registry.NPC = nil
+		check(npcBoxes(m, where).Y == where.Position.Y, "no NPCs at all: where it is")
+	end
+
+	-- Standing still, the ground is not asked after every frame.
+	before = ground.casts
+	run(1)
+	check(ground.casts - before <= 24, ("a second still: %d looks"):format(ground.casts - before))
+
+	-- An unseen ramp over stairs: it stands on what is seen.
+	ground.unseen = function(_, z) return -z * slope + 0.4 end
+	run(1.5)
+	off = soles()
+	check(math.abs(off.Left) < 0.15 and math.abs(off.Right) < 0.15, "an unseen part over it is looked through")
+	ground.unseen = nil
+
+	-- Far off: the body as low, the feet left alone. Off the screen, and back.
+	seen.far = 200
+	run(1)
+	check(low > 0.5, "far off, still where its hit boxes are")
+	seen.on = false
+	run(1)
+	check(low == 0, "off the screen: let go of")
+	seen.on, seen.far = true, 5
+	run(1.5)
+	check(low > 0.5, "seen again: on the ground again")
+
+	-- In the air, lying down, turned off, in a car: as if there were none of this.
+	for _, pose in ipairs({ "Jump", "Prone", "Slide", "Swim" }) do
+		state[m] = pose
+		run(1)
+		check(low == 0, pose .. ": where it is")
+		state[m] = "Idle"
+		run(1)
+		check(low > 0.5, pose .. ", then on its feet again")
+	end
+	floor = nil
+	run(1)
+	check(low == 0, "no box to stand with: where it is")
+	floor = slope + 0.02
+	run(1)
+	V.avi_footik = false
+	run(1)
+	check(low == 0 and FootDrop.Of(m, CFrame.new(vec(0.5, floor + 3, 0)), floor) == 0, "avi_footik 0: neither seen lower nor hit lower")
+	V.avi_footik = true
+	run(1)
+	player = false
+	run(0.5)
+	check(T.M.Of(m) == skin and #warned == said, "nobody saying where it is (a car): let go of, nothing wrong said: " .. tostring(warned[said + 1]))
+	player = true
+
+	-- An R6 body has none: neither.
+	local plain = puppet("32RawBody")
+	check(FootGround.Lower(plain, floor, at, 1 / 60) == 0 and FootDrop.Of(plain, where, floor) == 0, "an R6 body is left as it was")
+
+	-- Level ground: every joint the same with it and without.
+	ground.at, floor = function() return 0 end, 0.02
+	V.avi_footik = true
+	run(3)
+	local with = {}
+	for _, name in ipairs(T.M.PARTS) do with[name] = jointOf(skin, name).Transform end
+	check(low == 0, "level: not lowered")
+	V.avi_footik = false
+	run(1)
+	local worst = 0
+	for _, name in ipairs(T.M.PARTS) do
+		local a, b = with[name], jointOf(skin, name).Transform
+		worst = math.max(worst, (a.Position - b.Position).Magnitude, (a.UpVector - b.UpVector).Magnitude, (a.RightVector - b.RightVector).Magnitude)
+	end
+	check(worst < 1e-6, ("level: every joint as without it (%g)"):format(worst))
+	V.avi_footik = true
+	ground.at = nil
+	run(0.5)
+	check(low == 0 and #warned == said, "no ground found at all: as it was")
+	m.Parent:Destroy()
+	plain.Parent:Destroy()
 end
 
 print(("r15 body: %d checks, %d failed"):format(n, bad))
