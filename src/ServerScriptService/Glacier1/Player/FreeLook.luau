@@ -5,8 +5,10 @@
 --
 --   * hold the right mouse button and it turns about you; the cursor is there otherwise.
 --     A controller's right stick and a finger turn it as they always did
---   * you walk by where it looks, and turn the way you walk; stand still, and you go on
---     facing where you faced
+--   * you walk by where it looks, and turn the way you are really going: gliding, hopping
+--     or sliding one way while you press another, it is that way you face (CameraZoom.Way;
+--     avi_facevelocity 0: the way you press). Stand still, and you go on facing where you
+--     faced
 --   * what you do goes to where the cursor is (a gun). You stay facing your own way, or
 --     with cl_camera_turn 1 turn to it as you do it.
 --     Something you swing goes to what the cursor is on if that is near, else straight
@@ -19,6 +21,8 @@
 --
 -- State has what the rest goes by, nil whenever it is the camera's own look:
 --   faceX, faceY   which way you are turned, and how far your head is tipped (degrees)
+--   goX            which way your keys have you turned: how you MOVE goes by this one
+--                  (Physics), so that is the same however your body is drawn
 --   aimX, aimY     where what you do goes, from your eyes
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -41,7 +45,8 @@ local FreeLook = {}
 local REACH = 1000          -- studs the cursor reaches
 local SWING = 16            -- how near what is under it has to be to be swung at
 
-local facing = {}           -- CameraZoom.Facing's
+local facing = {}           -- CameraZoom.Facing's, as you are drawn
+local going = {}            -- ...and by the keys
 local locked = false        -- by the key
 local turning = false       -- the right button is down, on the view
 local body = nil            -- whose way it is
@@ -153,13 +158,14 @@ end
 function FreeLook.Step(dt)
 	if State.playerBody ~= body then
 		body = State.playerBody
-		facing = {}
+		facing, going = {}, {}
 	end
 	local on = FreeLook.On()
 	if turning and not (FreeLook.Cursor() and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)) then turning = false end
 	-- (Turned with what you stand on: Physics.)
 	if State.turned then
 		if facing.x then facing.x += State.turned end
+		if going.x then going.x += State.turned end
 		State.turned = nil
 	end
 	local camX, camY = State.cameraX or 0, State.cameraY or 0
@@ -176,10 +182,17 @@ function FreeLook.Step(dt)
 	end
 	local wish = State.wishDir
 	local way = wish and wish.Magnitude > 0.1 and math.deg(math.atan2(-wish.X, -wish.Z)) or nil
-	State.faceX, State.faceY = CameraZoom.Facing(facing, dt, {
+	local c = {
 		loose = on, eyes = not out(), camX = camX, camY = camY, way = way,
 		acting = aimX ~= nil and Config.cl_camera_turn == true and acting(), aimX = aimX, aimY = aimY, now = os.clock(),
-	})
+	}
+	State.goX = CameraZoom.Facing(going, dt, c)
+	-- (Carried by a belt, your speed is over the belt: there, and up a ladder, the keys'.)
+	if on and Config.avi_facevelocity ~= false and not State.beltVel and not State.onLadder then
+		local v = State.velocity or Vector3.zero
+		c.way, c.rate = CameraZoom.Way(v.X, v.Z, wish and wish.X or 0, wish and wish.Z or 0)
+	end
+	State.faceX, State.faceY = CameraZoom.Facing(facing, dt, c)
 	-- (With nothing to aim at, what you do goes straight ahead of you.)
 	State.aimX, State.aimY = aimX or on and State.faceX or nil, aimY or on and 0 or nil
 	CameraZoom.Loosen(ZoomCam.zoom, dt, on)

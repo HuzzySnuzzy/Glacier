@@ -21,8 +21,14 @@ Tycoon does; Multiplayer and Zombies leave it off, so the wheel changes weapon t
 ## Round your avatar
 
 Scrolled out, the camera is loose, as Roblox's own is: hold the **right mouse button** to
-turn it about you. The cursor is on the screen otherwise. You walk by where the camera looks
-and turn the way you walk; stand still and you keep facing where you were.
+turn it about you. The cursor is on the screen otherwise. You walk by where the camera looks;
+stand still and you keep facing where you were.
+
+- **Your body faces the way you are really going**, not the way you press: it goes with a glide
+  over ice, round the curve of a hop, along a ramp, and turns about before a skid is over. Setting
+  off, or pushing at a wall, it is the way you press; on a conveyor too, whose speed is not yours.
+  How you move is the same with it on or off (a dive from standing still goes the way you face). `avi_facevelocity 0` (Settings: *Face the way you
+  move*) is the way you press, always.
 
 - **What you do goes to the cursor.** A gun shoots at what is under it. A pick or a knife goes to what is under it if that is near (16 studs), else
   straight ahead of you. **E** takes what is in front of you, or what the cursor is on.
@@ -47,6 +53,7 @@ and turn the way you walk; stand still and you keep facing where you were.
 | `sv_camera_zoom_max` | 45 | studs, the furthest (Tycoon: 60) |
 | `sv_camera_zoom_free` | 1 | scrolled out it goes round you; 0: always behind you |
 | `cl_camera_free` | 1 | the same, yours (Settings: Free camera zoomed out) |
+| `avi_facevelocity` | 1 | your body is turned the way you are moving; 0: the way you press (Settings: Face the way you move) |
 | `cl_camera_turn` | 0 | 1: you turn to the mouse as you shoot or swing (Settings: Turn to the mouse) |
 | `cl_camera_zoom_wheel` | 1 | 0: your wheel goes on changing weapon (Settings: Scroll to zoom) |
 | `cl_camera_zoom_stick` | 1 | 0: R3 goes on being the quick melee (Settings: Right stick press zooms) |

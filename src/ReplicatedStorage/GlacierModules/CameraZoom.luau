@@ -162,15 +162,39 @@ CameraZoom.WALK = 12         -- how briskly you turn the way you walk
 CameraZoom.AIM = 30          -- ...to what you are doing something to
 CameraZoom.BACK = 20         -- ...and back to the camera's own look, as it locks
 CameraZoom.HOLD = 0.45       -- seconds you stay turned to it after you stop
+CameraZoom.GO = 24           -- ...the way you really go (Way), which comes round slower than the keys by itself
+CameraZoom.LEAD = 12         -- studs a second: how much of that way is the keys', next to your speed
+CameraZoom.CREEP = 3         -- ...no key held, any slower than this does not turn you
+CameraZoom.SURE = 14         -- ...and this fast turns you as briskly as a key
 
 -- The short way round, from one angle to another (degrees).
 local function round(from, to) return (to - from + 180) % 360 - 180 end
+
+-- THE WAY YOU GO, over the ground: vx, vz your speed (studs a second), wx, wz the way the
+-- keys ask for (0, 0: none). It is where you are really going -- a glide over ice, a hop
+-- curving, the run of a slope -- with a little of the keys in it, which is all there is as
+-- you set off or push at a wall, and has you turned about before a skid is over.
+-- Returns degrees and how briskly to turn there (Facing's rate); nil: no way in particular.
+function CameraZoom.Way(vx, vz, wx, wz)
+	local wish = math.sqrt(wx * wx + wz * wz)
+	local speed = math.sqrt(vx * vx + vz * vz)
+	local x, z, sure = vx, vz, 1
+	local creep = CameraZoom.CREEP
+	if wish > 0.1 then
+		x, z = x + wx / wish * CameraZoom.LEAD, z + wz / wish * CameraZoom.LEAD
+	else
+		sure = clamp((speed - creep) / (CameraZoom.SURE - creep), 0, 1)
+	end
+	if sure <= 0 or not (x * x + z * z > 1) then return nil end
+	return math.deg(math.atan2(-x, -z)), CameraZoom.GO * sure
+end
 
 -- WHICH WAY YOU ARE TURNED under it. `f` is kept from frame to frame ({}). c:
 --   loose         it is loose now
 --   eyes          you look out of your own eyes: turned as it is, at once
 --   camX, camY    the camera's look (degrees)
---   way           the way you walk, nil standing still
+--   way           the way you go, nil standing still
+--   rate          how briskly you turn that way (WALK)
 --   acting        doing something to what is at aimX, aimY
 --   now           seconds
 -- Returns the way you are turned and how far your head is tipped; nil, nil: as it looks.
@@ -194,7 +218,7 @@ function CameraZoom.Facing(f, dt, c)
 		f.x = f.x + round(f.x, c.aimX) * k
 		f.y = f.y + (c.aimY - f.y) * k
 	else
-		if c.way then f.x = f.x + round(f.x, c.way) * (1 - exp(-CameraZoom.WALK * dt)) end
+		if c.way then f.x = f.x + round(f.x, c.way) * (1 - exp(-(c.rate or CameraZoom.WALK) * dt)) end
 		f.y = f.y * exp(-8 * dt)
 	end
 	return f.x, f.y

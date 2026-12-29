@@ -866,6 +866,7 @@ Define("sv_camera_zoom_max", 45, FCVAR.REPLICATED)      -- ...studs, the furthes
 Define("sv_camera_zoom_free", true, FCVAR.REPLICATED)   -- ...and scrolled out it goes round you, as Roblox's own does (Ctrl locks it); 0: always behind you
 Define("cl_camera_free", true, FCVAR.CLIENT)            -- ...yours, where the mode lets it: 0 keeps it locked behind you
 Define("cl_camera_turn", false, FCVAR.CLIENT)           -- ...1: loose, you turn to the mouse as you shoot or swing; 0: you stay facing your own way (what you do goes to the mouse all the same)
+Define("avi_facevelocity", true, FCVAR.CLIENT)          -- ...1: loose, your body is turned the way you are really moving (a glide, a hop, a slide); 0: the way you press. What you see: how you move is the same
 Define("cl_camera_zoom_wheel", true, FCVAR.CLIENT)      -- ...0: your wheel goes on changing weapon (zoomin and zoomout can go on keys)
 Define("cl_camera_zoom_stick", true, FCVAR.CLIENT)      -- ...a controller's right stick pressed in goes round Roblox's zoom levels, in place of the quick melee (0: it is the melee there too)
 Define("cl_camera_zoom_speed", 1, FCVAR.CLIENT)         -- ...how far a notch goes, times this

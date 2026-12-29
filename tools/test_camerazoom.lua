@@ -157,6 +157,25 @@ do
 	ok(math.abs(wrap(x - 90)) < 1, "and a moment more")
 	x = go(1, { loose = true, camX = 0, camY = 0, way = -170, aimX = 90, aimY = 0 })
 	ok(math.abs(wrap(x + 170)) < 1, "then the way you walk again")
+	-- THE WAY YOU GO: your speed, with a little of the keys in it.
+	local function way(...) local d, r = Zoom.Way(...) return d and wrap(d), r end
+	ok(way(0, 0, 0, 0) == nil and way(0, -2, 0, 0) == nil, "still, or creeping: no way")
+	ok(near(way(0, 0, 0, -1), 0) and near(way(0, 0, 1, 0), -90) and near(way(0, 0, -0.2, 0), 90), "setting off, or at a wall: the keys'")
+	ok(near(way(0, -30, 0, 0), 0) and near(way(30, 0, 0, 0), -90), "no key: where you are going")
+	local d = way(0, -60, 1, 0)
+	ok(d < -5 and d > -20, "fast one way, pressing another: nearly all the first: " .. d)
+	ok(near(math.abs(way(0, -10, 0, 1)), 180) and near(way(0, -14, 0, 1), 0), "a skid: turned about once it is slow enough")
+	ok(way(0, -12, 0, 1) == nil, "neither: as you were")
+	local _, slow = way(0, -5, 0, 0) local _, fast = way(0, -30, 0, 0) local _, key = way(0, -5, 0, -1)
+	ok(slow > 0 and slow < fast / 3 and key == fast, "gently at a crawl, briskly at a run or with a key")
+	ok(way(0 / 0, 0, 0, 0) == nil, "nonsense is no way")
+	f = {}
+	go(0.1, { loose = true, camX = 0, camY = 0 })
+	local a = go(0.05, { loose = true, camX = 0, camY = 0, way = 90, rate = 4 })
+	f = {}
+	go(0.1, { loose = true, camX = 0, camY = 0 })
+	local b = go(0.05, { loose = true, camX = 0, camY = 0, way = 90, rate = 24 })
+	ok(a > 5 and b > a * 2, "as briskly as that says")
 	-- Locked: round to the camera, then its own.
 	x = go(2 / 60, { loose = false, camX = 20, camY = -30 })
 	ok(x and math.abs(wrap(x - 20)) < 170, "locked: on the way round")
