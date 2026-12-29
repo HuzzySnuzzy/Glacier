@@ -398,6 +398,41 @@ function HullCollision.WayRound(pos, size, wall, going, reach, params)
 	return nil
 end
 
+-- OUT FROM UNDER A LIP: a body at `pos` that can rise only `had` of `rise`, something over
+-- a little of it. Which way to go aside, and how far (no more than `reach`), to rise
+-- further: off the wall it goes along (`wall`, a normal, if there is one), or to either
+-- side of its way. nil: it is really under it.
+function HullCollision.FromUnder(pos, size, rise, had, wall, going, reach, params)
+	local ways = {}
+	local flat = Vector3.new(going.X, 0, going.Z)
+	if wall then
+		local off = Vector3.new(wall.X, 0, wall.Z)
+		if off.Magnitude > 0.5 then table.insert(ways, off.Unit) end
+	end
+	if flat.Magnitude > 1e-3 then
+		local side = Vector3.new(-flat.Z, 0, flat.X).Unit
+		table.insert(ways, side)
+		table.insert(ways, -side)
+	end
+	local best, least = nil, math.huge
+	for _, way in ipairs(ways) do
+		local met = workspace:Blockcast(CFrame.new(pos), size, way * reach, params)
+		local far = met and met.Distance - SKIN or reach
+		if far > 1e-3 then
+			local at = pos + way * far
+			local over = workspace:Blockcast(CFrame.new(at), size, Vector3.new(0, rise, 0), params)
+			local up = over and over.Distance - SKIN or rise
+			if up > had + 0.05 then
+				-- Back towards it from up there: how much of that was needed.
+				local back = workspace:Blockcast(CFrame.new(at + Vector3.new(0, up, 0)), size, way * -far, params)
+				local need = back and math.min(far - back.Distance + SKIN, far) or math.min(SKIN, far)
+				if need < least - 1e-3 then best, least = way, need end
+			end
+		end
+	end
+	return best, least
+end
+
 -- A SEAM IS NOT A WALL. Pressed to a face and going along it, the edge of the
 -- next one -- the next triangle of a mesh's wall, the next panel -- can stand
 -- out of it by less than the gap kept to it, and be met head on: from a sprint

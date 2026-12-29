@@ -380,7 +380,10 @@ would brush past:
   studs off (0.25) is slipped round at the speed you had; zombies, bots and
   NPCs do it too. 0 stops you dead at it, as Source does. A wall you are
   square to is always a wall.
-- **Wall panels** a hair out of line with each other are one wall.
+- **Wall panels** a hair out of line with each other are one wall. So are its
+  layers: going up a ramp or a stair beside a wall whose next layer up stands
+  out over your head (a trim, a floor's edge, up to twice `mv_cornerSlide`), you
+  slip past it and go on up.
 - **Stairs.** Going down steps of up to `sv_stepsize` you are on the ground
   all the way: you can jump, stop and turn on any of them.
 - **Wedged** between two faces too steep to stand on, you can stand there,
@@ -411,7 +414,9 @@ Official Multiplayer matches have the bounces, and no downhill hops.
   bounce breaks the fall: only the next landing can hurt.
 
 A slope never gives or takes speed by itself: landing on one, you keep the
-pace you had over the ground, in every mode.
+pace you had over the ground, in every mode. Jumping into one you could walk up
+is landing on it, on the way up too: you run on. Only far faster than a run
+(`mv_rampSlide`) do you slide up it and off the top, as in Source.
 
 | Cvar | Default | |
 |---|---|---|
@@ -422,6 +427,7 @@ pace you had over the ground, in every mode.
 | `mv_bounceMinFall` | 28 | studs/s down, at least (from about 5.5 studs up) |
 | `mv_bounceScale` | 1 | times the speed you come off with |
 | `mv_trickMaxSpeed` | 60 | the fastest over the ground either makes you; 0 no limit |
+| `mv_rampSlide` | 45 | studs/s from which a jump into a slope slides up it; 0 never |
 
 **In Multiplayer** each map has a place for one, and the same across the map:
 
@@ -749,8 +755,8 @@ what words lie on, and 36 icons (hand, pick, guns, knife, grenade, shield, helme
 torch, medkit, food, tool, box, key, flask, dynamite, sled, drone, coin, gear, map pin, lock,
 star ...). `HudKit.Plate(parent, "slot", props, colour)` and `HudKit.Icon(image, "flask")` draw
 them in a pack's own HUD. An item shows one of the icons in place of its model with
-`icon = "flask"` in its module, or an uploaded picture with `icon = 1234567`. Until the sheet
-is uploaded, plain shapes much like it stand in.
+`icon = "flask"` in its module, or an uploaded picture with `icon = 1234567`. Without the
+sheet (`SHEET = 0`), plain shapes much like it stand in.
 
 Zombies keeps its brush strokes and blood; those, the rounds and the figures are another picture,
 `assets/hud/hud.png` (`tools/make_hud_texture.py` draws it): upload it and

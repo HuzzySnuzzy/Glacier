@@ -60,6 +60,7 @@ local SKIN = 0.02            -- gap kept between hull and geometry
 local UPRIGHT_Y = 0.3        -- a face whose normal leans less than this is a wall
 local WEDGED_SPEED = 20      -- studs/s: held between two steep faces only when slower than this
 local DIVE_LONGEST = 2.5     -- seconds a dive may hold the controls
+local JUMP_LEAST = 0.1   -- seconds a jump is one, whatever it meets
 local BOUNCE_LOW, BOUNCE_HIGH = 0.34, 0.75   -- a bounce's face: 41 to 70 degrees steep (its normal's Y)
 local BOUNCE_ON = 0.6        -- met within about 53 degrees of straight on: along it is a surf
 local BOUNCE_RUN = 6         -- studs/s across the ground, at least: dropped onto it, you slide off
@@ -408,6 +409,7 @@ local function MoveAndSlide(pos, vel, size, dt, params, noUp)
 	local blocked = false
 	local blockNormal = nil
 	local wallNormal, squarest = nil, -0.5
+	local onRamp = false   -- stopped by a face you could walk up (noUp)
 	local going = Vector3.new(vel.X, 0, vel.Z)
 	going = going.Magnitude > 0.001 and going.Unit or Vector3.zero
 	local overbounce = Config.mv_surfOverbounce or 1.0
@@ -461,7 +463,7 @@ local function MoveAndSlide(pos, vel, size, dt, params, noUp)
 		-- Walkable surface while grounded: step-up owns it. Clipping here
 		-- bleeds speed into +Y, and where two walkable planes meet -- a ramp
 		-- crest -- the seam projection would zero us out entirely.
-		if noUp and hit.Normal.Y >= GROUND_NORMAL_Y then break end
+		if noUp and hit.Normal.Y >= GROUND_NORMAL_Y then onRamp = true break end
 
 		-- Skip planes we already know, or the cross product below runs on two
 		-- copies of the same normal and freezes us.
@@ -571,7 +573,7 @@ local function MoveAndSlide(pos, vel, size, dt, params, noUp)
 		end
 	end
 
-	return pos, vel, blocked, blockNormal, wallNormal
+	return pos, vel, blocked, blockNormal, wallNormal, onRamp
 end
 
 --=====================================================================
@@ -594,9 +596,10 @@ end
 -- air-stepping on that way would also switch noUp on, and noUp exists to
 -- suppress exactly the +Y that clipping against a ramp produces. That is surf.
 local faceMet = nil   -- the first face the last move met (its normal), or nil
-local function MoveWithStep(pos, vel, size, dt, params, op, maxStep, grounded)
+local MoveWithStep
+function MoveWithStep(pos, vel, size, dt, params, op, maxStep, grounded, slipped)
 	local noUp = grounded
-	local flatPos, flatVel, blocked, blockNormal, wall = MoveAndSlide(pos, vel, size, dt, params, noUp)
+	local flatPos, flatVel, blocked, blockNormal, wall, onRamp = MoveAndSlide(pos, vel, size, dt, params, noUp)
 	faceMet = blockNormal
 
 	if not blocked or maxStep <= 0 then
@@ -635,13 +638,32 @@ local function MoveWithStep(pos, vel, size, dt, params, op, maxStep, grounded)
 			pos = pos + off
 		end
 	end
-	if upDist <= 0.01 then return flatPos, flatVel, wall end
+
+	-- UNDER A LIP. A wall built of layers is not one face: the next one up
+	-- stands out over the last, by a stud's hundredth or by a trim's width,
+	-- and going up a ramp or a stair beside it your head comes up under that.
+	-- With no lift there is no step, and a ramp is climbed by nothing else:
+	-- a dead stop, at a thing you would never notice walking past. So you go
+	-- past it: aside by what it stands out, as round a corner (section below),
+	-- and up. Not under what is really over you: no way aside, no change.
+	local function noStep()
+		if not (grounded and upHit and upHit.Normal.Y < -UPRIGHT_Y) or slipped then return flatPos, flatVel, wall end
+		local went = Vector3.new(flatPos.X - pos.X, 0, flatPos.Z - pos.Z).Magnitude
+		local due = Vector3.new(vel.X, 0, vel.Z).Magnitude * dt
+		if due < 0.001 or went > due * 0.7 then return flatPos, flatVel, wall end
+		local aside, need = HullCollision.FromUnder(pos, size, maxStep, upDist, wall or slidOn, vel,
+			math.max(math.clamp(tonumber(Config.mv_cornerSlide) or 0.25, 0, 0.5) * 2, SKIN * 4), params)
+		if not aside then return flatPos, flatVel, wall end
+		if need > due then return pos + aside * due, vel, wall end   -- (the rest of it next tick)
+		return MoveWithStep(pos + aside * need, vel, size, dt, params, op, maxStep, grounded, true)
+	end
+	if upDist <= 0.01 then return noStep() end
 
 	local stepPos = pos + Vector3.new(0, upDist, 0)
 
 	-- Never move across from a position we haven't confirmed is clear: sweeps
 	-- originating inside geometry return nil and we'd pass straight through.
-	if IsOccupied(stepPos, size, op) then return flatPos, flatVel, wall end
+	if IsOccupied(stepPos, size, op) then return noStep() end
 
 	local acrossPos, acrossVel = MoveAndSlide(stepPos, vel, size, dt, params, noUp)
 
@@ -650,10 +672,16 @@ local function MoveWithStep(pos, vel, size, dt, params, op, maxStep, grounded)
 	if grounded then
 		-- On the ground a step is only a step if it ends somewhere you can
 		-- stand: landing on a 60-degree face is a slide, not a stair.
+		local drop = downHit and math.max(downHit.Distance - SKIN, 0) or math.huge
 		if not downHit or downHit.Normal.Y < GROUND_NORMAL_Y then
-			return flatPos, flatVel, wall
+			-- OFF THE SIDE OF A RAMP is the other thing it can be: there is
+			-- nothing to stand on past the edge, and the ramp stops the flat
+			-- move dead, so on the last inch of it you hung in a full sprint.
+			-- You walk off it, as off any edge: no higher than you were.
+			if not onRamp or drop < upDist - SKIN then return noStep() end
+			drop = upDist
 		end
-		acrossPos = acrossPos + Vector3.new(0, -math.max(downHit.Distance - SKIN, 0), 0)
+		acrossPos = acrossPos + Vector3.new(0, -drop, 0)
 	else
 		-- Airborne there is nothing to land on and nothing to require, so the
 		-- walkable test is dropped -- requiring it is what would leave a surf
@@ -679,7 +707,7 @@ local function MoveWithStep(pos, vel, size, dt, params, op, maxStep, grounded)
 	end
 
 	-- The drop only checks the column beneath acrossPos, not what we straddle.
-	if IsOccupied(acrossPos, size, op) then return flatPos, flatVel, wall end
+	if IsOccupied(acrossPos, size, op) then return noStep() end
 
 	local flatGain = (Vector3.new(flatPos.X, 0, flatPos.Z) - Vector3.new(pos.X, 0, pos.Z)).Magnitude
 	local stepGain = (Vector3.new(acrossPos.X, 0, acrossPos.Z) - Vector3.new(pos.X, 0, pos.Z)).Magnitude
@@ -703,7 +731,7 @@ local function MoveWithStep(pos, vel, size, dt, params, op, maxStep, grounded)
 		return acrossPos, acrossVel
 	end
 
-	return flatPos, flatVel, wall
+	return noStep()
 end
 
 --=====================================================================
@@ -2435,6 +2463,24 @@ function Physics.Step(deltaTime)
 		-- Falling, and hardly fell: something under you that may not be
 		-- ground (section 3, wedgedOn).
 		State.fallHeld = not grounded and asked.Y < 0 and from.Y - pos.Y < -asked.Y * deltaTime * 0.25
+
+		-- LANDED ON THE WAY UP. A jump into a slope you can stand on meets it
+		-- while still rising, and is turned up along it -- so it went on
+		-- rising, and rising there was no looking for ground (section 3): you
+		-- slid up the slope like a surf ramp, no friction, no steps, no jump,
+		-- and holding forward kept you at it at a crawl for good. Meeting it
+		-- is landing on it. (A moment after the jump, so one up a slope that
+		-- rises as fast as you do is not a jump every tick. And faster than
+		-- anyone runs it is a trick worth having: mv_rampSlide.)
+		if State.isJumping and vel.Y > 0 and faceMet and faceMet.Y >= GROUND_NORMAL_Y
+			and not grounded and not swimming and not State.onLadder
+			and (State.gameTime or 0) - (State.jumpStartTime or 0) >= JUMP_LEAST then
+			local slides = tonumber(Config.mv_rampSlide) or 0
+			if slides <= 0 or asked.Magnitude < slides then
+				State.isJumping = false
+				if not wall then State.landFlat = Vector3.new(asked.X, 0, asked.Z) end
+			end
+		end
 
 		if faceMet and asked.Y < 0 and not grounded and not swimming and not State.onLadder then
 			if faceMet.Y >= GROUND_NORMAL_Y then

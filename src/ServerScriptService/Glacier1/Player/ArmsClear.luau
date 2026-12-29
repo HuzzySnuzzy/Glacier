@@ -10,8 +10,9 @@
 --     has to stay where it is aimed from;
 --   * with cl_nearview on, what is in the way even so goes see-through: only the arms, not
 --     what they hold. (It is off unless you turn it on.)
---   * empty hands, your own body's arms (cl_firstPersonBody): right at your eyes they are
---     not drawn at all, whatever that is set to (Body, for Player/Character).
+--   * empty hands, your own body's arms (cl_firstPersonBody): moved off the same way where
+--     they are the avatar's own (Off, for Player/R15Drive); and still right at your eyes,
+--     not drawn at all, whatever cl_nearview is (Body, for Player/Character).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -29,7 +30,8 @@ local DOWN = 0.35            -- of the way it is moved off, this much of it down
 local boxes = {}             -- (used again each frame)
 local shoved, see = 0, 0     -- the viewmodel's: how far off, how see-through
 local shownOn, shown = nil, 0
-local body = 0               -- your own body's arms, in first person
+local body = 0               -- your own body's arms, in first person: how see-through
+local away, moved = 0, nil   -- ...how far off they should be; how far they are (nil: they stay put)
 
 local function box(i, cf, size)
 	local b = boxes[i]
@@ -114,15 +116,37 @@ end
 -- `now`: at once (just come into your eyes from outside).
 function ArmsClear.Body(parts, dt, now)
 	local cam = workspace.CurrentCamera
-	local want = 0
+	local want, off = 0, 0
 	if cam and #parts > 0 then
 		local from = cam.CFrame
 		for i, part in ipairs(parts) do box(i, from:ToObjectSpace(part.CFrame), part.Size) end
 		local tanX, tanY = lens(cam)
+		if moved then
+			-- By where they would be, as above.
+			for i = 1, #parts do
+				local b = boxes[i]
+				b[2], b[3] = b[2] + DOWN * moved, b[3] + moved
+			end
+			off = NearView.Shove(NearView.Look(boxes, #parts, tanX, tanY)) * math.clamp(tonumber(Config.vm_armclear) or 0, 0, 3)
+			for i = 1, #parts do
+				local b = boxes[i]
+				b[2], b[3] = b[2] - DOWN * moved, b[3] - moved
+			end
+		end
 		want = NearView.See(NearView.Look(boxes, #parts, tanX, tanY)) / NearView.MOST
 	end
+	away = now and off or NearView.Ease(away, off, dt)
 	body = now and want or NearView.Ease(body, want, dt)
 	return math.floor(body / STEP + 0.5) * STEP
+end
+
+-- How far off your eyes your own body's arms go (a Vector3 in the world), nil: not at all.
+-- `can`: they are being put where this says.
+function ArmsClear.Off(can)
+	local cam = workspace.CurrentCamera
+	moved = can and away or nil
+	if not (can and cam) or away <= 0 then return nil end
+	return cam.CFrame:VectorToWorldSpace(Vector3.new(0, -DOWN * away, -away))
 end
 
 -- How see-through a part of you is by itself, the camera outside you.

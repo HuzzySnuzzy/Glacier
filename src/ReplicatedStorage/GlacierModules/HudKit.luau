@@ -13,11 +13,12 @@
 --   HudKit.Kind(stats)                     which icon an item is, from its module
 --
 -- The sheet is assets/hud/kit.png, drawn by tools/art/kit.py. Upload it (Studio: View > Asset
--- Manager > Bulk Import) and put its id in SHEET. At 0 the stand-ins are used.
+-- Manager > Bulk Import) and put its id in SHEET. At 0 the stand-ins are used. (Changed the
+-- drawing? A new upload, and the new id here.)
 
 local HudKit = {}
 
-HudKit.SHEET = 0   -- kit.png   1024 x 640
+HudKit.SHEET = 83365908198060   -- kit.png   1024 x 640
 
 -- x, y, width, height on the sheet; and, of those that are stretched, the px kept at the
 -- left, top, right and bottom.

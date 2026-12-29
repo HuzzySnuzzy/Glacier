@@ -286,6 +286,23 @@ do
 	State.currentWeaponStats = pick
 	run()
 	check(of(arm) == 1 and of(sleeve) == 1, "nor your arms, holding something")
+	State.currentWeaponStats = nil
+	run()
+	check(A.Off(true) == nil, "arms at your sides are left where they are")
+	-- The avatar's own arms (Player/R15Drive puts them where Off says): moved off, and seen.
+	local at = cam.CFrame * CFrame.new(vec(0.3, -0.75, -0.95))
+	local far, seen, last = 0, 0, nil
+	for i = 1, 240 do
+		local by = A.Off(true)
+		arm.CFrame = by and CFrame.new(by) * at or at
+		run(1)
+		far = by and by.Magnitude or 0
+		if i > 180 then last = last or far seen = math.max(seen, math.abs(far - last)) end
+	end
+	check(far > 0.05 and seen < 0.02, ("one in your way is moved off, %.2f, and stays there (%.3f)"):format(far, seen))
+	arm.CFrame = CFrame.new(eye + vec(1.5, -2, 0))
+	for _ = 1, 120 do A.Off(true) run(1) end
+	check(A.Off(true) == nil, "and comes back")
 end
 
 print(("near view: %d checks, %d failed"):format(n, bad))

@@ -2842,6 +2842,9 @@ function Visuals.Update(deltaTime)
 	local rest = CFrame.new(0, targetHeightOffset + forcedHeight, 0) * CFrame.Angles(State.currentPuppetPitch, 0, 0)
 	puppet.PrimaryPart.CFrame = yawCF * ownLean * rest
 	State.puppetRootCFrame = yawCF * lean * rest   -- what PuppetSync sends: the lean included
+	-- Where your eyes are on it, the middle of its head there: its own arms are seen from it (R15Drive).
+	State.eyeOnBody = puppet.PrimaryPart.CFrame:PointToObjectSpace(renderPos
+		+ Vector3.new(0, State.currentCamHeight + eyeLag - (tonumber(Config.mv_camHeadOffset) or 0.1) * bodyScale, 0))
 	State.puppetBox = renderPos - State.puppetRootCFrame.Position   -- and from there to the middle of the collision box (BodyBoxes)
 	-- Recoil view punch. Already scaled by view_ratio and view_punch_extra by
 	-- Weapons.PreRender -- do NOT scale it again here, and do NOT substitute

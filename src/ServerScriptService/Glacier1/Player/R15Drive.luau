@@ -26,8 +26,9 @@
 --     fall, nor one step short of a stop standing: it goes on as it was (still). Started
 --     again each time, its legs jerked.
 --   * Taken up again, a walk goes on from the step it was at.
---   * YOU, IN YOUR OWN EYES: the engine's arms, not the avatar's, whose run may swing one
---     straight through them.
+--   * YOU, IN YOUR OWN EYES, with nothing in your hands: its arms, as everybody else sees
+--     them, from where its head is -- which leans and bobs with the run, and the camera
+--     does not -- and off from your eyes if one comes at them all the same (ArmsClear).
 --
 -- Those off the screen are left as they are, and far ones done less often (BodyDetail).
 
@@ -43,6 +44,7 @@ local GameClock  = require(Modules:WaitForChild("GameClock"))
 local InView     = require(script.Parent:WaitForChild("InView"))
 local LookPose   = require(script.Parent:WaitForChild("LookPose"))
 local BodyPose   = require(script.Parent:WaitForChild("BodyPose"))
+local ArmsClear  = require(script.Parent:WaitForChild("ArmsClear"))
 local State      = require(script.Parent:WaitForChild("State"))
 
 local R15Drive = {}
@@ -261,7 +263,10 @@ local function step(rec, dt)
 	local due, since = BodyDetail.Due(rec.owed, dt, on, looks or distance)
 	if not due then return end
 	motion(rec, root, since)
-	if not on or not seenOne(rec) then return end
+	-- (Your own in your own eyes always: an arm too near them is not drawn, and has to be
+	-- moved on to be seen again.)
+	local eyes = puppet == State.playerPuppet and not State.isThirdPerson and State.inVehicle ~= true and State.menuShot ~= true
+	if not on or not (eyes or seenOne(rec)) then return end
 
 	local state = BodyPose.StateOf(puppet) or "Idle"
 	local dead = puppet:GetAttribute("Dead") == true
@@ -295,13 +300,11 @@ local function step(rec, dt)
 	local whole = does ~= nil and not holding and not BodyPose.Busy(puppet)
 	-- (A ladder is climbed with the hands, whatever hangs from them.)
 	if does == "Climb" then whole = true end
-	-- (In your own eyes: at once, not swung out of them.)
-	local eyes = puppet == State.playerPuppet and not State.isThirdPerson and State.inVehicle ~= true and State.menuShot ~= true
 	rec.legs = toward(rec.legs, does and 1 or 0, ease)
-	rec.arms = eyes and 0 or toward(rec.arms, whole and 1 or 0, ease)
-	rec.chest = eyes and 0 or toward(rec.chest, whole and 1 or (does and holding and not BodyPose.Busy(puppet)) and HELD or 0, ease)
-	rec.head = eyes and 0 or toward(rec.head, whole and 1 or 0, ease)
-	rec.nod = eyes and 0 or toward(rec.nod, (does and not BodyPose.Busy(puppet)) and HELD or 0, ease)
+	rec.arms = toward(rec.arms, whole and 1 or 0, ease)
+	rec.chest = toward(rec.chest, whole and 1 or (does and holding and not eyes and not BodyPose.Busy(puppet)) and HELD or 0, ease)
+	rec.head = toward(rec.head, whole and 1 or 0, ease)
+	rec.nod = toward(rec.nod, (does and not eyes and not BodyPose.Busy(puppet)) and HELD or 0, ease)
 	rec.grip = toward(rec.grip, holding and 1 or 0, ease)
 
 	-- A leg coming forward is picked up. (Going backward, one coming back.)
@@ -322,6 +325,9 @@ local function step(rec, dt)
 	local opts, own = rec.opts, rec.own
 	own.legs, own.waist, own.arms, own.head, own.nod = rec.legs, rec.chest, rec.arms, rec.head, rec.nod
 	opts.grip, opts.turn, opts.look = rec.grip, rec.turn, LookPose.Nod(puppet)
+	local off = ArmsClear.Off(eyes and rec.arms > 0)
+	opts.eyes = eyes and State.eyeOnBody or nil
+	if opts.eyes and off then opts.eyes = opts.eyes + root.CFrame:VectorToObjectSpace(off) end
 	opts.own = (rec.legs > 0 or rec.arms > 0 or rec.chest > 0 or rec.head > 0 or rec.nod > 0) and own or nil
 	R15Skin.Pose(rig, opts)
 end

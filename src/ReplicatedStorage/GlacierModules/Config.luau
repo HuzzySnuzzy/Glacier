@@ -318,6 +318,10 @@ Define("mv_bounceMinFall", 28, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("mv_bounceScale", 1, FCVAR.REPLICATED + FCVAR.CHEAT)
 -- The fastest over the ground either can make you, in studs/s (0: no limit).
 Define("mv_trickMaxSpeed", 60, FCVAR.REPLICATED + FCVAR.CHEAT)
+-- RAMP SLIDES, as in Source: jump into a slope you could walk up, going faster
+-- than this (studs/s; a sprint is about 29), and you slide up it and off its top
+-- until you are slower. Slower, you land on it and run on. 0: you always land.
+Define("mv_rampSlide", 45, FCVAR.REPLICATED + FCVAR.CHEAT)
 
 -- Accelerated Back Hopping (Source PM_Jump bug). The speed cap correction is
 -- applied along the VIEW vector rather than the movement vector, so moving

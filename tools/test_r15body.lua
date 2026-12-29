@@ -117,11 +117,13 @@ local Config = { Values = V, OnChange = function(k, f) heard[k] = f end }
 local function set(k, v) V[k] = v if heard[k] then heard[k](v) end end
 local state, seen, scale, busy = {}, { on = true, far = 5 }, 1, false
 local lookUp = 0
+local away          -- (what ArmsClear says of your own arms: how far off your eyes)
+local ArmsClear = { Off = function(can) return can and away or nil end }
 local LookPose, own = { Nod = function() return lookUp end }, { isThirdPerson = true }
 local mods = { Config = Config, R15Skin = T.M, GameClock = { Scale = function() return scale end },
 	Stride = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/Stride.luau"))(),
 	BodyDetail = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/BodyDetail.luau"))(),
-	InView = { Look = function() end, Of = function() return seen.on, seen.far, seen.far end }, LookPose = LookPose, State = own,
+	InView = { Look = function() end, Of = function() return seen.on, seen.far, seen.far end }, LookPose = LookPose, State = own, ArmsClear = ArmsClear,
 	BodyPose = { StateOf = function(p) return state[p] end, Busy = function() return busy end } }
 local outer = nil
 task = { spawn = function(f, ...)
@@ -559,12 +561,44 @@ do
 	local elbow = jointOf(skin, "LeftLowerArm")
 	for _ = 1, 120 do elbow.Transform = CFrame.Angles(1.4, 0, 0) run(1 / 60) end
 	check((elbow.Transform.LookVector - CFrame.Angles(1.4, 0, 0).LookVector).Magnitude < 1e-3, "empty handed the arms are its own too")
-	-- Your own, from inside your own eyes: the engine's arms at once; from outside, its own.
-	own.playerPuppet, own.isThirdPerson = m, false
-	elbow.Transform = CFrame.Angles(1.4, 0, 0)
-	run(1 / 60)
-	check((elbow.Transform.LookVector - CFrame.Angles(1.4, 0, 0).LookVector).Magnitude > 0.1, "in your own eyes the arms are the engine's, from the first frame")
-	own.isThirdPerson = true
+	-- Your own, from inside your own eyes: its arms too, as they are from where its head is,
+	-- leaning well forward as it runs or not. The camera is where a head at rest would be.
+	do
+		local shoulder, waist = jointOf(skin, "LeftUpperArm"), jointOf(skin, "UpperTorso")
+		local function posed(lean)
+			elbow.Transform, shoulder.Transform = CFrame.Angles(1.4, 0, 0), CFrame.Angles(0.5, 0, 0)
+			waist.Transform, neck.Transform = CFrame.Angles(-lean, 0, 0), CFrame.new()
+			run(1 / 60)
+			local at = where(skin, T.M.PARTS)
+			return at.LeftHand, at.Head.Position, at.LeftUpperArm
+		end
+		local eye = vec(0, 1.5, 0)
+		for _, lean in ipairs({ 0, 0.45 }) do
+			own.isThirdPerson = true
+			for _ = 1, 60 do posed(lean) end
+			local hand, head = posed(lean)
+			own.playerPuppet, own.isThirdPerson, own.eyeOnBody = m, false, eye
+			local mine = posed(lean)
+			check((elbow.Transform.LookVector - CFrame.Angles(1.4, 0, 0).LookVector).Magnitude < 1e-3, "in your own eyes the arms are the avatar's too, from the first frame")
+			check(((mine.Position - eye) - (hand.Position - head)).Magnitude < 1e-3 and (mine.LookVector - hand.LookVector).Magnitude < 1e-3,
+				("leaning %.2f: your hand is where your avatar sees its own"):format(lean))
+			for _ = 1, 30 do mine = posed(lean) end
+			check(((mine.Position - eye) - (hand.Position - head)).Magnitude < 1e-3, "and stays there: not moved on by itself")
+			away = vec(0, -0.2, -0.6)
+			local further = posed(lean)
+			check((further.Position - mine.Position - away).Magnitude < 1e-3, "moved off your eyes when one is in them")
+			away = nil
+		end
+		-- Not drawn, one at your eyes: still moved, or it would never be seen again.
+		for _, d in ipairs(skin:GetDescendants()) do if d:IsA("BasePart") then d.LocalTransparencyModifier = 1 end end
+		local a = posed(0)
+		shoulder.Transform = CFrame.Angles(-0.5, 0, 0)
+		run(1 / 60)
+		check((where(skin, T.M.PARTS).LeftHand.Position - a.Position).Magnitude > 0.1, "hidden at your eyes, it moves on")
+		for _, d in ipairs(skin:GetDescendants()) do if d:IsA("BasePart") then d.LocalTransparencyModifier = 0 end end
+		waist.Transform, shoulder.Transform = CFrame.new(), CFrame.new()
+	end
+	own.isThirdPerson, own.eyeOnBody = true, nil
 	for _ = 1, 120 do elbow.Transform = CFrame.Angles(1.4, 0, 0) run(1 / 60) end
 	check((elbow.Transform.LookVector - CFrame.Angles(1.4, 0, 0).LookVector).Magnitude < 1e-3, "seen from outside, the avatar's")
 	-- Hands busy (a pose of the engine's): the engine's again.

@@ -9,6 +9,7 @@ local function check(ok, what) if not ok then fails = fails + 1 print("FAIL: " .
 
 function math.clamp(v, a, b) return math.max(a, math.min(b, v)) end
 Vector2 = { new = function(x, y) return { X = x, Y = y } end }
+Rect = { new = function(a, b, c, d) return { Min = Vector2.new(a, b), Max = Vector2.new(c, d) } end }
 UDim = { new = function(s, o) return { s, o } end }
 UDim2 = { new = function(a, b, c, d) return { X = b, Y = d } end, fromOffset = function(x, y) return { X = x, Y = y } end, fromScale = function() return { X = 0, Y = 0 } end }
 local function colour(r, g, b) return { r, g, b, Lerp = function(s) return s end } end

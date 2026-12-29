@@ -452,6 +452,103 @@ for _, rise in ipairs({ 0.5, 1, 1.5 }) do
 	check(frames > 30 and air == 0, ("down steps of %.1f: in the air %d of %d frames"):format(rise, air, frames))
 end
 
+-- Up a ramp beside a wall built of layers, each a little out of line with the
+-- last (`layers`: height and how far it stands out, over and over): never a stop,
+-- whatever your head comes up under. The ramp is 4 wide, its wall at z = 0.
+local function ramp(degrees, long)
+	local a = math.rad(degrees)
+	local r = vec(math.cos(a), math.sin(a), 0)
+	local u = vec(-r.Y, r.X, 0)
+	return add(vec(long, 1, 4), CF.fromMatrix(r * (long / 2) - u * 0.5 + vec(0, 0, 2), r, u))
+end
+local function besideWall(degrees, layers, into, sprint, from)
+	empty()
+	ramp(degrees, 32)
+	local y, i = 0, 0
+	while y < 24 do
+		local l = layers[i % #layers + 1]
+		box(10, y + l[1] / 2, -1 + l[2] / 2, 80, l[1], 2 + l[2])
+		y, i = y + l[1], i + 1
+	end
+	fresh(from or -3, 2.6, 1 + 0.02)
+	State.wantsSprint = sprint
+	way = vec(math.cos(math.rad(into)), 0, -math.sin(math.rad(into)))
+	local still, most, last = 0, 0, nil
+	go(sprint and 2.5 or 3, function()
+		local x = body.Position.X
+		if x > 26 * math.cos(math.rad(degrees)) then return true end
+		still = last and State.gameTime > 0.5 and x - last < 0.02 and still + 1 or 0
+		most, last = math.max(most, still), x
+	end)
+	return body.Position.X > 26 * math.cos(math.rad(degrees)) and most < 5, most
+end
+for _, proud in ipairs({ 0.01, 0.1, 0.4 }) do
+	for name, layers in pairs({ ["a lip over the wall"] = { { 13, 0 }, { 1, proud }, { 10, 0 } },
+		["planks"] = { { 1.3, 0 }, { 1.3, proud } }, ["a lip at the foot"] = { { 5, 0 }, { 19, proud } } }) do
+		for _, degrees in ipairs({ 28, 38 }) do
+			for _, into in ipairs({ 3, 40 }) do
+				local up, still = besideWall(degrees, layers, into, into == 3)
+				check(up, ("up %d degrees by %s %.2f proud, %d to it: stopped %d frames"):format(degrees, name, proud, into, still))
+			end
+		end
+	end
+end
+do   -- What is over all of you is a roof, not a lip.
+	empty() ramp(28, 32) box(10, 14, 0, 40, 10, 40)
+	fresh(-3, 2.6, 2) way = vec(1, 0, 0) go(2)
+	check(body.Position.X < 14 and math.abs(body.Position.Z - 2) < 0.05, "under a low roof you stop, and are not moved aside")
+	empty() ramp(28, 32) box(10, 14, 2 + 1.1, 40, 10, 2)
+	fresh(-3, 2.6, 2) way = vec(1, 0, 0) go(2)
+	check(body.Position.X < 14 and math.abs(body.Position.Z - 2) < 0.05, "nor by a beam over most of you")
+end
+-- Off the open side of a ramp, on the last inch of it: over the edge, not held there.
+for _, off in ipairs({ 0.01, 0.05 }) do
+	for _, degrees in ipairs({ 5, 30 }) do
+		empty() ramp(28, 32)
+		fresh(8, 8 * math.tan(math.rad(28)) + 2.5 + 0.6, 4 + 0.98 - off) go(0.2)
+		way = vec(math.cos(math.rad(degrees)), 0, math.sin(math.rad(degrees)))
+		State.wantsSprint = true
+		local high = body.Position.Y
+		go(1, function() high = math.max(high, body.Position.Y) end)
+		check(feet() < 0.1 and body.Position.Z > 5, ("over the side of a ramp by %.2f, %d degrees out: %.2f, %.2f up"):format(off, degrees, body.Position.Z, feet()))
+		check(high < 9, "and not thrown up by it")
+	end
+end
+
+-- JUMPING INTO A SLOPE you can stand on is landing on it: on at your pace, on
+-- the ground, with a jump to be had. Never a slide up it.
+for _, degrees in ipairs({ 20, 30, 40 }) do
+	for _, from in ipairs({ -4, -1.6, 4 }) do
+		empty() ramp(degrees, 50)
+		local t = math.tan(math.rad(degrees))
+		fresh(from - 14, 2.6, 2)
+		if from > 0 then ramp(degrees, 50) fresh(from, from * t + 1 * t + 2.6, 2) end
+		State.wantsSprint = true
+		way = vec(1, 0, 0)
+		go(9, function() return body.Position.X > from + (from > 0 and 4 or 0) end)
+		local pace = speed()
+		jump() go(0.35)
+		local air = 0
+		go(0.35, function() if not State.isGrounded then air = air + 1 end end)
+		check(air < 12 and speed() > pace - 0.5, ("jumping into %d degrees from %.1f at %.1f: %d frames off it, %.1f after"):format(degrees, from, pace, air, speed()))
+	end
+end
+do   -- Far faster than a run it is a trick (mv_rampSlide): up it and off the top.
+	local function fast(at, slides)
+		local was = values.mv_rampSlide
+		values.mv_rampSlide = slides or was
+		empty() ramp(28, 16)
+		fresh(-6, 2.6, 2) go(0.1) way = vec(1, 0, 0)
+		State.velocity = vec(at, 0, 0) jump()
+		local top = 0
+		go(1.2, function() top = math.max(top, feet()) end)
+		values.mv_rampSlide = was
+		return top
+	end
+	check(fast(56) > 10, ("a ramp taken at 56 throws you off its top: %.1f"):format(fast(56)))
+	check(fast(56, 0) < fast(56) - 1, ("mv_rampSlide 0: you land on it: %.1f"):format(fast(56, 0)))
+end
+
 -- Down between two faces too steep to stand on: held, but not for good.
 for _, degrees in ipairs({ 50, 70 }) do
 	empty()

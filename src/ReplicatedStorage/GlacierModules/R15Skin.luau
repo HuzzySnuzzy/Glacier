@@ -288,6 +288,7 @@ local function turnOf(cf) return cf - cf.Position end
 
 local FLAT = 0.55           -- of the way a foot lies flat again, on a leg that swings
 local ARM_EASE, LEG_EASE = 0.02, 0.002
+local AWAY = 1.5            -- studs its arms are moved at most, to be where you see them from
 
 -- WHAT THE AVATAR'S ANIMATION HAS THE JOINTS AT. Roblox leaves out a frame of one when it
 -- is busy, or far off: what is on them then is what was put there HERE a frame ago, and
@@ -316,6 +317,9 @@ end
 --   look     radians the player looks up (down: less than 0). The R6 head is turned that
 --            far already; an avatar's own is turned with it, not left out for it
 --   turn     radians the hips are turned, the way it is going (own legs only)
+--   eyes     where the middle of its head should be (in its root's space): the camera's,
+--            for your own body in first person. The avatar's own arms are moved as they are
+--            to where its head sees them, its run leaning it forward or not
 function R15Skin.Pose(rig, opts)
 	opts = opts or {}
 	local j6, j15 = rig.j6, rig.j15
@@ -346,13 +350,13 @@ function R15Skin.Pose(rig, opts)
 
 	-- HIPS
 	local hips = rise * torso * rig.lower
-	local mineChest, mineHead = nil, nil
+	local mineChest, mineHead, seen = nil, nil, nil
 	if mine then
 		local j = j15.LowerTorso
 		local straight = rise * (j.C0 * mine.LowerTorso * j.C1:Inverse())
 		local w, neck = j15.UpperTorso, j15.Head
 		mineChest = straight * w.C0 * mine.UpperTorso * w.C1:Inverse()
-		if heads > 0 or nod > 0 then mineHead = turnOf(mineChest * neck.C0 * mine.Head * neck.C1:Inverse()) end
+		if heads > 0 or nod > 0 or opts.eyes then mineHead = turnOf(mineChest * neck.C0 * mine.Head * neck.C1:Inverse()) end
 		mineChest = waist > 0 and turnOf(mineChest) or nil
 		if legs > 0 then
 			local turn = opts.turn or 0
@@ -368,6 +372,11 @@ function R15Skin.Pose(rig, opts)
 	local chest = put("UpperTorso", hips,
 		CFrame.new(hips * j15.UpperTorso.C0.Position) * facing * CFrame.new(rig.waist1))
 	local gaze = turnOf(torso * placed(j6.Head))
+	if mine and opts.eyes and arms > 0 then
+		-- (Its head as the animation has it: the look turns the camera, not where it is.)
+		seen = (opts.eyes - (CFrame.new(chest * j15.Head.C0.Position) * mineHead * CFrame.new(rig.neck1)).Position) * arms
+		if seen.Magnitude > AWAY then seen = seen.Unit * AWAY end
+	end
 	if mineHead then
 		-- The R6 head is the look, and under it what its animation does. The avatar's own
 		-- goes under the same look: it breathes, sways and looks about, up and down too.
@@ -423,6 +432,7 @@ function R15Skin.Pose(rig, opts)
 			end
 		end
 		local u = put(g.upper, from, upper, w)
+		if seen and g.arm then u = put(g.upper, from, CFrame.new(seen) * u) end
 		local l = put(g.lower, u, lower, w)
 		put(g.last, l, last, w)
 	end

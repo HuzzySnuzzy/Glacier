@@ -17,6 +17,7 @@ local clock = 100
 os = setmetatable({ clock = function() return clock end }, { __index = os })
 local function pair(x, y) return { X = x, Y = y } end
 Vector2 = { new = pair, zero = pair(0, 0) }
+Rect = { new = function(a, b, c, d) return { Min = pair(a, b), Max = pair(c, d) } end }
 UDim = { new = function(s, o) return { Scale = s, Offset = o } end }
 UDim2 = { new = function(a, b, c, d) return { a, b, c, d } end, fromOffset = function(x, y) return { 0, x, 0, y } end, fromScale = function(x, y) return { x, 0, y, 0 } end }
 local function colour(r, g, b) return { r, g, b, Lerp = function(s) return s end } end
