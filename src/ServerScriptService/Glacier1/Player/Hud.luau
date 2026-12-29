@@ -35,9 +35,10 @@ local CoreDial = require(script.Parent.CoreDial)
 local Hud = {}
 
 local plr = Players.LocalPlayer
-local gui, healthLabel, armorLabel, healthFill, healthBar
+local gui, healthLabel, armorLabel, healthBar
 local shieldIcon, helmetIcon
 local pictures = false            -- there are pictures of those two
+local HEALTH_BAR = UDim2.fromOffset(168, 5)   -- the health bar's fill, when full
 -- The held gun's level: its bar under the name, up with it or as XP comes
 -- in, and the XP just earned beside it (GunLevels).
 local xp = {}
@@ -107,14 +108,10 @@ function Hud.Init()
 		Position = UDim2.fromOffset(pictures and 102 or 80, 8), Size = UDim2.fromOffset(110, 26),
 		TextSize = 26, TextXAlignment = Enum.TextXAlignment.Left, Text = "",
 	})
-	-- (Cut off at how much there is, not squeezed: its slanted end stays as it is.)
+	-- (Its fill is cut off at how much there is, HudKit.Share, not squeezed: its slanted end
+	-- stays as it is. Not by a frame that clips it: turned, as the HUD is, that clips nothing.)
 	local back = HudKit.Plate(left, "bar", { Position = UDim2.fromOffset(0, 41), Size = UDim2.fromOffset(172, 9) })
-	healthFill = Instance.new("Frame")
-	healthFill.BackgroundTransparency = 1
-	healthFill.ClipsDescendants = true
-	healthFill.Size = UDim2.fromScale(1, 1)
-	healthFill.Parent = back
-	healthBar = HudKit.Plate(healthFill, "fill", { Position = UDim2.fromOffset(2, 2), Size = UDim2.fromOffset(168, 5), ZIndex = 2 })
+	healthBar = HudKit.Plate(back, "fill", { Position = UDim2.fromOffset(2, 2), Size = HEALTH_BAR, ZIndex = 2 })
 
 	hurtLabel = label(left, {
 		Position = UDim2.fromOffset(0, 52), Size = UDim2.fromOffset(340, 18),
@@ -224,7 +221,7 @@ function Hud.Update()
 	local maxHp = math.max(puppet:GetAttribute("MaxHealth") or 100, 1)
 	local frac = math.clamp(hp / maxHp, 0, 1)
 	healthLabel.Text = tostring(math.max(math.ceil(hp), 0))
-	healthFill.Size = UDim2.fromScale(frac, 1)
+	HudKit.Share(healthBar, frac, HEALTH_BAR)
 	local color = frac > 0.5 and LOOK.text or frac > 0.25 and Color3.fromRGB(240, 190, 90) or LOOK.low
 	healthLabel.TextColor3 = color
 	HudKit.Tint(healthBar, color)

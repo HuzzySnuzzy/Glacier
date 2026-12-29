@@ -98,9 +98,7 @@ Config.Command("gamemode_restart", {
 -- Read by ServerDebugServer.
 local Registry = require(script.Parent:WaitForChild("Registry"))
 
-task.spawn(function()
-	-- The hub plays nothing, and a match what it was made for (HubServer).
-	if require(script.Parent:WaitForChild("HubRole")).Get() ~= "open" then return end
+local function boot()
 	local deadline = os.clock() + 10
 	while not Registry.Lifecycle do
 		if os.clock() > deadline then
@@ -142,6 +140,16 @@ task.spawn(function()
 	end
 	local ok, reason = start(want)
 	if not ok then warn("[Gamemode] boot failed: " .. tostring(reason)) end
+end
+
+task.spawn(function()
+	-- The hub plays nothing, and a match what it was made for (HubServer).
+	if require(script.Parent:WaitForChild("HubRole")).Get() ~= "open" then return end
+	-- Whoever is joining sees one loading screen until the mode, and the map it
+	-- loads, are there (ReplicatedFirst/LoadScreen).
+	ReplicatedStorage:SetAttribute("GlacierModeReady", false)
+	boot()
+	ReplicatedStorage:SetAttribute("GlacierModeReady", true)
 end)
 
 

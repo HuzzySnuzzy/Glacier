@@ -25,9 +25,10 @@ local Images = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/Hu
 local Icons = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/ButtonIcons.luau"))()
 Icons.SHEET = 0
 game = { GetService = function() return { WaitForChild = function() return { WaitForChild = function(_, k) return k end } end } end }
-local Kit = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/HudKit.luau"))()
 local Touch = { Now = function() return nil end }
 script = { Parent = { WaitForChild = function(_, k) return k end } }
+require = function() return { Holds = function() return true end } end
+local Kit = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/HudKit.luau"))()
 require = function(k) return k == "ButtonIcons" and Icons or k == "HudKit" and Kit or k == "TouchHud" and Touch or Images end
 local function fresh()
 	made = {}

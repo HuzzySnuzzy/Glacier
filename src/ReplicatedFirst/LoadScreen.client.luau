@@ -1,8 +1,10 @@
 -- LocalScript: ReplicatedFirst.LoadScreen
 -- THE LOAD SCREEN, from the first frame of joining until the game is in --
 -- the place loaded, every content pack installed on the server
--- (PackServer's GlacierPacks* attributes on ReplicatedStorage), and then
--- every ASSET the game will show or play loaded (below): a bar, what is
+-- (PackServer's GlacierPacks* attributes on ReplicatedStorage), then
+-- every ASSET the game will show or play loaded (below), and THE MAP in, the
+-- one the mode loads as it starts too: one screen for all of it, not another
+-- for the map after it (Player/MapLoading stays under this one). A bar, what is
 -- being loaded, and a Skip button that drops it at once (packs and assets
 -- still on their way arrive while you play). Roblox's own loading screen is taken
 -- away for it. It runs before anything else has arrived (no Config here),
@@ -21,13 +23,17 @@ local TeleportService = game:GetService("TeleportService")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local LoadLook = require(script.Parent:WaitForChild("LoadLook"))
+local MapArrival = require(script.Parent:WaitForChild("MapArrival"))
 
 local SKIP_AFTER = 1        -- seconds before Skip shows
 local MIN_SHOWN = 0.6       -- seconds it shows at least (no flash)
 local ASSET_CAP = 60        -- seconds it waits for assets at most (the rest load behind)
 local ASSET_BATCH = 25      -- assets a PreloadAsync call
 local ASSET_WORKERS = 4     -- calls at once
-local PACKS = 0.35          -- the packs' share of the bar; the assets have the rest
+local PACKS = 0.35          -- the packs' share of the bar
+local MAP = 0.05            -- the map's, at the end of it; the assets have the rest
+local MODE_CAP = 8          -- seconds it waits for the mode to start, at most
+local MAP_CAP = 40          -- and for its map
 
 local came, arriving = pcall(function() return TeleportService:GetArrivingTeleportGui() end)
 local screen = came and arriving and LoadLook.From(arriving) or nil
@@ -85,6 +91,33 @@ end
 while not done do
 	if update() then break end
 	RunService.Heartbeat:Wait()
+end
+
+--=====================================================================
+-- THE MAP: the mode has started (GamemodeServer's GlacierModeReady; nil where
+-- there is none to wait for: the menu, a match of its own) -- it may have loaded
+-- a map of its own -- and that map is in. Asked while the assets load too.
+--=====================================================================
+local map = nil
+
+-- What it still waits for, and how much of it is here; nil: nothing.
+local function mapWait()
+	if MapArrival.Id() ~= (map and map.id) then map = MapArrival.Now() end
+	local share = map and map:Share(os.clock()) or 1
+	if ReplicatedStorage:GetAttribute("GlacierModeReady") == false then return "Starting the game...", 0, MODE_CAP end
+	if share >= 1 then return nil end
+	return ("Loading the map  %d%%"):format(math.floor(share * 100)), share, MAP_CAP
+end
+
+local function waitForMap()
+	local t0 = os.clock()
+	while not done do
+		local text, share, cap = mapWait()
+		if not text or os.clock() - t0 > cap then return end
+		screen:Status(text)
+		screen:Share(1 - MAP + MAP * share)
+		RunService.Heartbeat:Wait()
+	end
 end
 
 --=====================================================================
@@ -190,15 +223,19 @@ local function preloadAssets()
 	end
 	for _ = 1, ASSET_WORKERS do task.spawn(worker) end
 	while not done and finished < total and os.clock() - t0 < ASSET_CAP do
-		screen:Share(PACKS + (1 - PACKS) * finished / total)
+		screen:Share(PACKS + (1 - PACKS - MAP) * finished / total)
 		screen:Status(("Loading assets  %d of %d"):format(finished, total))
+		mapWait()
 		RunService.Heartbeat:Wait()
 	end
-	screen:Share(1)
-	screen:Status("Ready")
 end
 
 if not done then preloadAssets() end
+if not done then waitForMap() end
+if not done then
+	screen:Share(1)
+	screen:Status("Ready")
+end
 while not done and os.clock() - started < MIN_SHOWN do
 	RunService.Heartbeat:Wait()
 end

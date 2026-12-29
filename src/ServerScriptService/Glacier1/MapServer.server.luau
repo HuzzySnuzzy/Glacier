@@ -237,6 +237,20 @@ function Map.Announce(name, parts, seconds)
 	ReplicatedStorage:SetAttribute("MapLoadId", (tonumber(ReplicatedStorage:GetAttribute("MapLoadId")) or 0) + 1)
 end
 
+-- HOW MANY PIECES IT REALLY HAS, counted again a few times after it is up: the
+-- mode it is for may put some of it away as it starts (the Tycoon, all that nobody
+-- has bought yet), and a client waiting for those would wait for nothing.
+local function countAgain(map)
+	local id = ReplicatedStorage:GetAttribute("MapLoadId")
+	task.spawn(function()
+		for _, after in ipairs({ 0, 0.5, 1, 2, 4 }) do
+			task.wait(after)
+			if not map:IsDescendantOf(workspace) or ReplicatedStorage:GetAttribute("MapLoadId") ~= id then return end
+			ReplicatedStorage:SetAttribute("MapLoadParts", #map:GetDescendants())
+		end
+	end)
+end
+
 -- `who`: the player asking (the console), who must be one it is for
 -- (OnlyFor); with none -- the server, a game mode -- someone here must be.
 function Map.Load(name, who)
@@ -260,6 +274,7 @@ function Map.Load(name, who)
 	-- during its own handler sees the new value, not the old one.
 	Config.Set("mp_map", template.Name)
 	MapChanged:Fire(clone)
+	countAgain(clone)
 	return true, template.Name
 end
 

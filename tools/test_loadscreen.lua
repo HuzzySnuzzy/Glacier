@@ -2,7 +2,9 @@
 -- LoadScreen, Player/TravelScreen; the real ones), outside Roblox: it is there
 -- with no pictures or with them, its bar never goes back, it goes along to the
 -- next server and is carried on with there, a teleport that fails leaves it up
--- while it is tried again, and it goes away once and for all. Run by
+-- while it is tried again, and it goes away once and for all. And THE MAP
+-- (ReplicatedFirst/MapArrival, Player/MapLoading): one screen while joining, not
+-- another after it, and no waiting for pieces the mode has put away. Run by
 -- tools/check_place.py; prints FAIL: lines.
 --
 --   lua5.1 tools/test_loadscreen.lua <repo root>
@@ -48,7 +50,8 @@ end
 local GUI = "Name Parent Position Size AnchorPoint Visible BackgroundTransparency BackgroundColor3 BorderSizePixel "
 local WORDS = GUI .. "Text TextSize TextColor3 TextTransparency TextStrokeTransparency TextXAlignment TextTruncate Font FontFace "
 local HAS = {
-	ScreenGui = "Name Parent IgnoreGuiInset ResetOnSpawn DisplayOrder ZIndexBehavior AbsoluteSize", Frame = GUI, TextLabel = WORDS, TextButton = WORDS .. "Activated ",
+	ScreenGui = "Name Parent IgnoreGuiInset ResetOnSpawn DisplayOrder ZIndexBehavior AbsoluteSize Enabled", Frame = GUI, TextLabel = WORDS, TextButton = WORDS .. "Activated ",
+	CanvasGroup = GUI .. "GroupTransparency ",
 	ImageLabel = GUI .. "Image ImageTransparency ScaleType IsLoaded ", UIScale = "Name Parent Scale", UIGradient = "Name Parent Rotation Transparency", UICorner = "Name Parent CornerRadius",
 	Folder = "Name Parent",
 }
@@ -97,7 +100,7 @@ function M.GetAttribute(o, k) return o._a[k] end
 function M.GetPropertyChangedSignal(o, k) o._s[k] = o._s[k] or signal() return o._s[k] end
 function M.Destroy(o) o.Parent = nil o._d.dead = true end
 typeof = function(v) return getmetatable(v) == I and "Instance" or type(v) end
-Color3 = { fromRGB = function(r, g, b) return { r, g, b } end }
+Color3 = { new = function(r, g, b) return { r, g, b } end, fromRGB = function(r, g, b) return { r, g, b } end }
 Vector2 = { new = vec }
 UDim = { new = function(s, o) return { Scale = s, Offset = o } end }
 UDim2 = { new = function(a, b, c, d) return { X = UDim.new(a, b), Y = UDim.new(c, d) } end }
@@ -131,7 +134,9 @@ local loaded = false
 game = { GetService = function(_, s) return assert(services[s], s) end, IsLoaded = function() return loaded end }
 script = { Parent = RF }
 local travel
-require = function(name) return name == "LoadLook" and look or error(name) end
+local arrival, config = nil, { cl_maploading = true }
+local others = { Config = { Get = function(k) return config[k] end }, Glacier = { MapImage = function() return "rbxassetid://5" end } }
+require = function(name) return name == "LoadLook" and look or name == "MapArrival" and arrival or others[name] or error(name) end
 local function run(sec)
 	for _ = 1, math.floor(sec * 60 + 0.5) do
 		now = now + 1 / 60
@@ -145,6 +150,7 @@ end
 local function server(picture, logo)     -- a fresh client of a server
 	look = assert(loadstring(read("src/ReplicatedFirst/LoadLook.luau"), "@LoadLook"))()
 	look.PICTURE, look.LOGO = picture or 0, logo or 0
+	arrival = assert(loadstring(read("src/ReplicatedFirst/MapArrival.luau"), "@MapArrival"))()
 	travel = assert(loadstring(read("src/ServerScriptService/Glacier1/Player/TravelScreen.luau"), "@TravelScreen"))()
 	for _, c in ipairs(playerGui:GetChildren()) do c:Destroy() end
 	sleeping, given, preloaded, loaded, packs = {}, {}, {}, false, {}
@@ -288,6 +294,136 @@ check(up() ~= nil and part("Where").Text == "", "and home, later")
 server() studio = true
 travel.Going("STARTING HERE (STUDIO)", "X", "zm")
 check(#given == 0, "in Studio nobody is sent anywhere")
+
+--=====================================================================
+-- THE MAP
+--=====================================================================
+-- What a server's map does, as a client sees it: `list` of when (seconds from now) how
+-- many of its pieces are here.
+studio = false
+local live, pieces, told = nil, 0, {}
+services.CollectionService = { GetTagged = function() return live and { live } or {} end }
+workspace.GetServerTimeNow = function() return now + 5000 end
+local render = signal()
+services.RunService.RenderStepped = render
+services.ReplicatedStorage.GetAttributeChangedSignal = function(_, k) told[k] = told[k] or signal() return told[k] end
+services.ReplicatedStorage.WaitForChild = function(_, k) return { WaitForChild = function(_, j) return j end, _name = k } end
+services.ReplicatedStorage.FindFirstChild = function() return nil end
+do
+	local old = require
+	require = function(v) return type(v) == "table" and others[v._name] or old(v) end
+end
+RF.WaitForChild = RF.WaitForChild or function(_, k) return k end
+task.defer = function(f) table.insert(sleeping, { at = now, co = coroutine.create(f) }) end
+local function map(parts, least)
+	live = { Name = "TY_IceWorks", IsDescendantOf = function() return pieces > 0 end, GetDescendants = function() local t = {} for i = 1, pieces do t[i] = i end return t end }
+	packs.MapLoadName, packs.MapLoadParts, packs.MapLoadMin, packs.MapLoadAt = "TY_IceWorks", parts, least or 3, now + 5000
+	packs.MapLoadId = (packs.MapLoadId or 0) + 1
+	if told.MapLoadId then told.MapLoadId:Fire() end
+end
+local loading
+local function client()          -- (the game's own scripts, once it is in)
+	told = {}
+	render.fns = {}
+	loading = assert(loadstring(read("src/ServerScriptService/Glacier1/Player/MapLoading.luau"), "@MapLoading"))()
+	loading.Init()
+end
+local function second() local g = playerGui:FindFirstChild("GlacierMapLoading") return g ~= nil and g.Enabled end
+-- Runs until neither is up: how long that took, and whether the second was ever seen: on
+-- with no join screen over it.
+local function until_(most)
+	local from, seen = now, false
+	while now - from < most do
+		run(1 / 30)
+		render:Fire(1 / 30)
+		if second() and not up() then seen = true end
+		if not up() and not second() then break end
+	end
+	return now - from, seen
+end
+-- THE TYCOON: 8428 pieces, over half of them put away by the mode as it starts.
+for _, recount in ipairs({ true, false }) do
+	local what = recount and "counted again: " or "never counted again: "
+	server() pieces = 0
+	packs.GlacierPacksReady, packs.GlacierModeReady = false, false
+	join() run(0.5)
+	loaded = true
+	client()
+	run(1)
+	packs.GlacierPacksReady = true
+	map(8428) pieces = 4100
+	run(0.3)
+	packs.GlacierModeReady = true
+	if recount then packs.MapLoadParts = 4100 end
+	local took, seen = until_(60)
+	check(not seen, what .. "no second screen after the first")
+	check(took < 4, what .. ("in after %.1f s, not 28"):format(took))
+end
+-- The join screen waits for the mode, and for the map it loads.
+server() pieces = 0
+packs.GlacierPacksReady, packs.GlacierModeReady, loaded = true, false, true
+join() client() run(3)
+check(up() and part("Status").Text == "STARTING THE GAME...", "waits for the mode: " .. tostring(up() and part("Status").Text))
+map(1000) packs.GlacierModeReady = true
+local slow = 0
+for i = 1, 40 do pieces = i * 25 run(0.1) render:Fire(0.1) if up() then slow = slow + 1 end end
+check(slow >= 36, "and for its map as it comes in: " .. slow)
+local _, seen = until_(20)
+check(not seen and not up(), "and that was the only screen")
+-- A mode that never says so, or nothing to wait for.
+server() pieces, live = 0, nil
+packs.GlacierPacksReady, packs.GlacierModeReady, loaded = true, false, true
+join() client()
+local took = until_(60)
+check(took > 6 and took < 12, ("a mode that never starts: in all the same, after %.1f"):format(took))
+server() pieces = 500 map(500)
+packs.GlacierPacksReady, packs.GlacierModeReady, loaded = true, false, true
+join() client()
+took = until_(60)
+check(took > 6 and took < 12, ("nor with a map up already: %.1f"):format(took))
+server() pieces, live = 0, nil
+packs.GlacierPacksReady, loaded = true, true
+join() client()
+took = until_(60)
+check(took < 3, ("the menu, no mode and no map: %.1f"):format(took))
+-- Skipped, with the map still coming: its own screen, until it is in and no longer.
+server() pieces = 0
+packs.GlacierPacksReady, loaded = true, true
+join() client() run(1.2) map(1000) pieces = 100 run(0.2) render:Fire(0.1)
+check(second(), "under the join screen while that is up")
+uis.last = "Enum.UserInputType.Gamepad1" uis.LastInputTypeChanged:Fire()
+uis.InputBegan:Fire({ KeyCode = "KeyCode.ButtonA" })
+for i = 1, 20 do pieces = 100 + i * 10 run(0.1) render:Fire(0.1) end
+check(not up() and second(), "skipped: the map's own is there until it is in")
+pieces = 1000
+took = until_(20)
+check(took < 2.5, ("then it goes: %.1f"):format(took))
+uis.last = "Enum.UserInputType.Keyboard"
+-- ANOTHER MAP later on: shown, three seconds at least, and not half a minute.
+for _, gone in ipairs({ 0, 0.5 }) do
+	run(1)
+	pieces = 0
+	map(8428)
+	check(second() and not up(), "the next map: its screen")
+	run(0.2) pieces = math.floor(8428 * (1 - gone))
+	took, seen = until_(60)
+	check(seen and took > 2.5 and took < 5.5, ("%d%% of it put away: %.1f s"):format(gone * 100, took))
+end
+-- One that comes slowly is waited for, however long.
+run(1) pieces = 0 map(8428)
+local held = true
+for i = 1, 200 do pieces = i * 40 run(0.1) render:Fire(0.1) if not second() then held = false end end
+check(held, "one that takes twenty seconds: waited for")
+pieces = 8428
+took = until_(20)
+check(took < 2.5, ("and not a moment more: %.1f"):format(took))
+-- The one that was up already (Zombies, a game starting on it).
+map(0, 3)
+took, seen = until_(20)
+check(seen and took > 2.5 and took < 5.5, ("up already: %.1f s of its picture"):format(took))
+config.cl_maploading = false map(8428)
+check(not second(), "cl_maploading 0: never")
+config.cl_maploading = true
 
 -- The tips fit on their line (about 100 letters of it).
 for _, t in ipairs(look.TIPS) do check(type(t) == "string" and #t <= 92, "too long: " .. tostring(t)) end

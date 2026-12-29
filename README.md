@@ -250,6 +250,13 @@ attribute, an image id; without one the screen is dark. The bar follows the
 map's parts arriving on your client, but never finishes faster than
 `sv_maploading_min` (3 seconds), and it moves in uneven steps the way real
 loading does. Then it holds at full for a moment and fades.
+- When the map is in is worked out by `ReplicatedFirst/MapArrival`: as many
+  pieces have come as it has, or no more have for 1.25 seconds. A mode may
+  put pieces of its map away as it starts (the Tycoon does with everything
+  nobody has bought): the server counts the map again for four seconds after
+  loading it, and nobody waits for what isn't coming.
+- Joining, there is no second screen: the load screen below waits for the
+  map too. This one is only seen then if you skip that.
 - `Glacier.ShowMapLoading(name, [seconds])` (server) puts it up for a map
   that's already there. Zombies does this when a game starts.
 - `Glacier.MapImage(name)` gives a map's picture; `Glacier.MapImage(name,
@@ -273,7 +280,10 @@ server says how it's going in attributes on ReplicatedStorage:
 sound in ReplicatedStorage, the world, Lighting and SoundService, and the
 ids that live only in modules -- each weapon's and item's sounds,
 animations and images, and every sound key's -- so nothing pops in or
-plays late. It waits 60 s at most (the rest keeps loading behind).
+plays late. It waits 60 s at most (the rest keeps loading behind). Last it
+waits for the mode to have started (`GlacierModeReady`, 8 s at most) and for
+the map to be in ("Loading the map 40%", 40 s at most), so there is one screen
+from joining to playing.
 The same screen covers moving between servers (`Player/TravelScreen`). Its
 pictures, name and tips: [docs/HUB.md](docs/HUB.md#the-loading-screen).
 
@@ -756,7 +766,10 @@ torch, medkit, food, tool, box, key, flask, dynamite, sled, drone, coin, gear, m
 star ...). `HudKit.Plate(parent, "slot", props, colour)` and `HudKit.Icon(image, "flask")` draw
 them in a pack's own HUD. An item shows one of the icons in place of its model with
 `icon = "flask"` in its module, or an uploaded picture with `icon = 1234567`. Without the
-sheet (`SHEET = 0`), plain shapes much like it stand in.
+sheet (`SHEET = 0`), plain shapes much like it stand in. On the HUD that leans as you look
+round (a `HudMount`) a plate is drawn as one whole picture, since a picture stretched in nine
+pieces shows its cuts when it is turned: make it about the shape it is on the sheet. A bar's
+fill is `HudKit.Share(plate, 0.4, size)`: a frame that clips it clips nothing once turned.
 
 Zombies keeps its brush strokes and blood; those, the rounds and the figures are another picture,
 `assets/hud/hud.png` (`tools/make_hud_texture.py` draws it): upload it and

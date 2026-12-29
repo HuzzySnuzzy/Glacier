@@ -386,7 +386,8 @@ says where to: "HARDPOINT / ICEBREAKER".
   game's own are `Tips` in its pack's `Hub`.
 - **`ReplicatedFirst/LoadScreen`** shows it on joining. Roblox carries the
   screen from the last server into the next, and this one takes it over
-  there, so nothing flashes in between.
+  there, so nothing flashes in between. It stays until the packs, what they
+  show, the mode and its map are in: one screen from joining to playing.
 - **`Player/TravelScreen`** hands it to Roblox as a teleport starts, and
   stays up while one that failed is tried again (up to four times, further
   apart), and comes down with why when it is given up. Roblox itself can get

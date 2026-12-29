@@ -158,6 +158,17 @@ function HudMotion.Mount(gui, x, y)
 	return frame
 end
 
+-- Whether it is on the pane, however deep: it is turned as that turns. (What Roblox cannot
+-- do on something turned: cut off what stands out of it, ClipsDescendants; and a picture
+-- stretched in nine pieces shows its cuts. HudKit's plates see to it themselves.)
+function HudMotion.Holds(inst)
+	while inst do
+		if ofFrame[inst] then return true end
+		inst = inst.Parent
+	end
+	return false
+end
+
 -- `frame`, somewhere in a mount and as large as what it is a part of, stands off it
 -- by `depth`. It is this that places it.
 function HudMotion.Layer(frame, depth)

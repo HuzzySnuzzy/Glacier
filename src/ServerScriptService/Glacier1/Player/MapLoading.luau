@@ -7,19 +7,23 @@
 -- and a bar along the bottom.
 --
 -- The bar is the map arriving on this client -- its pieces counted as
--- they come in -- but never faster than sv_maploading_min (3 s): a load
--- that is over in a blink still looks like one, and it moves in uneven
--- steps, as real loading does. Done, it fills, holds a moment, and fades.
--- cl_maploading 0: never shown to you.
+-- they come in (ReplicatedFirst/MapArrival) -- but never faster than
+-- sv_maploading_min (3 s): a load that is over in a blink still looks like
+-- one, and it moves in uneven steps, as real loading does. Done, it fills,
+-- holds a moment, and fades. cl_maploading 0: never shown to you.
+--
+-- WHILE YOU ARE JOINING it is under the join screen, which waits for the map
+-- too: in by the time that goes, this one is gone before it, not another
+-- screen to sit through. Only a Skip shows it, for as long as the map takes.
 
 local Players           = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService        = game:GetService("RunService")
 local TweenService      = game:GetService("TweenService")
-local CollectionService = game:GetService("CollectionService")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
+local MapArrival = require(game:GetService("ReplicatedFirst"):WaitForChild("MapArrival"))
 
 local MapLoading = {}
 
@@ -28,7 +32,6 @@ local ICE = Color3.fromRGB(141, 225, 255)
 local TEXT = Color3.fromRGB(238, 240, 246)
 local DIM = Color3.fromRGB(150, 156, 170)
 local HOLD = 0.4        -- seconds at full before it fades
-local GIVE_UP = 25      -- seconds past the least it waits for pieces that never come
 
 -- What it says it is doing, by how far along it is.
 local STEPS = {
@@ -57,16 +60,9 @@ local function titleOf(name)
 	return string.upper((string.gsub(tostring(name), "_", " ")))
 end
 
-local function liveMap(name)
-	for _, inst in ipairs(CollectionService:GetTagged("GlacierMap")) do
-		if inst.Name == name and inst:IsDescendantOf(workspace) then return inst end
-	end
-	return nil
-end
-
 function MapLoading.Init()
-	local plr = Players.LocalPlayer
-	local gui = make("ScreenGui", plr:WaitForChild("PlayerGui"), {
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local gui = make("ScreenGui", playerGui, {
 		Name = "GlacierMapLoading", ResetOnSpawn = false, IgnoreGuiInset = true, Enabled = false,
 		-- Over every menu and HUD; under the join screen (2000).
 		DisplayOrder = 1500, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
@@ -116,7 +112,10 @@ function MapLoading.Init()
 	make("UICorner", shine, { CornerRadius = UDim.new(1, 0) })
 
 	-- What is being shown.
-	local cur = nil   -- { id, name, parts, least, at, shown, speed, nextSpeed, counted, nextCount, doneAt }
+	local cur = nil   -- { map, under, skipped, shown, speed, nextSpeed, doneAt }
+
+	-- (ReplicatedFirst/LoadScreen's.)
+	local function joining() return playerGui:FindFirstChild("GlacierLoadScreen") ~= nil end
 
 	local function finish()
 		local mine = cur
@@ -130,26 +129,18 @@ function MapLoading.Init()
 	end
 
 	local function begin()
-		local id = ReplicatedStorage:GetAttribute("MapLoadId")
-		local name = ReplicatedStorage:GetAttribute("MapLoadName")
-		local at = tonumber(ReplicatedStorage:GetAttribute("MapLoadAt")) or 0
-		local least = tonumber(ReplicatedStorage:GetAttribute("MapLoadMin")) or 0
-		if id == nil or type(name) ~= "string" or name == "" then return end
-		if Config.Get("cl_maploading") == false then return end
+		local map = MapArrival.Now()
+		if not map or Config.Get("cl_maploading") == false then return end
 		-- An old one (it was over before you came in): nothing to show.
-		if workspace:GetServerTimeNow() - at > least + 4 and liveMap(name) then return end
-		cur = {
-			id = id, name = name, at = at, least = least,
-			parts = tonumber(ReplicatedStorage:GetAttribute("MapLoadParts")) or 0,
-			shown = 0, speed = 4, nextSpeed = 0, counted = 0, nextCount = 0, doneAt = nil,
-		}
-		picture.Image = Glacier.MapImage(name) or ""
-		title.Text = titleOf(name)
+		if workspace:GetServerTimeNow() - map.at > map.least + 4 and MapArrival.Live(map.name) then return end
+		cur = { map = map, under = joining(), shown = 0, speed = 4, nextSpeed = 0, doneAt = nil }
+		picture.Image = Glacier.MapImage(map.name) or ""
+		title.Text = titleOf(map.name)
 		status.Text = STEPS[1][2]
 		percent.Text = "0%"
 		fill.Size = UDim2.fromScale(0, 1)
 		gui.Enabled = true
-		TweenService:Create(root, TweenInfo.new(0.25), { GroupTransparency = 0 }):Play()
+		TweenService:Create(root, TweenInfo.new(cur.under and 0 or 0.25), { GroupTransparency = 0 }):Play()
 	end
 
 	ReplicatedStorage:GetAttributeChangedSignal("MapLoadId"):Connect(begin)
@@ -159,18 +150,19 @@ function MapLoading.Init()
 		local c = cur
 		if not c or c.finished then return end
 		local now = os.clock()
-		local elapsed = workspace:GetServerTimeNow() - c.at
-		local timeFrac = c.least > 0 and math.clamp(elapsed / c.least, 0, 1) or 1
-		-- The pieces that have come in, counted a few times a second.
-		local realFrac = 1
-		if c.parts > 0 then
-			if now >= c.nextCount then
-				c.nextCount = now + 0.25
-				local map = liveMap(c.name)
-				c.counted = map and #map:GetDescendants() or 0
+		local realFrac = c.map:Share(now)
+		if c.under then
+			if realFrac >= 1 then
+				cur, gui.Enabled = nil, false
+				return
 			end
-			realFrac = math.clamp(c.counted / c.parts, 0, 1)
-			if elapsed > c.least + GIVE_UP then realFrac = 1 end
+			c.under = joining()
+			-- (Let in by a Skip, you wait for the map and nothing else.)
+			c.skipped = not c.under
+		end
+		local timeFrac = 1
+		if not c.skipped and c.map.least > 0 then
+			timeFrac = math.clamp((workspace:GetServerTimeNow() - c.map.at) / c.map.least, 0, 1)
 		end
 		local target = math.min(timeFrac, realFrac)
 		-- Uneven, as loading is: a burst, a stall, a burst.
@@ -178,6 +170,8 @@ function MapLoading.Init()
 			c.nextSpeed = now + 0.15 + math.random() * 0.35
 			c.speed = math.random() < 0.25 and 0.4 or (2 + math.random() * 8)
 		end
+		-- (All in: no more stalls.)
+		if target >= 1 then c.speed = 10 end
 		c.shown = math.min(c.shown + (target - c.shown) * math.min(1, dt * c.speed), target)
 		if target >= 1 and c.shown > 0.985 then c.shown = 1 end
 		fill.Size = UDim2.fromScale(c.shown, 1)

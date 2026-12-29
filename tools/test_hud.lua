@@ -19,7 +19,8 @@ local function pair(x, y) return { X = x, Y = y } end
 Vector2 = { new = pair, zero = pair(0, 0) }
 Rect = { new = function(a, b, c, d) return { Min = pair(a, b), Max = pair(c, d) } end }
 UDim = { new = function(s, o) return { Scale = s, Offset = o } end }
-UDim2 = { new = function(a, b, c, d) return { a, b, c, d } end, fromOffset = function(x, y) return { 0, x, 0, y } end, fromScale = function(x, y) return { x, 0, y, 0 } end }
+local function udim2(a, b, c, d) return { a, b, c, d, X = UDim.new(a, b), Y = UDim.new(c, d) } end
+UDim2 = { new = udim2, fromOffset = function(x, y) return udim2(0, x, 0, y) end, fromScale = function(x, y) return udim2(x, 0, y, 0) end }
 local function colour(r, g, b) return { r, g, b, Lerp = function(s) return s end } end
 Color3 = { new = colour, fromRGB = colour }
 ColorSequence = { new = function(t) return t end }
@@ -70,7 +71,8 @@ local loaded = {
 	GunLevels = { On = function() return true end, Loaded = function() return true end, Get = function() return 100, 3, 40, 200 end, LastGain = function() return 0, math.huge end },
 	MyCareer = { LastGain = function() return 0, math.huge end },
 	CoreDial = { Face = function() return core end, Shown = function(on) coreShown = on end },
-	HudMotion = { Mount = function() mounts = mounts + 1 return thing("Frame") end },
+	HudMotion = { Mount = function() mounts = mounts + 1 local m = thing("Frame") m.mount = true return m end,
+		Holds = function(o) while o do if o.mount then return true end o = o.Parent end return false end },
 }
 game = { GetService = function(_, name) return name == "Players" and { LocalPlayer = thing("Player") } or thing(name) end }
 local gameModules = { WaitForChild = function(_, k) return k end }
@@ -120,6 +122,35 @@ State.currentWeaponStats, State.currentAmmo, State.reserveAmmo = guns.mp40, 32, 
 frame("a gun")
 check(said("32<font") and said("160</font>") and said("32/160") and said("USP") and said("12/72"), "its rounds, and the slots")
 check(said("MP40  ") and said("LV 3"), "its name and level")
+-- IT IS TURNED as you look round: nothing on it may be a picture in nine pieces (their cuts
+-- show), nor cut off by a frame (turned, that cuts nothing).
+do
+	local plates, cut, clip = 0, 0, 0
+	for _, o in ipairs(things) do
+		if not o.gone and o.attributes.Piece then
+			plates = plates + 1
+			if o.ScaleType == "Slice" then cut = cut + 1 end
+		end
+		if o.ClipsDescendants then clip = clip + 1 end
+	end
+	check(plates >= 8 and cut == 0, ("%d plates, %d of them in nine pieces"):format(plates, cut))
+	check(clip == 0, "nothing cut off by a frame: " .. clip)
+	local function bar() for _, o in ipairs(things) do if o.attributes.Piece == "fill" and not o.gone then return o end end end
+	local full, wide = bar().Size.X.Offset, bar().ImageRectSize.X
+	State.playerPuppet.attributes.Health = 25
+	frame("hurt")
+	check(math.abs(bar().Size.X.Offset - full / 4) < 0.01 and math.abs(bar().ImageRectSize.X - wide / 4) < 0.01 and bar().Visible, "a quarter of your health is a quarter of the bar, not squeezed")
+	State.playerPuppet.attributes.Health = 0
+	frame("none left")
+	check(not bar().Visible, "none, nothing")
+	State.playerPuppet.attributes.Health = 100
+	frame("whole again")
+	check(bar().Size.X.Offset == full and bar().ImageRectSize.X == wide and bar().Visible, "and all of it")
+	-- Off the moving HUD it keeps its corners whatever its shape.
+	local still = loaded.HudKit.Plate(thing("Frame"), "panel", { Size = UDim2.fromOffset(600, 60) })
+	check(still.ScaleType == "Slice", "a panel that stays put is still in nine")
+	still:Destroy()
+end
 State.currentAmmo = 5
 frame("low")
 check(said("to reload") and said("to reload").Visible, "Press R to reload")

@@ -9,12 +9,20 @@
 --                                          Without the sheet: plain shapes much like it
 --   HudKit.Tint(plate, colour)             its edge in another colour
 --   HudKit.Fade(plate, solid)              0 to 1
+--   HudKit.Share(plate, 0.4, size)         only that much of it, from the left (`size`: all of
+--                                          it): how full a bar is
 --   HudKit.Icon(image, "pick", colour)     an icon in an ImageLabel; false without the sheet
 --   HudKit.Kind(stats)                     which icon an item is, from its module
+--
+-- ON THE HUD THAT MOVES (HudMotion) a plate is its whole picture, not one stretched in nine
+-- pieces: turned, the cuts between those show as dark lines. So one there should be about the
+-- shape it is on the sheet, or its corners are pulled out of theirs.
 --
 -- The sheet is assets/hud/kit.png, drawn by tools/art/kit.py. Upload it (Studio: View > Asset
 -- Manager > Bulk Import) and put its id in SHEET. At 0 the stand-ins are used. (Changed the
 -- drawing? A new upload, and the new id here.)
+
+local HudMotion = require(script.Parent:WaitForChild("HudMotion"))
 
 local HudKit = {}
 
@@ -83,14 +91,15 @@ local GLASS = Color3.fromRGB(12, 16, 22)
 
 function HudKit.Has() return type(HudKit.SHEET) == "number" and HudKit.SHEET > 0 end
 
-function HudKit.Put(image, piece, colour)
+-- `whole`: never in nine pieces.
+function HudKit.Put(image, piece, colour, whole)
 	local at = HudKit.PIECES[piece]
 	if not (at and HudKit.Has()) then return false end
 	image.BackgroundTransparency = 1
 	image.Image = ("rbxassetid://%.0f"):format(HudKit.SHEET)
 	image.ImageRectOffset = Vector2.new(at[1], at[2])
 	image.ImageRectSize = Vector2.new(at[3], at[4])
-	local cut = HudKit.SLICES[piece]
+	local cut = not whole and HudKit.SLICES[piece]
 	if cut then
 		image.ScaleType = Enum.ScaleType.Slice
 		image.SliceCenter = Rect.new(cut[1], cut[2], at[3] - cut[3], at[4] - cut[4])
@@ -116,7 +125,7 @@ function HudKit.Plate(parent, piece, props, colour)
 	image.Name = "Plate"
 	image.BorderSizePixel = 0
 	image.BackgroundTransparency = 1
-	if not HudKit.Put(image, piece, colour or WHITE) then
+	if not HudKit.Put(image, piece, colour or WHITE, HudMotion.Holds(parent)) then
 		image.BackgroundColor3 = piece == "fill" and (colour or WHITE) or GLASS
 		image.BackgroundTransparency = SOLID[piece] or 0.4
 		if piece == "strip" then
@@ -151,6 +160,16 @@ function HudKit.Tint(plate, colour)
 	if plate:GetAttribute("Piece") == "fill" then plate.BackgroundColor3 = colour end
 	local edge = plate:FindFirstChild("Edge")
 	if edge then edge.Color = colour end
+end
+
+function HudKit.Share(plate, share, size)
+	share = math.clamp(share, 0, 1)
+	plate.Visible = share > 0
+	plate.Size = UDim2.new(size.X.Scale * share, size.X.Offset * share, size.Y.Scale, size.Y.Offset)
+	local at = HudKit.PIECES[plate:GetAttribute("Piece")]
+	if at and plate.Image ~= "" and plate.ScaleType ~= Enum.ScaleType.Slice then
+		plate.ImageRectSize = Vector2.new(math.max(at[3] * share, 1), at[4])
+	end
 end
 
 function HudKit.Fade(plate, solid)
