@@ -145,7 +145,7 @@ pellet is a round of its own here: through, off and into things as any.
   arms you see are your body's own: nearer than `avi_fadeoutdist` studs (1)
   they start to fade, and at two fifths of that they are not drawn. What is worn
   on them or held in the hand goes with them, or by itself when only it is in
-  the way. `cl_nearview 1` (Settings: "See through what is too close"; off unless a
+  the way. `avi_nearview 1` (Settings: "See through what is too close"; off unless a
   player turns it on): what is in the way even so goes see-through as well,
   the arms on a gun too, and in third person whatever of you comes within
   `avi_fadeoutdist_third` studs (4) of the camera (`GlacierModules/NearView`).
@@ -984,8 +984,8 @@ made (an upgraded special) keeps both sets of changes.
 | `vm_pushbackRotate` | 28 | degrees a gun against a wall tips down at full push |
 | `vm_armclear` | 0.8 | studs a swing is moved off from your eyes, at most, when an arm would come right past them; 0: never |
 | `avi_fadeoutdist` | 1 | first person with empty hands: your arms, and what is on them, start to fade this many studs from the camera, and are gone at two fifths of it; standing, walking and running they are 1.1 or more off. 0: never by how near |
-| `avi_fadeoutdist_third` | 4 | the same from outside, for all of you, with `cl_nearview` on |
-| `cl_nearview` | 0 | your own arms and body go see-through right at the camera, first person and third |
+| `avi_fadeoutdist_third` | 4 | the same from outside, for all of you, with `avi_nearview` on |
+| `avi_nearview` | 0 | your own arms and body go see-through right at the camera, first person and third |
 
 ## From code
 

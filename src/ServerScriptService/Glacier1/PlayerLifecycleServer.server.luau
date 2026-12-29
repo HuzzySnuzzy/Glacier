@@ -25,9 +25,9 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Health = require(script.Parent:WaitForChild("Health"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
-local Skins = require(script.Parent:WaitForChild("Skins"))   -- the R15 body over it (roblox_r15)
+local Skins = require(script.Parent:WaitForChild("Skins"))   -- the R15 body over it (avi_r15)
 local WornMarks = require(script.Parent:WaitForChild("WornMarks"))   -- a tail they wear, ears, a sword in the hand, for screens to see to
-local SpawnEffects = require(script.Parent:WaitForChild("SpawnEffects"))   -- roblox_spawneffects
+local SpawnEffects = require(script.Parent:WaitForChild("SpawnEffects"))   -- avi_spawneffects
 local Inventory = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 
 -- Cheat commands. Same list as the console gate in Glacier1 -- worth hoisting
@@ -54,7 +54,7 @@ local InventorySync = ensureRemote("InventorySync")
 -- NPCServer) an NPC's. Every client lays it down as a ragdoll from the pose
 -- it was drawing, carried on at info.vel and pushed by what killed it
 -- (info.dir, at, part, damage, blast: Health.RagdollInfo) -- Player/Ragdoll.
--- With cl_ragdolls off, its Death animation instead.
+-- With avi_ragdolls off, its Death animation instead.
 local BodyDied      = ensureRemote("BodyDied")
 
 --=====================================================================
@@ -264,7 +264,7 @@ end)
 --=====================================================================
 -- (on, velocity) from a player whose client has made its body a ragdoll,
 -- or got it back up; passed to everyone (puppet, on, velocity) so they lay
--- theirs down too. Only for the living, sv_ragdoll_command on, twice a
+-- theirs down too. Only for the living, avi_ragdoll_command on, twice a
 -- second at most. The body's own client keeps moving it where it lies.
 local RagdollLimp = ensureRemote("RagdollLimp")
 
@@ -296,7 +296,7 @@ RagdollLimp.OnServerEvent:Connect(function(plr, on, vel)
 	local puppet = Glacier.PuppetOf(plr)
 	if not puppet then return end
 	if on == true then
-		if Config.Values.sv_ragdoll_command == false or not Glacier.IsAlive(plr) then return end
+		if Config.Values.avi_ragdoll_command == false or not Glacier.IsAlive(plr) then return end
 		local t = os.clock()
 		if limpAt[plr] and t - limpAt[plr] < 0.5 then return end
 		limpAt[plr] = t

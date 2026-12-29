@@ -166,7 +166,7 @@ G.SetWeather("downpour")   -- or one by name: rain, downpour, snow, fog, freeze
   (SoundKeys' `rain_loop`), duller indoors. Your arms and gun get wet out in it
   (`Player/Wetness`): darker, shinier, beaded, dripping, and dry again under a
   roof (`cl_weather_wet`). In third person your body does. **Everyone else** --
-  players, NPCs, corpses, their guns -- only with `cl_weather_bodies 1`
+  players, NPCs, corpses, their guns -- only with `avi_weather 1`
   (Options, World: Everyone wet and frozen; off unless a player wants it).
   Water does the same to what goes into it, in any weather (docs/WATER.md).
   Beads gather drop by drop where the game allows live pictures
@@ -188,7 +188,7 @@ G.SetWeather("downpour")   -- or one by name: rain, downpour, snow, fog, freeze
   `GlacierModules/RainImages` (`assets/rain/snow.png`); without an id plain
   round flakes fall instead. `cl_weather_rain` is how thick, as for rain.
 - **frost** (`Player/Wetness`): your arms and gun freeze over (everyone's
-  bodies too with `cl_weather_bodies 1`), wherever
+  bodies too with `avi_weather 1`), wherever
   they are, about half as far under a roof: paler, ice crystals growing
   across them, cold air sinking off them. Beads of rain on them freeze
   under it. Firing warms a gun, and the frost draws back from it; out of the

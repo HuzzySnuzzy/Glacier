@@ -907,7 +907,7 @@ end
 local function Commit(body, pos, vel, deltaTime)
 	State.velocity = vel
 
-	local rotation = Config.cl_noOrient
+	local rotation = Config.avi_noturn
 		and CFrame.identity
 		or CFrame.Angles(0, math.rad(State.faceX or State.cameraX), 0)   -- (Player/FreeLook)
 

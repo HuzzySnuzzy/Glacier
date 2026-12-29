@@ -355,7 +355,7 @@ to move, or nudge them), or the game's guess: the end furthest from the
 grip and a third of the way back. A weapon with a `Melee` viewmodel
 animation of its own swings that instead (a rifle butt). A melee weapon in
 your hands goes down like a gun does, and is the blade that comes up. With
-empty hands the arms you see are your body's own (`cl_firstPersonBody`), with
+empty hands the arms you see are your body's own (`avi_firstperson`), with
 what is worn on them: they are out of sight until the knife is away again. Everyone else sees your right arm
 swipe, or stab after a lunge (BodyPose's `Swipe` and `Stab` acts), with
 the knife -- its own model -- and its trail in your hand.
@@ -906,7 +906,7 @@ front of the chest, turning it into the grip. The left arm drops while the
 right works and comes back with the gun; a quiet rattle as each is seated
 and taken. Done by hand over the animations, so any gun has it, and the
 weapon's Equip animation still plays as the arms are handed back. Not while
-lying down, downed, climbing, swimming or sitting; `cl_holster_anims 0`
+lying down, downed, climbing, swimming or sitting; `avi_holster_anims 0`
 (Options, Advanced, Bodies: Holster and draw) turns it off.
 
 A weapon's own say, in its module:
@@ -923,9 +923,9 @@ A weapon's own say, in its module:
 R6 body from behind; nudge `holsterOffset` in Position like the other
 offsets, and pick its **Holster spot** there.
 
-`sv_holsters 0` turns holstered guns off; `cl_gear_jiggle` and
-`cl_gear_sounds` (advanced settings) turn the swing and rattle off on your
-screen, and `cl_gear_jiggle_scale` (How much gear swings) scales every
+`avi_holsters 0` turns holstered guns off; `avi_gear_jiggle` and
+`avi_gear_sounds` (advanced settings) turn the swing and rattle off on your
+screen, and `avi_gear_jiggle_scale` (How much gear swings) scales every
 piece's swing at once, live: 2 twice as much, 0.5 half. A spot can be moved or added with `BodyGear.SetPoint(name, part, cf)`.
 
 **Tails.** An accessory called "Tail" worn on the hip (Waist) or the back
@@ -935,7 +935,7 @@ players, bots and NPCs, R6 and R15. Nothing to set up: the name is the
 accessory's own or the catalog's (a ponytail or a tailcoat is no tail).
 Any other accessory a pack puts on a body does the same with the attribute
 `Sway` (1 as much as a tail, 0.5 half; 0 keeps a tail still), given before
-the body is dressed or with `WornMarks.Mark(body)` after. `cl_tail_sway`
+the body is dressed or with `WornMarks.Mark(body)` after. `avi_tail_sway`
 (Settings, Bodies: Tails sway) is how much each player sees, 0 to 2.
 (`GlacierModules/Tails`, `Glacier1/WornMarks`, `Player/WornSway`.)
 
@@ -944,7 +944,7 @@ bunny ears) moves: flicks now and then, one side lower than the other, pricks
 up while standing, lies back at a run, bounces at a landing and comes round
 late when the head turns. A pair is mostly one mesh and moves as one; a hat or
 hair with ears on it moves whole, so only a third as much. Earrings and
-earmuffs are none, nor are gears or teddy bears. `cl_ear_move` (Settings,
+earmuffs are none, nor are gears or teddy bears. `avi_ear_move` (Settings,
 Bodies: Ears move), 0 to 2. (`GlacierModules/Ears`.)
 
 **Held in the hand.** An accessory an avatar carries in its hand (a sword, a
@@ -956,7 +956,7 @@ A weapon's or a card's arms never wear one. It is known
 by where it hangs and its shape: on an arm, about the hand, and more than a
 glove, a sleeve or a bracelet is; and by its name, its own or the catalog's.
 Wrong about one? The attribute `HandHeld` on the accessory, true or false.
-`sv_hide_handheld 0` leaves them all in view. (`GlacierModules/HandHeld`,
+`avi_hide_handheld 0` leaves them all in view. (`GlacierModules/HandHeld`,
 `Player/HandsFull`.)
 
 **Held in view, not in the hand.** A weapon with `viewHold = { at, arms,
@@ -1081,6 +1081,8 @@ and bottom.
   each page's tab shows how many it has. The **Changes** page lists
   every one with its value and default, says whether your settings are being
   saved, and can reset everything.
+- **Everything about the body** -- the puppet, your avatar, what it wears, how it
+  falls -- has a console name that begins with `avi_`: [docs/AVATAR.md](docs/AVATAR.md).
 - **Search** (`/` or Ctrl+F) finds any setting by name, description, console
   name or bound key, across every page.
 - **Keys**: each key is a chip; click one to remove just that key, or `+` to
@@ -1170,16 +1172,16 @@ rounds are yours, with the Scavenger ability or `sv_pickupAmmo all`
 
 Dead, your camera pulls back to watch your body fall before spectating
 starts. In a Multiplayer match with respawns it is then whoever got you that
-you see through, and in Search and Destroy your own side ([docs/MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Multiplayer/blob/main/docs/MULTIPLAYER.md#dead)). Bodies fade after `cl_ragdoll_time` seconds (10), the oldest first past
-`cl_ragdoll_max` (10). Settings -> Effects -> Bodies has these and
-`cl_ragdoll_force`, `cl_ragdoll_friction` and `cl_deathcam`; `cl_ragdolls 0`
+you see through, and in Search and Destroy your own side ([docs/MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Multiplayer/blob/main/docs/MULTIPLAYER.md#dead)). Bodies fade after `avi_ragdoll_time` seconds (10), the oldest first past
+`avi_ragdoll_max` (10). Settings -> Effects -> Bodies has these and
+`avi_ragdoll_force`, `avi_ragdoll_friction` and `cl_deathcam`; `avi_ragdolls 0`
 brings the death animation back.
 
 **`ragdoll [seconds]`**, for fun: go limp and fall as you are, seen by
 everyone. The camera follows your body (the mouse turns it), and you get up
 on your feet where it lies after 4 seconds (`ragdoll 0`: until you say), on
 Jump, or on `ragdoll` again. Shot dead while limp, the ragdoll is your corpse.
-`sv_ragdoll_command 0` turns it off.
+`avi_ragdoll_command 0` turns it off.
 
 Limp is no way round fall damage. A body that stops hard -- a fall, a wall
 at speed -- costs what a landing at that speed would (the speed it lost in
@@ -1492,10 +1494,10 @@ up again, as Roblox's own backpack does (a mode's to set; Tycoon does).
 
 ## R15 bodies
 
-Everything is R6. `roblox_r15 1` puts an R15 body over everybody's in the world, playing the
+Everything is R6. `avi_r15 1` puts an R15 body over everybody's in the world, playing the
 same R6 animations live; your own arms, and what a round hits, stay R6.
-`roblox_avataranims 1` lets players walk, run and jump as their own avatar does, and
-`roblox_spawneffects 1` plays their Roblox Plus spawn effect. All off by themselves, for a pack
+`avi_anims 1` lets players walk, run and jump as their own avatar does, and
+`avi_spawneffects 1` plays their Roblox Plus spawn effect. All off by themselves, for a pack
 to turn on: [docs/R15.md](docs/R15.md).
 
 ## Chat and scoreboard

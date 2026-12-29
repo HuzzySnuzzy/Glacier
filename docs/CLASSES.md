@@ -83,7 +83,7 @@ gear = {
 - **How it looks:** `look` puts clothing and accessories on the body over
   the player's own avatar, and takes them off with the piece. It uses
   catalog ids, the same shape as an NPC kind's look. The first-person arms
-  wear the new shirt too. `sv_gear_looks 0` turns looks off.
+  wear the new shirt too. `avi_gear_looks 0` turns looks off.
 - **On both sides:** `Worn_<slot>` = class, and `ArmorSet_<id>` = true for
   each full set, are attributes on the Player.
 - **Console:** `gear_status` lists what you have on and how far through each

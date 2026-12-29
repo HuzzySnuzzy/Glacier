@@ -152,10 +152,10 @@ Hud.Init()
 Leaderboard.Init()
 Chat.Init()
 RobloxMenu.Init()
-require(script.R15Drive).Start()       -- the R15 bodies over the R6 ones (roblox_r15)
+require(script.R15Drive).Start()       -- the R15 bodies over the R6 ones (avi_r15)
 WornSway.Start()
 HandsFull.Start()
-require(script.SpawnGuard).Start()     -- a Roblox character comes in for a moment (roblox_spawneffects)
+require(script.SpawnGuard).Start()     -- a Roblox character comes in for a moment (avi_spawneffects)
 PacksPage.Init()
 MapLoading.Init()
 SoundReceiver.Init()
@@ -826,7 +826,7 @@ local function renderClock(buf, interp)
 end
 
 local remoteHolding = {}   -- [Player] = true while their last packet named something held
--- NPC BODIES STAND ON THEIR FEET as yours does (Visuals, cl_plantFeet): the
+-- NPC BODIES STAND ON THEIR FEET as yours does (Visuals, avi_plantfeet): the
 -- server places an NPC's root at a guessed height over its feet (FEET in
 -- its packet -- lower crouched), and every client moves it to where the
 -- feet of the pose actually playing reach the ground. Without it a crouch
@@ -858,7 +858,7 @@ local function drawRemote(plr, buf, interp, dt)
 		local feet = cf and not plr:IsA("Player") and npcFeet[plr]
 		-- (Not in the middle of an act -- a climb, clawing at boards: the
 		-- legs are lifted on purpose, BodyPose.)
-		if feet and feet.placed and not feet.air and Config.cl_plantFeet ~= false
+		if feet and feet.placed and not feet.air and Config.avi_plantfeet ~= false
 			and puppet:GetAttribute("PoseAct") == nil and puppet:GetAttribute("FreeBody") ~= true then
 			if due or not feet.reach then
 				local reach = Visuals.FeetBelowRoot(puppet)
@@ -980,7 +980,7 @@ task.spawn(function()
 	end
 	-- ANY BODY DYING -- a player's (yours too), an NPC's, a dummy's: it
 	-- falls as a ragdoll from the pose it is drawn in, pushed by what killed
-	-- it (Player/Ragdoll). With cl_ragdolls off, its Death animation, held.
+	-- it (Player/Ragdoll). With avi_ragdolls off, its Death animation, held.
 	local BodyDied = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("BodyDied", 60)
 	if BodyDied then
 		BodyDied.OnClientEvent:Connect(function(puppet, info)
@@ -1021,7 +1021,7 @@ task.spawn(function()
 				-- A pool spreading under it once it lands (Player/Gore).
 				Gore.Pool(puppet, rec and function() return Ragdoll.TorsoPosition(puppet) end or nil)
 			end
-			if Config.Values.cl_ragdolls == false then
+			if Config.Values.avi_ragdolls == false then
 				fallen(nil)
 			else
 				-- (Several dying at once lie down a frame apart; yours at once.)
@@ -1148,7 +1148,7 @@ end
 -- follows it, turned by the mouse. You get up -- on your feet, over where
 -- your body lies -- when the time is up (4 s; 0 for until you say), on
 -- Jump after a moment, or on `ragdoll` again. Shot dead while limp, the
--- ragdoll is your corpse. sv_ragdoll_command 0 turns it off.
+-- ragdoll is your corpse. avi_ragdoll_command 0 turns it off.
 
 local RagdollLimp = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):WaitForChild("RagdollLimp", 10)
 local limp = nil   -- { puppet, untilT, minUntil }
@@ -1247,7 +1247,7 @@ local function goLimp(seconds)
 	local puppet = State.playerPuppet
 	if not (puppet and State.playerBody) then return false, "you have no body" end
 	if State.inVehicle then return false, "not while driving" end
-	if Config.Values.sv_ragdoll_command == false then return false, "the server has turned it off (sv_ragdoll_command 0)" end
+	if Config.Values.avi_ragdoll_command == false then return false, "the server has turned it off (avi_ragdoll_command 0)" end
 	local rec = Ragdoll.Become(puppet, { vel = State.velocity or Vector3.zero }, { limp = true, keepHeld = true })
 	if not rec then return false, "your body could not be made a ragdoll" end
 	local now = os.clock()
@@ -1316,7 +1316,7 @@ if RagdollLimp then
 		if typeof(puppet) ~= "Instance" or not puppet.Parent then return end
 		if puppet == State.playerPuppet then return end
 		if on then
-			if Config.Values.cl_ragdolls == false then return end
+			if Config.Values.avi_ragdolls == false then return end
 			pcall(Ragdoll.Become, puppet, { vel = typeof(vel) == "Vector3" and vel or Vector3.zero }, { limp = true, keepHeld = true })
 		elseif not puppet:GetAttribute("Dead") then
 			Ragdoll.Remove(puppet, false)

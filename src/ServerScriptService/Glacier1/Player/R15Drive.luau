@@ -1,7 +1,7 @@
 -- ModuleScript: R15Drive
 -- Parent: Player
 --
--- THE R15 BODIES YOU SEE, POSED (roblox_r15 1, docs/R15.md). The server puts an R15
+-- THE R15 BODIES YOU SEE, POSED (avi_r15 1, docs/R15.md). The server puts an R15
 -- body over each R6 one (Glacier1/Skins); here, every frame, once the R6 body's own
 -- pose is finished -- its animations, how it lies, where it aims (LookPose.After) --
 -- the R15 one is laid over it (GlacierModules/R15Skin, which has the sums).
@@ -9,7 +9,7 @@
 -- A STEP LOOKS LIKE ONE: an R6 leg swings through straight, so an R15 foot is picked up
 -- as its leg comes forward, the faster the higher.
 --
--- THE PLAYER'S OWN ANIMATIONS (roblox_avataranims 1): standing, walking, running, a
+-- THE PLAYER'S OWN ANIMATIONS (avi_anims 1): standing, walking, running, a
 -- jump, a fall, a ladder, swimming -- as their avatar does it anywhere on Roblox. With
 -- something in their hands, what it does there -- held, aimed, fired, reloaded, swung --
 -- is its own R6 animations laid over the avatar's: the arms are those, the
@@ -170,7 +170,7 @@ end
 -- The tracks for `does`, playing; whether there is anything to show.
 local function play(rec, does, scale, dt)
 	local want, rate = nil, 1
-	local times = math.clamp(tonumber(Config.Values.roblox_animspeed) or 1, 0.2, 3)
+	local times = math.clamp(tonumber(Config.Values.avi_animspeed) or 1, 0.2, 3)
 	if does == "Go" then
 		local w, r = trackOf(rec, "Walk"), trackOf(rec, "Run")
 		local walk, run = goes(rec, "Walk", Stride.WALK, dt), goes(rec, "Run", Stride.RUN, dt)
@@ -275,7 +275,7 @@ local function step(rec, dt)
 	local ease = since * math.max(scale, 0.05)
 
 	-- The avatar's own animation, as far as it goes.
-	local does = not dead and Config.Values.roblox_avataranims == true and not rec.npc and DOES[state] or nil
+	local does = not dead and Config.Values.avi_anims == true and not rec.npc and DOES[state] or nil
 	if does and not (puppet:GetAttribute("Crawling") or puppet:GetAttribute("PoseAct")) then
 		does = still(rec, does, since)
 		local angle, way = R15Skin.Way(rec.vx, rec.vz)

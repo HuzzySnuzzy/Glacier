@@ -263,7 +263,7 @@ They are carried on the puppet as `Anim_<Name>` attributes, and each client
 builds the body's set from the players' with these in their place. Every
 body -- player or NPC -- falls as a **ragdoll** when it dies (README,
 Ragdolls): from the pose it was in, at the speed it was moving, pushed by
-what killed it. A client with `cl_ragdolls 0` plays the `Death` animation
+what killed it. A client with `avi_ragdolls 0` plays the `Death` animation
 instead (`AnimDefs.PUPPET`, or the kind's `animations.Death`), held on its
 last frame. Players have no melee animation, so without a swap a blow just
 lands.
@@ -718,7 +718,7 @@ gun when it buys a better one off the wall), then its kind's `carry` list
 wears the first pistol in its `weapons` on its hip; `carry = false` (or
 "none") wears nothing. It draws one when its magazine runs dry up close
 (Its hands, below). A body of any shape has nowhere to put them; a dead one keeps
-what it had on. `sv_holsters 0` turns them off with the players'.
+what it had on. `avi_holsters 0` turns them off with the players'.
 
 **Its hands** (`NPCTactics`), for any armed kind:
 

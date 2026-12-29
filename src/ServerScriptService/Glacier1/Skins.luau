@@ -1,7 +1,7 @@
 -- ModuleScript: Skins
 -- Parent: Glacier1
 --
--- R15 MODE, the server's side (roblox_r15 1, docs/R15.md): the R15 body put over
+-- R15 MODE, the server's side (avi_r15 1, docs/R15.md): the R15 body put over
 -- each R6 one (GlacierModules/R15Skin says what that is; each screen poses it,
 -- Player/R15Drive). The R6 body stays, unseen: what animates, aims, holds the gun
 -- and is hit is still that. Until the R15 one is built (it waits on the web), or if
@@ -14,7 +14,7 @@
 --   Skins.Take(puppet)              off again
 --   Skins.HideLimbs(puppet, names)  R6 names: those limbs gone from sight on both
 --
--- Turned on or off while the game runs, every body follows. roblox_r15_npcs 0 keeps
+-- Turned on or off while the game runs, every body follows. avi_r15_npcs 0 keeps
 -- it to the players.
 
 local Players           = game:GetService("Players")
@@ -33,7 +33,7 @@ local worn = setmetatable({}, { __mode = "k" })    -- [puppet] = { npc }: every 
 local turn = setmetatable({}, { __mode = "k" })    -- [puppet] = the newest build asked of it
 
 local function wanted(npc)
-	return Config.Values.roblox_r15 == true and not (npc and Config.Values.roblox_r15_npcs == false)
+	return Config.Values.avi_r15 == true and not (npc and Config.Values.avi_r15_npcs == false)
 end
 Skins.Wanted = wanted
 
@@ -344,7 +344,7 @@ local function again()
 		end
 	end
 end
-Config.OnChange("roblox_r15", again)
-Config.OnChange("roblox_r15_npcs", again)
+Config.OnChange("avi_r15", again)
+Config.OnChange("avi_r15_npcs", again)
 
 return Skins

@@ -5,7 +5,7 @@
 -- Glacier1/WornMarks, GlacierModules/HandHeld) is out of sight while the body that wears
 -- it holds a weapon or an item, on players, bots and NPCs, R6 bodies and R15 ones; and
 -- back a moment after the hands are empty. With its lights and particles, on this screen
--- alone. sv_hide_handheld 0: left as they are.
+-- alone. avi_hide_handheld 0: left as they are.
 --
 -- By Transparency, not LocalTransparencyModifier: that one is written by whoever hides a
 -- body from the eyes in it (Character, Spectate, Ragdoll). A body that falls is copied as
@@ -65,7 +65,7 @@ end
 
 function HandsFull.Update()
 	if next(worn) == nil then return end
-	local on = Config.Values.sv_hide_handheld ~= false
+	local on = Config.Values.avi_hide_handheld ~= false
 	local now = os.clock()
 	for acc, rec in pairs(worn) do
 		local body = acc.Parent

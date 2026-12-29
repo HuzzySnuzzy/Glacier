@@ -113,7 +113,7 @@ rawset(world, "p", setmetatable({ CurrentCamera = { CFrame = { Position = vec(0,
 
 local clock, rain, dry, cold, heat = 0, 0, false, 0, 0
 os.clock = function() return clock end
-local Config, State = { cl_weather_wet = 1, cl_weather_bodies = true }, {}
+local Config, State = { cl_weather_wet = 1, avi_weather = true }, {}
 -- [body] = its ragdoll's record, [ragdoll] = its body (Player/Ragdoll).
 local fallen, stoodFor = {}, {}
 buffer = { copy = function(to, _, from) to[1], to[2] = from[1], from[2] end }
@@ -239,7 +239,7 @@ head.LocalTransparencyModifier = 0
 run(20)
 check(look(p) == soaked, "soaked is as wet as it gets: nothing builds up")
 
--- With an R15 body over one (roblox_r15): that one is wet, what is under it is left be.
+-- With an R15 body over one (avi_r15): that one is wet, what is under it is left be.
 do
 	local m, over = body(vec(9, 5, 0))
 	for _, d in ipairs(m:GetChildren()) do
@@ -788,15 +788,15 @@ do
 	check(chest.Color.B > 0.5 and count(part, "GlacierWet") == 0, "no picture: pale all the same")
 end
 
--- ONLY YOU (cl_weather_bodies off, as it is unless switched on) ----------------
+-- ONLY YOU (avi_weather off, as it is unless switched on) ----------------
 do
 	ids.frost = "rbxassetid://55"
 	local q, _, chest = fresh(true)
 	local plain = look(q)
 	cold, rain, dry = 0, 1.6, false
 	run(12)
-	check(look(q) ~= plain and count(q, "GlacierWet") > 0, "everyone's, with cl_weather_bodies")
-	Config.cl_weather_bodies = false
+	check(look(q) ~= plain and count(q, "GlacierWet") > 0, "everyone's, with avi_weather")
+	Config.avi_weather = false
 	run(0.5)
 	check(look(q) == plain, "off: everyone else dry at once")
 	local arms = make("Model", "Viewmodel", world)
@@ -846,7 +846,7 @@ do
 	run(60)
 	check(look(me) == bare, "which dries")
 	pool, State.waterLevel, State.isThirdPerson, State.viewmodel, State.playerPuppet = nil, 0, false, nil, nil
-	Config.cl_weather_bodies = true
+	Config.avi_weather = true
 end
 
 -- Its crystals grow from where the picture has them start.

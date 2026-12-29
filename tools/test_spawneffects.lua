@@ -1,4 +1,4 @@
--- tools/test_spawneffects.lua: a Roblox Plus player's spawn effect (roblox_spawneffects),
+-- tools/test_spawneffects.lua: a Roblox Plus player's spawn effect (avi_spawneffects),
 -- outside Roblox on stand-ins: the server's part (Glacier1/SpawnEffects, the real one)
 -- and the player's (Player/SpawnGuard, the real one). Who gets one, what is hidden and what
 -- is left, that it goes with the body and is gone after, a spawn with no ForceField, and
@@ -92,7 +92,7 @@ workspace.CurrentCamera = new("Camera")
 local Players = new("Players")
 local StarterGui = new("StarterGui", nil, nil, { ResetPlayerGuiOnSpawn = true })
 local GuiService = new("GuiService", nil, nil, { TouchControlsEnabled = true })
-local V = { roblox_spawneffects = false }
+local V = { avi_spawneffects = false }
 local store = new("ReplicatedStorage")
 local ConfigM = { Values = V }
 local requires = {}
@@ -172,7 +172,7 @@ check(StarterGui.ResetPlayerGuiOnSpawn == false, "the PlayerGui is kept from the
 local plus, free = player("Plus", true), player("Free", false)
 local b, r = body(5)
 check(SE.Play(plus, b) == false and loads == 0, "off by itself: nothing is loaded")
-V.roblox_spawneffects = true
+V.avi_spawneffects = true
 check(SE.Play(free, b) == false and loads == 0, "nobody without Plus is given a character")
 local old = player("Old", nil)
 check(SE.Play(old, b) == false and loads == 0, "nor where Roblox does not say")

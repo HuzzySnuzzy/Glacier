@@ -24,7 +24,7 @@ local Ears = {}
 
 Ears.TAG = "GlacierEars"
 Ears.MUCH = "EarsMuch"         -- on an accessory: Ears.Much
-Ears.VAR = "cl_ear_move"
+Ears.VAR = "avi_ear_move"
 
 local V3 = Vector3.new
 

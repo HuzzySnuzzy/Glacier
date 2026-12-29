@@ -74,7 +74,7 @@ local Players = { LocalPlayer = me, PlayerAdded = signal(), PlayerRemoving = sig
 function Players:GetPlayerByUserId(id) for _, p in ipairs(list) do if p.UserId == id then return p end end end
 local keys = signal()
 local Mouse = { InputBegan = keys, InputChanged = signal(), GetMouseDelta = function() return { X = 0, Y = 0 } end, IsKeyDown = function() return false end, GetLastInputType = function() return "Keyboard" end }
-local Config = { spec_everyone = false, spec_allowFreecam = false, spec_freeze_time = 1.5, spec_forcemode = 0, spec_mode = 0, spec_firstPersonBody = false, spec_hud = true,
+local Config = { spec_everyone = false, spec_allowFreecam = false, spec_freeze_time = 1.5, spec_forcemode = 0, spec_mode = 0, avi_spectate_body = false, spec_hud = true,
 	spec_fov = 0, fov = 80, spec_lerp = 0, spec_cycleOnTargetLost = true, spec_firstPersonHeight = 0.8, spec_freecamSpeed = 30, cl_deathcam = true, Set = function() end }
 local State = { playerBody = {} }
 

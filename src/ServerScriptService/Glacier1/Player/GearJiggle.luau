@@ -15,11 +15,11 @@
 --   seen) -- this screen's alone, never sent. Not its Transform: the body's
 --   Animator writes every joint's Transform each frame, so a swing put
 --   there was gone before it was drawn.
---   cl_gear_jiggle 0: still. A piece's GearJiggle scales it (0: never), and
---   cl_gear_jiggle_scale scales every piece's at once, read every frame (2
+--   avi_gear_jiggle 0: still. A piece's GearJiggle scales it (0: never), and
+--   avi_gear_jiggle_scale scales every piece's at once, read every frame (2
 --   twice as much, 0.5 half).
 --
---   RATTLES on the body's steps while it runs (cl_gear_sounds 0: quiet):
+--   RATTLES on the body's steps while it runs (avi_gear_sounds 0: quiet):
 --   its GearSound -- a sound key or an asset id; the weapon's holsterSound,
 --   "gear_rattle" unset -- quietly, at it.
 --
@@ -194,9 +194,9 @@ function GearJiggle.Update(dt)
 	if dt <= 0 then return end
 	dt = math.min(dt, 1 / 20)
 
-	-- How much, for everything (cl_gear_jiggle_scale), live.
-	local scale = math.max(tonumber(Config.cl_gear_jiggle_scale) or 1, 0)
-	local on = Config.cl_gear_jiggle ~= false and scale > 0
+	-- How much, for everything (avi_gear_jiggle_scale), live.
+	local scale = math.max(tonumber(Config.avi_gear_jiggle_scale) or 1, 0)
+	local on = Config.avi_gear_jiggle ~= false and scale > 0
 	-- Room to swing further when it's turned up (never past ~70 degrees).
 	local maxSwing = math.min(MAX_SWING * math.max(scale, 1), 1.2)
 	local maxBob = math.min(MAX_BOB * math.max(scale, 1), 0.5)
@@ -209,7 +209,7 @@ function GearJiggle.Update(dt)
 	local camPos = cam and cam.CFrame.Position or Vector3.zero
 	InView.Look()
 	moveBodies(dt, camPos)
-	local rattle = Config.cl_gear_sounds ~= false
+	local rattle = Config.avi_gear_sounds ~= false
 
 	for model, p in pairs(pieces) do
 		local joint = p.joint
@@ -266,8 +266,8 @@ Config.Command("gear_jiggle", {
 	args = {},
 	help = "list the gear on bodies this screen swings, and how far each is swung now",
 	run = function(ctx)
-		local lines = { ("cl_gear_jiggle %s   cl_gear_jiggle_scale %s"):format(
-			tostring(Config.cl_gear_jiggle), tostring(Config.cl_gear_jiggle_scale)) }
+		local lines = { ("avi_gear_jiggle %s   avi_gear_jiggle_scale %s"):format(
+			tostring(Config.avi_gear_jiggle), tostring(Config.avi_gear_jiggle_scale)) }
 		local n = 0
 		for model, p in pairs(pieces) do
 			n += 1
@@ -277,7 +277,7 @@ Config.Command("gear_jiggle", {
 				math.deg(p.x.X), math.deg(p.x.Z), p.x.Y, tostring(p.jig),
 				m and m.vel and string.format("%.1f", Vector3.new(m.vel.X, 0, m.vel.Z).Magnitude) or "-"))
 		end
-		if n == 0 then table.insert(lines, "  none found (sv_holsters, or nobody carries anything)") end
+		if n == 0 then table.insert(lines, "  none found (avi_holsters, or nobody carries anything)") end
 		local reply = ctx and ctx.reply or print
 		reply(table.concat(lines, "\n"))
 		return true

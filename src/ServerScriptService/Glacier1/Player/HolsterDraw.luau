@@ -27,7 +27,7 @@
 --
 -- Not while the body is lying down, downed, in an act, climbing, swimming,
 -- sitting, dead, of any shape (no R6 arms), or further than RANGE from the
--- camera. cl_holster_anims 0: never.
+-- camera. avi_holster_anims 0: never.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
@@ -198,7 +198,7 @@ local function weld(name, part0, part1, c0, c1)
 end
 
 local function rattle(at)
-	if Config.cl_gear_sounds == false or typeof(at) ~= "Vector3" then return end
+	if Config.avi_gear_sounds == false or typeof(at) ~= "Vector3" then return end
 	pcall(Sounds.PlayAt, BodyGear.DEFAULT_SOUND, at, 1 + (math.random() - 0.5) * 0.15, 0.9)
 end
 
@@ -223,7 +223,7 @@ end
 
 local function begin(puppet, fromClass, toClass, holding)
 	finish(puppet)
-	if Config.cl_holster_anims == false then return end
+	if Config.avi_holster_anims == false then return end
 	if puppet:GetAttribute("FreeBody") == true or puppet:GetAttribute("Dead") == true then return end
 	if BodyPose.Busy(puppet) then return end
 	local state = BodyPose.StateOf(puppet)

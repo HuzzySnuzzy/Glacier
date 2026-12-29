@@ -109,7 +109,7 @@ local function dress(plr)
 	local key = lookKey(plr)
 	local last = dressedAs[plr]
 	if last and last.puppet == puppet and last.key == key then return end
-	if Config.Values.sv_gear_looks == false then return end
+	if Config.Values.avi_gear_looks == false then return end
 	dressing[plr] = true
 	task.spawn(function()
 		local ok, err = pcall(function()

@@ -421,7 +421,7 @@ comes first.
 
 <a name="r15-animations"></a>
 **An animation made for R15** does nothing here: bodies and arms are R6 (also with
-`roblox_r15 1`, which plays R6 animations on R15 bodies: [R15.md](R15.md)). Dev
+`avi_r15 1`, which plays R6 animations on R15 bodies: [R15.md](R15.md)). Dev
 Tools' **Anims** tab makes an R6 one from it, for a weapon, an item or an NPC:
 
 1. Paste its id or link and press **Load**, or select it in the Explorer (the
@@ -1011,16 +1011,17 @@ mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
 
 Settings of the server's, for a game that would rather feel like any other on Roblox.
 A mode sets them while it runs (`Glacier.Set("roblox_chat", true)`) and puts them back as
-it stops; the console and Dev Tools can too. All take effect at once.
+it stops; the console and Dev Tools can too. All take effect at once. Everything to do with
+the body is `avi_`, and there is more of it than this: [AVATAR.md](AVATAR.md).
 
 | Cvar | Default | |
 |---|---|---|
 | `roblox_chat` | 0 | 1: Roblox's own chat window, with bubbles over the bodies. Glacier's chat goes off by itself, whatever a player's `cl_chat` says; lines the game says (`Glacier.ChatSystem`) go into Roblox's window |
 | `roblox_allowrespawn` | 0 | 1: the Respawn button in Roblox's menu (Esc) works: the player dies where they stand and your mode brings them back as it does anybody. 0: it is greyed out. Tycoon turns it on |
-| `roblox_r15` | 0 | 1: every body in the world is seen on R15, playing your R6 animations ([R15.md](R15.md)). `roblox_r15_npcs 0` keeps NPCs R6. Tycoon turns it on |
-| `roblox_avataranims` | 0 | 1: on R15, players stand, walk, run, jump and swim with their own avatar's animations. Tycoon turns it on |
-| `roblox_animspeed` | 1 | how fast those play: 0.8 slower legs, 1.2 quicker ones |
-| `roblox_spawneffects` | 0 | 1: a player's own spawn effect (Roblox Plus) plays as they come in and come back; the place needs it on in Avatar Settings too |
+| `avi_r15` | 0 | 1: every body in the world is seen on R15, playing your R6 animations ([R15.md](R15.md)). `avi_r15_npcs 0` keeps NPCs R6. Tycoon turns it on |
+| `avi_anims` | 0 | 1: on R15, players stand, walk, run, jump and swim with their own avatar's animations. Tycoon turns it on |
+| `avi_animspeed` | 1 | how fast those play: 0.8 slower legs, 1.2 quicker ones |
+| `avi_spawneffects` | 0 | 1: a player's own spawn effect (Roblox Plus) plays as they come in and come back; the place needs it on in Avatar Settings too |
 | `sv_tutorial` | 1 | 0: a new player is not shown round the engine here ([below](#showing-a-new-player-round)) |
 | `sv_blood` | 1 | 0: no blood in the game, on hits, walls or under bodies, and nobody loses a limb. Tycoon turns it off |
 

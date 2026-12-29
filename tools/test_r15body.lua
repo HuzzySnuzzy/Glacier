@@ -112,7 +112,7 @@ end
 --=====================================================================
 -- THE GAME ROUND IT
 --=====================================================================
-local V, heard = { roblox_r15 = true, roblox_r15_npcs = true, roblox_avataranims = false }, {}
+local V, heard = { avi_r15 = true, avi_r15_npcs = true, avi_anims = false }, {}
 local Config = { Values = V, OnChange = function(k, f) heard[k] = f end }
 local function set(k, v) V[k] = v if heard[k] then heard[k](v) end end
 local state, seen, scale, busy = {}, { on = true, far = 5 }, 1, false
@@ -318,15 +318,15 @@ do
 	two.Parent:Destroy()
 
 	-- OFF and ON in the middle of a game.
-	set("roblox_r15", false)
+	set("avi_r15", false)
 	check(T.M.Of(m) == nil and parts.Torso.Transparency == 0 and parts.Head:FindFirstChild("face").Transparency == 0 and hat.Transparency == 0, "off: the R6 body as it was")
 	check(parts.Torso:GetAttribute("SkinHid") == nil, "with nothing left on it")
-	set("roblox_r15", true)
+	set("avi_r15", true)
 	check(T.M.Of(m) ~= nil and parts.Torso.Transparency == 1, "on again")
 	-- One that cannot be built.
-	set("roblox_r15", false)
+	set("avi_r15", false)
 	fails = true
-	V.roblox_r15 = true
+	V.avi_r15 = true
 	check(Skins.Wear(m, description("s9")) == false and #warned == 1 and parts.Torso.Transparency == 0, "one that cannot be built stays R6, and says so")
 	Skins.Wear(m, description("s10"))
 	check(#warned == 1, "once")
@@ -354,17 +354,17 @@ do
 	check(skin:FindFirstChild("UpperTorso").Material == "Material.Ice" and skin:FindFirstChild("UpperTorso").Color == "blue", "ice is ice")
 	check(skin:FindFirstChild("LeftFoot").Transparency == 1 and skin:FindFirstChild("LeftHand").Transparency == 0, "a crawler has no legs")
 	Skins.HideLimbs(m, { "Right Leg", "Right Arm" })
-	set("roblox_r15_npcs", false)
+	set("avi_r15_npcs", false)
 	check(T.M.Of(m) == nil and parts["Left Leg"].Transparency == 1 and parts["Right Arm"].Transparency == 1 and parts["Left Arm"].Transparency == 0, "players only: R6 again, what it lost still lost")
 	-- One copied with its skin on, spawned while NPCs are R6.
-	set("roblox_r15_npcs", true)
+	set("avi_r15_npcs", true)
 	local copy = m:Clone()
 	local raw = new("Part", "NPC2", workspace)
 	copy.Parent = raw
 	check(T.M.Of(copy) and Skins.Worn(copy, true), "a copy has its own")
-	V.roblox_r15_npcs = false
+	V.avi_r15_npcs = false
 	check(Skins.Worn(copy, true) == false and T.M.Of(copy) == nil and copy:FindFirstChild("Torso").Transparency == 0, "or loses it")
-	V.roblox_r15_npcs = true
+	V.avi_r15_npcs = true
 	m.Parent:Destroy()
 	raw:Destroy()
 end
@@ -401,7 +401,7 @@ do
 	check(next(tracks) == nil, "none of the avatar's animations with that setting off")
 
 	-- Its own animations: legs only, with a gun.
-	V.roblox_avataranims = true
+	V.avi_anims = true
 	run(1)
 	check(tracks.Idle and tracks.Idle.IsPlaying and tracks.Idle.Looped, "its own idle")
 	check(handOff() < 0.05, "and the hand still on the gun")
@@ -458,10 +458,10 @@ do
 	check(tracks.Walk.IsPlaying ~= tracks.Run.IsPlaying, "slower: one of the two, not some of each")
 	go = vec(0, 0, -22.7)
 	runs(2, 19)
-	V.roblox_animspeed = 0.8
+	V.avi_animspeed = 0.8
 	runs(1, 19)
 	check(math.abs(tracks.Run.speed - 0.8 * 22.7 / 19) < 0.06, "the setting slows them: " .. tracks.Run.speed)
-	V.roblox_animspeed = nil
+	V.avi_animspeed = nil
 	-- From one to the other at the same step.
 	go = vec(0, 0, -6)
 	runs(2, 19)
@@ -634,7 +634,7 @@ do
 	run(0.1)
 	check(jointOf(skin, "RightHand").Transform ~= before, "and at once when it is seen again")
 	-- A step is picked up.
-	V.roblox_avataranims = false
+	V.avi_anims = false
 	state[m] = "Sprint"
 	go = vec(0, 0, -16)
 	run(1)
@@ -656,7 +656,7 @@ end
 -- TAILS (Glacier1/WornMarks and Player/WornSway, the real ones)
 --=====================================================================
 do
-	V.cl_tail_sway = 1
+	V.avi_tail_sway = 1
 	local clock = 100
 	os.clock = function() return clock end
 	local Sway = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/WornSway.luau"))()
@@ -739,16 +739,16 @@ do
 	fox.LocalTransparencyModifier = 0
 	run(1, 20)
 	check(lean() > 10, "and again when it is seen")
-	V.cl_tail_sway = 0
+	V.avi_tail_sway = 0
 	run(0.1, 20)
 	check(lean() < 1e-3, "turned off: at rest")
-	V.cl_tail_sway = 2
+	V.avi_tail_sway = 2
 	run(1, 20)
 	local twice = lean()
-	V.cl_tail_sway = 0.5
+	V.avi_tail_sway = 0.5
 	run(1, 20)
 	check(lean() < twice / 2, "as much as the player asks for")
-	V.cl_tail_sway = 1
+	V.avi_tail_sway = 1
 	-- The game stood still: so does it.
 	scale = 0
 	local before = weldOf(fox).C1
@@ -819,10 +819,10 @@ do
 	local count = 0
 	for _, w in ipairs(tail:GetChildren()) do if w:IsA("Weld") then count = count + 1 end end
 	check(count == 1, "one weld")
-	V.cl_tail_sway = 0
+	V.avi_tail_sway = 0
 	run(0.1, 20)
 	check(apart() < 1e-3, "turned off: where the constraint had it")
-	V.cl_tail_sway = 1
+	V.avi_tail_sway = 1
 	T.M.HideLimbs(skin, { "Torso" })
 	check(tail.Transparency == 1, "gone from sight with its limb")
 	m.Parent:Destroy()
@@ -838,7 +838,7 @@ do
 	NumberSequence = { new = function(v) return { v } end }
 	function M:FindFirstAncestorWhichIsA(c) local a = self.p.Parent while a do if a:IsA(c) then return a end a = a.p.Parent end end
 	mods.LocalHide = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/LocalHide.luau"))()
-	V.cl_ear_move, V.sv_hide_handheld = 1, true
+	V.avi_ear_move, V.avi_hide_handheld = 1, true
 	local clock = 500
 	os.clock = function() return clock end
 	local function sway() local s = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/WornSway.luau"))() s.Start() return s end
@@ -961,10 +961,10 @@ do
 	local gem = new("Part", "Gem", six.sword, { Transparency = 0 })
 	pass(0.6)
 	check(gem.Transparency == 1, "what is put on it later too")
-	set("sv_hide_handheld", false)
+	set("avi_hide_handheld", false)
 	pass(1 / 60)
 	check(six.sword.Transparency == 0.5 and gem.Transparency == 0, "turned off: seen, gun or not")
-	set("sv_hide_handheld", true)
+	set("avi_hide_handheld", true)
 	pass(1 / 60)
 	check(six.sword.Transparency == 1, "and on")
 	-- It was none after all.
@@ -1020,10 +1020,10 @@ do
 	run(1, 0)
 	check(run(12, 0) > 3, "a flick, standing still")
 	check(six.ears:FindFirstChild("AccessoryWeld").C1.UpVector.Y == 1, "the ones under an R15 body are left alone")
-	V.cl_ear_move = 0
+	V.avi_ear_move = 0
 	run(0.1, 20)
 	check(run(0.5, 20) < 1e-3, "turned off: still")
-	V.cl_ear_move = 1
+	V.avi_ear_move = 1
 	-- A pack's own say, for ears of its own.
 	local own = accessory("DragonEars", skin, skin:FindFirstChild("Head"), "Hat")
 	own.Parent:SetAttribute("Sway", 0)

@@ -292,7 +292,7 @@ end
 -- arms and what they hold, which is what their own screen shows them; with
 -- empty hands, what is worn on those arms too (Player/Character).
 -- Local only (LocalTransparencyModifier), put back on any change of target
--- or mode, and when spectating ends. spec_firstPersonBody 1 shows it all.
+-- or mode, and when spectating ends. avi_spectate_body 1 shows it all.
 
 local ARM_PARTS = {
 	["Left Arm"] = true, ["Right Arm"] = true,
@@ -560,7 +560,7 @@ local function updateOnly(dt, id)
 		watchedOnly = watchedOnly or target ~= nil
 	end
 	local puppet = target and getPuppet(target)
-	hideBodyOf(puppet and Config.spec_firstPersonBody ~= true and puppet or nil)
+	hideBodyOf(puppet and Config.avi_spectate_body ~= true and puppet or nil)
 	if puppet then
 		updateFirstPerson(dt, puppet)
 	elseif not watchedOnly then
@@ -758,7 +758,7 @@ function Spectate.Update(dt)
 	end
 
 	if Spectate.mode == Spectate.MODE.FIRST then
-		hideBodyOf(Config.spec_firstPersonBody ~= true and puppet or nil)
+		hideBodyOf(Config.avi_spectate_body ~= true and puppet or nil)
 		updateFirstPerson(dt, puppet)
 	else
 		hideBodyOf(nil)

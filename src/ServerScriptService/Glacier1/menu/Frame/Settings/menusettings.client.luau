@@ -614,13 +614,13 @@ for _, cvar in ipairs({
 	"wp_autoReloadOnEmpty", "cl_scope_hold", "cl_ads_hold",
 	"cl_vehicle_sensitivity", "cl_vehicle_camdist",
 	-- Camera, crosshair, HUD
-	"fov", "cl_showViewmodelMode", "cl_firstPersonBody", "cl_nearview", "avi_fadeoutdist", "avi_fadeoutdist_third", "cl_bobEnabled",
+	"fov", "cl_showViewmodelMode", "avi_firstperson", "avi_nearview", "avi_fadeoutdist", "avi_fadeoutdist_third", "cl_bobEnabled",
 	"cl_crosshair", "cl_dynamiccrosshair", "cl_crosshairsize", "cl_crosshairgap", "cl_crosshairthickness",
 	"cl_crosshairdot", "cl_crosshaircolor", "cl_crosshairHitMarker",
 	"cl_hud", "cl_hud_motion", "cl_hud_dial", "cl_hud_device_size", "cl_hotbar", "cl_tutorial", "cl_medals", "cl_scoreboard", "cl_minimap", "cl_names", "cl_names_friends", "cl_lowhealth", "cl_chat", "cl_chat_size",
 	-- Effects
 	"cl_tracers", "cl_camo_motion", "cl_shells", "cl_impactFX", "cl_blood", "cl_impactBlood", "cl_muzzleflash", "cl_weaponfx", "cl_muzzledust",
-	"cl_bulletHoles", "cl_explosion_shake", "cl_gore", "cl_ragdolls", "r_glare", "r_flare",
+	"cl_bulletHoles", "cl_explosion_shake", "cl_gore", "avi_ragdolls", "r_glare", "r_flare",
 	"r_sun_flare", "r_lensdirt",
 	-- Audio, saving
 	"cl_soundsEnabled", "volume", "cl_weaponVolume", "snd_music", "snd_voices", "snd_voice_ducking", "cl_footstepVolume", "cl_ambience_volume",
@@ -1469,7 +1469,7 @@ choice("cl_showViewmodelMode", "Your weapon", "Its first-person model, nothing a
 	{ label = "Hidden", value = 1 },
 	{ label = "World", value = 2 },
 }, { keywords = "viewmodel gun hands" })
-choice("cl_firstPersonBody", "Your body", "How much of yourself you see looking down. Arms show while your hands are empty; a weapon on screen brings its own.", {
+choice("avi_firstperson", "Your body", "How much of yourself you see looking down. Arms show while your hands are empty; a weapon on screen brings its own.", {
 	{ label = "Legs", value = 1 },
 	{ label = "Legs and arms", value = 2 },
 	{ label = "Arms", value = 3 },
@@ -1496,8 +1496,8 @@ slider("cl_bob_rate", "Stride pace", "Quicker or slower steps than the legs (mod
 slider("cl_bobamt_vert", "Up and down (Source)", "How far it bobs vertically, Source style.", 0, 8, 0.1, two, { needs = "cl_bobEnabled" })
 slider("cl_bobamt_lat", "Side to side (Source)", "How far it bobs sideways, Source style.", 0, 8, 0.1, two, { needs = "cl_bobEnabled" })
 slider("avi_fadeoutdist", "Fade out arms nearer than", "First person, with empty hands: your own arms, and what is on them or in your hand, start to fade this near the camera (studs), and are gone at two fifths of it. Walking and running they are 1.1 or more away. 0: never by how near they are.", 0, 3, 0.05, two, { keywords = "fade distance arm close camera avatar transparent" })
-toggle("cl_nearview", "See through what is too close", "Your own body goes see-through right at the camera in third person, and the arms on your weapon in first. Off: they stay solid.", { keywords = "transparent arm camera clip sleeve near" })
-slider("avi_fadeoutdist_third", "Fade out body nearer than", "Third person: whatever of you is nearer the camera than this (studs) starts to fade.", 0, 10, 0.25, two, { needs = "cl_nearview", keywords = "fade distance body close camera avatar transparent third person" })
+toggle("avi_nearview", "See through what is too close", "Your own body goes see-through right at the camera in third person, and the arms on your weapon in first. Off: they stay solid.", { keywords = "transparent arm camera clip sleeve near" })
+slider("avi_fadeoutdist_third", "Fade out body nearer than", "Third person: whatever of you is nearer the camera than this (studs) starts to fade.", 0, 10, 0.25, two, { needs = "avi_nearview", keywords = "fade distance body close camera avatar transparent third person" })
 section("Third person")
 toggle("cl_camera_zoom_wheel", "Scroll to zoom", "In modes that allow it, the mouse wheel takes the camera out of your eyes and back in. Off: the wheel changes weapon there too.", { keywords = "zoom wheel scroll camera third person" })
 toggle("cl_camera_free", "Free camera zoomed out", "In modes that allow it, the zoomed out camera goes round you as Roblox's does: hold the right mouse button to turn it, Ctrl to lock it behind you and let it go. Off: always behind you.", { keywords = "camera free lock shift lock orbit pan third person ctrl" })
@@ -1507,10 +1507,10 @@ toggle("cl_camera_zoom_stick", "Right stick press zooms", "In modes that allow i
 slider("cl_camera_zoom_speed", "Zoom speed", "How far each notch of the wheel goes.", 0.25, 3, 0.05, times, { needs = "cl_camera_zoom_wheel", keywords = "zoom wheel scroll camera" })
 toggle("cl_camera_zoom_rush", "Zoom rush", "The view opens as the camera flies out and closes as it dives in. Turn it off if the motion bothers you.", { keywords = "zoom fov motion sickness" })
 toggle("cl_thirdperson_collide", "Camera stops at walls", "The camera pulls in rather than going through what is behind you.")
-toggle("cl_thirdperson_fade", "See through yourself", "Your body goes see-through while it is in the way: the camera pulled in close, or you standing between the camera and what you aim at.", { keywords = "transparent fade" })
-slider("cl_thirdperson_fadeamount", "How see-through", "0 is solid, 100% is gone.", 0, 1, 0.05, pct, { needs = "cl_thirdperson_fade", parse = parsePct })
-slider("cl_thirdperson_fadeinside", "With the camera inside you", "How see-through you are while a wall behind you has pushed the camera inside your body. This one works with the setting above off too.", 0, 1, 0.05, pct, { parse = parsePct })
-slider("cl_thirdperson_fadedist", "Fade when closer than", "Studs between the camera and you at which you start to fade.", 0, 15, 0.5, function(v) return trimNumber(v) .. " studs" end, { needs = "cl_thirdperson_fade" })
+toggle("avi_seethrough", "See through yourself", "Your body goes see-through while it is in the way: the camera pulled in close, or you standing between the camera and what you aim at.", { keywords = "transparent fade" })
+slider("avi_seethrough_amount", "How see-through", "0 is solid, 100% is gone.", 0, 1, 0.05, pct, { needs = "avi_seethrough", parse = parsePct })
+slider("avi_seethrough_inside", "With the camera inside you", "How see-through you are while a wall behind you has pushed the camera inside your body. This one works with the setting above off too.", 0, 1, 0.05, pct, { parse = parsePct })
+slider("avi_seethrough_dist", "Fade when closer than", "Studs between the camera and you at which you start to fade.", 0, 15, 0.5, function(v) return trimNumber(v) .. " studs" end, { needs = "avi_seethrough" })
 section("Behind this menu")
 toggle("cl_menu_cinematic", "Circle the camera", "While this menu is open the camera leaves your eyes and goes slowly round you -- or round where you fell, once you are dead. Off, it stays where you were looking.", { keywords = "menu cinematic orbit background pause" })
 slider("cl_menu_cinematic_speed", "How fast", "Degrees a second it travels round.", 1, 30, 1, function(v) return trimNumber(v) .. "°/s" end, { needs = "cl_menu_cinematic", keywords = "menu cinematic orbit" })
@@ -1754,24 +1754,24 @@ section("Flashlight")
 toggle("cl_flashlight_shadows", "Flashlight shadows", "Your flashlight's beam casts shadows. Off is cheaper on slow machines.", { keywords = "torch light shadow" })
 toggle("cl_flashlight_others", "Others' flashlights", "Other players' flashlights light the world.", { keywords = "torch light" })
 section("Bodies")
-toggle("cl_gear_jiggle", "Gear swings", "Guns slung on backs and holstered on hips, and what's worn (a shield), swing a little as bodies move.", { keywords = "holster jiggle gear shield back", advanced = true })
-slider("cl_gear_jiggle_scale", "How much gear swings", "Every slung gun and worn piece at once: 2 swings twice as much, 0.5 half.", 0, 3, 0.1, times, { needs = "cl_gear_jiggle", keywords = "holster jiggle gear swing intensity", advanced = true })
-slider("cl_tail_sway", "Tails sway", "How much the tails people wear on their hip or back swing as they run, turn and stand. 0: still.", 0, 2, 0.1, times, { keywords = "tail accessory sway swing wag avatar" })
-slider("cl_ear_move", "Ears move", "How much the cat, fox and bunny ears people wear flick, lie back as they run and bounce as they land. 0: still.", 0, 2, 0.1, times, { keywords = "ears accessory cat fox bunny furry twitch flick avatar" })
-toggle("cl_holster_anims", "Holster and draw", "When someone swaps guns, their hand puts the old one away on their body and draws the new one from where it is carried.", { keywords = "holster draw swap stow animation arms", advanced = true })
-toggle("cl_ragdolls", "Ragdolls", "The dead fall as bodies do, from where they stood, carried on by how they were moving and pushed by what killed them. Off: a death animation.", { keywords = "ragdoll death corpse physics" })
-slider("cl_ragdoll_time", "Bodies lie for", "Seconds before a body fades away.", 3, 120, 1, function(v) return string.format("%d s", v) end, { needs = "cl_ragdolls", keywords = "ragdoll corpse" })
-slider("cl_ragdoll_max", "At most", "Bodies on the ground at once; the oldest fades first.", 1, 40, 1, int, { needs = "cl_ragdolls", keywords = "ragdoll corpse" })
-slider("cl_ragdoll_force", "Thrown by the killing blow", "How hard a shot or a blast pushes the body. 1 is as the engine means it.", 0, 3, 0.1, times, { needs = "cl_ragdolls", keywords = "ragdoll force push" })
-slider("cl_ragdoll_friction", "Stiffness in the joints", "0: limbs swing freely; higher: they settle sooner.", 0, 3, 0.1, times, { needs = "cl_ragdolls", keywords = "ragdoll joints" })
-toggle("cl_deathcam", "Watch yourself fall", "Dead, the camera pulls back to watch your body before spectating starts.", { needs = "cl_ragdolls", keywords = "death camera ragdoll" })
+toggle("avi_gear_jiggle", "Gear swings", "Guns slung on backs and holstered on hips, and what's worn (a shield), swing a little as bodies move.", { keywords = "holster jiggle gear shield back", advanced = true })
+slider("avi_gear_jiggle_scale", "How much gear swings", "Every slung gun and worn piece at once: 2 swings twice as much, 0.5 half.", 0, 3, 0.1, times, { needs = "avi_gear_jiggle", keywords = "holster jiggle gear swing intensity", advanced = true })
+slider("avi_tail_sway", "Tails sway", "How much the tails people wear on their hip or back swing as they run, turn and stand. 0: still.", 0, 2, 0.1, times, { keywords = "tail accessory sway swing wag avatar" })
+slider("avi_ear_move", "Ears move", "How much the cat, fox and bunny ears people wear flick, lie back as they run and bounce as they land. 0: still.", 0, 2, 0.1, times, { keywords = "ears accessory cat fox bunny furry twitch flick avatar" })
+toggle("avi_holster_anims", "Holster and draw", "When someone swaps guns, their hand puts the old one away on their body and draws the new one from where it is carried.", { keywords = "holster draw swap stow animation arms", advanced = true })
+toggle("avi_ragdolls", "Ragdolls", "The dead fall as bodies do, from where they stood, carried on by how they were moving and pushed by what killed them. Off: a death animation.", { keywords = "ragdoll death corpse physics" })
+slider("avi_ragdoll_time", "Bodies lie for", "Seconds before a body fades away.", 3, 120, 1, function(v) return string.format("%d s", v) end, { needs = "avi_ragdolls", keywords = "ragdoll corpse" })
+slider("avi_ragdoll_max", "At most", "Bodies on the ground at once; the oldest fades first.", 1, 40, 1, int, { needs = "avi_ragdolls", keywords = "ragdoll corpse" })
+slider("avi_ragdoll_force", "Thrown by the killing blow", "How hard a shot or a blast pushes the body. 1 is as the engine means it.", 0, 3, 0.1, times, { needs = "avi_ragdolls", keywords = "ragdoll force push" })
+slider("avi_ragdoll_friction", "Stiffness in the joints", "0: limbs swing freely; higher: they settle sooner.", 0, 3, 0.1, times, { needs = "avi_ragdolls", keywords = "ragdoll joints" })
+toggle("cl_deathcam", "Watch yourself fall", "Dead, the camera pulls back to watch your body before spectating starts.", { needs = "avi_ragdolls", keywords = "death camera ragdoll" })
 section("World")
 toggle("cl_weather_ground", "Ground fog", "Fog drifting along the floor when the weather brings it in (an ice round). The distance fog stays either way.", { keywords = "fog weather ground mist ice", advanced = true })
 slider("cl_weather_rain", "Rain and snow", "How thick rain and snow fall on your screen. 0 hides them (you still hear rain); lower is lighter on a slow machine.", 0, 2, 0.1, times, { keywords = "weather rain downpour performance" })
 slider("cl_weather_lens", "Rain on the lens", "Drops that land on your view and run down it while you are out in the rain. 0 for none.", 0, 2, 0.1, times, { keywords = "weather rain drops screen water" })
 slider("cl_weather_wet", "Wet arms and gun", "How wet your arms and your gun look in the rain and after being in water. 0 keeps them dry.", 0, 2, 0.1, times, { keywords = "weather rain wet shiny drip performance" })
 slider("cl_weather_frost", "Frost", "How far your arms, your gun and the edges of your view freeze over in the cold (an ice round, a cold room). 0 for none.", 0, 2, 0.1, times, { keywords = "weather ice freeze frozen cold snow screen performance" })
-toggle("cl_weather_bodies", "Everyone wet and frozen", "Rain, water and frost show on every player, bot, zombie and body near you, not only on your own arms and gun. Costs frames with many of them about.", { keywords = "weather rain wet ice freeze snow bodies players zombies performance" })
+toggle("avi_weather", "Everyone wet and frozen", "Rain, water and frost show on every player, bot, zombie and body near you, not only on your own arms and gun. Costs frames with many of them about.", { keywords = "weather rain wet ice freeze snow bodies players zombies performance" })
 slider("cl_weather_heat", "Heat", "How warm the light looks, and how much air rises off the floor, somewhere hot. 0 for none.", 0, 2, 0.1, times, { keywords = "weather hot warm temperature desert furnace screen" })
 slider("cl_weather_wind", "Wind", "How hard the wind blows on your screen: it moves the clouds and the grass, slants rain and snow, and carries smoke and dust. 0 for still air.", 0, 2, 0.1, times, { keywords = "weather wind breeze gust storm smoke clouds" })
 choice("cl_prop_debris", "Debris", "How many pieces a breaking thing throws.", {
@@ -1800,7 +1800,7 @@ choice("spec_mode", "Start in", "Where the camera starts, when the server lets y
 	{ label = "Third person", value = 1 },
 	{ label = "Free camera", value = 2 },
 }, { keywords = "spectate mode" })
-toggle("spec_firstPersonBody", "Whole body in first person", "Off shows only the watched player's arms and what they hold, as their own screen does.")
+toggle("avi_spectate_body", "Whole body in first person", "Off shows only the watched player's arms and what they hold, as their own screen does.")
 toggle("spec_hud", "Spectate bar", "Who you are watching, and the keys.")
 toggle("spec_cycleOnTargetLost", "Follow the next player", "When the one you watch dies, move on to someone else.")
 slider("spec_fov", "Field of view", "0 uses your own.", 0, 120, 1, function(v) return v <= 0 and "yours" or string.format("%d°", v) end)
@@ -1841,7 +1841,7 @@ slider("snd_hitsound_volume", "Hit sound volume", "How loud that tone is.", 0, 2
 slider("snd_hud_volume", "Medals and rank ups", "Medals, XP, rank ups, a match won, and the clock running out.", 0, 2, 0.05, pct, { parse = parsePct, needs = SND, keywords = "medal xp rank level victory stinger countdown clock" })
 slider("snd_ui_volume", "Menu sounds", "Moving through a menu, picking something, going back.", 0, 2, 0.05, pct, { parse = parsePct, needs = SND, keywords = "ui click hover back menu" })
 section("World")
-toggle("cl_gear_sounds", "Gear rattle", "Slung and holstered guns rattle quietly on each step while someone runs.", { keywords = "holster rattle gear steps", advanced = true })
+toggle("avi_gear_sounds", "Gear rattle", "Slung and holstered guns rattle quietly on each step while someone runs.", { keywords = "holster rattle gear steps", advanced = true })
 toggle("cl_npcFootsteps", "NPC footsteps", "Hear NPCs walk, on each floor's own sound, as you hear players.")
 toggle("snd_raytrace", "Sound through walls", "Sounds behind walls come through quieter and duller, and less so when they can get round a corner or through a door to you.", { keywords = "occlusion muffle raytrace ray" })
 toggle("snd_reverb", "Room echo", "Everything you hear echoes like the space you are in: long in a hall, short in a corridor, near dry in the open.", { keywords = "reverb room echo" })

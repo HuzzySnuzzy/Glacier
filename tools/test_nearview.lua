@@ -79,7 +79,7 @@ end
 --=====================================================================
 -- THE VIEWMODEL, SWUNG
 --=====================================================================
-local V = { cl_nearview = true, vm_armclear = 0.8, avi_fadeoutdist = 1, avi_fadeoutdist_third = 4 }
+local V = { avi_nearview = true, vm_armclear = 0.8, avi_fadeoutdist = 1, avi_fadeoutdist_third = 4 }
 local mods = { Config = V, NearView = M, WallPush = assert(loadfile(MODULES .. "WallPush.luau"))() }
 local cam = { FieldOfView = 70, ViewportSize = { X = 1600, Y = 900 }, CFrame = CFrame.new(vec(10, 5, -3)) * rot(Y, 40) * rot(X, -10) }
 workspace = { CurrentCamera = cam }
@@ -170,11 +170,11 @@ for _ = 1, 120 do frame(gun, 130, 60, 20, nil, 1) end
 off, see = frame(gun, 130, 60, 20, nil, 1)
 check(math.abs(off) < 1e-6 and see == 0, "down the sights nothing is done")
 -- Off by the setting: moved away all the same, but nothing seen through.
-V.cl_nearview = false
+V.avi_nearview = false
 for _ = 1, 120 do frame(pick, 130, 60, 20) end
 off, see = frame(pick, 130, 60, 20)
 check(math.abs(off - a) < 1e-3 and see == 0, "with see-through off the swing still keeps out of your eyes, solid")
-V.cl_nearview, V.vm_armclear = true, 0
+V.avi_nearview, V.vm_armclear = true, 0
 for _ = 1, 60 do off = frame(pick, 130, 60, 20) end
 check(math.abs(off) < 1e-6, "not moved at 0")
 V.vm_armclear = 0.8
@@ -258,7 +258,7 @@ do
 	local sword, band, boot = wear("Sword", arm, eye + vec(1.5, -2.4, 1), vec(0.2, 0.2, 3)), wear("Bracelet", arm, eye + vec(1.5, -2.2, 0), vec(1.1, 0.2, 1.1)), wear("Boot", leg, eye + vec(0.5, -4.5, 0), vec(1, 1, 1))
 	local gem = thing("Decal", "Gem", sword)
 	local State = { playerPuppet = puppet, isThirdPerson = false, selfFade = 0 }
-	local config = { cl_firstPersonBody = 3, cl_showViewmodelMode = 0, cl_nearview = true, avi_fadeoutdist_third = 4 }
+	local config = { avi_firstperson = 3, cl_showViewmodelMode = 0, avi_nearview = true, avi_fadeoutdist_third = 4 }
 	local here = { State = State, LocalHide = { IsEffect = function() return false end, WithPart = function() end },
 		Knife = { HidesArms = function() return false end }, CardHand = { Out = function() return false end }, ArmsClear = A, Config = config, Inventory = {}, R15Skin = T.M }
 	local services = { WaitForChild = function(_, k) return { WaitForChild = function(_, j) return j end } end }
@@ -266,7 +266,7 @@ do
 		require = function(k) return assert(here[k], k) end, script = { Parent = setmetatable({}, { __index = function(_, k) return k end }) },
 		game = { GetService = function() return services end, ReplicatedStorage = services, Players = { LocalPlayer = { UserId = 7 } } },
 	}, { __index = _G })
-	V.cl_nearview = true
+	V.avi_nearview = true
 	local Character = setfenv(assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/Character.luau")), env)()
 	local clock = 0
 	env.os = { clock = function() clock = clock + 1 / 60 return clock end }
@@ -277,10 +277,10 @@ do
 	check(of(arm) == 0 and of(sleeve) == 0, "empty hands: your arms, solid at your side")
 	check(of(sword) == 0 and of(gem) == 0 and of(band) == 0, "with the sword in your hand and the bracelet on your wrist")
 	check(of(boot) == 1, "the boots with the legs, which are not asked for")
-	config.cl_firstPersonBody = 2
+	config.avi_firstperson = 2
 	run()
 	check(of(boot) == 0 and of(leg) == 0 and of(brim) == 1, "with those")
-	config.cl_firstPersonBody = 3
+	config.avi_firstperson = 3
 	run()
 	-- The sword swings up before your eyes: it goes, the arm stays; and back.
 	local rest = sword.CFrame
@@ -294,10 +294,10 @@ do
 	run()
 	check(of(arm) == 1 and of(sleeve) == 1, ("across your eyes: not drawn, %.2f"):format(of(arm)))
 	check(of(band) == 1 and of(sword) == 1, "nor what is on it")
-	V.cl_nearview, config.cl_nearview = false, false
+	V.avi_nearview, config.avi_nearview = false, false
 	run()
 	check(of(arm) == 1, "with the setting off too: it is nobody's idea of a view")
-	V.cl_nearview, config.cl_nearview = true, true
+	V.avi_nearview, config.avi_nearview = true, true
 	arm.CFrame = CFrame.new(eye + vec(1.5, -2, 0))
 	run()
 	check(of(arm) == 0 and of(sleeve) == 0, "and back")
@@ -310,10 +310,10 @@ do
 	arm.CFrame = CFrame.new(eye + vec(1.5, 0, 3))
 	run()
 	check(of(arm) == 1 and of(sleeve) == 1 and of(chest) == 0.5, "an arm swung back at the camera goes by itself")
-	config.cl_nearview = false
+	config.avi_nearview = false
 	run()
 	check(of(arm) == 0.5 and of(sleeve) == 0.5, "not with it off")
-	config.cl_nearview = true
+	config.avi_nearview = true
 	run()
 	cam.CFrame = CFrame.new(eye + vec(1.5, 0, 20))
 	State.selfFade = 0

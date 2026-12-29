@@ -1,7 +1,7 @@
 -- ModuleScript: R15Skin
 -- Parent: ReplicatedStorage.GlacierModules
 --
--- AN R15 BODY DRAWN OVER AN R6 ONE (roblox_r15 1, docs/R15.md). Every body in the
+-- AN R15 BODY DRAWN OVER AN R6 ONE (avi_r15 1, docs/R15.md). Every body in the
 -- engine is an R6 one: its animations, how it aims, what it holds and where a
 -- round hits it. With R15 on, that body is still there, unseen, and the R15 one
 -- (a model named R15Skin inside it, welded root to root) is laid over it every
@@ -14,7 +14,7 @@
 --                its legs pushed up into the body, is knees bent.
 --
 -- With `own` it is the player's own avatar animation instead, joint by joint, as
--- far as it is given (roblox_avataranims).
+-- far as it is given (avi_anims).
 --
 --   R15Skin.Of(puppet)            the R15 body over it, or nil
 --   R15Skin.Inside(inst)          whether it is part of one

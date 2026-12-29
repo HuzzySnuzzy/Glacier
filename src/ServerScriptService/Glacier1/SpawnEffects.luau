@@ -1,8 +1,8 @@
 -- ModuleScript: Glacier1/SpawnEffects -- a player's own SPAWN EFFECT (Roblox Plus), as
 -- they come in and each time they come back.
 --
---   roblox_spawneffects 1   played, for whoever has one
---   roblox_spawneffects 0   never (what a mode that says nothing gets)
+--   avi_spawneffects 1   played, for whoever has one
+--   avi_spawneffects 0   never (what a mode that says nothing gets)
 --
 -- ROBLOX PLAYS IT, NOT US: there is no call that plays one, only Player:LoadCharacterAsync
 -- does, on the character it makes. Nobody has a Roblox character here, so one is made for
@@ -98,7 +98,7 @@ function SpawnEffects.Has(plr)
 end
 
 function SpawnEffects.Wanted(plr)
-	return Config.Values.roblox_spawneffects == true and not broken and SpawnEffects.Has(plr)
+	return Config.Values.avi_spawneffects == true and not broken and SpawnEffects.Has(plr)
 end
 
 local function finish(plr, turn, char)
@@ -182,7 +182,7 @@ function SpawnEffects.Play(plr, body)
 	if engine and plr.Parent and engine.Parent ~= gui then
 		broken = true
 		warn("[SpawnEffects] Roblox emptied the PlayerGui as the character came in, so spawn "
-			.. "effects are off for the rest of this server. (roblox_spawneffects)")
+			.. "effects are off for the rest of this server. (avi_spawneffects)")
 	end
 
 	-- Gone after its time, or with the body it is on.

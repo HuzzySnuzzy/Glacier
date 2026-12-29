@@ -1,6 +1,6 @@
 -- ModuleScript: Player/SpawnGuard -- what a Roblox character coming in would take from the
 -- engine, kept. There is never one here but for a moment, to play a player's own spawn effect
--- (Glacier1/SpawnEffects, roblox_spawneffects), and Roblox's own scripts wake up for it:
+-- (Glacier1/SpawnEffects, avi_spawneffects), and Roblox's own scripts wake up for it:
 --
 --   the camera      goes to Roblox's, following the character: put back at once, each time
 --   the controls    its keys and its thumbstick come on: off again

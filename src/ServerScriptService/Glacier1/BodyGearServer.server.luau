@@ -5,7 +5,7 @@
 --   HOLSTERED GUNS: each weapon in their inventory that is not the one in
 --   their hands, at its spot (GlacierModules/BodyGear: a long gun across the
 --   back, a second crossed over it, a pistol on the right thigh, a knife on
---   the left). Off with sv_holsters 0.
+--   the left). Off with avi_holsters 0.
 --
 -- Every NPC's (workspace.NPCs.NPC<id>.Puppet) shows its holstered guns the
 -- same way: those its kind wears (DefineNPC carry = { ... }; left out, a
@@ -139,7 +139,7 @@ end
 local function wanted(plr, puppet)
 	local list = {}
 	local backGuns = false
-	if Config.sv_holsters ~= false then
+	if Config.avi_holsters ~= false then
 		local lifecycle = Registry.Lifecycle
 		local inv = lifecycle and lifecycle.GetInventory and lifecycle.GetInventory(plr)
 		local holding = puppet:FindFirstChild("Holding")
@@ -334,7 +334,7 @@ local function refreshNPC(npc)
 	-- Dead: what it had on stays on the body. Any shape: nowhere to wear it.
 	if npc.alive == false or puppet:GetAttribute("FreeBody") == true then return end
 	local list, backGuns = {}, false
-	if Config.sv_holsters ~= false then list, backGuns = gunsOn(npcGuns(npc), nil) end
+	if Config.avi_holsters ~= false then list, backGuns = gunsOn(npcGuns(npc), nil) end
 	list = addWorn(list, puppet, backGuns)
 	-- Nothing to wear and nothing worn: nothing to do (most zombies).
 	if #list == 0 and not built[puppet] then return end

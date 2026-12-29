@@ -184,7 +184,7 @@ function LookPose.Apply(puppet, pitchDeg, holding, dt)
 	if #rig.joints == 0 then return end
 
 	local pitch = 0
-	if Config.cl_lookPose ~= false then
+	if Config.avi_look ~= false then
 		pitch = math.rad(math.clamp(tonumber(pitchDeg) or 0, -MAX_PITCH, MAX_PITCH))
 	end
 	local ease = dt and (1 - math.exp(-RATE * dt)) or 1

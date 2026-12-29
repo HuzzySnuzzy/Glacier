@@ -5,7 +5,7 @@
 -- "Tail", on a hip or a back; called "Ears", on a head) on players, bots and NPCs, R6
 -- bodies and R15 ones, moved by GlacierModules/Tails and Ears, on this screen alone: the
 -- joint each hangs by is turned about where the thing is held, from how it was made.
--- cl_tail_sway, cl_ear_move: how much (0 still).
+-- avi_tail_sway, avi_ear_move: how much (0 still).
 --
 -- Roblox holds an accessory by a weld (AccessoryWeld) or, now, by a constraint between two
 -- attachments (AccessoryRigidConstraint), which has nothing to turn: a weld of our own

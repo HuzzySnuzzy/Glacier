@@ -112,7 +112,7 @@
 
 	-- WHAT YOU SEE OF YOURSELF. Third person, or sitting in a car (whose
 	-- camera is always outside it): all of it. First person: what
-	-- cl_firstPersonBody asks for -- legs, legs and arms, arms or nothing --
+	-- avi_firstperson asks for -- legs, legs and arms, arms or nothing --
 	-- with what is worn on those (a sword in the hand, a bracelet, a boot), and
 	-- never the head or torso or anything on them, which the camera sits inside.
 	-- The viewmodel is only drawn while something is held (Visuals), so with
@@ -184,7 +184,7 @@
 		local puppet = State.playerPuppet
 		if not puppet then return end
 
-		local mode = math.floor(tonumber(Config.cl_firstPersonBody) or 0)
+		local mode = math.floor(tonumber(Config.avi_firstperson) or 0)
 		local showLegs = mode == 1 or mode == 2
 		local showArms = mode == 2 or mode == 3
 		local holding = State.currentWeaponStats ~= nil
@@ -268,7 +268,7 @@
 		local eye = workspace.CurrentCamera.CFrame.Position
 		local root = puppet.PrimaryPart
 		local near = State.isThirdPerson and State.inVehicle ~= true and State.menuShot ~= true
-			and Config.cl_nearview == true and root ~= nil and (root.Position - eye).Magnitude < 6 + (tonumber(Config.avi_fadeoutdist_third) or 0)
+			and Config.avi_nearview == true and root ~= nil and (root.Position - eye).Magnitude < 6 + (tonumber(Config.avi_fadeoutdist_third) or 0)
 		if near or seenBody.near then
 			seenBody.near = near
 			for _, e in ipairs(seenBody.list) do

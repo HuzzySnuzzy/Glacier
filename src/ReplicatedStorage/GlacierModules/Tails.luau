@@ -28,7 +28,7 @@ local Tails = {}
 Tails.TAG = "GlacierTail"
 Tails.SWAY = "Sway"
 Tails.ID = "CatalogId"         -- on an accessory: what it is in the catalog
-Tails.VAR = "cl_tail_sway"
+Tails.VAR = "avi_tail_sway"
 
 local V3 = Vector3.new
 

@@ -8,11 +8,11 @@
 --   * something swung (or nothing held): the viewmodel is moved away from the eye, as
 --     far as vm_armclear, for as long as an arm is in the way (Place). Not a gun, which
 --     has to stay where it is aimed from;
---   * with cl_nearview on, what is in the way even so goes see-through: only the arms, not
+--   * with avi_nearview on, what is in the way even so goes see-through: only the arms, not
 --     what they hold. (It is off unless you turn it on.)
---   * empty hands, your own body's arms (cl_firstPersonBody): moved off the same way where
+--   * empty hands, your own body's arms (avi_firstperson): moved off the same way where
 --     they are the avatar's own (Off, for Player/R15Drive); and what still comes nearer
---     than avi_fadeoutdist fades until it is not drawn at all, whatever cl_nearview is
+--     than avi_fadeoutdist fades until it is not drawn at all, whatever avi_nearview is
 --     (Body, for Player/Character). What is worn on them, each piece by itself (Worn).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -96,7 +96,7 @@ function ArmsClear.Place(vm, cf, stats, aimed, dt)
 		end
 		taken, near = NearView.Look(boxes, n, tanX, tanY)
 	end
-	see = NearView.Ease(see, Config.cl_nearview == true and NearView.See(taken, near) or 0, dt)
+	see = NearView.Ease(see, Config.avi_nearview == true and NearView.See(taken, near) or 0, dt)
 	return cf + cam.CFrame:VectorToWorldSpace(Vector3.new(0, -DOWN * shoved, -shoved))
 end
 

@@ -342,7 +342,7 @@ end
 -- THE WEAPON LAYER DRIVES THE ARMS, AND ONLY THE ARMS
 --=====================================================================
 -- The third-person rig plays its weapon's poses (by default the first-person
--- ones, cl_sharedWeaponAnims) on top of the stance underneath. Those poses
+-- ones, avi_weaponanims) on top of the stance underneath. Those poses
 -- key the TORSO -- a viewmodel moves its whole arm rig by the root -- and at
 -- Action2 they beat the stance. Holding anything therefore stood the torso
 -- back up while a crouch still bent the legs: no visible crouch, and the
@@ -353,7 +353,7 @@ end
 -- belongs to the stance taken out: the root, the torso, the head and the
 -- legs. What is left is the arms and whatever hangs off them (the gun's grip
 -- joint). A pose that is only there to hold an arm under it stays, at weight
--- 0, which is how an animation says "not keyed". cl_puppetArmsOnly 0 plays
+-- 0, which is how an animation says "not keyed". avi_armsonly 0 plays
 -- the poses whole, as before.
 local masked = {}     -- [asset id] = masked content id | false (could not be copied)
 local maskReason = {} -- [asset id] = why the copy failed
@@ -427,7 +427,7 @@ local function requestMask(assetId, callback)
 				masksUnavailable = "arms-only copies can only be made in Studio"
 				why = masksUnavailable
 				warnOnce("mask_studio", "Arms-only weapon poses can only be made in Studio -- " ..
-					"here the third-person body plays them whole (cl_puppetArmsOnly).")
+					"here the third-person body plays them whole (avi_armsonly).")
 			end
 		end
 		if type(result) ~= "string" then
@@ -451,7 +451,7 @@ end
 -- which is what leaving it out looked like. `onReady` runs once every
 -- pending copy has answered, for the caller to load the set again.
 local function armsOnly(defs, onReady)
-	if Config.cl_puppetArmsOnly == false or masksUnavailable then return defs end
+	if Config.avi_armsonly == false or masksUnavailable then return defs end
 	local out, waiting = {}, 0
 	local function arrived()
 		waiting -= 1
@@ -483,10 +483,10 @@ Config.Command("puppet_anims", {
 	help = "show the third-person weapon poses on your own body and how each is playing",
 	run = function(ctx)
 		local s = State.currentWeaponStats
-		local lines = { ("holding: %s   cl_sharedWeaponAnims %s   cl_puppetArmsOnly %s"):format(
-			s and tostring(s.name) or "nothing", tostring(Config.cl_sharedWeaponAnims),
-			tostring(Config.cl_puppetArmsOnly)) }
-		local defs = AnimDefs.WeaponSet(s, Config.cl_sharedWeaponAnims)
+		local lines = { ("holding: %s   avi_weaponanims %s   avi_armsonly %s"):format(
+			s and tostring(s.name) or "nothing", tostring(Config.avi_weaponanims),
+			tostring(Config.avi_armsonly)) }
+		local defs = AnimDefs.WeaponSet(s, Config.avi_weaponanims)
 		local names = {}
 		for name in pairs(defs) do table.insert(names, name) end
 		table.sort(names)
@@ -660,7 +660,7 @@ function Visuals.SetupPuppet(puppet)
 	
 	State.tracks = loadTrackSet(animator, AnimDefs.PUPPET, Enum.AnimationPriority.Movement)
 	State.puppetWeaponTracks = loadTrackSet(animator,
-		AnimDefs.WeaponSet(State.currentWeaponStats, Config.cl_sharedWeaponAnims),
+		AnimDefs.WeaponSet(State.currentWeaponStats, Config.avi_weaponanims),
 		Enum.AnimationPriority.Action2)
 	Shells.Hook(State.puppetWeaponTracks, State.currentWeaponStats, "self")
 
@@ -1345,7 +1345,7 @@ local function remoteSetFor(puppet, weaponName)
 				return
 			end
 			entry.weaponTracks = lazyTrackSet(animator,
-				armsOnly(AnimDefs.WeaponSet(statsFor(weaponName), Config.cl_sharedWeaponAnims), loadWeaponTracks),
+				armsOnly(AnimDefs.WeaponSet(statsFor(weaponName), Config.avi_weaponanims), loadWeaponTracks),
 				Enum.AnimationPriority.Action2, function(name, track)
 					Shells.Hook({ [name] = track }, statsFor(weaponName), "remote", puppet)
 				end)
@@ -1590,7 +1590,7 @@ local function loadPuppetWeaponSet()
 	puppetOneShot = nil
 	destroyTrackSet(State.puppetWeaponTracks)
 	State.puppetWeaponTracks = loadTrackSet(animator,
-		armsOnly(AnimDefs.WeaponSet(stats, Config.cl_sharedWeaponAnims), function()
+		armsOnly(AnimDefs.WeaponSet(stats, Config.avi_weaponanims), function()
 			if State.currentWeaponStats == stats and getAnimator(State.playerPuppet) == animator then
 				loadPuppetWeaponSet()
 			end
@@ -2508,14 +2508,14 @@ local function feetBelowRoot(puppet)
 	return lowest < math.huge and -lowest or nil
 end
 
--- LEAN (mv_puppetLean): the body tips a few degrees into where it is going
+-- LEAN (avi_lean): the body tips a few degrees into where it is going
 -- -- forward when running, a little sideways when strafing -- turning about
 -- the feet, so they stay where they stand. Eased, and small on purpose:
 -- it is there to read as weight, not to be noticed.
 local leanPitch, leanRoll = 0, 0
 
 local function leanAboutFeet(body, dt, lying)
-	local max = math.rad(math.clamp(tonumber(Config.mv_puppetLean) or 0, 0, 15))
+	local max = math.rad(math.clamp(tonumber(Config.avi_lean) or 0, 0, 15))
 	local targetPitch, targetRoll = 0, 0
 	if max > 0 and not lying then
 		local v = State.velocity or Vector3.zero
@@ -2526,7 +2526,7 @@ local function leanAboutFeet(body, dt, lying)
 		targetPitch = -forward * max          -- top of the body toward the run
 		targetRoll = -side * max * 0.6        -- and a little into a strafe
 	end
-	local a = 1 - math.exp(-(tonumber(Config.mv_puppetLeanRate) or 6) * dt)
+	local a = 1 - math.exp(-(tonumber(Config.avi_leanrate) or 6) * dt)
 	leanPitch += (targetPitch - leanPitch) * a
 	leanRoll += (targetRoll - leanRoll) * a
 	local half = body.Size.Y / 2
@@ -2618,11 +2618,11 @@ end
 -- tail as you run, and tests against it faded you on every stride and
 -- every sidestep. The hull is an upright box that does neither.
 --
---   * the camera INSIDE the hull: cl_thirdperson_fadeinside, 0.95;
---   * the camera CLOSE to it -- nearer than cl_thirdperson_fadedist (5)
+--   * the camera INSIDE the hull: avi_seethrough_inside, 0.95;
+--   * the camera CLOSE to it -- nearer than avi_seethrough_dist (5)
 --     studs -- or what you aim at HIDDEN behind it: the line from the
 --     camera to the shot's landing point passes through it
---     (State.thirdAimHidden): cl_thirdperson_fadeamount, 0.75.
+--     (State.thirdAimHidden): avi_seethrough_amount, 0.75.
 --
 -- The hidden test is Crosshair's, made where the landing point is worked
 -- out, against the camera of the SAME frame. Made here it met last frame's
@@ -2632,7 +2632,7 @@ end
 --
 -- Once faded it HOLDS a moment (SELF_FADE_HOLD) before clearing, so a
 -- flicker does not show. Character draws it, from State.selfFade;
--- cl_thirdperson_fade 1 turns it on: off, only the camera inside you does it (a wall
+-- avi_seethrough 1 turns it on: off, only the camera inside you does it (a wall
 -- behind you pushed it in there), where you would see nothing but yourself.
 local SELF_FADE_HOLD = 0.4
 local selfFade, heldWant, heldUntil = 0, 0, 0
@@ -2652,11 +2652,11 @@ local function updateSelfFade(cam, _puppet, bodyScale, deltaTime)
 		local camPos = cam.CFrame.Position
 		local dist = distToBox(camPos, hull)
 		if dist <= 0.15 * bodyScale then
-			raw = tonumber(Config.cl_thirdperson_fadeinside) or 0.95
-		elseif Config.cl_thirdperson_fade == true then
-			local blocked = dist < (tonumber(Config.cl_thirdperson_fadedist) or 5) * bodyScale
+			raw = tonumber(Config.avi_seethrough_inside) or 0.95
+		elseif Config.avi_seethrough == true then
+			local blocked = dist < (tonumber(Config.avi_seethrough_dist) or 5) * bodyScale
 				or State.thirdAimHidden == true
-			if blocked then raw = tonumber(Config.cl_thirdperson_fadeamount) or 0.75 end
+			if blocked then raw = tonumber(Config.avi_seethrough_amount) or 0.75 end
 		end
 	end
 	raw = math.clamp(raw, 0, 1)
@@ -2729,7 +2729,7 @@ function Visuals.Update(deltaTime)
 			if not State.isGrounded and State.baseSize then
 				reach = hip - math.max(State.baseSize.Y * bodyScale - body.Size.Y, 0)
 			end
-			if State.isGrounded and Config.cl_plantFeet ~= false then
+			if State.isGrounded and Config.avi_plantfeet ~= false then
 				local measured = feetBelowRoot(puppet)
 				if measured then reach = math.clamp(measured, hip * 0.3, hip * 1.2) end
 			end
@@ -2951,7 +2951,7 @@ function Visuals.Update(deltaTime)
 	--------------------------------------------------------------
 	-- Only while something is held, and only when it is wanted
 	-- (cl_showViewmodelMode: 0 shown, 1 hidden, 2 the body holds it instead).
-	-- EMPTY HANDS ARE THE BODY'S OWN ARMS (cl_firstPersonBody), which crouch,
+	-- EMPTY HANDS ARE THE BODY'S OWN ARMS (avi_firstperson), which crouch,
 	-- crouch-walk, sprint and jump exactly as the body does -- the viewmodel
 	-- only ever had an idle and a walk, so crouching with nothing in your
 	-- hands showed arms standing up.

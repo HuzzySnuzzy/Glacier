@@ -12,6 +12,9 @@
 -- arrives is held and put back once the pack defines it, and is kept in the
 -- save meanwhile rather than dropped.
 --
+-- One saved under a name it has had since (Config.NameOf) goes to the one it has now, and
+-- is saved under that from then on.
+--
 -- cl_save_settings 0: nothing more is sent (what was saved stays saved).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -71,6 +74,7 @@ local function changed()
 end
 
 local function applyCvar(key, value)
+	key = Config.NameOf(key)
 	if Config.Values[key] == nil then
 		pending[key] = value
 		return
@@ -87,7 +91,8 @@ local function apply(packet)
 	applying = true
 	if type(packet.cvars) == "table" then
 		for key, value in pairs(packet.cvars) do
-			if type(key) == "string" then applyCvar(key, value) end
+			local now = type(key) == "string" and Config.NameOf(key)
+			if now and (now == key or packet.cvars[now] == nil) then applyCvar(key, value) end
 		end
 	end
 	local binds = packet.binds

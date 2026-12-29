@@ -391,7 +391,7 @@ do
 		for _, p in ipairs(all) do if of[p] == p then n = n + 1 end end
 		return n, #all
 	end
-	Config.Values.cl_ragdoll_max = nil
+	Config.Values.avi_ragdoll_max = nil
 	clock = 50
 	local m, parts, kit, limbs, hat = skinned(0)
 	local rec = Ragdoll.Become(m, { vel = v3(), dir = v3(0, 0, 1), part = "Left Leg", damage = 40 })
@@ -492,7 +492,7 @@ end
 
 -- TOO MANY: the oldest goes.
 do
-	Config.Values.cl_ragdoll_max = 3
+	Config.Values.avi_ragdoll_max = 3
 	clock = 200
 	local all = {}
 	for i = 1, 5 do all[i] = body(i * 5) Ragdoll.Become(all[i], {}) end

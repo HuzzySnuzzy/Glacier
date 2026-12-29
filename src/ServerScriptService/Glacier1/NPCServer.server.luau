@@ -708,7 +708,7 @@ end
 -- dressed: putting a look on has every screen build the body again, and with a
 -- match of them dying and coming back that never stopped.
 local avatars = {}       -- [userId] = HumanoidDescription | false
-API.Skins = require(script.Parent:WaitForChild("Skins"))   -- the R15 body over it (roblox_r15)
+API.Skins = require(script.Parent:WaitForChild("Skins"))   -- the R15 body over it (avi_r15)
 API.WornMarks = require(script.Parent:WaitForChild("WornMarks"))   -- tails, ears and what is in its hand, for screens to see to
 API.dressAt = 0          -- when the next may start: a few that come together, frames apart
 local warnedLook = {}

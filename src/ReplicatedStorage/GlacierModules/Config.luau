@@ -40,6 +40,67 @@ end
 
 Config.FCVAR = FCVAR
 
+-- RENAMED. Everything to do with a body people see -- the puppet, the avatar laid over it,
+-- what it wears, how it falls -- is avi_. What these were called before is still
+-- understood wherever a name is given (a saved setting, a bind, a cfg, a pack made for an
+-- older Glacier), and is in no list: there is one name for each.
+local RENAMED = {
+	-- How it stands, moves and is drawn.
+	mv_puppetLean = "avi_lean",
+	mv_puppetLeanRate = "avi_leanrate",
+	cl_lookPose = "avi_look",
+	cl_plantFeet = "avi_plantfeet",
+	cl_puppetArmsOnly = "avi_armsonly",
+	cl_sharedWeaponAnims = "avi_weaponanims",
+	cl_noOrient = "avi_noturn",
+	cl_hidepuppet = "avi_hide",
+	-- R15, and the player's own avatar.
+	roblox_r15 = "avi_r15",
+	roblox_r15_npcs = "avi_r15_npcs",
+	roblox_avataranims = "avi_anims",
+	roblox_animspeed = "avi_animspeed",
+	roblox_spawneffects = "avi_spawneffects",
+	-- Seen by yourself, and close to the camera.
+	cl_firstPersonBody = "avi_firstperson",
+	spec_firstPersonBody = "avi_spectate_body",
+	cl_nearview = "avi_nearview",
+	cl_thirdperson_fade = "avi_seethrough",
+	cl_thirdperson_fadedist = "avi_seethrough_dist",
+	cl_thirdperson_fadeamount = "avi_seethrough_amount",
+	cl_thirdperson_fadeinside = "avi_seethrough_inside",
+	-- What is on it.
+	sv_holsters = "avi_holsters",
+	cl_holster_anims = "avi_holster_anims",
+	cl_gear_jiggle = "avi_gear_jiggle",
+	cl_gear_jiggle_scale = "avi_gear_jiggle_scale",
+	cl_gear_sounds = "avi_gear_sounds",
+	sv_gear_looks = "avi_gear_looks",
+	cl_tail_sway = "avi_tail_sway",
+	cl_ear_move = "avi_ear_move",
+	sv_hide_handheld = "avi_hide_handheld",
+	cl_weather_bodies = "avi_weather",
+	-- Falling down.
+	cl_ragdolls = "avi_ragdolls",
+	cl_ragdoll_time = "avi_ragdoll_time",
+	cl_ragdoll_max = "avi_ragdoll_max",
+	cl_ragdoll_force = "avi_ragdoll_force",
+	cl_ragdoll_friction = "avi_ragdoll_friction",
+	sv_ragdoll_command = "avi_ragdoll_command",
+}
+
+-- The name a cvar goes by now.
+function Config.NameOf(key)
+	return RENAMED[key] or key
+end
+
+-- (Read by its old name. pairs() goes over the real ones only.)
+for _, t in ipairs({ Config.Values, Config.Defaults, Config.Flags }) do
+	setmetatable(t, { __index = function(own, key)
+		local now = RENAMED[key]
+		return now and rawget(own, now)
+	end })
+end
+
 -- Helper to cleanly define cvars with their flags
 local function Define(key, default, flag)
 	Config.Values[key] = default
@@ -572,8 +633,8 @@ Define("mv_camHeadRange", 1, FCVAR.REPLICATED)
 -- Bodies are no ceiling, yours least of all. eye_debug says what holds it down.
 Define("mv_camCeilingClip", true, FCVAR.REPLICATED)
 -- The body leans into its motion, up to this many degrees; 0 = upright.
-Define("mv_puppetLean", 12, FCVAR.REPLICATED)
-Define("mv_puppetLeanRate", 6, FCVAR.REPLICATED)
+Define("avi_lean", 12, FCVAR.REPLICATED)
+Define("avi_leanrate", 6, FCVAR.REPLICATED)
 
 -- STAIR SMOOTHING (Source's smoothstairs). A step is climbed in one physics
 -- tick; the view follows it over about a tenth of a second instead of
@@ -673,20 +734,20 @@ Define("cl_showViewmodelMode", 0, FCVAR.CLIENT)           -- 0 show, 1 hide, 2 s
 -- then, crouching and walking as the body does, with what is worn on them or
 -- held in the hand (a sword, a cup, a bracelet). Head and torso, and what is
 -- worn on those, never: the camera is inside them.
-Define("cl_firstPersonBody", 3, FCVAR.CLIENT)
+Define("avi_firstperson", 3, FCVAR.CLIENT)
 -- What of your own body or arms comes right up to the camera goes see-through, in first
 -- person and third (GlacierModules/NearView). Off unless a player wants it.
-Define("cl_nearview", false, FCVAR.CLIENT)
+Define("avi_nearview", false, FCVAR.CLIENT)
 -- How far from the camera, in studs, your avatar's parts start to fade; gone at two fifths
 -- of that. In first person (your arms with empty hands; they are 1.1 or more off standing,
--- walking and running), whatever cl_nearview is; and from outside, with that on. 0: never
+-- walking and running), whatever avi_nearview is; and from outside, with that on. 0: never
 -- by how near they are.
 Define("avi_fadeoutdist", 1, FCVAR.CLIENT)
 Define("avi_fadeoutdist_third", 4, FCVAR.CLIENT)
-Define("cl_sharedWeaponAnims", true, FCVAR.CLIENT)        -- puppet reuses viewmodel weapon poses
-Define("cl_lookPose", true, FCVAR.CLIENT)                -- players' arms and heads aim with their view (Player/LookPose)
-Define("cl_plantFeet", true, FCVAR.CLIENT)               -- your body's feet stand on the floor in whatever pose plays (a shallow crouch no longer floats)
-Define("cl_puppetArmsOnly", true, FCVAR.CLIENT)           -- the puppet's weapon poses drive the arms only, so crouch/jump/fall show under them (Player/Visuals)
+Define("avi_weaponanims", true, FCVAR.CLIENT)             -- puppet reuses viewmodel weapon poses
+Define("avi_look", true, FCVAR.CLIENT)                   -- players' arms and heads aim with their view (Player/LookPose)
+Define("avi_plantfeet", true, FCVAR.CLIENT)              -- your body's feet stand on the floor in whatever pose plays (a shallow crouch no longer floats)
+Define("avi_armsonly", true, FCVAR.CLIENT)                -- the puppet's weapon poses drive the arms only, so crouch/jump/fall show under them (Player/Visuals)
 
 -- Viewmodel sway (master toggle)
 Define("vm_sway", true)
@@ -768,8 +829,8 @@ Define("cl_interp", 0.1, FCVAR.CLIENT)            -- seconds of buffer
 Define("cl_extrapolate", true, FCVAR.CLIENT)
 Define("cl_extrapolateMax", 0.25, FCVAR.CLIENT)
 
-Define("cl_noOrient", false, FCVAR.CLIENT)
-Define("cl_hidepuppet", false, FCVAR.CLIENT)
+Define("avi_noturn", false, FCVAR.CLIENT)
+Define("avi_hide", false, FCVAR.CLIENT)
 Define("cl_showbody", false, FCVAR.CLIENT)           -- draws the collision boxes bodies move as (debug): yours, other players', NPCs'
 
 --=====================================================================
@@ -872,10 +933,10 @@ Define("cl_camera_zoom_stick", true, FCVAR.CLIENT)      -- ...a controller's rig
 Define("cl_camera_zoom_speed", 1, FCVAR.CLIENT)         -- ...how far a notch goes, times this
 Define("cl_camera_zoom_rush", true, FCVAR.CLIENT)       -- ...the view opens as it flies out and closes as it dives in
 Define("cl_thirdperson_collide", true, FCVAR.CLIENT)    -- the third-person camera stops short of walls; 0 goes through them
-Define("cl_thirdperson_fade", false, FCVAR.CLIENT)      -- your body goes see-through when in the way: camera close, or hiding what you aim at (off: only with the camera inside you)
-Define("cl_thirdperson_fadedist", 5, FCVAR.CLIENT)      -- ...the camera nearer than this many studs to your collision hull
-Define("cl_thirdperson_fadeamount", 0.75, FCVAR.CLIENT) -- ...this see-through (0 solid, 1 gone)
-Define("cl_thirdperson_fadeinside", 0.95, FCVAR.CLIENT) -- ...and this with the camera inside you
+Define("avi_seethrough", false, FCVAR.CLIENT)           -- your body goes see-through when in the way: camera close, or hiding what you aim at (off: only with the camera inside you)
+Define("avi_seethrough_dist", 5, FCVAR.CLIENT)          -- ...the camera nearer than this many studs to your collision hull
+Define("avi_seethrough_amount", 0.75, FCVAR.CLIENT)     -- ...this see-through (0 solid, 1 gone)
+Define("avi_seethrough_inside", 0.95, FCVAR.CLIENT)     -- ...and this with the camera inside you
 Define("cl_crosshairthickness", 2, FCVAR.CLIENT)
 Define("cl_crosshairsize", 7, FCVAR.CLIENT)
 Define("cl_crosshairgap", 4, FCVAR.CLIENT)
@@ -971,19 +1032,19 @@ Define("cl_chat_sound", true, FCVAR.CLIENT)          -- a tick for each message
 -- Respawn button in Roblox's Esc menu works (Player/RobloxMenu); 0, it is greyed out.
 Define("roblox_chat", false, FCVAR.REPLICATED)
 Define("roblox_allowrespawn", false, FCVAR.REPLICATED)
--- R15 (docs/R15.md). roblox_r15 1: every body in the world is seen as an R15 one, at once
+-- R15 (docs/R15.md). avi_r15 1: every body in the world is seen as an R15 one, at once
 -- and for everyone; the arms and guns you see of your own stay R6, and so does what a round
--- hits. roblox_r15_npcs 0: players only. roblox_avataranims 1: on an R15 body, a player
+-- hits. avi_r15_npcs 0: players only. avi_anims 1: on an R15 body, a player
 -- stands, walks, runs, jumps, falls, climbs and swims as their own avatar does.
-Define("roblox_r15", false, FCVAR.REPLICATED)
-Define("roblox_r15_npcs", true, FCVAR.REPLICATED)
-Define("roblox_avataranims", false, FCVAR.REPLICATED)
--- roblox_animspeed: times how fast those play. 1: as fast as they are measured to need for
+Define("avi_r15", false, FCVAR.REPLICATED)
+Define("avi_r15_npcs", true, FCVAR.REPLICATED)
+Define("avi_anims", false, FCVAR.REPLICATED)
+-- avi_animspeed: times how fast those play. 1: as fast as they are measured to need for
 -- the ground they cover (GlacierModules/Stride); 0.8: slower legs, 1.2: quicker ones.
-Define("roblox_animspeed", 1, FCVAR.REPLICATED)
--- roblox_spawneffects 1: a player's own spawn effect (Roblox Plus) plays as they come in and
+Define("avi_animspeed", 1, FCVAR.REPLICATED)
+-- avi_spawneffects 1: a player's own spawn effect (Roblox Plus) plays as they come in and
 -- come back. The place needs it on too: Studio, File > Avatar Settings (docs/R15.md).
-Define("roblox_spawneffects", false, FCVAR.REPLICATED)
+Define("avi_spawneffects", false, FCVAR.REPLICATED)
 -- What ^ codes may do, for everyone: 2 colours and effects, 1 colours
 -- only, 0 none (they are taken out and the text shown plain).
 Define("sv_chat_codes", 2, FCVAR.REPLICATED)
@@ -1075,30 +1136,30 @@ Define("cl_slowmo", 1, FCVAR.CLIENT)                 -- how much goes with a slo
 Define("cl_suppression", 1, FCVAR.CLIENT)            -- how strongly near misses shake and drain your screen, 0..2 (0: off) (Player/Suppression)
 Define("cl_flashlight_shadows", true, FCVAR.CLIENT)  -- your flashlight's beam casts shadows (Player/Flashlight)
 Define("cl_flashlight_others", true, FCVAR.CLIENT)   -- other players' flashlights are drawn
-Define("cl_ragdolls", true, FCVAR.CLIENT)           -- bodies fall as ragdolls; 0: the Death animation
-Define("cl_ragdoll_time", 10, FCVAR.CLIENT)         -- seconds a ragdoll lies there before it fades
-Define("cl_ragdoll_max", 10, FCVAR.CLIENT)          -- the most at once; the oldest fades first
-Define("cl_ragdoll_force", 1, FCVAR.CLIENT)         -- how hard a killing shot or blast throws one
-Define("cl_ragdoll_friction", 1, FCVAR.CLIENT)      -- stiffness in the joints: 0 swings freely
+Define("avi_ragdolls", true, FCVAR.CLIENT)          -- bodies fall as ragdolls; 0: the Death animation
+Define("avi_ragdoll_time", 10, FCVAR.CLIENT)        -- seconds a ragdoll lies there before it fades
+Define("avi_ragdoll_max", 10, FCVAR.CLIENT)         -- the most at once; the oldest fades first
+Define("avi_ragdoll_force", 1, FCVAR.CLIENT)        -- how hard a killing shot or blast throws one
+Define("avi_ragdoll_friction", 1, FCVAR.CLIENT)     -- stiffness in the joints: 0 swings freely
 Define("cl_deathcam", true, FCVAR.CLIENT)           -- dead, the camera pulls back to watch your body fall
-Define("sv_ragdoll_command", true, FCVAR.REPLICATED) -- players may go limp with `ragdoll`
+Define("avi_ragdoll_command", true, FCVAR.REPLICATED) -- players may go limp with `ragdoll`
 -- GEAR ON THE BODY (BodyGearServer, Player/GearJiggle): guns carried but not
 -- held shown slung on the back and holstered on the hips; what's worn (a
 -- shield) swings a little as you move and rattles on your steps.
-Define("sv_holsters", true, FCVAR.REPLICATED)       -- 0: guns not in hand aren't shown on bodies
-Define("cl_gear_jiggle", true, FCVAR.CLIENT)        -- gear on bodies swings as they move
-Define("cl_gear_jiggle_scale", 1, FCVAR.CLIENT)     -- how much, every piece at once, live (2 twice, 0.5 half, 0 still)
-Define("cl_gear_sounds", true, FCVAR.CLIENT)        -- and rattles on their steps
-Define("cl_tail_sway", 1, FCVAR.CLIENT)             -- tails people wear on the hip or back sway as they move, 0..2 (Player/WornSway; 0 still)
-Define("cl_ear_move", 1, FCVAR.CLIENT)              -- ears people wear (cat ears, bunny ears) move, 0..2 (Player/WornSway; 0 still)
-Define("sv_hide_handheld", true, FCVAR.REPLICATED)  -- an accessory in the hand is out of sight while the hand holds something (Player/HandsFull)
-Define("cl_holster_anims", true, FCVAR.CLIENT)      -- a body's gun swapped: stowed and drawn by hand (Player/HolsterDraw)
+Define("avi_holsters", true, FCVAR.REPLICATED)      -- 0: guns not in hand aren't shown on bodies
+Define("avi_gear_jiggle", true, FCVAR.CLIENT)       -- gear on bodies swings as they move
+Define("avi_gear_jiggle_scale", 1, FCVAR.CLIENT)    -- how much, every piece at once, live (2 twice, 0.5 half, 0 still)
+Define("avi_gear_sounds", true, FCVAR.CLIENT)       -- and rattles on their steps
+Define("avi_tail_sway", 1, FCVAR.CLIENT)            -- tails people wear on the hip or back sway as they move, 0..2 (Player/WornSway; 0 still)
+Define("avi_ear_move", 1, FCVAR.CLIENT)             -- ears people wear (cat ears, bunny ears) move, 0..2 (Player/WornSway; 0 still)
+Define("avi_hide_handheld", true, FCVAR.REPLICATED)  -- an accessory in the hand is out of sight while the hand holds something (Player/HandsFull)
+Define("avi_holster_anims", true, FCVAR.CLIENT)     -- a body's gun swapped: stowed and drawn by hand (Player/HolsterDraw)
 Define("cl_weather_ground", true, FCVAR.CLIENT)     -- weather fog drifts along the floor too (Player/Weather)
 Define("cl_weather_rain", 1, FCVAR.CLIENT)          -- how thick rain and snow fall on your screen, 0..2 (Player/Rain; 0 none, its sound stays)
 Define("cl_weather_lens", 1, FCVAR.CLIENT)          -- rain running down your lens, 0..2 (0 none)
 Define("cl_weather_wet", 1, FCVAR.CLIENT)           -- how wet your arms and gun look out in the rain and out of water, 0..2 (Player/Wetness)
 Define("cl_weather_frost", 1, FCVAR.CLIENT)         -- how far your arms, gun and the edges of your view freeze over in the cold, 0..2 (Player/Wetness, Player/FrostEdge)
-Define("cl_weather_bodies", false, FCVAR.CLIENT)   -- wet and frozen: everyone, not only your own arms and gun (Player/Wetness)
+Define("avi_weather", false, FCVAR.CLIENT)         -- wet and frozen: everyone, not only your own arms and gun (Player/Wetness)
 Define("cl_weather_heat", 1, FCVAR.CLIENT)          -- how warm the light and the air of a hot region look, 0..2 (Player/Heat; 0 none)
 Define("cl_weather_wind", 1, FCVAR.CLIENT)          -- how much of the wind there is on your screen: grass, clouds, smoke, dust, slanting rain, 0..2 (Player/Wind; 0 still air)
 Define("r_rainlens_clear", 0.9, FCVAR.CLIENT)       -- how clear its glass drops are, 0..0.99
@@ -1230,7 +1291,7 @@ Define("sv_drone_linkrange", 40, FCVAR.REPLICATED)    -- route points this close
 Define("sv_turret_cost", 5, FCVAR.REPLICATED)         -- materials a turret takes from a depot
 Define("sv_turret_buildtime", 6, FCVAR.REPLICATED)    -- seconds a drone builds it (less with buildSpeed)
 Define("sv_turret_cap", 2, FCVAR.REPLICATED)          -- an engineer's turrets, before gear adds `turrets`
-Define("sv_gear_looks", true, FCVAR.REPLICATED)       -- worn gear's clothes and accessories go on the body (GearServer)
+Define("avi_gear_looks", true, FCVAR.REPLICATED)      -- worn gear's clothes and accessories go on the body (GearServer)
 Define("sv_drone_stations", 1, FCVAR.REPLICATED)      -- drone stations each engineer may place
 Define("mp_respawn", false, FCVAR.REPLICATED)      -- true = deathmatch respawning
 Define("mp_respawnwavetime", 3, FCVAR.REPLICATED)     -- only used when mp_respawn is true
@@ -1330,7 +1391,7 @@ Define("spec_forcemode", 0, FCVAR.REPLICATED)
 
 -- 0 = first person (in-eye), 1 = third person (chase), 2 = freecam (roaming)
 Define("spec_mode", 0, FCVAR.CLIENT)
-Define("spec_firstPersonBody", false, FCVAR.CLIENT)  -- in first person, show the watched player's whole body, not just arms and weapon
+Define("avi_spectate_body", false, FCVAR.CLIENT)     -- in first person, show the watched player's whole body, not just arms and weapon
 Define("spec_hud", true, FCVAR.CLIENT)
 Define("spec_fov", 0, FCVAR.CLIENT)                  -- 0 = inherit fov
 Define("spec_mouseSensitivity", 0, FCVAR.CLIENT)     -- 0 = inherit sensitivity
@@ -1656,6 +1717,7 @@ Config.Reply = reply
 local anyListeners = {}   -- Config.OnAnyChange
 
 function Config.Set(key, value, forceOverride)
+	key = Config.NameOf(key)
 	local oldValue = Config.Values[key]
 
 	if oldValue == nil then
@@ -1755,6 +1817,7 @@ end
 -- replication, and direct assignment alike, since everything routes through Set.
 -- Returns a disconnect function.
 function Config.OnChange(key, fn)
+	key = Config.NameOf(key)
 	if Config.Values[key] == nil then
 		warn(("[Config] OnChange on unknown cvar '%s'."):format(tostring(key)))
 		return function() end
@@ -2126,6 +2189,10 @@ function Config.Exec(line, ctx)
 	end
 
 	local name = tokens[1]
+	if RENAMED[name] then
+		name = RENAMED[name]
+		reply(ctx, ("%s is called %s now"):format(tokens[1], name))
+	end
 
 	if Config.Commands[name] then
 		local ok, reason = runCommand(name, tokens, ctx)
@@ -2160,6 +2227,7 @@ end
 -- A cvar named short, for the commands that take one (reset, toggle,
 -- incrementvar): the nearest there is, or the name as typed.
 function Config.MatchCvar(key)
+	key = Config.NameOf(key)
 	return Config.Match(tostring(key), Config.Values, "cvar") or key
 end
 
@@ -2248,6 +2316,8 @@ Config.Command("find", {
 -- fov, viewmodel_offset_x -- so there is nothing to translate. The user-macro
 -- `alias` command went with it; a bind carrying several commands does the same
 -- job and is already quote-aware.
+--
+-- (One that has been renamed is understood by its old name too: RENAMED, at the top.)
 
 --=====================================================================
 -- MORE BUILT-INS  (Source names)

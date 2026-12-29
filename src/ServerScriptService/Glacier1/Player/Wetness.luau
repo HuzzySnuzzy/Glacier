@@ -6,7 +6,7 @@
 -- half a minute.
 --
 -- WHOSE. Your own arms and gun, and nobody else's (in third person your body,
--- which is as wet as they were). With cl_weather_bodies everyone's: players,
+-- which is as wet as they were). With avi_weather everyone's: players,
 -- NPCs, corpses. All below is for whoever it is.
 --
 --   DARKER AND SHINIER: clothes, skin and gear darken; everything takes a
@@ -48,7 +48,7 @@
 -- it leaves behind is nobody's business.
 --
 -- cl_weather_wet, cl_weather_frost: how wet, how frozen it looks, 0..2 (0 none).
--- cl_weather_bodies: on everyone, not on you alone.
+-- avi_weather: on everyone, not on you alone.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -954,7 +954,7 @@ end
 -- EVERYONE
 --=====================================================================
 
-local everybody = false    -- cl_weather_bodies, as the last round had it
+local everybody = false    -- avi_weather, as the last round had it
 local you = nil            -- { puppet, wet, ice, water }: how you were last seen to be
 
 local function marked(model)
@@ -1063,7 +1063,7 @@ local function begin(dt, frames, wetness, frostiness, cold, places, water)
 		if asked[WET] ~= "none" then asked[WET] = nil end
 		for _, rec in pairs(bodies) do beadsOff(rec) end
 	end
-	local all = Config.cl_weather_bodies == true
+	local all = Config.avi_weather == true
 	if everybody and not all then      -- switched off: everyone else dry
 		for model, rec in pairs(bodies) do
 			if not rec.mine and model ~= State.playerPuppet then

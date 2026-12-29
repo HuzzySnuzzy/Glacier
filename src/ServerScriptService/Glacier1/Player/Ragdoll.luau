@@ -43,9 +43,9 @@
 -- SEVERAL AT ONCE (a blast, a round's last seconds): one is built a frame, the
 -- rest stand as they were drawn for the frame or two until their turn (Soon).
 --
--- A ragdoll fades after cl_ragdoll_time seconds, the oldest first past
--- cl_ragdoll_max, and goes at once if its body comes back to life where it
--- fell (a dummy). cl_ragdolls 0: the old Death animation instead.
+-- A ragdoll fades after avi_ragdoll_time seconds, the oldest first past
+-- avi_ragdoll_max, and goes at once if its body comes back to life where it
+-- fell (a dummy). avi_ragdolls 0: the old Death animation instead.
 --
 -- Client only: each client's ragdolls are its own, simulated here.
 
@@ -426,7 +426,7 @@ local buckle
 local dismember
 local funny
 
--- WITH AN R15 BODY OVER IT (roblox_r15): that is what falls. The copy's R6 limbs go,
+-- WITH AN R15 BODY OVER IT (avi_r15): that is what falls. The copy's R6 limbs go,
 -- the R15 body's parts take their place in it, and what hung on an R6 limb -- the gun in
 -- its hand, a holster, a vest, a face of its own -- hangs on the part that stands for
 -- it. Returns { [what went or moved] = the R15 part }, or nil with none.
@@ -458,7 +458,7 @@ function Ragdoll.Become(original, info, opts)
 		-- Already down (limp, then killed): it is dead now, and takes the hit.
 		existing.limp = opts.limp == true
 		setGroup(existing, existing.limp and LIMP or DEAD)
-		existing.dieAt = now() + math.max(tonumber(Config.Values.cl_ragdoll_time) or 10, 1)
+		existing.dieAt = now() + math.max(tonumber(Config.Values.avi_ragdoll_time) or 10, 1)
 		Ragdoll.Strike(existing, info)
 		return existing
 	end
@@ -749,7 +749,7 @@ function Ragdoll.Become(original, info, opts)
 
 	-- The joints, at the pose the parts are in: limbs as the table says,
 	-- the rest welded where they are.
-	local friction = 2 * math.max(tonumber(Config.Values.cl_ragdoll_friction) or 1, 0)
+	local friction = 2 * math.max(tonumber(Config.Values.avi_ragdoll_friction) or 1, 0)
 	for _, m in ipairs(motors) do joinLimb(m, friction) end
 	for _, r in ipairs(rigid) do
 		if r.weld then
@@ -867,7 +867,7 @@ function Ragdoll.Become(original, info, opts)
 	local rec = {
 		original = original, model = clone, torso = torso, limp = opts.limp == true, group = group,
 		lift = lift, liftFor = nil, colliders = {}, frozen = false, stillFor = 0,
-		born = now(), dieAt = now() + math.max(tonumber(Config.Values.cl_ragdoll_time) or 10, 1),
+		born = now(), dieAt = now() + math.max(tonumber(Config.Values.avi_ragdoll_time) or 10, 1),
 		hidden = {}, conns = {}, fading = nil,
 		fun = opts.limp ~= true and BodyFun.For(original) or nil,
 	}
@@ -905,7 +905,7 @@ function Ragdoll.Become(original, info, opts)
 	end))
 
 	-- Too many: the oldest fades.
-	local max = math.max(math.floor(tonumber(Config.Values.cl_ragdoll_max) or 10), 1)
+	local max = math.max(math.floor(tonumber(Config.Values.avi_ragdoll_max) or 10), 1)
 	local alive = 0
 	for i = #order, 1, -1 do
 		local r = order[i]
@@ -1039,7 +1039,7 @@ dismember = function(rec, info)
 				end
 				local out = part.Position - torso.Position
 				out = out.Magnitude > 1e-3 and out.Unit or Vector3.yAxis
-				local scale = math.max(tonumber(Config.Values.cl_ragdoll_force) or 1, 0.25) * pace()
+				local scale = math.max(tonumber(Config.Values.avi_ragdoll_force) or 1, 0.25) * pace()
 				part:ApplyImpulse((out + push * 0.7 + Vector3.new(0, 0.6, 0)) * part.AssemblyMass * 22 * scale)
 				part.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 14 * pace()
 				local stump = torso.CFrame:PointToObjectSpace(part.Position)
@@ -1089,7 +1089,7 @@ buckle = function(rec, dir, strength)
 	end
 	if fall.Magnitude < 1e-3 then fall = Vector3.new(0, 0, 1) end
 	fall = fall.Unit
-	local scale = math.max(tonumber(Config.Values.cl_ragdoll_force) or 1, 0.25) * strength * pace()
+	local scale = math.max(tonumber(Config.Values.avi_ragdoll_force) or 1, 0.25) * strength * pace()
 	local up = torso.CFrame.UpVector * (torso.Size.Y * 0.45)
 	torso:ApplyImpulseAtPosition(fall * 6 * scale * torso.AssemblyMass, torso.Position + up)
 	for _, name in ipairs({ "Right Leg", "Left Leg", "RightLowerLeg", "LeftLowerLeg" }) do
@@ -1109,7 +1109,7 @@ function Ragdoll.Strike(rec, info)
 	local dir = typeof(info.dir) == "Vector3" and info.dir or nil
 	if not dir or dir.Magnitude < 1e-3 then return end
 	dir = dir.Unit
-	local scale = math.max(tonumber(Config.Values.cl_ragdoll_force) or 1, 0) * pace()
+	local scale = math.max(tonumber(Config.Values.avi_ragdoll_force) or 1, 0) * pace()
 	local damage = math.max(tonumber(info.damage) or 30, 0)
 	-- (Thrown for fun: up as well as away, or the floor would have it. A blast
 	-- throws hard already.)

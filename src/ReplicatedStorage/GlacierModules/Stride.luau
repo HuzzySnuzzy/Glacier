@@ -1,7 +1,7 @@
 -- ModuleScript: Stride
 -- Parent: ReplicatedStorage.GlacierModules
 --
--- HOW FAST AN AVATAR'S WALK AND RUN SHOULD PLAY (roblox_avataranims, Player/R15Drive).
+-- HOW FAST AN AVATAR'S WALK AND RUN SHOULD PLAY (avi_anims, Player/R15Drive).
 --
 -- Roblox plays them all by one rule: made for a walk of 6.4 studs a second and a run of
 -- 12.8, faster than that in proportion. Two things are wrong with that here:
@@ -18,7 +18,7 @@
 --                      `was`: which it is now (it takes a bit more to change over than to
 --                      stay). walk, run: what each goes at rate 1 (nil: Roblox's)
 --   Stride.Pace(gait, speed, walk, run, times)  the rate it plays at. times: the setting
---                      (roblox_animspeed)
+--                      (avi_animspeed)
 --                      ONE OF THEM, never a share of each: the two are as long as whoever
 --                      made them liked, so mixed they drift out of step and the legs jerk.
 --   Stride.Calm(rate)  a rate past USUAL, eased
