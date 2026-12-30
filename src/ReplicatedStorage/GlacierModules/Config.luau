@@ -137,6 +137,10 @@ Define("mv_landFrictionMult", 1.5, FCVAR.REPLICATED + FCVAR.CHEAT)   -- extra bi
 
 Define("sv_gravity", 72.7, FCVAR.REPLICATED)              -- sv_gravity 800
 Define("sv_jump_impulse", 24.4, FCVAR.REPLICATED)            -- 268 units; apex = v^2/2g = 4.09 studs
+-- AS ABOVE, SO BELOW (UpsideDown): every player falls up and walks on the ceilings, seen on
+-- their head and seeing the world on its. The server's to say; one player alone by
+-- Glacier.SetUpsideDown, or a trigger (TriggerUpsideDown).
+Define("sv_upsidedown", false, FCVAR.REPLICATED + FCVAR.CHEAT)
 Define("sv_maxfallspeed", 181, FCVAR.REPLICATED)          -- terminal velocity, 2000 units
 Define("sv_stepsize", 1.63, FCVAR.REPLICATED)        -- 18 units
 

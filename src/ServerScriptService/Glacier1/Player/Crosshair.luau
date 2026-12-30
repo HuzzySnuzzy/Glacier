@@ -15,6 +15,7 @@ local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Glacie
 local Recoil = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Recoil"))
 local CrosshairFor = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("CrosshairFor"))
 local State  = require(script.Parent.State)
+local Flip = require(script.Parent:WaitForChild("Flip"))
 local Input  = require(script.Parent.Input)
 local FreeLook = require(script.Parent:WaitForChild("FreeLook"))
 
@@ -103,9 +104,9 @@ local function thirdPersonPoint(spreadDeg)
 	local base = (State.curBodyPos and State.prevBodyPos)
 		and State.prevBodyPos:Lerp(State.curBodyPos, State.tickAlpha or 1)
 		or body.Position
-	local eye = base + Vector3.new(0, State.eyeHeight or State.currentCamHeight or 0, 0)
+	local eye = base + Flip.Eyes()
 	local aim = Recoil.aimCFrame(eye, State.aimX or State.cameraX or 0, State.aimY or State.cameraY or 0,
-		State.recoilPunch or Vector2.zero)
+		State.recoilPunch or Vector2.zero, State.upsideDown)
 	local dir = aim.LookVector
 	local reach = math.min((State.currentWeaponStats and tonumber(State.currentWeaponStats.range)) or 500, 1000)
 	local hit = workspace:Raycast(eye, dir * reach, aimFilter())

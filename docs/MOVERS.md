@@ -160,6 +160,7 @@ invisible in play unless `TriggerVisible` is set.
 | `HurtPerSecond` | a hazard: health taken each second inside, in whole points |
 | `HurtCause` | what the kill feed says killed them (`hazard`) |
 | `TriggerMessage` | told to a player as they come in |
+| `TriggerUpsideDown` | which way up the player who comes in is from then on: `on` (upside down), `off` (the right way up again), `flip` (the other way from now), `inside` (upside down while they are in it, and back as they leave). See below |
 | `TriggerVisible` | true: keep its look in play |
 
 Its **Behavior** module's hooks:
@@ -187,6 +188,42 @@ fn(trigger, who, hook, kind, dt))` hears every trigger -- `hook` is
 model, `kind` `player` or `npc`. Zombies' traps are triggers this way: the
 mode turns `TriggerEnabled` on while a trap runs and kills what it hears
 about.
+
+## Upside down
+
+As above, so below: a player whose gravity pulls them up. They fall to the
+ceiling, stand on it, and walk, run, jump, crouch, slide, surf, climb and swim
+there just as they do on a floor. Their view and their body roll over with
+them, left stays left, and everyone sees them on their head, with their hit
+boxes to match. All of it is off until something turns it on:
+
+| | Who |
+|---|---|
+| `sv_upsidedown 1` | everybody. A cheat, and the server's to set |
+| `TriggerUpsideDown` on a trigger | whoever walks in, until they die: `on`, `off`, `flip` or `inside` |
+| `Glacier.SetUpsideDown(player, true)` | one player, from a script on the server. `false` is the right way up, whatever `sv_upsidedown` says; `nil` is as it says. With `true` after it, `Glacier.SetUpsideDown(player, true, true)`, only until they die |
+| `upsidedown [on\|off\|flip\|default] [who]` | the console (a cheat, the server's) |
+| Mod menu | **Upside Down** in Main Mods, on a player's own page, and for All Players |
+
+**Up in one place, down in another.** One trigger with `on` and one with
+`off`: no code. The `off` one has to be somewhere they can reach from the
+ceiling, so put it up there. For a room, a shaft or a corridor where it is
+always so, one trigger with `inside` round all of it.
+(`Glacier.IsUpsideDown(player)` says which way up somebody is, on either side.)
+
+- **Whose word it is.** The server's alone. It is an attribute on the player
+  (`UpsideDown`) that a player's own screen cannot change for anybody, and a
+  body sent in on its head by somebody the server has the right way up is put
+  on its feet before anyone sees it.
+- **What stays as it was:** bullets, grenades, dropped guns, shells, cars and
+  NPCs. A grenade thrown from the ceiling falls to the floor. NPCs stay on
+  the floor and cannot come up after them.
+- **A sky has no floor.** Turned over with nothing overhead, a player falls
+  up, and is dead 700 studs over the last ceiling they stood on. Put a roof
+  over it (glass will do).
+- In a car they are the right way up until they get out.
+
+`WorldDemo` on Dev_Baseplate has a room for it: **AS ABOVE, SO BELOW**.
 
 ## Death barriers
 
@@ -253,6 +290,9 @@ with it.
   greets you (and tints your screen), the Moon Yard (gravity 0.16), a
   near-zero-gravity room (0.05), a vented room with no air, a freezer (-20
   degrees), a boiler room (55) and a pool of lava that is a death barrier.
+  And **AS ABOVE, SO BELOW**: step on UP and you are on the ceiling, with
+  steps and a box to climb there; DOWN is up there with you. The column
+  marked ONLY IN HERE holds you up while you are in it.
 - **PowerDemo** (further south): rooms on power grids, a breaker, two
   generators, a powered door and lift, a laser fence. See
   [POWER.md](POWER.md).

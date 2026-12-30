@@ -48,6 +48,7 @@ local function read(p) local f = assert(io.open(root .. "/" .. p)) local s = f:r
 local me = { UserId = 7 }
 local BodyBox = assert(loadstring(read("src/ReplicatedStorage/GlacierModules/BodyBox.luau"), "@BodyBox"))()
 local mods = { Config = Config, BodyBox = BodyBox, State = State }
+local headUp = true              -- the root sent: on its feet, or on its head
 local folder = { WaitForChild = function(_, k) return k end }
 game = { GetService = function(_, k) return k == "Players" and { LocalPlayer = me } or { WaitForChild = function() return folder end } end }
 script = { Parent = { State = "State" } }
@@ -103,11 +104,16 @@ put(mate.hull, workspace) added(mate.hull)
 --=====================================================================
 local function stand(p, at, tall)
 	-- (Drawn with the root half a stud up and off to the side: a lean.)
-	Boxes.Place(p, p.puppet, CFrame.new(at + vec(0.4, 0.5, 0)), vec(-0.4, -0.5, 0), tall or 5)
+	return Boxes.Place(p, p.puppet, setmetatable({ UpVector = vec(0, headUp and 1 or -1, 0) },
+		{ __index = CFrame.new(at + vec(0.4, 0.5, 0)) }), vec(-0.4, -0.5, 0), tall or 5)
 end
 check(run(vec(0, 2.5, -6), vec(0, 0, 16), 1).Z > 5, "nothing heard of where they stand: not in the way")
 stand(mate, mate.at)
 check(mate.hull.CFrame.Position == mate.at and mate.hull.Size == vec(2, 5, 2), "their RawBody is put where they stand, whatever the body drawn does")
+check(select(2, stand(mate, mate.at)) == mate.at.Y - 2.5, "their feet at the bottom of it")
+headUp = false
+check(select(2, stand(mate, mate.at)) == mate.at.Y + 2.5, "at the top of it, upside down")
+headUp = true
 check(near(run(vec(0, 2.5, -6), vec(0, 0, 16), 1).Z, -1.98, 0.16), "straight at them: stopped at their box")
 check(near(run(vec(1.2, 2.5, -6), vec(0, 0, 16), 1).Z, -1.98, 0.16), "and well off the middle: a box, not a pole")
 for _, speed in ipairs({ 2, 4, 16, 34 }) do

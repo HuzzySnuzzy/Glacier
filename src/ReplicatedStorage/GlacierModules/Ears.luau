@@ -157,10 +157,12 @@ function Ears.Step(e, dt, head)
 		e.prick = e.clock + rand(e, 14, 35)
 	end
 
+	-- (Falling, whichever way that is for them: UpsideDown.)
+	local falls = (turn * V3(0, 1, 0)).Y < 0 and going.Y or -going.Y
 	local function trail(w) return clamp(-w * TRAIL, -MOSTTRAIL, MOSTTRAIL) end
 	local back = BACK * e.pace + BOUNCE * math.sin(e.stride * 2) * e.pace
 		+ BREATH * math.sin(e.clock * 1.7)
-		- PRICK * ((e.clock < e.pricked and 1 - e.pace or 0) + clamp((-going.Y - 8) / 30, 0, 1))
+		- PRICK * ((e.clock < e.pricked and 1 - e.pace or 0) + clamp((falls - 8) / 30, 0, 1))
 		+ trail(e.round.X)
 	local side, twist = trail(e.round.Z), trail(e.round.Y)
 	local count = math.max(1, math.ceil(dt / MOMENT))

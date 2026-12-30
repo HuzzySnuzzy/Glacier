@@ -881,6 +881,12 @@ world's save (`SaveState`). Doors make sounds as they open, close, refuse
 and unlock (placeholder keys in `SoundKeys`, swappable per door). Dev Tools'
 Tag tab makes all of them in one press. See [docs/MOVERS.md](docs/MOVERS.md).
 
+**Upside down.** `sv_upsidedown 1` (a cheat, the server's) turns gravity over
+for everybody: they fall up and walk on the ceilings, body, view and all. For
+one player, a trigger does it as they walk in and another puts them back
+(`TriggerUpsideDown`: `on`, `off`, `flip`, `inside`), or a script does
+(`Glacier.SetUpsideDown`). See docs/MOVERS.md, Upside down.
+
 ## Gear on the body
 
 Every player's body shows the weapons they carry but aren't holding

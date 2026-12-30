@@ -8,7 +8,9 @@
 --   FootGround.Lower(puppet, floor, at, dt)   studs to draw a body lower than where it was
 --       going to be. Whoever puts a body somewhere asks, every frame (Visuals yours,
 --       init.client everybody else's). `floor`: the height of the bottom of the box it
---       moves as, `at`: the middle of it; floor nil: it has none to stand on
+--       moves as, `at`: the middle of it; floor nil: it has none to stand on. `over`: it is
+--       upside down (UpsideDown): floor is the box's top, what it stands on a ceiling, and
+--       lower is its own lower
 --   FootGround.Under(puppet, root, stands, distance, dt)   what R15Skin.Pose is told of
 --       the ground (its `ground`), or nil: level, or nothing to do with this one
 --   FootGround.Forget(puppet)
@@ -22,6 +24,7 @@ local Modules = ReplicatedStorage:WaitForChild("GlacierModules")
 local Config  = require(Modules:WaitForChild("Config"))
 local Footing = require(Modules:WaitForChild("Footing"))
 local GroundUnder = require(Modules:WaitForChild("GroundUnder"))
+local UpsideDown = require(Modules:WaitForChild("UpsideDown"))
 
 local FootGround = {}
 
@@ -37,7 +40,7 @@ local bodies = setmetatable({}, { __mode = "k" })   -- [puppet] = its record
 --=====================================================================
 
 -- (One that stands still is not asked after every frame.)
-local function looker(seen)
+local function looker(seen, rec)
 	return function(x, y, z, down)
 		local now = os.clock()
 		if seen.at and now - seen.at < AGAIN and now >= seen.at and math.abs(x - seen.x) < STILL
@@ -45,7 +48,7 @@ local function looker(seen)
 			return seen.h, seen.nx, seen.ny, seen.nz, seen.part, seen.high
 		end
 		seen.at, seen.x, seen.y, seen.z = now, x, y, z
-		seen.h, seen.nx, seen.ny, seen.nz, seen.part, seen.high = GroundUnder.Look(x, y, z, down)
+		seen.h, seen.nx, seen.ny, seen.nz, seen.part, seen.high = GroundUnder.Look(x, y, z, down, rec.over)
 		return seen.h, seen.nx, seen.ny, seen.nz, seen.part, seen.high
 	end
 end
@@ -57,8 +60,8 @@ end
 local function record(puppet)
 	local rec = bodies[puppet]
 	if not rec then
-		rec = { foot = Footing.New(), stands = false, quiet = 0, unplaced = 0,
-			middle = looker({}), Left = looker({}), Right = looker({}) }
+		rec = { foot = Footing.New(), stands = false, quiet = 0, unplaced = 0, over = false }
+		rec.middle, rec.Left, rec.Right = looker({}, rec), looker({}, rec), looker({}, rec)
 		bodies[puppet] = rec
 	end
 	return rec
@@ -66,9 +69,16 @@ end
 
 function FootGround.Forget(puppet) bodies[puppet] = nil end
 
-function FootGround.Lower(puppet, floor, at, dt)
+function FootGround.Lower(puppet, floor, at, dt, over)
 	local rec = bodies[puppet]
 	if not rec then return 0 end
+	over = over == true
+	if rec.over ~= over then
+		rec.over, rec.foot = over, Footing.New()
+		rec.ground = nil
+	end
+	-- (In its own world, up being up: UpsideDown.)
+	if over then floor, at = floor and -floor, at and UpsideDown.Point(at) end
 	rec.quiet, rec.unplaced = rec.quiet + dt, 0
 	local stands = floor ~= nil and rec.stands and rec.quiet < QUIET
 	return Footing.Body(rec.foot, floor or 0, at and at.X or 0, at and at.Z or 0, stands, dt, rec.middle)
@@ -89,6 +99,7 @@ function FootGround.Under(puppet, root, stands, distance, dt)
 		f.wants = 0
 		return nil
 	end
+	if rec.over then root = UpsideDown.Frame(root) end
 	rec.root, rec.dt = root, dt
 	local ground = rec.ground
 	if not ground then

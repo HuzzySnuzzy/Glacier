@@ -86,7 +86,8 @@ function BodyBoxes.Mine()
 end
 
 -- Another player's, as they are being drawn: root, and what they sent of it. Gives the
--- middle of their box, and the height of its bottom; nil: they have none now.
+-- middle of their box, and the height of its bottom -- the end their feet are at: its top,
+-- of one on their head (UpsideDown); nil: they have none now.
 function BodyBoxes.Place(plr, puppet, root, off, tall)
 	local hull = puppet.Parent
 	if not (hull and typeof(off) == "Vector3" and type(tall) == "number" and off.Magnitude <= FAR_OFF) then
@@ -103,7 +104,7 @@ function BodyBoxes.Place(plr, puppet, root, off, tall)
 	box.puppet, box.at, box.size = puppet, at, size
 	if hull.Size ~= size then hull.Size = size end
 	hull.CFrame = CFrame.new(at)
-	return at, at.Y - size.Y / 2
+	return at, at.Y - (root.UpVector.Y < 0 and -size.Y or size.Y) / 2
 end
 
 --=====================================================================

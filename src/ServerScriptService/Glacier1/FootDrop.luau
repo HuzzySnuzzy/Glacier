@@ -11,6 +11,7 @@
 --
 --   FootDrop.Of(puppet, cf, floor)   studs. cf: its root then, floor: the height of what
 --       it stood on; nil: it stood on nothing (in the air, lying, in a vehicle)
+--       (One on its head, UpsideDown: the ceiling's; and it is that much higher.)
 --   FootDrop.STANDS                  [animation name]: those it stands in
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,8 +21,11 @@ local Config      = require(Modules:WaitForChild("Config"))
 local Footing     = require(Modules:WaitForChild("Footing"))
 local GroundUnder = require(Modules:WaitForChild("GroundUnder"))
 local R15Skin     = require(Modules:WaitForChild("R15Skin"))
+local UpsideDown  = require(Modules:WaitForChild("UpsideDown"))
 
 local FootDrop = {}
+
+local function lookOver(x, y, z, down) return GroundUnder.Look(x, y, z, down, true) end
 
 FootDrop.STANDS = Footing.STANDS
 
@@ -35,8 +39,10 @@ function FootDrop.Of(puppet, cf, floor)
 		and (was.cf.Position - cf.Position).Magnitude < SAME and was.cf.RightVector:Dot(cf.RightVector) > 0.99 then
 		return was.low
 	end
-	local p, right = cf.Position, cf.RightVector
-	local low = Footing.Drop(floor, p.X, p.Z, right.X, right.Z, GroundUnder.Look)
+	local over = UpsideDown.OnItsHead(cf)
+	local own = over and UpsideDown.Frame(cf) or cf
+	local p, right = own.Position, own.RightVector
+	local low = Footing.Drop(over and -floor or floor, p.X, p.Z, right.X, right.Z, over and lookOver or GroundUnder.Look)
 	last[puppet] = { at = now, cf = cf, floor = floor, low = low }
 	return low
 end

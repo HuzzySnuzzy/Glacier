@@ -39,6 +39,7 @@ local State   = require(script.Parent:WaitForChild("State"))
 local ZoomCam = require(script.Parent:WaitForChild("ZoomCam"))
 local Gamepad = require(script.Parent:WaitForChild("Gamepad"))
 local Touch   = require(script.Parent:WaitForChild("Touch"))
+local Flip    = require(script.Parent:WaitForChild("Flip"))
 
 local FreeLook = {}
 
@@ -129,7 +130,7 @@ end
 
 local function eyes()
 	local now = (State.curBodyPos and State.prevBodyPos) and State.prevBodyPos:Lerp(State.curBodyPos, State.tickAlpha or 1) or State.playerBody.Position
-	return now + Vector3.new(0, State.eyeHeight or State.currentCamHeight or 0, 0)
+	return now + Flip.Eyes()
 end
 
 -- The angles from your eyes to what the cursor is on, and how far off that is.
@@ -141,12 +142,19 @@ local function toCursor()
 	local to = (hit and hit.Position or ray.Origin + ray.Direction * REACH) - eyes()
 	local far = to.Magnitude
 	if far < 0.5 then return nil end
-	return math.deg(math.atan2(-to.X, -to.Z)), math.deg(math.asin(math.clamp(to.Y / far, -1, 1))), far
+	local x, y = Flip.AnglesTo(to)
+	return x, y, far
 end
 
 --=====================================================================
 -- EACH FRAME
 --=====================================================================
+
+-- Turned over (Player/Flip): turned the same way as before, seen from there.
+Flip.OnTurn(function()
+	if facing.x then facing.x = 180 - facing.x end
+	if going.x then going.x = 180 - going.x end
+end)
 
 -- Doing something that goes somewhere: a trigger down, a throw, the knife.
 local function acting()
@@ -199,7 +207,7 @@ function FreeLook.Step(dt)
 end
 
 local function look(x, y)
-	return (CFrame.Angles(0, math.rad(x), 0) * CFrame.Angles(math.rad(y), 0, 0)).LookVector
+	return Flip.Turn((CFrame.Angles(0, math.rad(x), 0) * CFrame.Angles(math.rad(y), 0, 0)).LookVector)
 end
 
 -- Which way what you do goes, from your eyes: the camera's own, while it is not loose.

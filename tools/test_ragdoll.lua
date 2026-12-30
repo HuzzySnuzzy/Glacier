@@ -218,6 +218,8 @@ local mods = {
 	LookPose = { BaseC0 = function(m) return built[m] end }, Gore = { On = function() return true end, ColourOf = function() return shade end, Image = function() end, BodyHit = function() end },
 	LocalHide = { IsEffect = function(d) local c = d.ClassName return c == "Beam" or c == "ParticleEmitter" end, Set = function(d, on) d.Enabled = not on end },
 }
+local onHead = false             -- whose ragdoll it is was upside down
+mods.UpsideDown = { OfBody = function() return onHead end }
 local later, asked = {}, {}
 task = { delay = function() end, spawn = function(f, ...) f(...) end }
 local services = {

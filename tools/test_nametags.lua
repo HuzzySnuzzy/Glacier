@@ -75,6 +75,7 @@ local function sideOf(x) return x.side end
 local mods = {
 	Config = { Values = cvars }, GrenadeDefs = nil, State = State, Spectate = Spectate,
 	Cutscene = { Active = function() return up.scene end },
+	UpsideDown = { OnItsHead = function(cf) return cf.over == true end },
 	HudImages = { Look = { font = "Oswald" } },
 	Emblems = {
 		MarkOf = function(who) return who:GetAttribute("Rank") and { rank = who:GetAttribute("Rank"), tag = who:GetAttribute("ClanTag") } or nil end,
@@ -93,7 +94,8 @@ end)()
 local holder = { WaitForChild = function(_, k) return k end }
 local RS = { WaitForChild = function(_, k) return k == "GlacierModules" and holder or k end }
 game = { GetService = function(_, k) return k == "Players" and Players or RS end }
-script = { Parent = setmetatable({}, { __index = function(_, k) return k end }) }
+mods.Flip = { Eyes = function() return Vector3.new(0, State.eyeHeight or 0, 0) end }
+script = { Parent = setmetatable({ WaitForChild = function(_, k) return k end }, { __index = function(_, k) return k end }) }
 require = function(k) return assert(mods[k], "no stand-in for " .. tostring(k)) end
 local Names = assert(loadstring(read("src/ServerScriptService/Glacier1/Player/NameTags.luau"), "@NameTags"))()
 

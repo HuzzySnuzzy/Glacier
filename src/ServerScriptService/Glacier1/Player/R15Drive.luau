@@ -51,6 +51,7 @@ local BodyPose   = require(script.Parent:WaitForChild("BodyPose"))
 local ArmsClear  = require(script.Parent:WaitForChild("ArmsClear"))
 local FootGround = require(script.Parent:WaitForChild("FootGround"))
 local Footing    = require(Modules:WaitForChild("Footing"))
+local UpsideDown = require(Modules:WaitForChild("UpsideDown"))
 local State      = require(script.Parent:WaitForChild("State"))
 
 local R15Drive = {}
@@ -248,7 +249,8 @@ local function motion(rec, root, dt)
 			local k = 1 - math.exp(-14 * dt)
 			rec.vx = rec.vx + (here.X - rec.vx) * k
 			rec.vz = rec.vz + (here.Z - rec.vz) * k
-			rec.rise = rec.rise + (v.Y - rec.rise) * k
+			local rise = UpsideDown.OnItsHead(root.CFrame) and -v.Y or v.Y      -- (up as it has it)
+			rec.rise = rec.rise + (rise - rec.rise) * k
 		end
 	end
 	rec.at = at

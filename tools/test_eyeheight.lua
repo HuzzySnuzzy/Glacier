@@ -179,6 +179,8 @@ do
 	local from, to = src:find("local hipHeights = ", 1, true), src:find("local eyeKnown, eyeBody", 1, true)
 	check(from and to, "Visuals still measures the head where this test looks for it")
 	Config, State = {}, { baseSize = { Y = 5 } }
+	local over = false        -- upside down (Player/Flip): what it measures is turned, so the same
+	Flip = { Turn = function(at) return over and { Y = -at.Y } or at end }
 	local standingEye, headOverRoot =
 		assert(loadstring(src:sub(from, to - 1) .. "\nreturn standingEye, headOverRoot", "Visuals"))()
 
@@ -188,6 +190,9 @@ do
 	solve()
 	check(head.Position.Y - 10 < 1.4, "(a nod does sink the head)")
 	check(near(headOverRoot(rig), 1.5), "looking up or down does not lower the eye")
+	over = true
+	check(near(headOverRoot(rig), -1.5), "(on its head, the head is that much lower)")
+	over = false
 	waist.Transform = cf(-0.9, 0, math.rad(-20))
 	solve()
 	check(headOverRoot(rig) < 0.6, "a crouch that lowers the torso does")

@@ -101,6 +101,11 @@ function JumpPads.Read(pad)
 	}
 end
 
+-- A pad on a ceiling, its face down: for whoever walks up there (UpsideDown).
+function JumpPads.Hangs(pad)
+	return pad.CFrame.UpVector.Y < -0.5
+end
+
 -- THE FLIGHT from `from` (the rider's feet; the pad's top if nil): the four
 -- points of its curve, or nil with no Landing.
 function JumpPads.Curve(pad, from)
@@ -115,6 +120,13 @@ function JumpPads.Curve(pad, from)
 	-- A plain arc: straight up out of the pad, straight down onto the landing.
 	local span = Vector3.new(p3.X - p0.X, 0, p3.Z - p0.Z).Magnitude
 	local h = tonumber(pad:GetAttribute("Height")) or math.max(span / 3, 8)
+	-- (Out of one on a ceiling: down into the room, and up onto it.)
+	if JumpPads.Hangs(pad) then
+		local low = math.min(p0.Y, p3.Y) - h
+		local a = c1 and c1.WorldPosition or Vector3.new(p0.X, low, p0.Z):Lerp(p3, 0.15)
+		local b = c2 and c2.WorldPosition or Vector3.new(p3.X, low, p3.Z):Lerp(p0, 0.15)
+		return p0, Vector3.new(a.X, math.min(a.Y, low), a.Z), Vector3.new(b.X, math.min(b.Y, low), b.Z), p3
+	end
 	local top = math.max(p0.Y, p3.Y) + h
 	local a = c1 and c1.WorldPosition or Vector3.new(p0.X, top, p0.Z):Lerp(p3, 0.15)
 	local b = c2 and c2.WorldPosition or Vector3.new(p3.X, top, p3.Z):Lerp(p0, 0.15)

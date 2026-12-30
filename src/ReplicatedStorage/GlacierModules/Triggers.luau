@@ -21,6 +21,10 @@
 --   HurtPerSecond   health taken each second inside (a hazard)
 --   HurtCause       what killed them, for the feed ("hazard")
 --   TriggerMessage  told to a player as they come in
+--   TriggerUpsideDown  who comes in is turned upside down (UpsideDown): "on" or true;
+--                   "off" or false: back the right way up; "flip": the other way from
+--                   how they are; "inside": upside down for as long as they are in it.
+--                   Players only, that one alone, and until they die at most
 --   TriggerVisible  true: keep its look in play; otherwise it is invisible
 --   NeedsPower      true: does nothing while its power grid is off (Power):
 --                   a laser fence, an electrified floor

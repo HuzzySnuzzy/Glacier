@@ -5,7 +5,7 @@
 -- what they can say). Ten times a second: who is inside each one -- players,
 -- NPCs, or both (TriggerFor) -- and for each, OnEnter as they come in,
 -- OnStay while they stay, OnLeave as they go (or die, or leave the game);
--- the built-in hurt and message; TriggerOnce spending it.
+-- the built-in hurt, message and turning upside down; TriggerOnce spending it.
 --
 -- Hurt is kept per person and dealt in whole points, so a slow hazard
 -- (HurtPerSecond 2) is a point every half second, not a stream of slivers.
@@ -19,6 +19,7 @@ local Glacier      = require(ReplicatedStorage:WaitForChild("Glacier"))
 local GameClock    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local PropBehavior = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PropBehavior"))
 local Triggers     = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Triggers"))
+local UpsideDown   = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UpsideDown"))
 local Registry     = require(script.Parent:WaitForChild("Registry"))
 
 local STEP = 0.1
@@ -102,10 +103,37 @@ local function everyone()
 	return out
 end
 
+-- TriggerUpsideDown: as a player comes in, and (inside) as they go.
+local told = setmetatable({}, { __mode = "k" })
+local function turnOver(trigger, plr, entry)
+	local word = trigger:GetAttribute("TriggerUpsideDown")
+	if word == nil or word == "" then return end
+	local inThere = type(word) == "string" and string.lower(word) == "inside"
+	local on, known = UpsideDown.Word(inThere and "on" or word, UpsideDown.Of(plr))
+	if not known then
+		if told[trigger] ~= word then
+			told[trigger] = word
+			warn(("[Triggers] %s: TriggerUpsideDown is %q -- it can be on, off, flip or inside"):format(trigger:GetFullName(), tostring(word)))
+		end
+		return
+	end
+	if inThere then entry.was = { plr:GetAttribute(UpsideDown.ATTRIBUTE) } end
+	UpsideDown.Set(plr, on, true)
+end
+-- (As they were, unless something else has turned them since, or they died.)
+local function turnBack(plr, entry)
+	if entry.was and plr.Parent and Glacier.IsAlive(plr) and plr:GetAttribute(UpsideDown.ATTRIBUTE) == true then
+		UpsideDown.Set(plr, entry.was[1], true)
+	end
+end
+
 local function step(dt)
 	local people = everyone()
 	for trigger, present in pairs(inside) do
 		if not trigger.Parent or not trigger:IsDescendantOf(workspace) then
+			for who, entry in pairs(present) do
+				if entry.kind == "player" then turnBack(who, entry) end
+			end
 			inside[trigger] = nil
 		else
 			local enabled = Triggers.Enabled(trigger)
@@ -127,6 +155,7 @@ local function step(dt)
 					if kind == "player" and type(message) == "string" and message ~= "" then
 						Glacier.Tell(who, message)
 					end
+					if kind == "player" then turnOver(trigger, who, entry) end
 					call(trigger, "OnEnter", who, kind, dt)
 					if trigger:GetAttribute("TriggerOnce") == true then
 						trigger:SetAttribute("TriggerSpent", true)
@@ -149,6 +178,7 @@ local function step(dt)
 			for who, entry in pairs(present) do
 				if not now[who] then
 					present[who] = nil
+					if entry.kind == "player" then turnBack(who, entry) end
 					call(trigger, "OnLeave", who, entry.kind, dt)
 				end
 			end

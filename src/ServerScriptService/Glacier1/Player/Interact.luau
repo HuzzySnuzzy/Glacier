@@ -51,6 +51,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local Recoil = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Recoil"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 local State = require(script.Parent.State)
+local Flip = require(script.Parent:WaitForChild("Flip"))
 local Input = require(script.Parent.Input)
 local FreeLook = require(script.Parent:WaitForChild("FreeLook"))
 
@@ -107,12 +108,12 @@ local function aimFrom()
 		and State.prevBodyPos:Lerp(State.curBodyPos, State.tickAlpha or 1)
 		or (body:IsA("BasePart") and body.Position or body:GetPivot().Position)
 
-	local eye = base + Vector3.new(0, State.eyeHeight or State.currentCamHeight or 0, 0)
+	local eye = base + Flip.Eyes()
 	-- (The camera loose: what is ahead of you, whichever way it looks -- and
 	-- whatever the cursor is on, second.)
 	local ahead = FreeLook.Ahead()
 	local look = ahead or Recoil.aimCFrame(eye, State.cameraX or 0, State.cameraY or 0,
-		Vector2.zero).LookVector
+		Vector2.zero, State.upsideDown).LookVector
 
 	-- REACH is measured from the body and AIM from the eye, which are a head's
 	-- height apart. The server measures range from the body, so a client that

@@ -57,6 +57,7 @@ env.State = { currentWeaponStats = {}, cameraX = 0, cameraY = 0 }
 env.Input = { IsDown = function() return true end }
 env.Mods = { unfair = false, aimAt = "Head", adsOnly = true, visibleCheck = true, trickshot = false }
 env.allowed = function() return true end
+env.UpsideDown = { Turn = function(v, over) return over and Vector3.new(v.X, -v.Y, -v.Z) or v end }
 env.ownIgnore = function() return {} end
 env.canSee = function() return true end
 local step = run(cut(read("src/ServerScriptService/Glacier1/Console/ModMenu/Effects.luau"), "	local function aimTargets()", "	local function ownIgnore()")

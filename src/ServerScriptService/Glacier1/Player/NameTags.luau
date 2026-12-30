@@ -31,12 +31,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("GlacierModules")
 local Config = require(Modules:WaitForChild("Config"))
+local UpsideDown = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("UpsideDown"))
 local Emblems = require(Modules:WaitForChild("Emblems"))
 local FriendMark = require(Modules:WaitForChild("FriendMark"))
 local GrenadeDefs = require(Modules:WaitForChild("GrenadeDefs"))
 local HudImages = require(Modules:WaitForChild("HudImages"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local State = require(script.Parent.State)
+local Flip = require(script.Parent:WaitForChild("Flip"))
 local Spectate = require(script.Parent.Spectate)
 local Cutscene = require(script.Parent.Cutscene)
 
@@ -171,6 +173,8 @@ function NameTags.Fill(line, who, name, mate, down)
 	line.friend.Visible = friend
 end
 
+local OVER_HEAD = 1.9        -- studs from the middle of a head to the name over it
+
 local function make()
 	if not (folder and folder.Parent) then
 		folder = Instance.new("Folder")
@@ -179,7 +183,7 @@ local function make()
 	end
 	local gui = Instance.new("BillboardGui")
 	gui.Name, gui.Enabled = "Name", false
-	gui.Size, gui.StudsOffset = UDim2.fromOffset(260, 22), Vector3.new(0, 1.9, 0)
+	gui.Size, gui.StudsOffset = UDim2.fromOffset(260, 22), Vector3.new(0, OVER_HEAD, 0)
 	gui.AlwaysOnTop, gui.LightInfluence, gui.ResetOnSpawn = true, 0, false
 	local tag = NameTags.Line(gui, 22)
 	tag.gui, tag.goal, tag.alpha, tag.keep = gui, 0, 0, 0
@@ -239,6 +243,13 @@ local function look(body, puppet, who, name, mate, view, now, seen)
 	tag.goal = solid
 	seen[body] = true
 	if tag.gui.Adornee ~= head then tag.gui.Adornee = head end
+	-- (Past the top of the head: the other way as you see it, if one of you is upside down.)
+	local root = puppet.PrimaryPart
+	local up = root and UpsideDown.OnItsHead(root.CFrame) ~= view.over and -OVER_HEAD or OVER_HEAD
+	if tag.up ~= up then
+		tag.up = up
+		tag.gui.StudsOffset = Vector3.new(0, up, 0)
+	end
 	NameTags.Fill(tag, who, name, mate, puppet:GetAttribute("Downed") == true or who:GetAttribute("Downed") == true)
 end
 
@@ -249,8 +260,8 @@ local function lookRound(now, rule)
 	-- (Over the shoulder, the shot leaves your eyes and not the camera.)
 	local mine = State.isThirdPerson and State.playerBody
 	local view = {
-		eye = eye, look = cam.CFrame.LookVector, smokes = smokes(),
-		aim = mine and mine.Position + Vector3.new(0, State.eyeHeight or State.currentCamHeight or 0, 0) or eye,
+		eye = eye, look = cam.CFrame.LookVector, over = UpsideDown.OnItsHead(cam.CFrame), smokes = smokes(),
+		aim = mine and mine.Position + Flip.Eyes() or eye,
 		near = tonumber(Config.Values.sv_names_near) or 0, range = tonumber(Config.Values.sv_names_range) or 0,
 	}
 	setIgnored()

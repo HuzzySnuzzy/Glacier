@@ -25,6 +25,7 @@ local ViewBob = require(script.Parent.ViewBob)
 local Flinch  = require(script.Parent.Flinch)
 local ViewSway = require(script.Parent.ViewSway)
 local HullCollision = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HullCollision"))
+local UpsideDown = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UpsideDown"))
 local TerrainHull = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TerrainHull"))
 local MoveShapes = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("MoveShapes"))
 local Water = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Water"))
@@ -32,6 +33,7 @@ local Regions = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitFor
 local PlayerMods = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PlayerMods"))
 local JumpPadRide = require(script.Parent:WaitForChild("JumpPadRide"))
 local BodyBoxes = require(script.Parent:WaitForChild("BodyBoxes"))
+local Flip = require(script.Parent:WaitForChild("Flip"))
 local Conveyors = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Conveyors"))
 
 -- GRAVITY WHERE YOU ARE (a region's World_Gravity: 0.16 the Moon, 0 none),
@@ -42,13 +44,19 @@ local function gravityScaleAt(point)
 	if now - gravityAt > 0.1 then
 		gravityAt = now
 		-- The mod menu's Low Gravity / Moon (GravityScale on the player) on top.
-		gravityScale = Regions.GravityAt(point) * PlayerMods.Scale(Players.LocalPlayer, "GravityScale", 0, 4)
+		gravityScale = Regions.GravityAt(UpsideDown.World.Turn(point)) * PlayerMods.Scale(Players.LocalPlayer, "GravityScale", 0, 4)
 		State.gravityScale = gravityScale
 	end
 	return gravityScale
 end
 
 local Physics = {}
+
+-- EVERYTHING IN HERE IS IN YOUR OWN WORLD, up being up: positions, velocity, normals,
+-- view angles. Upside down (UpsideDown), what it asks of the real one is asked through
+-- World, turned over, and Commit puts you back out there. Ask workspace nothing yourself.
+local World = UpsideDown.World
+local turn = World.Turn
 
 local JETPACK_RISE = 38      -- studs/s the mod menu's jetpack climbs at
 
@@ -94,7 +102,7 @@ local EPS = 1e-4
 -- of its axes is nearest the world's, so a ladder built lying on its side
 -- and turned upright still works.
 local function ladderNormalFor(part, playerPos)
-	local cf, size = part.CFrame, part.Size
+	local cf, size = World.FrameOf(part), part.Size
 	local lp = cf:PointToObjectSpace(playerPos)
 	local axes = {
 		{ Vector3.xAxis, size.X, lp.X },
@@ -123,9 +131,9 @@ local function ladderNormalFor(part, playerPos)
 	return cf:VectorToWorldSpace(pick[1] * (pick[3] >= 0 and 1 or -1))
 end
 
--- The highest point of a ladder, in the world.
+-- The highest point of a ladder.
 local function ladderTop(part)
-	local cf, h = part.CFrame, part.Size * 0.5
+	local cf, h = World.FrameOf(part), part.Size * 0.5
 	return cf.Position.Y + math.abs(cf.RightVector.Y) * h.X
 		+ math.abs(cf.UpVector.Y) * h.Y + math.abs(cf.LookVector.Y) * h.Z
 end
@@ -139,7 +147,7 @@ local function findLadder(pos, size, op)
 	local reach = Config.mv_ladderGrabRange or 0.6
 	local probe = size + Vector3.new(reach * 2, 0, reach * 2)
 	local feet = pos.Y - size.Y * 0.5
-	for _, part in ipairs(workspace:GetPartBoundsInBox(CFrame.new(pos), probe, op)) do
+	for _, part in ipairs(World.PartsIn(pos, probe, op)) do
 		if CollectionService:HasTag(part, "Ladder") then
 			local top = ladderTop(part)
 			if top - feet > 0.05 then
@@ -168,7 +176,7 @@ local Overlap = HullCollision.Overlap
 -- never turns with the camera, which is what makes CS collision deterministic.
 local function Sweep(pos, size, displacement, params)
 	if displacement.Magnitude < 1e-5 then return nil end
-	return workspace:Blockcast(CFrame.new(pos), size, displacement, params)
+	return World.Boxcast(pos, size, displacement, params)
 end
 
 -- Everything the movement hull must never see. Your own body and puppet,
@@ -347,7 +355,7 @@ local function EdgeFrictionMultiplier(pos, hullSize, vel, params, bodyScale, has
 	local origin = pos + ahead - Vector3.new(0, hullSize.Y * 0.5, 0)
 	local depth = (Config.mv_edgeFrictionHeight or 3.1) * bodyScale
 
-	local hit = workspace:Raycast(origin, Vector3.new(0, -depth, 0), params)
+	local hit = World.Raycast(origin, Vector3.new(0, -depth, 0), params)
 	return hit and 1 or mult
 end
 
@@ -904,6 +912,7 @@ end
 
 -- Shared by the normal path and the noclip early-out, so interpolation state
 -- can never be left stale by whichever branch ran.
+-- (Out in the world: turned over with you, if you are.)
 local function Commit(body, pos, vel, deltaTime)
 	State.velocity = vel
 
@@ -911,12 +920,14 @@ local function Commit(body, pos, vel, deltaTime)
 		and CFrame.identity
 		or CFrame.Angles(0, math.rad(State.faceX or State.cameraX), 0)   -- (Player/FreeLook)
 
-	body.CFrame = CFrame.new(pos) * rotation
+	local at, there = turn(pos), CFrame.new(pos) * rotation
+	if World.over then there = UpsideDown.Frame(there) end
+	body.CFrame = there
 	body.AudioCanCollide = false
-	State.pos = CFrame.new(pos) * rotation
+	State.pos = there
 
-	State.prevBodyPos  = State.curBodyPos or pos
-	State.curBodyPos   = pos
+	State.prevBodyPos  = State.curBodyPos or at
+	State.curBodyPos   = at
 
 	Physics.leftAt = pos
 
@@ -964,7 +975,23 @@ function Physics.Update(deltaTime)
 	State.tickAlpha = math.clamp(accumulator / fixedDelta, 0, 1)
 end
 
+-- The other way up from now on (what State holds has been turned).
+Flip.OnTurn(function()
+	if Physics.leftAt then Physics.leftAt = UpsideDown.Point(Physics.leftAt) end
+	Physics.turnedAt = Physics.leftAt
+	Physics.landing = nil
+	slidOn = nil
+	carryMovedAt = carryClock
+end)
+
+local step
 function Physics.Step(deltaTime)
+	World.over = State.upsideDown == true
+	step(deltaTime)
+	World.over = false
+end
+
+step = function(deltaTime)
 	Physics.stepCount = (Physics.stepCount or 0) + 1
 
 	local body = State.playerBody
@@ -1019,7 +1046,7 @@ function Physics.Step(deltaTime)
 
 	State.velocity = State.velocity or Vector3.zero
 	local vel = State.velocity
-	local pos = body.Position
+	local pos = turn(body.Position)
 
 	-- PUT SOMEWHERE (a spawn, a teleport: not where the last tick left you), on
 	-- terrain perhaps. Not here yet -- the server has the whole map, a client is
@@ -1036,7 +1063,7 @@ function Physics.Step(deltaTime)
 	if landing then
 		local now = State.gameTime or 0
 		local footing = body:GetAttribute("Footing")
-		local mine = typeof(footing) == "Vector3" and footing.Y < pos.Y + 4
+		local mine = not World.over and typeof(footing) == "Vector3" and footing.Y < pos.Y + 4
 			and Vector3.new(footing.X - pos.X, 0, footing.Z - pos.Z).Magnitude < 4
 		if mine and now < landing.till and not TerrainHull.At(footing) then
 			State.velocity = Vector3.zero
@@ -1060,10 +1087,11 @@ function Physics.Step(deltaTime)
 	-- At the end, a little of the flight carried into the landing, and the
 	-- landing never hurts.
 	if State.padFlight and (State.noclip or State.ufoFlying) then State.padFlight = nil end
-	JumpPadRide.Check(pos - Vector3.new(0, body.Size.Y / 2, 0))
+	JumpPadRide.Check(turn(pos - Vector3.new(0, body.Size.Y / 2, 0)), World.over)
 	if State.padFlight then
 		local feet, fly, done = JumpPadRide.Step()
 		if feet then
+			feet, fly = turn(feet), turn(fly)
 			State.isGrounded = false
 			State.isJumping = false
 			State.onLadder = false
@@ -1106,7 +1134,7 @@ function Physics.Step(deltaTime)
 		if move.Magnitude > 1 then move = move.Unit end
 		move = move + Vector3.new(0, (State.spaceHeld and 1 or 0) - (State.cIsHeld and 1 or 0), 0)
 		local cam = workspace.CurrentCamera
-		if State.ufoFlying and cam then move = move + cam.CFrame.LookVector end
+		if State.ufoFlying and cam then move = move + turn(cam.CFrame.LookVector) end
 
 		vel = move.Magnitude > 0.01 and move.Unit * speed or Vector3.zero
 		pos = pos + vel * deltaTime
@@ -1155,7 +1183,7 @@ function Physics.Step(deltaTime)
 		carryClock += deltaTime
 		local carry = State.carryPart
 		if carry and carry.Parent and State.carryCF then
-			local now = carry.CFrame
+			local now = World.FrameOf(carry)
 			if now ~= State.carryCF then
 				local delta = now * State.carryCF:Inverse()
 				local moved = (delta * CFrame.new(pos)).Position
@@ -1197,9 +1225,9 @@ function Physics.Step(deltaTime)
 	local halfY = hullSize.Y / 2
 	local eyeUp = tonumber(State.eyeHeight) or tonumber(State.currentCamHeight) or halfY * 0.75
 	local waterLevel = Water.Level(
-		pos - Vector3.new(0, halfY - 0.1, 0),
-		pos,
-		pos + Vector3.new(0, eyeUp, 0))
+		turn(pos - Vector3.new(0, halfY - 0.1, 0)),
+		turn(pos),
+		turn(pos + Vector3.new(0, eyeUp, 0)))
 	State.waterLevel = waterLevel
 	if State.waterJumpUntil and ((State.gameTime or 0) >= State.waterJumpUntil
 		or (State.isGrounded and waterLevel < Water.WAIST)) then
@@ -1424,7 +1452,7 @@ function Physics.Step(deltaTime)
 			-- moved with it here, so nothing seen moves at all.
 			if not State.isGrounded then
 				local hop = candidatePos.Y - pos.Y
-				if State.curBodyPos then State.curBodyPos += Vector3.new(0, hop, 0) end
+				if State.curBodyPos then State.curBodyPos += turn(Vector3.new(0, hop, 0)) end
 				if State.currentCamHeight then State.currentCamHeight -= hop end
 				if State.puppetFootReach then State.puppetFootReach += sizeDiffY end
 			end
@@ -1694,7 +1722,7 @@ function Physics.Step(deltaTime)
 	if State.isGrounded and State.groundInstance and State.groundInstance.Parent then
 		if State.carryPart ~= State.groundInstance then
 			State.carryPart = State.groundInstance
-			State.carryCF = State.groundInstance.CFrame
+			State.carryCF = World.FrameOf(State.groundInstance)
 			State.carryVel = Vector3.zero
 			carryMovedAt = carryClock
 		end
@@ -1720,7 +1748,8 @@ function Physics.Step(deltaTime)
 	-- end you go the way it was going -- up, off one that ends in a lip.
 	local belt, slide = nil, nil
 	if State.isGrounded and not swimming then
-		local run, slips = Conveyors.Of(State.groundInstance, groundNormal)
+		local run, slips = Conveyors.Of(State.groundInstance, turn(groundNormal))
+		run = run and turn(run)
 		if slips and not State.isDowned then slide = run else belt = run end
 	end
 	if State.isGrounded then
@@ -2205,12 +2234,12 @@ function Physics.Step(deltaTime)
 		local hopped = false
 		if waterLevel == Water.WAIST and State.spaceHeld and f > 0.1 then
 			local reach = hullSize.X * 0.5 + 1.2
-			local wall = workspace:Raycast(pos, yawOnly.LookVector * reach, params)
+			local wall = World.Raycast(pos, yawOnly.LookVector * reach, params)
 			if wall and math.abs(wall.Normal.Y) < 0.3 then
 				local into = Vector3.new(-wall.Normal.X, 0, -wall.Normal.Z)
 				into = into.Magnitude > 0.01 and into.Unit or yawOnly.LookVector
 				local over = wall.Position + into * (hullSize.X * 0.5 + 0.2)
-				local top = workspace:Raycast(Vector3.new(over.X, pos.Y + halfY + 1, over.Z),
+				local top = World.Raycast(Vector3.new(over.X, pos.Y + halfY + 1, over.Z),
 					Vector3.new(0, -(halfY * 2 + 1), 0), params)
 				if top and top.Normal.Y >= GROUND_NORMAL_Y and top.Position.Y > pos.Y - halfY + 0.3 then
 					local standAt = Vector3.new(over.X, top.Position.Y + halfY + SKIN * 2, over.Z)
@@ -2451,7 +2480,7 @@ function Physics.Step(deltaTime)
 		State.fallSpeed = math.max(-vel.Y, 0)
 	end
 
-	vel = BodyBoxes.Clip(pos, vel, hullSize)
+	vel = turn(BodyBoxes.Clip(turn(pos), turn(vel), hullSize))   -- (the others are out in the world)
 	State.landFlat = nil
 	do
 		local from, asked = pos, vel
@@ -2505,7 +2534,9 @@ function Physics.Step(deltaTime)
 		pos = MoveWithStep(pos, Vector3.new(belt.X, 0, belt.Z), hullSize, deltaTime, params, op,
 			Config.sv_stepsize * bodyScale, true)
 	end
-	pos, vel = BodyBoxes.Block(pos, vel, hullSize, deltaTime, function(from, by) return Sweep(from, hullSize, by, params) end)
+	pos, vel = BodyBoxes.Block(turn(pos), turn(vel), hullSize, deltaTime,
+		function(from, by) return Sweep(turn(from), hullSize, turn(by), params) end)
+	pos, vel = turn(pos), turn(vel)
 
 	-- FinishGravity: the second half, after the move, where Source puts it.
 	-- Skipped entirely when the tick was grounded or on a ladder, since
@@ -2563,7 +2594,7 @@ function Physics.Step(deltaTime)
 	do
 		local through = TerrainHull.Crossed(clearOf, pos)
 		if not through and (pos - clearOf).Magnitude > 1e-3 then
-			through = workspace:Raycast(clearOf, pos - clearOf, params)
+			through = World.Raycast(clearOf, pos - clearOf, params)
 		end
 		if through then
 			pos = clearOf
@@ -2575,7 +2606,14 @@ function Physics.Step(deltaTime)
 	--------------------------------------------------------------
 	-- 9. COMMIT
 	--------------------------------------------------------------
-	if pos.Y < -500 then
+	-- (Upside down it is the sky you fall into: UpsideDown.LOST. The server sees to it there;
+	-- this is for when it does not.)
+	local bottom = -500
+	if World.over then
+		if State.isGrounded or not Physics.turnedAt then Physics.turnedAt = pos end
+		bottom = Physics.turnedAt.Y - UpsideDown.LOST - 200
+	end
+	if pos.Y < bottom then
 		local remote = (ReplicatedStorage:FindFirstChild("GlacierRemotes") or ReplicatedStorage):FindFirstChild("FallDamage")
 		if remote then remote:FireServer(80) end
 		vel = Vector3.zero

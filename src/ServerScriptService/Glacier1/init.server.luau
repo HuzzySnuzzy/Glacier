@@ -91,11 +91,14 @@ PuppetSyncEvent.Parent = ReplicatedStorage:WaitForChild("GlacierRemotes")
 -- where shots are judged from (WeaponServer), still take every one. The limbs'
 -- places (POSE) are the server's alone.
 local BodyDetail = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BodyDetail"))
+local UpsideDown = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UpsideDown"))
 local RELAY_RATE = 30
 local relayPace = setmetatable({}, { __mode = "k" })   -- [Player] = its stream's
 
 PuppetSyncEvent.OnServerEvent:Connect(function(plr, packet)
 	if type(packet) ~= "table" then return end
+	-- (Nobody is upside down but whom the server has turned over: UpsideDown.)
+	if typeof(packet.CFRAME) == "CFrame" then packet.CFRAME, packet.BOX = UpsideDown.Righted(plr, packet) end
 	local ID = plr.UserId
 	local Body = workspace:FindFirstChild(ID .. "RawBody")
 	if not Body then

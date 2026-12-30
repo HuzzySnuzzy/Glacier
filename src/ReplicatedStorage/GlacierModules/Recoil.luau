@@ -385,10 +385,15 @@ end
 -- yaw/pitch are the stored base view angles in degrees: pure mouse input, with
 -- punch NOT baked in. Pass the full punch for bullets, Recoil.viewPunch() for
 -- the camera.
-function Recoil.aimCFrame(eyePos: Vector3, yaw: number, pitch: number, punch: Vector2): CFrame
+-- `over`: the angles are those of someone upside down (UpsideDown), their eyes at eyePos.
+function Recoil.aimCFrame(eyePos: Vector3, yaw: number, pitch: number, punch: Vector2, over: boolean?): CFrame
 	local y = math.rad(yaw - punch.X)
 	local p = math.rad(pitch + punch.Y)
-	return CFrame.new(eyePos) * CFrame.fromEulerAnglesYXZ(0, y, 0) * CFrame.Angles(p, 0, 0)
+	local way = CFrame.fromEulerAnglesYXZ(0, y, 0) * CFrame.Angles(p, 0, 0)
+	if over then   -- UpsideDown.TURN: half a turn about X
+		way = CFrame.fromMatrix(Vector3.zero, Vector3.new(1, 0, 0), Vector3.new(0, -1, 0), Vector3.new(0, 0, -1)) * way
+	end
+	return CFrame.new(eyePos) * way
 end
 
 return Recoil

@@ -37,14 +37,16 @@ local function tell(pad)
 end
 
 -- Your feet at `feet`: on a live pad, thrown (true). Not while flying
--- already, noclipping, down or just landed.
-function Ride.Check(feet)
+-- already, noclipping, down or just landed. (All out in the world. `over`: you
+-- are upside down: thrown by a pad on a ceiling, face down as you see it from below, and
+-- not by the back of one on a floor.)
+function Ride.Check(feet, over)
 	if State.padFlight or State.noclip or State.ufoFlying then return false end
 	if (State.gameTime or 0) - landedAt < JumpPads.AGAIN then return false end
 	local me = Players.LocalPlayer
 	if me:GetAttribute("Downed") == true or me:GetAttribute("Frozen") == true then return false end
 	for _, pad in ipairs(list()) do
-		if pad.Parent and JumpPads.On(pad, feet) and JumpPads.Allows(pad, "player") and JumpPads.Live(pad) then
+		if pad.Parent and JumpPads.On(pad, feet) and (not over or JumpPads.Hangs(pad)) and JumpPads.Allows(pad, "player") and JumpPads.Live(pad) then
 			local p0, c1, c2, p3 = JumpPads.Curve(pad, feet)
 			if p0 then
 				State.padFlight = {

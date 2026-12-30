@@ -5,13 +5,22 @@
 -- Run by tools/check_place.py; prints FAIL: lines.
 --
 --   lua5.1 tools/test_movement.lua <repo root>
+--
+-- All of it again upside down is tools/test_ceilings.lua: OVER, the engine is given a
+-- world turned over -- every box, every answer of a cast, your body -- and what is
+-- written here is as you have it, up being up. Nothing may come out otherwise.
 
 local root = arg[1] or "."
+local OVER = arg[2] == "over"
+local HALF = tonumber(arg[3])      -- 1 or 2: only the sections of that half (section, below)
 local PLAYER = root .. "/src/ServerScriptService/Glacier1/Player/"
 local MODULES = root .. "/src/ReplicatedStorage/GlacierModules/"
 
 local checks, fails = 0, 0
+local muted = false          -- a section of the other half: nothing moves, nothing is checked
+local function section(half) muted = HALF ~= nil and half ~= HALF end
 local function check(cond, what)
+	if muted then return end
 	checks = checks + 1
 	if not cond then
 		fails = fails + 1
@@ -113,6 +122,32 @@ CF.identity = CF.new()
 -- THE WORLD: boxes, and a box swept against them
 --=====================================================================
 
+-- OVER: from what is written here to the world the engine is given, or back.
+local function real(v)
+	if not OVER or v == nil then return v end
+	if getmetatable(v) == cmt then return cf(real(v.Position), real(v.r), real(v.u), real(v.b)) end
+	return vec(v.X, -v.Y, -v.Z)
+end
+local IN_IT = { Position = true, CFrame = true, AssemblyLinearVelocity = true }
+local seenAs = setmetatable({}, { __mode = "k" })
+-- A thing as the engine sees it.
+local function given(p)
+	if not OVER or p == nil then return p end
+	if not seenAs[p] then
+		local was, now = {}, {}
+		seenAs[p] = setmetatable({}, {
+			__index = function(_, k)
+				local v = p[k]
+				if not IN_IT[k] then return v end
+				if not rawequal(was[k], v) then was[k], now[k] = v, real(v) end
+				return now[k]
+			end,
+			__newindex = function(_, k, v) if IN_IT[k] then v = real(v) end p[k] = v end,
+		})
+	end
+	return seenAs[p]
+end
+
 local parts = {}
 local function add(size, frame)
 	local p = { Name = "Box", Size = size, CFrame = frame, Position = frame.Position, half = size / 2,
@@ -156,24 +191,32 @@ end
 -- the face it touches; nil if it doesn't, or began inside (as Roblox has it).
 local function against(p, e, d, q)
 	local axes, reach = axesOf(q)
-	local from = p - q.Position
+	local o = q.Position
+	local fx, fy, fz, dx, dy, dz = p.X - o.X, p.Y - o.Y, p.Z - o.Z, d.X, d.Y, d.Z
+	-- (Nowhere near it on the way: most of them.)
+	local rx, ry, rz = reach[1] + e.X + 0.01, reach[2] + e.Y + 0.01, reach[3] + e.Z + 0.01
+	if fx > rx and fx + dx > rx or fx < -rx and fx + dx < -rx or fy > ry and fy + dy > ry
+		or fy < -ry and fy + dy < -ry or fz > rz and fz + dz > rz or fz < -rz and fz + dz < -rz then return nil end
 	local t0, t1, normal, inside = -math.huge, math.huge, nil, true
-	for i, a in ipairs(axes) do
-		local r = reach[i] + math.abs(a.X) * e.X + math.abs(a.Y) * e.Y + math.abs(a.Z) * e.Z
-		local s, v = from:Dot(a), d:Dot(a)
+	for i = 1, #axes do
+		local a = axes[i]
+		local ax, ay, az = a.X, a.Y, a.Z
+		local r = reach[i] + math.abs(ax) * e.X + math.abs(ay) * e.Y + math.abs(az) * e.Z
+		local s, v = fx * ax + fy * ay + fz * az, dx * ax + dy * ay + dz * az
 		if math.abs(s) >= r - 1e-6 then inside = false end
 		if math.abs(v) < 1e-9 then
 			if math.abs(s) >= r - 1e-6 then return nil end
 		else
 			local x, y = (-r - s) / v, (r - s) / v
 			if x > y then x, y = y, x end
-			if x > t0 then t0, normal = x, a * (v > 0 and -1 or 1) end
+			if x > t0 then t0, normal = x, i end
 			t1 = math.min(t1, y)
 			if t0 > t1 then return nil end
 		end
 	end
 	if inside or t0 < -1e-6 or t0 > 1 then return nil end
-	return math.max(t0, 0), normal
+	normal = axes[normal]
+	return math.max(t0, 0), normal * (d:Dot(normal) > 0 and -1 or 1)
 end
 local function cast(p, e, d)
 	local best, first, normal = nil, math.huge, nil
@@ -205,16 +248,23 @@ cast = function(p, e, d, params)
 	local ground = castTerrain(p, e, d)
 	return ground and (not hit or ground.Distance < hit.Distance) and ground or hit
 end
+local function answer(hit)
+	if not (OVER and hit) then return hit end
+	return { Instance = hit.Instance == terrain and terrain or given(hit.Instance), Distance = hit.Distance,
+		Normal = real(hit.Normal), Position = real(hit.Position), Material = hit.Material }
+end
 local workspace = {
 	Terrain = terrain,
 	CurrentCamera = { CFrame = CF.new() }, FallenPartsDestroyHeight = -500,
-	Raycast = function(_, p, d, how) return cast(p, V3.zero, d, how) end,
-	Blockcast = function(_, c, size, d, how) return cast(c.Position, size / 2, d, how) end,
+	Raycast = function(_, p, d, how) return answer(cast(real(p), V3.zero, real(d), how)) end,
+	Blockcast = function(_, c, size, d, how) return answer(cast(real(c.Position), size / 2, real(d), how)) end,
 	GetPartBoundsInBox = function(_, c, size)
-		local out = {}
+		local out, at, far = {}, real(c.Position), size.Magnitude / 2
 		for _, q in ipairs(parts) do
-			local reach = q.half.Magnitude + size.Magnitude / 2
-			if (q.Position - c.Position).Magnitude <= reach then table.insert(out, q) end
+			if not rawequal(q.farOf, q.half) then q.farOf, q.far = q.half, q.half.Magnitude end
+			local o, reach = q.Position, q.far + far
+			local x, y, z = o.X - at.X, o.Y - at.Y, o.Z - at.Z
+			if x * x + y * y + z * z <= reach * reach then table.insert(out, given(q)) end
 		end
 		return out
 	end,
@@ -247,7 +297,8 @@ local function signal() return { Connect = function() return { Disconnect = quie
 local waterAdded
 local tagged = {}
 local LocalPlayer = { attrs = {}, GetAttribute = function(self, k) return self.attrs[k] end }
-local remotes = { FindFirstChild = function() return { FireServer = quiet } end }
+local fallen = 0             -- times the server was told of a fall
+local remotes = { FindFirstChild = function(_, n) return { FireServer = function() if n == "FallDamage" then fallen = fallen + 1 end end } end }
 local services = {
 	Players = { LocalPlayer = LocalPlayer },
 	CollectionService = {
@@ -325,7 +376,7 @@ local function fresh(x, y, z)
 	body = { Size = vec(2, 5, 2), CFrame = CF.new(x, y, z), attrs = {} }
 	body.GetAttribute = function(self, k) return self.attrs[k] end
 	setmetatable(body, { __index = function(t, k) if k == "Position" then return t.CFrame.Position end end })
-	State.playerBody, State.gameTime, State.cameraX = body, 0, 0
+	State.playerBody, State.gameTime, State.cameraX, State.upsideDown = given(body), 0, 0, OVER
 	State.currentCamHeight = values.cl_standingCamHeight
 	State.playerPuppet = { FindFirstChild = quiet }
 	way, axes = V3.zero, nil
@@ -350,6 +401,7 @@ local function prone()
 end
 -- `t` seconds of it; each(where it is drawn, the eye's height), a frame.
 local function go(t, each, fps)
+	if muted then return end
 	local dt = 1 / (fps or 60)
 	for _ = 1, math.floor(t / dt + 0.5) do
 		clock, State.gameTime = clock + dt, State.gameTime + dt
@@ -362,7 +414,7 @@ local function go(t, each, fps)
 			or State.isCrouching and values.cl_crouchingCamHeight or values.cl_standingCamHeight
 		State.currentCamHeight = State.currentCamHeight + (want - State.currentCamHeight) * (1 - math.exp(-12 * dt))
 		if each then
-			local at = State.prevBodyPos and State.prevBodyPos:Lerp(State.curBodyPos, State.tickAlpha) or body.Position
+			local at = State.prevBodyPos and real(State.prevBodyPos:Lerp(State.curBodyPos, State.tickAlpha)) or body.Position
 			if each(at, at.Y + State.currentCamHeight) then return end
 		end
 	end
@@ -374,6 +426,7 @@ local AHEAD = vec(0, 0, -1)
 --=====================================================================
 -- WALLS
 --=====================================================================
+section(1)
 
 -- Along a wall of panels, every other one a hair proud of the last: never a
 -- stop. (Pressed into it by a few degrees, as anyone hugging a wall is.)
@@ -433,6 +486,7 @@ check((body.Position - stood).Magnitude < 0.01 and speed() < 0.5 and math.abs(st
 --=====================================================================
 -- THE GROUND
 --=====================================================================
+section(1)
 
 -- Down a stair you are on it all the way.
 for _, rise in ipairs({ 0.5, 1, 1.5 }) do
@@ -576,6 +630,7 @@ check(held == 0, "a steep face with nothing in the way is slid down, not stood o
 --=====================================================================
 -- CROUCH AND PRONE
 --=====================================================================
+section(1)
 
 -- Onto the highest shelf a jump reaches, with a key pressed on the way up.
 local function shelf(height, key)
@@ -670,6 +725,7 @@ check(not State.isCrouching and body.Size.Y == 5, "and up again once clear")
 --=====================================================================
 -- FROZEN, DIVES, WATER
 --=====================================================================
+section(2)
 
 empty()
 fresh(0, 2.6, 0)
@@ -695,6 +751,7 @@ local function water()
 	w.tags = { Water = true }
 	w.GetAttribute = quiet
 	w.IsDescendantOf = function() return true end
+	w = given(w)
 	table.insert(waters, w)
 	tagged.Water = waters
 	waterAdded(w)
@@ -735,6 +792,7 @@ check(not State.isDiving and State.isProne, "and down where it lands")
 --=====================================================================
 -- TRICKS (mv_tricks)
 --=====================================================================
+section(2)
 
 local RIGHT = vec(1, 0, 0)
 local hopFeel = { mv_hopDownhill = values.mv_hopDownhill, mv_bounce = values.mv_bounce, mv_tricks = values.mv_tricks }
@@ -893,6 +951,7 @@ end
 --=====================================================================
 -- ICE, CONVEYORS, SLIDES
 --=====================================================================
+section(2)
 
 -- However slippery the floor, you get going from a standstill.
 for _, friction in ipairs({ 0.1, 0.03, 0 }) do
@@ -951,6 +1010,7 @@ do
 	empty() box(0, 0, 0, 200, 1, 200) belt(box(0, 0.01, 0, 8, 1, 20), { Speed = 10 }) fresh(0, 3.05, 5)
 	local last, prev, jerk
 	go(3, function(at) if prev then local v = (at.Z - prev) * 60 if last and State.gameTime > 0.4 then jerk = math.max(jerk or 0, math.abs(v - last)) end last = v end prev = at.Z end)
+	jerk = jerk or 0
 	check(jerk < 1.6 and body.Position.Z < -10 and body.Position.Z > -14, ("off its end you run it off: %.1f, by at most %.1f at once"):format(body.Position.Z, jerk))
 	-- Against a wall.
 	empty() belt(box(0, 0, 0, 8, 1, 40), { Speed = 20 }) box(0, 5, -20, 10, 10, 2) fresh(0, 3.05, 0) go(2)
@@ -1004,6 +1064,7 @@ end
 --=====================================================================
 -- ROBLOX TERRAIN  (GlacierModules/TerrainHull): never through it
 --=====================================================================
+section(2)
 
 local function land(k, up)
 	parts, terrain.k = {}, k
@@ -1034,15 +1095,102 @@ do
 	check(feet() > -0.3, "a rock on your head does not push you through the ground")
 	land(0) go(0.3) prone() go(1) prone() go(1)
 	check(feet() > -0.1 and body.Size.Y > 4.9, "down and up again on it")
-	-- Sent later than you were.
+	-- Sent later than you were. (Nobody waits for the ground who falls up.)
+	if not OVER then
 	land(nil) body.CFrame = CF.new(0, 9, 0) body.attrs.Footing = vec(0, 0, 0) go(3)
 	check(math.abs(body.Position.Y - 9) < 0.01, "spawned over terrain that is still on its way: held")
 	terrain.k = 0 go(1.5)
 	check(State.isGrounded and math.abs(feet()) < 0.2, "and down onto it once it is here")
+	end
 	land(nil) body.CFrame = CF.new(0, 9, 0) go(0.5)
 	check(body.Position.Y < 8.5, "nobody waits where the server saw none")
 	terrain.k = nil
 end
 
-print(("movement: %d checks, %d failed"):format(checks, fails))
+--=====================================================================
+-- TURNED OVER, and back  (Player/Flip)
+--=====================================================================
+section(2)
+if not OVER then
+	local Flip, LOST = env.require("Flip"), env.require("UpsideDown").LOST
+	LocalPlayer.UserId = 1
+	local function near(a, b, by) return math.abs(a - b) < (by or 0.02) end
+	-- A hall: its floor at 0, its ceiling at 20, both 800 across.
+	local function hall()
+		empty() box(0, 22, 0, 800, 4, 800)
+		fresh(0, 2.6, 0)
+		go(0.3)
+	end
+	hall()
+	way = AHEAD go(1)
+	local run = State.velocity
+	local at = body.Position
+	local told = nil
+	Flip.OnTurn(function(over) told = over end)
+	Flip.Set(true)
+	check(told == true and State.upsideDown and (body.Position - at).Magnitude == 0, "turned over where you stand")
+	check(near(State.velocity.Z, -run.Z) and near(State.velocity.X, run.X), "running the same way, in the world")
+	check(near(State.cameraX % 360, 180) and near(Flip.AnglesTo(vec(0, 0, -1)) % 360, 180), "and looking the same way")
+	check(near(Flip.Roll(), math.pi), "the view has all of its roll to come")
+	local quick = run.Magnitude
+	way = vec(0, 0, 1)      -- (what was ahead, as you have it now)
+	local top, slow = 0, math.huge
+	go(0.25, function() slow = math.min(slow, speed()) end)
+	check(not State.isGrounded and body.Position.Y > at.Y + 1.5, ("you fall up: %.2f to %.2f"):format(at.Y, body.Position.Y))
+	check(slow > quick - 0.5, ("at the pace you had: %.1f of %.1f"):format(slow, quick))
+	go(1)
+	check(Flip.Roll() == 0, "rolled over")
+	check(State.isGrounded and near(body.Position.Y, 17.5, 0.1), ("and stand on the ceiling: %.2f"):format(body.Position.Y))
+	local z = body.Position.Z
+	go(0.5)
+	check(body.Position.Z < z - 8, ("running on along it: %.1f"):format(body.Position.Z - z))
+	jump() go(0.05)
+	local lowest = body.Position.Y
+	go(1, function() lowest = math.min(lowest, body.Position.Y) end)
+	check(lowest < 16 and lowest > 12 and State.isGrounded, ("a jump is down off it (%.1f), and back"):format(17.5 - lowest))
+	crouch(true) go(0.6)
+	check(near(body.Position.Y + body.Size.Y / 2, 20, 0.1) and body.Size.Y < 4, "crouched, your feet stay on it")
+	crouch(false) go(0.6)
+	-- Back: down to the floor.
+	way = V3.zero go(1)
+	Flip.Set(false)
+	check(told == false and near(State.cameraX % 360, 0), "back the right way up, looking where you were")
+	go(1.5)
+	check(State.isGrounded and near(body.Position.Y, 2.5, 0.1) and speed() < 0.1, ("and down on the floor: %.2f"):format(body.Position.Y))
+	-- In the middle of a jump: how fast you rise is how fast you fall, turned.
+	hall() jump() go(0.1)
+	local rise = State.velocity.Y
+	Flip.Set(true)
+	check(rise > 5 and near(State.velocity.Y, -rise), "in mid-jump: what you had is kept")
+	Flip.Set(false)
+	check(near(State.velocity.Y, rise), "there and back is as it was")
+	-- To the server's word, and never while you drive.
+	hall()
+	LocalPlayer.attrs.UpsideDown = true
+	Flip.Follow()
+	check(State.upsideDown and Flip.Roll() == 0, "a new body starts the way up it is to be")
+	State.inVehicle = true Flip.Follow()
+	check(not State.upsideDown, "in a car, the right way up")
+	State.inVehicle = false Flip.Follow()
+	check(State.upsideDown and Flip.Roll() > 3, "out of it, over you go")
+	LocalPlayer.attrs.UpsideDown = nil Flip.Follow()
+	check(not State.upsideDown, "and back when the server says")
+	values.sv_upsidedown = true Flip.Follow()
+	check(State.upsideDown, "sv_upsidedown 1: everybody")
+	LocalPlayer.attrs.UpsideDown = false Flip.Follow()
+	check(not State.upsideDown, "but whom it says not")
+	values.sv_upsidedown = false
+	-- Nothing up there: you are gone, a good way over where you turned.
+	empty() fresh(0, 2.6, 0) go(0.3)
+	Flip.Set(true)
+	local from = body.Position.Y
+	fallen = 0
+	go(60, function() return fallen > 0 end)
+	check(fallen > 0 and body.Position.Y - from > LOST and body.Position.Y - from < LOST + 350,
+		("into the sky: gone, %.0f studs up"):format(body.Position.Y - from))
+	check(near(State.velocity.Y, 0), "and stopped there")
+	Flip.Set(false)
+end
+
+print((OVER and "ceilings" or "movement") .. (": %d checks, %d failed"):format(checks, fails))
 os.exit(fails == 0 and 0 or 1)

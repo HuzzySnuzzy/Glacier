@@ -52,6 +52,7 @@ local WallPush = require(ReplicatedStorage.GlacierModules:WaitForChild("WallPush
 local ArmsClear = require(script.Parent:WaitForChild("ArmsClear"))
 local EyeHeight = require(script.Parent.EyeHeight)
 local Lying = require(script.Parent.Lying)
+local Flip = require(script.Parent:WaitForChild("Flip"))
 local FootGround = require(script.Parent:WaitForChild("FootGround"))
 local ZoomCam = require(script.Parent:WaitForChild("ZoomCam"))
 
@@ -121,6 +122,8 @@ end
 local stairLag = 0          -- studs the eye trails the body (negative: below)
 local stairLastY = nil
 local stairWasEligible = false
+
+Flip.OnTurn(function() stairLastY = nil end)
 
 local function smoothStairs(y, dt, bodyScale, snapped)
 	if Config.cl_smoothstairs == false or snapped or not stairLastY then
@@ -2254,7 +2257,7 @@ local function updateViewmodel(viewPunch, deltaTime)
 		-- this path rebuilds the rotation from scratch instead of inheriting
 		-- it from cam.CFrame.
 		base = CFrame.new(cam.CFrame.Position)
-			* CFrame.Angles(0, math.rad((State.cameraX or 0) - viewPunch.X), 0)
+			* Flip.Turn(CFrame.Angles(0, math.rad((State.cameraX or 0) - viewPunch.X), 0))
 	end
 
 	-- THE WEAPON'S OWN PLACE in view, on top of the player's settings: its
@@ -2437,7 +2440,7 @@ local necks = setmetatable({}, { __mode = "k" })
 local function headOverRoot(puppet)
 	local head = puppet:FindFirstChild("Head")
 	if not (head and head:IsA("BasePart")) then return nil end
-	local rootY = puppet.PrimaryPart.Position.Y
+	local rootY = Flip.Turn(puppet.PrimaryPart.Position).Y
 	local neck = necks[puppet]
 	if not (neck and neck.Part1 == head and neck:IsDescendantOf(puppet)) then
 		neck = nil
@@ -2449,8 +2452,8 @@ local function headOverRoot(puppet)
 		end
 		necks[puppet] = neck
 	end
-	if not (neck and neck.Part0) then return head.Position.Y - rootY end
-	return (neck.Part0.CFrame * neck.C0 * neck.C1:Inverse()).Position.Y - rootY
+	if not (neck and neck.Part0) then return Flip.Turn(head.Position).Y - rootY end
+	return Flip.Turn((neck.Part0.CFrame * neck.C0 * neck.C1:Inverse()).Position).Y - rootY
 end
 
 local eyeKnown, eyeBody, eyeScale = EyeHeight.New(), nil, nil
@@ -2464,6 +2467,7 @@ local CROUCHES = { CrouchIdle = true, CrouchWalk = true }
 local function bodyBusy(puppet)
 	return State.scopeFov ~= nil
 		or not State.isGrounded
+		or Flip.Roll() ~= 0   -- (turning over)
 		or not CROUCHES[Visuals.lastTargetState]
 		or (trackAlive(puppetOneShot) and puppetOneShot.IsPlaying)
 		or next(maskWaiters) ~= nil
@@ -2520,7 +2524,7 @@ local function leanAboutFeet(body, dt, lying)
 	local targetPitch, targetRoll = 0, 0
 	if max > 0 and not lying then
 		local v = State.velocity or Vector3.zero
-		local yaw = CFrame.Angles(0, select(2, body.CFrame:ToEulerAnglesYXZ()), 0)
+		local yaw = CFrame.Angles(0, select(2, Flip.Turn(body.CFrame):ToEulerAnglesYXZ()), 0)
 		local ref = math.max(tonumber(Config.sv_maxspeed) or 22.7, 1)
 		local forward = math.clamp(v:Dot(yaw.LookVector) / ref, -1.2, 1.2)
 		local side = math.clamp(v:Dot(yaw.RightVector) / ref, -1.2, 1.2)
@@ -2829,28 +2833,34 @@ function Visuals.Update(deltaTime)
 		+ (targetCamHeight - (State.currentCamHeight or targetCamHeight)) * camAlpha
 	
 	local snapped = State.snapRender   -- read before renderPosition clears it
-	local renderPos = renderPosition(body)
+	-- (From here on in your own world, up being up, until it is put on the screen: Player/Flip.
+	-- Turning over, you roll about your middle: the view about where it looks, the body with it.)
+	local renderPos = Flip.Turn(renderPosition(body))
+	local roll = Flip.Roll()
+	local rolled = roll ~= 0 and CFrame.Angles(0, 0, roll) or CFrame.identity
+	local upright = math.cos(roll)   -- how much of your height is up as yet
 	local eyeLag = smoothStairs(renderPos.Y, deltaTime * (State.timeScale or 1), bodyScale, snapped)
 
 	-- On a ladder the body faces it (its face normal points back at you),
 	-- whichever way you look, so the climb reads as a climb to everyone.
-	local bodyYaw = select(2, body.CFrame:ToEulerAnglesYXZ())
+	local bodyYaw = select(2, Flip.Turn(body.CFrame):ToEulerAnglesYXZ())
 	local n = State.onLadder and State.ladderNormal
 	if typeof(n) == "Vector3" and Vector3.new(n.X, 0, n.Z).Magnitude > 0.1 then
 		bodyYaw = math.atan2(n.X, n.Z)
 	end
-	local yawCF = CFrame.new(renderPos) * CFrame.Angles(0, bodyYaw, 0)
+	local yawCF = CFrame.new(renderPos) * CFrame.Angles(0, bodyYaw, 0) * rolled
 	local rest = CFrame.new(0, targetHeightOffset + forcedHeight, 0) * CFrame.Angles(State.currentPuppetPitch, 0, 0)
 	-- (On a slope the box you move as has air under its middle: an R15 body is seen lower,
 	-- on the ground there. Only seen: what is sent is where you are.)
-	local shown = (State.isThirdPerson and not lying) and renderPos.Y - body.Size.Y / 2 or nil
-	local low = FootGround.Lower(puppet, shown, renderPos, deltaTime * (State.timeScale or 1))
-	puppet.PrimaryPart.CFrame = yawCF * ownLean * rest - Vector3.new(0, low, 0)
-	State.puppetRootCFrame = yawCF * lean * rest   -- what PuppetSync sends: the lean included
+	local middle = Flip.Turn(renderPos)
+	local shown = (State.isThirdPerson and not lying and roll == 0) and middle.Y - Flip.Up(body.Size.Y / 2).Y or nil
+	local low = FootGround.Lower(puppet, shown, middle, deltaTime * (State.timeScale or 1), Flip.Over())
+	puppet.PrimaryPart.CFrame = Flip.Turn(yawCF * ownLean * rest) - Flip.Up(low)
+	State.puppetRootCFrame = Flip.Turn(yawCF * lean * rest)   -- what PuppetSync sends: the lean included
 	-- Where your eyes are on it, the middle of its head there: its own arms are seen from it (R15Drive).
-	State.eyeOnBody = puppet.PrimaryPart.CFrame:PointToObjectSpace(renderPos
-		+ Vector3.new(0, State.currentCamHeight + eyeLag - (tonumber(Config.mv_camHeadOffset) or 0.1) * bodyScale, 0))
-	State.puppetBox = renderPos - State.puppetRootCFrame.Position   -- and from there to the middle of the collision box (BodyBoxes)
+	State.eyeOnBody = puppet.PrimaryPart.CFrame:PointToObjectSpace(middle
+		+ Flip.Up((State.currentCamHeight + eyeLag - (tonumber(Config.mv_camHeadOffset) or 0.1) * bodyScale) * upright))
+	State.puppetBox = middle - State.puppetRootCFrame.Position   -- and from there to the middle of the collision box (BodyBoxes)
 	-- Recoil view punch. Already scaled by view_ratio and view_punch_extra by
 	-- Weapons.PreRender -- do NOT scale it again here, and do NOT substitute
 	-- State.recoilPunch (that one is the full punch, for bullets only).
@@ -2878,22 +2888,22 @@ function Visuals.Update(deltaTime)
 	State.eyeUnder = nil   -- what holds the eye down now (eye_debug)
 	if Config.mv_camCeilingClip ~= false and eyeY > 0 then
 		local margin = 0.35 * bodyScale
-		local up = Vector3.new(0, eyeY + margin, 0)
+		local up = Flip.Up(eyeY + margin)
 		local hit = EyeHeight.Past(function()
-			return workspace:Raycast(renderPos, up, ceilingFilter())
+			return workspace:Raycast(middle, up, ceilingFilter())
 		end, bodyOfPart, leaveOut)
 		if hit then
 			State.eyeUnder = hit.Instance
-			eyeY = math.max(hit.Position.Y - renderPos.Y - margin, 0)
+			eyeY = math.max(math.abs(hit.Position.Y - middle.Y) - margin, 0)
 		end
 	end
 
 	-- Without the stair easing (eyeLag), which is a look and must not move a
 	-- bullet: the eye height shots and +use come from (Weapons, Interact).
-	State.eyeHeight = math.min(State.currentCamHeight, eyeY)
+	State.eyeHeight = math.min(State.currentCamHeight, eyeY) * upright
 
-	local baseCamCFrame = CFrame.new(renderPos + Vector3.new(0, eyeY, 0))
-		* camRotation
+	local baseCamCFrame = Flip.Turn(CFrame.new(renderPos + Vector3.new(0, eyeY * upright, 0))
+		* camRotation * rolled)
 	-- Roll pivots around the FINAL view axis, so it goes on after pitch, yaw
 	-- and view punch. Physics computes the angle from lateral velocity
 	-- (cl_rollangle); eased here, so a change of strafe direction leans the

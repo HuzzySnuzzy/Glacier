@@ -44,6 +44,7 @@ local HandHeld = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitFo
 local KnifeTrail = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("KnifeTrail"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local State = require(script.Parent:WaitForChild("State"))
+local Flip = require(script.Parent:WaitForChild("Flip"))
 local FreeLook = require(script.Parent:WaitForChild("FreeLook"))
 
 local plr = Players.LocalPlayer
@@ -449,7 +450,7 @@ function Knife.Start(s, land, held)
 	-- A lunge, if there is something to lunge at -- measured from your own
 	-- eyes, not the camera (in third person it is well behind you).
 	local body = State.playerBody
-	local eye = body and body.Position + Vector3.new(0, State.eyeHeight or State.currentCamHeight or 1.5, 0)
+	local eye = body and body.Position + Flip.Eyes(1.5)
 	local look = State.aimX and FreeLook.Look() or cam and cam.CFrame.LookVector
 	local target, dist = nil, nil
 	if eye and look and not State.isDowned and not State.isProne and not State.noclip then
@@ -462,7 +463,7 @@ function Knife.Start(s, land, held)
 		if flat.Magnitude > 0.1 then
 			swing.target = target
 			swing.lungeUntil = now + math.min(LUNGE_MAX, (dist - range * 0.6) / speed + 0.05)
-			State.lunge = { vel = flat.Unit * speed, untilTime = swing.lungeUntil }
+			State.lunge = { vel = Flip.Turn(flat.Unit * speed), untilTime = swing.lungeUntil }
 		end
 	end
 	if not swing.target then swing.hitAt = now + HIT_AFTER end
@@ -521,7 +522,7 @@ function Knife.Update(dt)
 		if swing.target then
 			local chest = swing.target.chest
 			local body = State.playerBody
-			local eye = body and body.Position + Vector3.new(0, State.eyeHeight or State.currentCamHeight or 1.5, 0)
+			local eye = body and body.Position + Flip.Eyes(1.5)
 			local range = tonumber(Config.sv_melee_range) or 5
 			local gone = not (chest and chest.Parent) or swing.target.model:GetAttribute("Dead") == true
 			if gone or not eye or now >= (swing.lungeUntil or 0) or (chest.Position - eye).Magnitude <= range * 0.6 then
@@ -531,14 +532,13 @@ function Knife.Update(dt)
 				local to = chest.Position - eye
 				local lunge = State.lunge
 				local flat = math.sqrt(to.X * to.X + to.Z * to.Z)
-				if lunge and flat > 0.1 then lunge.vel = Vector3.new(to.X / flat, 0, to.Z / flat) * lunge.vel.Magnitude end
+				if lunge and flat > 0.1 then lunge.vel = Flip.Turn(Vector3.new(to.X / flat, 0, to.Z / flat)) * lunge.vel.Magnitude end
 			elseif dt and dt > 0 then
 				-- The view drawn onto it, quickly: a lunge you can't miss by
 				-- looking a little off.
 				local to = chest.Position - eye
 				local flat = math.sqrt(to.X * to.X + to.Z * to.Z)
-				local yaw = math.deg(math.atan2(-to.X, -to.Z))
-				local pitch = math.deg(math.atan2(to.Y, flat))
+				local yaw, pitch = Flip.AnglesTo(to)
 				local k = 1 - math.exp(-14 * dt)
 				local dy = (yaw - (State.cameraX or 0) + 180) % 360 - 180
 				State.cameraX = (State.cameraX or 0) + dy * k
@@ -546,7 +546,7 @@ function Knife.Update(dt)
 				-- Keep it going the way it is now.
 				local lunge = State.lunge
 				if lunge and flat > 0.1 then
-					lunge.vel = Vector3.new(to.X / flat, 0, to.Z / flat) * lunge.vel.Magnitude
+					lunge.vel = Flip.Turn(Vector3.new(to.X / flat, 0, to.Z / flat)) * lunge.vel.Magnitude
 				end
 			end
 		elseif now >= (swing.hitAt or now) then

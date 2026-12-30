@@ -333,6 +333,10 @@ local OPS = {
 	freeze = { ADMIN, function(_, t)
 		return ("%s frozen: %s"):format(t.DisplayName, flag(t, "Frozen") and "ON" or "OFF")
 	end },
+	upsidedown = { ADMIN, function(_, t)
+		Glacier.SetUpsideDown(t, not Glacier.IsUpsideDown(t))
+		return ("%s upside down: %s"):format(t.DisplayName, Glacier.IsUpsideDown(t) and "ON" or "OFF")
+	end },
 	infammo = { ADMIN, function(_, t)
 		return ("%s infinite ammo: %s"):format(t.DisplayName, flag(t, "InfiniteAmmo") and "ON" or "OFF")
 	end },

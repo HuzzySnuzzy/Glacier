@@ -78,6 +78,7 @@ local RunService = game:GetService("RunService")
 local Config    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local State     = require(script.Parent:WaitForChild("State"))
+local Flip = require(script.Parent:WaitForChild("Flip"))
 local RoundView = require(script.Parent:WaitForChild("RoundView"))
 local ModelAxis = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ModelAxis"))
 local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
@@ -386,7 +387,7 @@ end
 
 local function ownCarry()
 	local v = State.velocity
-	return typeof(v) == "Vector3" and v or Vector3.zero
+	return typeof(v) == "Vector3" and Flip.Turn(v) or Vector3.zero
 end
 
 local function later(seconds, fn)

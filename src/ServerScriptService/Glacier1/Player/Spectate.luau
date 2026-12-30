@@ -26,6 +26,7 @@ local UserInputService  = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local UpsideDown = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("UpsideDown"))
 local Emblems = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Emblems"))
 local TouchHud = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("TouchHud"))
 local ButtonIcons = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ButtonIcons"))
@@ -236,15 +237,23 @@ local function deathCamera()
 	return true
 end
 
+-- (Someone upside down is watched as they see it, the world on its head: UpsideDown. Yaw
+-- and pitch are then those of their own world, and `viewOf` turns them into this one.)
+local function isOver(puppet) return UpsideDown.OnItsHead(puppet.PrimaryPart.CFrame) end
+
 local function eyePos(puppet)
 	local head = puppet:FindFirstChild("Head")
 	if head then return head.Position end
-	return puppet.PrimaryPart.Position + Vector3.new(0, Config.spec_firstPersonHeight, 0)
+	return puppet.PrimaryPart.Position + UpsideDown.Up(Config.spec_firstPersonHeight, isOver(puppet))
 end
 
 local function puppetYawDeg(puppet)
-	local _, y = puppet.PrimaryPart.CFrame:ToEulerAnglesYXZ()
+	local _, y = UpsideDown.Turn(puppet.PrimaryPart.CFrame, isOver(puppet)):ToEulerAnglesYXZ()
 	return math.deg(y)
+end
+
+local function viewOf(puppet, yaw, pitch)
+	return UpsideDown.Turn(CFrame.fromEulerAnglesYXZ(math.rad(pitch), math.rad(yaw), 0), isOver(puppet))
 end
 
 -- An NPC's, as its body is drawn: set by init.client, which draws them.
@@ -539,9 +548,7 @@ local function applyGoal(goal, dt)
 end
 
 local function updateFirstPerson(dt, puppet)
-	local rot = CFrame.fromEulerAnglesYXZ(
-		math.rad(targetPitchDeg(Spectate.target)),
-		math.rad(puppetYawDeg(puppet)), 0)
+	local rot = viewOf(puppet, puppetYawDeg(puppet), targetPitchDeg(Spectate.target))
 	applyGoal(CFrame.new(eyePos(puppet)) * rot, dt)
 end
 
@@ -578,8 +585,8 @@ local function updateThirdPerson(dt, puppet)
 		pitch = targetPitchDeg(Spectate.target)
 	end
 
-	local rot = CFrame.fromEulerAnglesYXZ(math.rad(pitch), math.rad(yaw), 0)
-	local focus = eyePos(puppet) + Vector3.new(0, Config.spec_thirdPersonHeight, 0)
+	local rot = viewOf(puppet, yaw, pitch)
+	local focus = eyePos(puppet) + UpsideDown.Up(Config.spec_thirdPersonHeight, isOver(puppet))
 
 	local offset = (-rot.LookVector * Config.spec_thirdPersonDist)
 		+ (rot.RightVector * Config.spec_thirdPersonSide)

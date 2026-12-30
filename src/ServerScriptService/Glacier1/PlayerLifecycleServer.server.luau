@@ -24,6 +24,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 -- even though this script is what Glacier's lifecycle verbs resolve to.
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local Health = require(script.Parent:WaitForChild("Health"))
+local UpsideDown = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UpsideDown"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 local Skins = require(script.Parent:WaitForChild("Skins"))   -- the R15 body over it (avi_r15)
 local WornMarks = require(script.Parent:WaitForChild("WornMarks"))   -- a tail they wear, ears, a sword in the hand, for screens to see to
@@ -983,6 +984,7 @@ function Lifecycle_API.Spawn(plr, cframe)
 	destroyRawBody(plr)
 	-- A new body starts on its feet, whatever the last one was.
 	plr:SetAttribute("Downed", nil)
+	UpsideDown.NewLife(plr)      -- (and the way up it was before a trigger turned it over)
 
 	local body, why = buildRawBody(plr, cframe)
 	if not body then return false, why or "buildRawBody failed" end
@@ -1337,9 +1339,11 @@ end)
 -- OUT OF THE BOTTOM OF THE WORLD: Roblox takes away what falls that far, and a player
 -- whose body it took was neither dead nor alive -- nothing brought them back. So
 -- they die just before; and one whose body is gone all the same is dead too.
+-- (Upside down, UpsideDown, it is the sky they fall out of.)
 local FALLEN, BROKEN = 20, 1.5      -- studs over the depth Roblox takes things at; seconds with the body's root gone
 local brokenAt = setmetatable({}, { __mode = "k" })
 local whole = setmetatable({}, { __mode = "k" })   -- [puppet] = it had a root
+local stoodAt = setmetatable({}, { __mode = "k" }) -- [puppet] = how high it last stood, upside down
 task.spawn(function()
 	while true do
 		task.wait(0.25)
@@ -1353,7 +1357,16 @@ task.spawn(function()
 				brokenAt[plr] = nil
 			elseif root then
 				brokenAt[plr], whole[puppet] = nil, true
-				if root.Position.Y < floor then
+				local out = root.Position.Y < floor
+				if UpsideDown.Of(plr) then
+					local ws = Registry.WeaponServer
+					local grounded = ws and ws.MotionNow and select(4, ws.MotionNow(plr))
+					if grounded or not stoodAt[puppet] then stoodAt[puppet] = root.Position.Y end
+					out = out or root.Position.Y > stoodAt[puppet] + UpsideDown.LOST
+				else
+					stoodAt[puppet] = nil
+				end
+				if out then
 					pcall(Health.Kill, puppet, nil, "fell out of the world")
 				end
 			elseif puppet and whole[puppet] then

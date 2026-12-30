@@ -33,6 +33,7 @@ local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):Wa
 local Inventory    = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Inventory"))
 local Recoil       = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Recoil"))
 local State        = require(script.Parent.State)
+local Flip = require(script.Parent:WaitForChild("Flip"))
 local Input        = require(script.Parent.Input)
 local Visuals      = require(script.Parent.Visuals)
 local Sounds       = require(script.Parent.Sounds)
@@ -212,7 +213,7 @@ end
 
 -- Where you are looking, up and down included: the throw goes there.
 local function aim()
-	return Recoil.aimCFrame(Vector3.zero, State.aimX or State.cameraX or 0, State.aimY or State.cameraY or 0, Vector2.zero).LookVector
+	return Recoil.aimCFrame(Vector3.zero, State.aimX or State.cameraX or 0, State.aimY or State.cameraY or 0, Vector2.zero, State.upsideDown).LookVector
 end
 
 local function release()

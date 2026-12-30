@@ -18,6 +18,10 @@
 -- keeps it so (Crossed). A place with no terrain pays for none of it.
 -- (Plain Lua 5.1: tools/test_movement.lua runs it.)
 
+-- (workspace, but for a player who is upside down: theirs, turned over -- a ceiling
+-- of terrain is their ground, met and got out of the same.)
+local World = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("UpsideDown")).World
+
 local TerrainHull = {}
 
 local SKIN = 0.02      -- the gap the movement keeps
@@ -44,8 +48,8 @@ local function here(now)
 	return ground
 end
 
-local function ray(from, by) return workspace:Raycast(from, by, params) end
-local function box(from, size, by) return workspace:Blockcast(CFrame.new(from), size, by, params) end
+local function ray(from, by) return World.Raycast(from, by, params) end
+local function box(from, size, by) return World.Boxcast(from, size, by, params) end
 
 -- How far up out of the ground: the hull lifted (as far as there is room), and let
 -- down to where it is. Nil: it came all the way down, or it is in too deep to tell.
@@ -157,7 +161,8 @@ end
 -- By the voxels, as nothing else can be asked from inside. Solid at the middle:
 -- up its column to the open, and down onto what is there.
 function TerrainHull.Unbury(pos, size)
-	local terrain = here(true)
+	-- (Up is the open only where the sky is up.)
+	local terrain = not World.over and here(true)
 	if not terrain then return nil end
 	local low = Vector3.new(math.floor(pos.X / 4) * 4, math.floor(pos.Y / 4) * 4, math.floor(pos.Z / 4) * 4)
 	local ok, materials, fill = pcall(function()

@@ -137,6 +137,21 @@ return {
 	},
 }]] },
 
+	{ group = "Triggers", kind = "module", title = "Upside down in here",
+		desc = "A Trigger's Behavior: whoever comes in falls up and walks on the ceiling until they leave. With no code: give the trigger TriggerUpsideDown = on, off, flip or inside.",
+		code = [[
+-- Behavior: gravity the other way up for whoever is in here, and only for them.
+return {
+	server = {
+		OnEnter = function(ctx)
+			if ctx.player then ctx.Glacier.SetUpsideDown(ctx.player, true, true) end   -- (until they die, at most)
+		end,
+		OnLeave = function(ctx)
+			if ctx.player then ctx.Glacier.SetUpsideDown(ctx.player, nil) end
+		end,
+	},
+}]] },
+
 	-- PLAYERS AND SAVES ----------------------------------------------
 	{ group = "Players and saves", kind = "code", title = "Keep something per player",
 		desc = "Your section of each player's save: changed in place, written for you. Server.",

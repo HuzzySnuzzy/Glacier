@@ -86,7 +86,8 @@ return {
 	isJumping = false,
 	jumpStartTime = -1e9,   -- gameTime of the last jump; Visuals holds the jump pose 0.31 s from it
 	isDiving = false,
-	velocity = Vector3.new(),
+	velocity = Vector3.new(),   -- (in your own world: Player/Flip turns it into the real one)
+	upsideDown = false,         -- your down is the world's up, just now (Player/Flip)
 	lastSafePos = nil,
 	stuckTicks = 0,
 	dbgWishCalls = 0,

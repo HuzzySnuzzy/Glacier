@@ -122,6 +122,7 @@ local ITEMS = {
 }
 
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
+local UpsideDown = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UpsideDown"))
 
 local function giveTo(plr, raw, count)
 	local query = string.lower(raw)
@@ -390,6 +391,28 @@ cheatToggle("god", "God", Glacier.SetGod,
 	"toggle invulnerability; clears when you die")
 cheatToggle("buddha", "Buddha", Glacier.SetBuddha,
 	"toggle taking damage without ever dying")
+
+-- One player's gravity the other way up (UpsideDown); everybody's is sv_upsidedown.
+Config.Command("upsidedown", {
+	args = { "string?", "string?" },
+	flag = SERVER_CHEAT,
+	help = "upsidedown [on|off|flip|default] [who]: fall up and walk on the ceilings; everybody: sv_upsidedown 1",
+	run = function(ctx, word, who)
+		-- (`upsidedown Bob` turns Bob over.)
+		if word and not who and not select(2, UpsideDown.Word(word, false)) then word, who = nil, word end
+		local targets, reason = resolveTargets(ctx, who, "upsidedown")
+		if not targets then return false, reason end
+		local done = {}
+		for _, plr in ipairs(targets) do
+			local on, known = UpsideDown.Word(word or "flip", Glacier.IsUpsideDown(plr))
+			if not known then return false, ("%s: on, off, flip or default"):format(tostring(word)) end
+			Glacier.SetUpsideDown(plr, on)
+			table.insert(done, ("%s %s"):format(plr.Name, Glacier.IsUpsideDown(plr) and "ON" or "off"))
+		end
+		reply(ctx, "[upsidedown] " .. table.concat(done, ", "))
+		return true
+	end,
+})
 
 --=====================================================================
 -- POSITION

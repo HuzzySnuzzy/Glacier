@@ -151,6 +151,10 @@ return function(ctx)
 				end
 			end),
 			selfScale("Gravity", "GravityScale", GRAVITIES),
+			toggle("Upside Down", function() return Glacier.IsUpsideDown(plr) end, function(on)
+				exec("upsidedown")
+				say("Upside Down", on)
+			end),
 			selfFlag("Unlimited Stamina", "NoStamina"),
 			selfFlag("Auto Revive", "AutoRevive"),
 			localFlag("Show Coordinates", "showCoords"),
@@ -978,6 +982,8 @@ return function(ctx)
 				action("Teleport to Them", function() onPlayer(p, "goto") end),
 				toggle("Freeze", function() return p:GetAttribute("Frozen") == true end,
 					function() onPlayer(p, "freeze") end),
+				toggle("Upside Down", function() return Glacier.IsUpsideDown(p) end,
+					function() onPlayer(p, "upsidedown") end),
 				action("Blind Player", function() onPlayer(p, "blind") end),
 				action("Send to Sky", function() onPlayer(p, "launch") end),
 				action("Heal", function() onPlayer(p, "heal") end),
@@ -1039,6 +1045,10 @@ return function(ctx)
 			action("Unverify All", function() server("allaccess", 0) end),
 			all("Kill All", "kill"),
 			all("Freeze All", "freeze"),
+			toggle("Everyone Upside Down", function() return Config.Values.sv_upsidedown == true end, function(on)
+				exec("sv_upsidedown " .. (on and "1" or "0"))
+				say("Everyone Upside Down", on)
+			end),
 			all("Teleport All to Me", "bring"),
 			all("Teleport All to Sky", "launch"),
 			all("Heal All", "heal"),

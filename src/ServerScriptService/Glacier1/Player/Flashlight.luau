@@ -31,6 +31,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local Recoil = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Recoil"))
 local ItemRegistry = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("ItemRegistry"))
 local State = require(script.Parent.State)
+local Flip = require(script.Parent:WaitForChild("Flip"))
 local Sounds = require(script.Parent.Sounds)
 local WeaponGear = require(script.Parent.WeaponGear)
 
@@ -160,7 +161,7 @@ local function ownTarget(cam)
 	if emitter then return emitter.WorldCFrame, spec end
 	local head = headOf(State.playerPuppet)
 	if not head then return cam.CFrame * HELD end
-	local aim = Recoil.aimCFrame(head.Position, State.faceX or State.cameraX or 0, State.faceY or State.cameraY or 0, Vector2.zero)
+	local aim = Recoil.aimCFrame(head.Position, State.faceX or State.cameraX or 0, State.faceY or State.cameraY or 0, Vector2.zero, State.upsideDown)
 	return aim * FROM_HEAD
 end
 

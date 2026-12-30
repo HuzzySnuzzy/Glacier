@@ -80,6 +80,7 @@ local State = { playerBody = {} }
 
 local mods = { Config = Config, State = State, LocalHide = { IsEffect = function() return false end, Set = function() end }, Gamepad = { UsingPad = function() return false end },
 	SlowMotionFX = { Push = function() return 0 end }, Emblems = { Name = function(name) return name end, MarkOf = function() end } }
+mods.UpsideDown = { OnItsHead = function() return false end, Up = function(n) return Vector3.new(0, n, 0) end, Turn = function(v) return v end }
 mods.TouchHud = { Using = function() return false end }
 mods.R15Skin = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/R15Skin.luau"))()
 mods.Press = { Owned = function() return false end, Used = function() return false end }

@@ -262,6 +262,7 @@ function M:Raycast(from, way, params)
 	end
 	return best
 end
+mods.UpsideDown = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/UpsideDown.luau"))()
 mods.Footing = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/Footing.luau"))()
 mods.GroundUnder = assert(loadfile(root .. "/src/ReplicatedStorage/GlacierModules/GroundUnder.luau"))()
 mods.FootGround = assert(loadfile(root .. "/src/ServerScriptService/Glacier1/Player/FootGround.luau"))()
@@ -1131,7 +1132,7 @@ do
 		local weapon, npcs = read("WeaponServer.server.luau"), read("NPCServer.server.luau")
 		local now, walks = 10, "Idle"
 		local env = setmetatable({
-			history = { P = {} }, poses = {}, HISTORY_SECONDS = 1, FootDrop = FootDrop, Vector3 = Vector3,
+			history = { P = {} }, poses = {}, HISTORY_SECONDS = 1, FootDrop = FootDrop, UpsideDown = mods.UpsideDown, Vector3 = Vector3,
 			workspace = { GetServerTimeNow = function() return now end },
 			puppetOf = function() return m end,
 			boxesOfPuppet = function(_, cf) return cf.Position end,

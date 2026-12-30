@@ -39,6 +39,7 @@ local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForC
 local Recoil = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Recoil"))
 local Glacier = require(ReplicatedStorage:WaitForChild("Glacier"))
 local State = require(script.Parent.State)
+local Flip = require(script.Parent:WaitForChild("Flip"))
 local Gamepad = require(script.Parent.Gamepad)
 local Touch = require(script.Parent.Touch)
 
@@ -114,10 +115,7 @@ end
 
 -- The direction from the eye to a point as view angles, the way cameraX and
 -- cameraY measure them.
-local function anglesTo(v)
-	local flat = math.sqrt(v.X * v.X + v.Z * v.Z)
-	return math.deg(math.atan2(-v.X, -v.Z)), math.deg(math.atan2(v.Y, flat))
-end
+local anglesTo = Flip.AnglesTo
 
 local function eyePosition()
 	local body = State.playerBody
@@ -125,7 +123,7 @@ local function eyePosition()
 	local base = (State.curBodyPos and State.prevBodyPos)
 		and State.prevBodyPos:Lerp(State.curBodyPos, State.tickAlpha or 1)
 		or body.Position
-	return base + Vector3.new(0, State.eyeHeight or State.currentCamHeight or 0, 0)
+	return base + Flip.Eyes()
 end
 
 local function active()
@@ -186,7 +184,7 @@ function AimAssist.Update(dt)
 	if active() then
 		local eye = eyePosition()
 		if eye then
-			local look = Recoil.aimCFrame(eye, State.cameraX or 0, State.cameraY or 0, Vector2.zero).LookVector
+			local look = Recoil.aimCFrame(eye, State.cameraX or 0, State.cameraY or 0, Vector2.zero, State.upsideDown).LookVector
 			target = pick(eye, look)
 		end
 	end

@@ -15,6 +15,8 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+-- (workspace, but for a player who is upside down: theirs, turned over.)
+local World = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UpsideDown")).World
 
 local HullCollision = {}
 
@@ -35,10 +37,10 @@ HullCollision.DEPEN_EPS = DEPEN_EPS
 -- catch edge-on-edge contact, which is exactly what a tilted ramp produces --
 -- skipping them makes depenetration push along the slope instead of out of it.
 local function IntersectOBB(centreA, halfA, part)
-	local cf = part.CFrame
+	local cf = World.FrameOf(part)
 	local bx, by, bz = cf.RightVector, cf.UpVector, cf.LookVector
 	local halfB = part.Size * 0.5
-	local delta = part.Position - centreA
+	local delta = cf.Position - centreA
 
 	local bestAxis, bestDepth = nil, math.huge
 
@@ -121,7 +123,7 @@ local NEAR_FLOOR = 0.1       -- in a floor (or a ceiling) by less than this: it 
 -- The nearest of the part to a point, by its real shape: the point itself, if
 -- that is inside it. (Nil: Roblox would not say. The casts do without.)
 local function nearestOf(part, point)
-	local ok, at = pcall(part.GetClosestPointOnSurface, part, point)
+	local ok, at = pcall(World.NearestOn, part, point)
 	return ok and at or nil
 end
 
@@ -161,25 +163,24 @@ local function Inside(pos, hullSize, part)
 	end
 
 	if clear < hz then
-		if workspace:Raycast(pos, Vector3.new(0, 0, hz), probeParams)
-			or workspace:Raycast(pos, Vector3.new(0, 0, -hz), probeParams) then return true, false end
+		if World.Raycast(pos, Vector3.new(0, 0, hz), probeParams)
+			or World.Raycast(pos, Vector3.new(0, 0, -hz), probeParams) then return true, false end
 	end
-	local here = CFrame.new(pos)
 	if clear < math.sqrt(hx * hx + hz * hz) then
 		local line, by = Vector3.new(THIN, THIN, hullSize.Z), Vector3.new(hx - THIN / 2, 0, 0)
-		if workspace:Blockcast(here, line, by, probeParams)
-			or workspace:Blockcast(here, line, -by, probeParams) then return true, false end
+		if World.Boxcast(pos, line, by, probeParams)
+			or World.Boxcast(pos, line, -by, probeParams) then return true, false end
 	end
 	local sheet, by = Vector3.new(hullSize.X, THIN, hullSize.Z), Vector3.new(0, hy - THIN / 2, 0)
-	if workspace:Blockcast(here, sheet, by, probeParams)
-		or workspace:Blockcast(here, sheet, -by, probeParams) then return true, false end
+	if World.Boxcast(pos, sheet, by, probeParams)
+		or World.Boxcast(pos, sheet, -by, probeParams) then return true, false end
 	return false, false
 end
 
 -- How far in the hull is on one side: a sheet across its middle, swept out to
 -- that side. What stops it short is in the hull by what was left to go.
 local function depthTo(at, sheet, dir, half)
-	local hit = workspace:Blockcast(CFrame.new(at), sheet, dir * (half - THIN / 2), probeParams)
+	local hit = World.Boxcast(at, sheet, dir * (half - THIN / 2), probeParams)
 	return hit and half - THIN / 2 - hit.Distance or 0
 end
 
@@ -200,7 +201,7 @@ local OFF = { 0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24 }
 -- room's wall is thin, and the nearest place with nothing in it is behind it.
 local NOT_FAR = 4            -- studs, for a hull that is only going back and forth
 local function crosses(pos, by)
-	return workspace:Raycast(pos, by, probeParams) ~= nil
+	return World.Raycast(pos, by, probeParams) ~= nil
 end
 local function LongWayOut(pos, hullSize, part, buried, most)
 	for _, off in ipairs(OFF) do
@@ -208,7 +209,7 @@ local function LongWayOut(pos, hullSize, part, buried, most)
 		for _, dir in ipairs(WAYS_OUT) do
 			local there = pos + dir * off
 			if (buried or not crosses(pos, dir * off)) and not Inside(there, hullSize, part) then
-				local hit = workspace:Blockcast(CFrame.new(there), hullSize - HAIR, -dir * off, probeParams)
+				local hit = World.Boxcast(there, hullSize - HAIR, -dir * off, probeParams)
 				-- (Back all the way with nothing met: it was clear after all.)
 				if not hit then return nil end
 				return dir, off - hit.Distance + DEPEN_EPS
@@ -218,7 +219,8 @@ local function LongWayOut(pos, hullSize, part, buried, most)
 
 	-- Deeper than that: out of all of it, the shortest way.
 	if not buried then return nil end
-	local cf, halfB, halfA, delta = part.CFrame, part.Size * 0.5, hullSize * 0.5, part.Position - pos
+	local cf, halfB, halfA = World.FrameOf(part), part.Size * 0.5, hullSize * 0.5
+	local delta = cf.Position - pos
 	local bx, by, bz = cf.RightVector, cf.UpVector, cf.LookVector
 	local bestAxis, bestDepth = nil, math.huge
 	for _, dir in ipairs(WAYS_OUT) do
@@ -226,7 +228,7 @@ local function LongWayOut(pos, hullSize, part, buried, most)
 			+ math.abs(bx:Dot(dir)) * halfB.X + math.abs(by:Dot(dir)) * halfB.Y + math.abs(bz:Dot(dir)) * halfB.Z
 			+ math.abs(dir.X) * halfA.X + math.abs(dir.Y) * halfA.Y + math.abs(dir.Z) * halfA.Z
 		if reach > SKIN then
-			local hit = workspace:Blockcast(CFrame.new(pos + dir * reach), hullSize, -dir * reach, probeParams)
+			local hit = World.Boxcast(pos + dir * reach, hullSize, -dir * reach, probeParams)
 			if not hit then return nil end
 			if reach - hit.Distance < bestDepth then bestAxis, bestDepth = dir, reach - hit.Distance end
 		end
@@ -323,7 +325,7 @@ end
 -- Broad phase: a bounds query gathers candidates (generous, since a rotated
 -- part's AABB is much larger than the part). Narrow phase: SAT decides.
 local function GatherCandidates(pos, size, op)
-	return workspace:GetPartBoundsInBox(CFrame.new(pos), size * 1.5, op)
+	return World.PartsIn(pos, size * 1.5, op)
 end
 
 local function IsOccupied(pos, size, op, tolerance)
@@ -390,8 +392,8 @@ function HullCollision.WayRound(pos, size, wall, going, reach, params)
 	if going:Dot(side) < 0 then side = -side end
 	for i = 1, 2 do
 		local over = side * (i == 1 and reach or -reach)
-		if not workspace:Blockcast(CFrame.new(pos), size, over, params)
-			and not workspace:Blockcast(CFrame.new(pos + over), size, ahead * 0.5, params) then
+		if not World.Boxcast(pos, size, over, params)
+			and not World.Boxcast(pos + over, size, ahead * 0.5, params) then
 			return i == 1 and side or -side
 		end
 	end
@@ -416,15 +418,15 @@ function HullCollision.FromUnder(pos, size, rise, had, wall, going, reach, param
 	end
 	local best, least = nil, math.huge
 	for _, way in ipairs(ways) do
-		local met = workspace:Blockcast(CFrame.new(pos), size, way * reach, params)
+		local met = World.Boxcast(pos, size, way * reach, params)
 		local far = met and met.Distance - SKIN or reach
 		if far > 1e-3 then
 			local at = pos + way * far
-			local over = workspace:Blockcast(CFrame.new(at), size, Vector3.new(0, rise, 0), params)
+			local over = World.Boxcast(at, size, Vector3.new(0, rise, 0), params)
 			local up = over and over.Distance - SKIN or rise
 			if up > had + 0.05 then
 				-- Back towards it from up there: how much of that was needed.
-				local back = workspace:Blockcast(CFrame.new(at + Vector3.new(0, up, 0)), size, way * -far, params)
+				local back = World.Boxcast(at + Vector3.new(0, up, 0), size, way * -far, params)
 				local need = back and math.min(far - back.Distance + SKIN, far) or math.min(SKIN, far)
 				if need < least - 1e-3 then best, least = way, need end
 			end
@@ -448,11 +450,11 @@ function HullCollision.PastSeam(hit, pos, size, displacement, slidOn, params)
 	local lean = slidOn:Dot(hit.Normal)
 	if into < 0.05 or lean > 0.999 then return hit, pos end
 	local off = slidOn * SKIN
-	if workspace:Blockcast(CFrame.new(pos), size, off, params) then return hit, pos end
+	if World.Boxcast(pos, size, off, params) then return hit, pos end
 	-- (Looked for as far as it could be, if that is past the end of the move:
 	-- else an edge met near the end of it was never told from a wall.)
 	local far, expected = displacement.Magnitude, hit.Distance + SKIN * math.max(lean, 0) / into + 0.05
-	local again = workspace:Blockcast(CFrame.new(pos + off), size, dir * math.max(far, expected + 0.01), params)
+	local again = World.Boxcast(pos + off, size, dir * math.max(far, expected + 0.01), params)
 	if again and again.Distance <= expected then return hit, pos end
 	if again and again.Distance > far then again = nil end
 	return again, pos + off

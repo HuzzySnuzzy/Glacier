@@ -11,6 +11,9 @@
 --
 -- Bodies, drops and what else moves about by itself are no ground, nor is water, nor what
 -- nobody can stand on. An unseen part is looked through: the stairs, not the ramp over them.
+--
+-- `over`: for a body that is upside down (UpsideDown): the numbers in and out are those of its
+-- own world, and what is under it there is a ceiling.
 
 local Players = game:GetService("Players")
 
@@ -45,19 +48,20 @@ local function refresh()
 	params.FilterDescendantsInstances = skip
 end
 
-function GroundUnder.Look(x, y, z, down)
+function GroundUnder.Look(x, y, z, down, over)
 	refresh()
-	local from, left = Vector3.new(x, y, z), down
+	local k = over and -1 or 1
+	local from, left = Vector3.new(x, y * k, z * k), down
 	for _ = 1, 4 do
-		local hit = workspace:Raycast(from, Vector3.new(0, -left, 0), params)
+		local hit = workspace:Raycast(from, Vector3.new(0, -left * k, 0), params)
 		if not hit then return nil end
 		local part, normal = hit.Instance, hit.Normal
 		if part.Transparency < UNSEEN then
-			return hit.Position.Y, normal.X, normal.Y, normal.Z, part, part.Position.Y
+			return hit.Position.Y * k, normal.X, normal.Y * k, normal.Z * k, part, part.Position.Y * k
 		end
-		left = left - (from.Y - hit.Position.Y) - 0.02
+		left = left - (from.Y - hit.Position.Y) * k - 0.02
 		if left <= 0 then return nil end
-		from = hit.Position - Vector3.new(0, 0.02, 0)
+		from = hit.Position - Vector3.new(0, 0.02 * k, 0)
 	end
 	return nil
 end

@@ -896,6 +896,7 @@ a normal spawn (`sv_pack_respawn 0` leaves players where they are).
 |------|----------------|
 | `Glacier.On("Used", fn(player, instance))` | server: +use on anything tagged `GlacierUse`, already range-checked. Set `UseVerb`/`UseLabel` attributes for the prompt. |
 | `Glacier.On("Triggered", fn(trigger, who, hook, kind, dt))` | server: someone in a trigger zone (hook `OnEnter`, `OnStay`, `OnLeave`), for zones of a pack's own (docs/MOVERS.md, Triggers) |
+| `Glacier.SetUpsideDown(player, on, thisLife)` | server: gravity the other way up for that player, body, view and all (docs/MOVERS.md, Upside down). `true`, `false`, or `nil` for as `sv_upsidedown` has everyone; `thisLife` true: until they die. `Glacier.IsUpsideDown(player)` on either side. Needs Glacier 1.9.0 |
 | `Glacier.Cutscene(cframe, seconds, opts)` | client: the camera cut to a shot for a few seconds -- `opts.flash` (white in and out, on), `opts.fov`, `opts.shake`, `opts.lookAt`; `nil` ends it. The game's own camera is untouched underneath (Zombies' teleporter) |
 | `Config.Define(name, default, flag)` | add cvars; a name that exists is left alone, so both halves can define it |
 | `Config.Command(name, spec)` | console commands, as the engine's own |

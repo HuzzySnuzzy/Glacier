@@ -2421,6 +2421,23 @@ local function setCheatFlag(x, attribute, on)
 	return true
 end
 
+local function upsideDown() return require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UpsideDown")) end
+
+-- AS ABOVE, SO BELOW (docs/MOVERS.md): that player falls up and walks on the ceilings,
+-- seen on their head and seeing the world on its; everybody else as they were. on: true,
+-- false, or nil: as sv_upsidedown has everyone. thisLife: only until they die. Server.
+-- IsUpsideDown: as it is now, on both sides.
+function Glacier.SetUpsideDown(plr, on, thisLife)
+	requireServer("SetUpsideDown")
+	if typeof(plr) ~= "Instance" or not plr:IsA("Player") then return false, "not a player" end
+	if on ~= nil then on = on and true or false end
+	upsideDown().Set(plr, on, thisLife == true)
+	return true
+end
+function Glacier.IsUpsideDown(plr)
+	return typeof(plr) == "Instance" and plr:IsA("Player") and upsideDown().Of(plr)
+end
+
 function Glacier.SetGod(x, on)    return setCheatFlag(x, "God", on) end
 function Glacier.SetBuddha(x, on) return setCheatFlag(x, "Buddha", on) end
 

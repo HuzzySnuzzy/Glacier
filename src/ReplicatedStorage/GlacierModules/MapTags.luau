@@ -221,6 +221,8 @@ return {
 			{ name = "HurtPerSecond", type = "number", help = "A hazard: health taken each second inside (whole points)." },
 			{ name = "HurtCause", type = "string", help = "What it says killed them: \"radiation\", \"acid\" (\"hazard\" when left out)." },
 			{ name = "TriggerMessage", type = "string", help = "Told to a player as they come in." },
+			{ name = "TriggerUpsideDown", type = "string", options = { "on", "off", "flip", "inside" },
+				help = "Turns the player who comes in upside down, that one alone: they fall up and walk on the ceilings. on; off: back the right way up; flip: the other way from now; inside: only while they are in it. Until they die at most." },
 			{ name = "TriggerVisible", type = "boolean", help = "true: keep its look in play (glowing goo). Otherwise it is invisible." },
 			{ name = "NeedsPower", type = "boolean", help = "Does nothing while its power grid is off: a laser fence, an electrified floor." },
 			{ name = "PowerGrid", type = "string", help = "The power grid it is on, when not its region's." },

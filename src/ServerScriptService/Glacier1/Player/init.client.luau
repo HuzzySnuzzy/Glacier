@@ -33,6 +33,8 @@ HudMotion.setting = function() return Config.Values.cl_hud_motion end
 local LookPose = require(script.LookPose)
 local BodyPose = require(script.BodyPose)
 local BodyBoxes = require(script.BodyBoxes)
+local Flip = require(script.Flip)                    -- you, upside down
+local UpsideDown = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UpsideDown"))
 local FootGround = require(script.FootGround)        -- feet on the ground there is, slopes and stairs
 local BodyWatch = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BodyWatch"))
 local Leaderboard = require(script.Leaderboard)
@@ -275,7 +277,7 @@ local function doLoadHere()
 
 	--- FIELD NAMES ------------------------------------------------------
 	if State.velocity then State.velocity = Vector3.zero end
-	if State.cameraX then State.cameraX = math.deg(yawOf(cf)) end
+	if State.cameraX then State.cameraX = math.deg(yawOf(Flip.Turn(cf))) end
 	----------------------------------------------------------------------
 
 	print(string.format("[loadhere] placed at %.1f, %.1f, %.1f",
@@ -449,6 +451,10 @@ local function frame(deltaTime)
 		Scope.Drop()
 		return
 	end
+
+	-- WHICH WAY UP you are, by the server's word (GlacierModules/UpsideDown), before
+	-- anything asks.
+	Flip.Follow()
 
 	-- LIMP: the body is a ragdoll and the camera follows it; nothing moves,
 	-- shoots or animates until you get up.
@@ -888,7 +894,8 @@ local function drawRemote(plr, buf, interp, dt)
 				at, floor = BodyBoxes.Place(plr, puppet, cf, boxAt(buf, renderTime))
 			end
 			-- On the ground that is there under an R15 one: on a slope, lower than its box.
-			puppet.PrimaryPart.CFrame = cf - Vector3.new(0, FootGround.Lower(puppet, floor, at, dt), 0)
+			local over = UpsideDown.OnItsHead(cf)
+			puppet.PrimaryPart.CFrame = cf - UpsideDown.Up(FootGround.Lower(puppet, floor, at, dt, over), over)
 			-- An NPC's feet are heard from how it is drawn (Sounds), as far
 			-- off as any step can be.
 			if far <= Sounds.STEPS_HEARD and not plr:IsA("Player") then Sounds.NPCStep(puppet, cf.Position, dt) end
@@ -1195,17 +1202,19 @@ local function getUp()
 		-- On your feet over where the body lies, when it lies on something:
 		-- on that. In the air, where it is.
 		refreshLimpFilter()
-		local hit = workspace:Raycast(torso + Vector3.new(0, 2, 0), Vector3.new(0, -14, 0), limpParams)
+		-- (Upside down, Flip: on the ceiling.)
+		local hit = workspace:Raycast(torso + Flip.Up(2), Flip.Up(-14), limpParams)
 		local pos
-		if hit and torso.Y - hit.Position.Y < 3.5 then
-			pos = Vector3.new(torso.X, hit.Position.Y + body.Size.Y / 2 + 0.05, torso.Z)
+		if hit and math.abs(torso.Y - hit.Position.Y) < 3.5 then
+			pos = Vector3.new(torso.X, hit.Position.Y, torso.Z) + Flip.Up(body.Size.Y / 2 + 0.05)
 			landed = true
 		else
 			pos = torso
 		end
-		body.CFrame = CFrame.new(pos) * CFrame.Angles(0, math.rad(State.cameraX or 0), 0)
+		body.CFrame = Flip.Turn(CFrame.new(Flip.Turn(pos)) * CFrame.Angles(0, math.rad(State.cameraX or 0), 0))
 		snapTo(pos)
 	end
+	bodyVel = Flip.Turn(bodyVel)
 	if landed then
 		State.velocity = Vector3.new(bodyVel.X, 0, bodyVel.Z) * 0.5
 	else
@@ -1257,14 +1266,14 @@ local function goLimp(seconds)
 	if not (puppet and State.playerBody) then return false, "you have no body" end
 	if State.inVehicle then return false, "not while driving" end
 	if Config.Values.avi_ragdoll_command == false then return false, "the server has turned it off (avi_ragdoll_command 0)" end
-	local rec = Ragdoll.Become(puppet, { vel = State.velocity or Vector3.zero }, { limp = true, keepHeld = true })
+	local rec = Ragdoll.Become(puppet, { vel = Flip.Turn(State.velocity or Vector3.zero) }, { limp = true, keepHeld = true })
 	if not rec then return false, "your body could not be made a ragdoll" end
 	local now = os.clock()
 	limp = { puppet = puppet, untilT = (seconds and seconds > 0) and (now + seconds) or math.huge, minUntil = now + 0.75 }
 	State.limp = true
 	-- The first-person weapon out of the way: nothing draws it until you are up.
 	if State.viewmodel then State.viewmodel:PivotTo(CFrame.new(0, -1e4, 0)) end
-	if RagdollLimp then RagdollLimp:FireServer(true, State.velocity or Vector3.zero) end
+	if RagdollLimp then RagdollLimp:FireServer(true, Flip.Turn(State.velocity or Vector3.zero)) end
 	return true
 end
 
@@ -1285,13 +1294,14 @@ updateLimp = function(dt)
 	local body = State.playerBody
 	if body and body:IsA("BasePart") then body.CFrame = CFrame.new(torso) end
 	State.curBodyPos, State.prevBodyPos = torso, torso
-	State.puppetRootCFrame = CFrame.new(torso) * CFrame.Angles(0, math.rad(State.cameraX or 0), 0)
+	State.puppetRootCFrame = Flip.Turn(CFrame.new(Flip.Turn(torso)) * CFrame.Angles(0, math.rad(State.cameraX or 0), 0))
 	State.velocity = Vector3.zero
 
 	-- The camera round the body, turned by the mouse, out of walls.
 	local cam = workspace.CurrentCamera
-	local rot = CFrame.Angles(0, math.rad(State.cameraX or 0), 0) * CFrame.Angles(math.rad(State.cameraY or 0), 0, 0)
-	local focus = torso + Vector3.new(0, 1.2, 0)
+	local rot = Flip.Turn(CFrame.Angles(0, math.rad(State.cameraX or 0), 0) * CFrame.Angles(math.rad(State.cameraY or 0), 0, 0)
+		* CFrame.Angles(0, 0, Flip.Roll()))
+	local focus = torso + Flip.Up(1.2)
 	local out = rot:VectorToWorldSpace(Vector3.new(0, 0, 9))
 	refreshLimpFilter()
 	local hit = workspace:Spherecast(focus, 0.5, out, limpParams)

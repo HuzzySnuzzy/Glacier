@@ -160,6 +160,7 @@ local State = { velocity = vec(), viewmodel = make("Model"), isThirdPerson = fal
 State.viewmodel.kids.LocalWeapon = gun(gunCF)
 local thrown = {}
 local mods = {
+	Flip = { Turn = function(v) return v end },
 	Content = { Find = function() end }, Config = { cl_shells = true, cl_shells_max = 500, Values = {} }, GameClock = GameClock, State = State,
 	RoundView = { Hook = function() end }, ModelAxis = Axis, HandlePart = load51("src/ReplicatedStorage/GlacierModules/HandlePart.luau"), SoundKeys = { Defs = {} }, Sounds = {},
 	ImpactFX = { Throw = function(name) table.insert(thrown, { name = name, at = now }) end },

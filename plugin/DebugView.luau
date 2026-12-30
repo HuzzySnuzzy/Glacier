@@ -469,6 +469,10 @@ local function drawTrigger(part, wanted, cats)
 	if hurt and hurt > 0 then
 		table.insert(bits, ("hurt %g/s (%s)"):format(hurt, tostring(part:GetAttribute("HurtCause") or "hazard")))
 	end
+	local over = part:GetAttribute("TriggerUpsideDown")
+	if over ~= nil and over ~= "" then
+		table.insert(bits, "upside down: " .. (over == true and "on" or over == false and "off" or tostring(over)))
+	end
 	if part:GetAttribute("TriggerOnce") == true then table.insert(bits, "once") end
 	if part:GetAttribute("TriggerEnabled") == false then table.insert(bits, "OFF") end
 	if part:FindFirstChild("Behavior") then table.insert(bits, "+script") end

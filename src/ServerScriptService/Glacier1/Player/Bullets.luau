@@ -661,6 +661,7 @@ function Bullets.Fire(stats, origin, direction, shotId, yaw, pitch, seed, charge
 			origin   = origin,
 			yaw      = yaw,
 			pitch    = pitch,
+			over     = State.upsideDown or nil,   -- (angles of someone upside down: UpsideDown)
 			shotId   = shotId,
 			crouched = State.isCrouching == true,
 			grounded = State.isGrounded ~= false,

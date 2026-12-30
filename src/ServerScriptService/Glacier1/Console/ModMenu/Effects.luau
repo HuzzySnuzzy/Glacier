@@ -23,6 +23,7 @@ return function(ctx)
 	local CollectionService = game:GetService("CollectionService")
 	local TweenService      = game:GetService("TweenService")
 	local SoundKeys         = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("SoundKeys"))
+	local UpsideDown        = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UpsideDown"))
 
 	local ExplosionsFX = nil
 	task.spawn(function()
@@ -190,7 +191,7 @@ return function(ctx)
 		if not best then return releaseTrigger() end
 		local aimAt = best.Position
 		if Mods.aimAt == "Feet" then aimAt -= Vector3.new(0, best.Size.Y * 0.4, 0) end
-		local v = aimAt - from
+		local v = UpsideDown.Turn(aimAt - from, State.upsideDown == true)   -- (your view's own angles)
 		local flat = Vector2.new(v.X, v.Z).Magnitude
 		local yaw = math.deg(math.atan2(-v.X, -v.Z))
 		local pitch = math.deg(math.atan2(v.Y, flat))

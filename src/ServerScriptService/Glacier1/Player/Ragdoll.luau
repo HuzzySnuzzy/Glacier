@@ -59,6 +59,7 @@ local BodyFun = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitFor
 local R15Skin = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("R15Skin"))
 local Gore = require(script.Parent.Gore)
 local LocalHide = require(script.Parent.LocalHide)
+local UpsideDown = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UpsideDown"))
 local TweenService = game:GetService("TweenService")
 
 local Ragdoll = {}
@@ -1303,6 +1304,8 @@ function Ragdoll.Lift(rec)
 		-- Up, at a drift: gravity that eases it to that and keeps it there.
 		want = math.clamp((rec.torso.AssemblyLinearVelocity.Y - FLOAT_UP * scale) * 2 * scale, -30, 30)
 	end
+	if rec.over == nil then rec.over = UpsideDown.OfBody(rec.original) end
+	if rec.over then want = -want end      -- (someone upside down falls up: UpsideDown)
 	local gap = workspace.Gravity - want
 	if rec.liftFor and math.abs(rec.liftFor - gap) < 0.01 then return end
 	rec.liftFor = gap
@@ -1382,7 +1385,7 @@ function Ragdoll.Update(dt)
 				-- settled on its feet. It is pushed over again instead, harder
 				-- each time and a new way (UPRIGHT_PUSHES at most), and only
 				-- settled once it is down.
-				local upright = rec.torso.CFrame.UpVector.Y > 0.6
+				local upright = rec.torso.CFrame.UpVector.Y * (rec.over and -1 or 1) > 0.6
 				if rec.fun and rec.fun.float then
 					rec.stillFor = 0      -- (never at rest, never settled)
 				elseif upright and since > 0.35 and rec.stillFor >= 0.2 and (rec.pushes or 0) < UPRIGHT_PUSHES

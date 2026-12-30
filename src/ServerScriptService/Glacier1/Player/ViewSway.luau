@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local State  = require(script.Parent.State)
+local Flip   = require(script.Parent:WaitForChild("Flip"))
 
 local ViewSway = {}
 
@@ -135,6 +136,9 @@ end
 --=====================================================================
 -- UPDATE
 --=====================================================================
+
+-- (Turned upside down the view has other angles for the same way: not the mouse's doing.)
+Flip.OnTurn(function() lastCamX, lastCamY = nil, nil end)
 
 -- speed is horizontal studs/second, already computed by Visuals.
 function ViewSway.Update(deltaTime, speed)

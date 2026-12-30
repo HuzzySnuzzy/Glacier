@@ -35,6 +35,7 @@ local Recoil  = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitFor
 local PlayerMods = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PlayerMods"))
 local RapidFire = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("RapidFire"))
 local State   = require(script.Parent.State)
+local Flip = require(script.Parent:WaitForChild("Flip"))
 local Visuals = require(script.Parent.Visuals)
 local Sounds  = require(script.Parent.Sounds)
 local Knife   = require(script.Parent.Knife)
@@ -226,7 +227,7 @@ local function eyePosition()
 		and State.prevBodyPos:Lerp(State.curBodyPos, State.tickAlpha)
 		or body.Position
 	-- eyeHeight: the camera's height, kept under a low ceiling (Visuals).
-	return base + Vector3.new(0, State.eyeHeight or State.currentCamHeight or 0, 0)
+	return base + Flip.Eyes()
 end
 
 --=====================================================================
@@ -355,7 +356,7 @@ local function fire(s, charge)
 	if type(s.OnFire) == "function" then
 		local ctx = {
 			origin = eye,
-			direction = Recoil.aimCFrame(eye, State.aimX or State.cameraX, State.aimY or State.cameraY, st.punch).LookVector,
+			direction = Recoil.aimCFrame(eye, State.aimX or State.cameraX, State.aimY or State.cameraY, st.punch, State.upsideDown).LookVector,
 		}
 		local ok, result = pcall(s.OnFire, s, ctx)
 		if not ok then
@@ -420,7 +421,7 @@ local function fire(s, charge)
 		yaw = State.cameraX - (shown.X - punch.X)
 		pitch = State.cameraY + (shown.Y - punch.Y)
 	end
-	local aimCF = Recoil.aimCFrame(eye, yaw, pitch, punch)
+	local aimCF = Recoil.aimCFrame(eye, yaw, pitch, punch, State.upsideDown)
 	-- In or out of a scope (Player/Scope): its spread, as the server rolls it.
 	local moveSpeed = Visuals.lastSpeed or 0
 	local inacc = Recoil.inaccuracy(st, s,
@@ -748,7 +749,7 @@ local function serviceInventoryRequests()
 		local drop = remote("DropWeapon")
 		-- The server cannot read our velocity: the RawBody it would read it
 		-- from is anchored and moved by CFrame, so it is always zero there.
-		if drop then drop:FireServer(State.activeSlot, State.velocity) end
+		if drop then drop:FireServer(State.activeSlot, State.velocity and Flip.Turn(State.velocity)) end
 	end
 
 	if State.useRequested then

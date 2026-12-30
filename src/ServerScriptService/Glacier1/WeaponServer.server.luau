@@ -31,6 +31,7 @@ local Debris            = game:GetService("Debris")
 local Config   = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Recoil   = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Recoil"))
 local PlayerMods = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PlayerMods"))
+local UpsideDown = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("UpsideDown"))
 local RapidFire = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("RapidFire"))
 local GameClock = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("GameClock"))
 local BulletPath = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("BulletPath"))
@@ -279,7 +280,9 @@ if PuppetSync then
 		if type(packet.POSE) == "table" then acceptPose(p, packet.POSE) end
 		local box, tall = packet.BOX, packet.TALL
 		if not (typeof(box) == "Vector3" and box.Magnitude <= 4 and type(tall) == "number" and tall > 0 and tall < 20) then box, tall = nil, nil end
-		record(p, packet.CFRAME, packet.CROUCHED == true, packet.GROUNDED ~= false, box, tall, packet.ANIM)
+		local cf
+		cf, box = UpsideDown.Righted(p, { CFRAME = packet.CFRAME, BOX = box })
+		record(p, cf, packet.CROUCHED == true, packet.GROUNDED ~= false, box, tall, packet.ANIM)
 	end)
 else
 	warn("[WeaponServer] PuppetSync missing -- no lag compensation history.")
@@ -567,7 +570,8 @@ end
 local function boxesFor(p, cf, pose, was)
 	local puppet = puppetOf(p)
 	if was and was.box and was.grounded and FootDrop.STANDS[was.anim] then
-		cf = cf - Vector3.new(0, FootDrop.Of(puppet, cf, cf.Position.Y + was.box.Y - was.tall / 2), 0)
+		local over = UpsideDown.OnItsHead(cf)   -- (on a ceiling: its feet are at the top)
+		cf = cf - UpsideDown.Up(FootDrop.Of(puppet, cf, cf.Position.Y + was.box.Y - (over and -was.tall or was.tall) / 2), over)
 	end
 	return boxesOfPuppet(puppet, cf, pose)
 end
@@ -1701,7 +1705,10 @@ FireWeapon.OnServerEvent:Connect(function(p, packet)
 	-- The mod menu's No Recoil / No Spread (PlayerMods), as the client.
 	if PlayerMods.On(p, "NoRecoil") then punch = Vector2.zero end
 
-	local aimCF = Recoil.aimCFrame(packet.origin, yaw, pitch, punch)
+	-- (Which way up they are, their angles being their own: as they say, if they may be.)
+	local over = packet.over == true
+	if not UpsideDown.May(p, over) then over = not over end
+	local aimCF = Recoil.aimCFrame(packet.origin, yaw, pitch, punch, over)
 	local inacc = Recoil.inaccuracy(st, s, speed, grounded, crouched, WeaponScope.Aimed(s, scopedNow), cfg)
 		* WeaponScope.SpreadScale(s, scopedNow)
 	if PlayerMods.On(p, "NoSpread") then inacc = 0 end
