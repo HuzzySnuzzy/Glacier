@@ -2,7 +2,7 @@
 """Build each pack into its own .rbxm, ready to upload to Roblox.
 
     python3 tools/build_packs.py                 every pack
-    python3 tools/build_packs.py Zombies         one (or several) by name
+    python3 tools/build_packs.py Tycoon          one (or several) by name
     python3 ../Glacier/tools/build_packs.py .    the packs of a folder of their own (tools/packs.py)
 
 Packs are found in src/ServerStorage/Packs/ (built into the place) and in
