@@ -347,6 +347,14 @@ local function step(rec, dt)
 	if opts.eyes and off then opts.eyes = opts.eyes + root.CFrame:VectorToObjectSpace(off) end
 	opts.own = (rec.legs > 0 or rec.arms > 0 or rec.chest > 0 or rec.head > 0 or rec.nod > 0) and own or nil
 	R15Skin.Pose(rig, opts)
+	-- Your own steps, for your view to go by (ViewBob): the avatar's animation's.
+	if puppet == State.playerPuppet then
+		State.legSwing = nil
+		if GAITS[rec.on] and rec.was == "Go" and rec.legs > 0.5 then
+			local _, left, _, right = R15Skin.Feet(rig)
+			State.legSwing, State.legSwingAt = left - right, os.clock()      -- (ahead is less)
+		end
+	end
 	if opts.ground then FootGround.Done(puppet) end
 end
 

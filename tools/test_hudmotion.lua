@@ -82,7 +82,7 @@ local function burst(k) local q = M.New() for i = 1, 12 do M.Shove(q, 0.33, i % 
 check(math.abs(burst(0.5) - burst(1) / 2) < 0.15 and burst(0) == 0 and burst() == burst(1), "half the strength: half as far, a burst too; none at 0")
 game = { GetService = function() return { ReducedMotionEnabled = false } end }
 M.setting = function() return 1 end
-check(M.Much() == M.STRENGTH and M.STRENGTH == 0.5, "the game's strength, with the player's setting at 1")
+check(M.Much() == M.STRENGTH and M.STRENGTH == 0.25, "the game's strength, with the player's setting at 1")
 M.setting = function() return 2 end
 check(M.Much() == 2 * M.STRENGTH, "twice it, at the most")
 M.setting = function() return 0 end

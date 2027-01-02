@@ -1057,10 +1057,6 @@ local function updateLocomotion(speed, isMoving)
 	if isCycleState(baseState) then
 		safeSpeed(nextTrack, ratio)
 	end
-	-- For the view bob (ViewBob), which steps in time with the walk or run
-	-- that is playing: which cycle it is and its speed.
-	State.cycleState = baseState
-	State.cycleRate = ratio
 	-- No take-off over a crouch in the air: the jump pose would undo it.
 	if baseState ~= "Jump" then takeoff(tracks.Jump, not isGrounded and not airCrouch) end
 
@@ -2949,6 +2945,7 @@ function Visuals.Update(deltaTime)
 		State.thirdCamDist = nil
 		local bob = ViewBob.camOffset
 		if steady < 1 then bob = CFrame.identity:Lerp(bob, steady) end
+		State.stepsSeen = steady < 1 and CFrame.identity:Lerp(ViewBob.steps, steady) or ViewBob.steps   -- (of it, the steps' own: HudMotion)
 		cam.CFrame = baseCamCFrame * bob
 	end
 	updateSelfFade(cam, puppet, bodyScale, deltaTime)

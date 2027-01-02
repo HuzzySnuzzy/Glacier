@@ -780,11 +780,12 @@ uses too. A gun's module can say which round it shows: `hudRound = "shell"`
 (pistol, rifle, shell, big, rocket, rod, knife).
 `tools/art/hud_examples.py` in Glacier-Zombies draws the HUD as its code lays it out.
 
-**It hangs in front of you** (`GlacierModules/HudMotion`): it lags as you look
-round and swings after you, leans as you strafe, drops as you jump and bounces
+**It hangs in front of you** (`GlacierModules/HudMotion`): it lags a little as you
+look round and swings after you, leans as you strafe, drops as you jump and bounces
 as you land, jumps at you with each shot, and is thrown about by what throws
-your view about. Half as much down the sights; still when you are. **How much**
-is `HudMotion.STRENGTH` (0.5; at the top of the module) for the whole game, times
+your view about. Half as much down the sights; still when you are, and not moved
+by your steps, so it reads as well at a run. **How much**
+is `HudMotion.STRENGTH` (0.25; at the top of the module) for the whole game, times
 each player's own Settings > HUD > HUD movement (`cl_hud_motion`, 0 to 2; 0 off);
 none with Roblox's Reduce Motion. A pack's HUD can hang there too:
 `Glacier.HudMount`.
@@ -1116,12 +1117,17 @@ and bottom.
 
 The menu is `menu/Frame/Settings/menusettings`, built on `menu/MenuKit`.
 
-**View bob.** Modern by default (`cl_bobStyle 1`, `Player/ViewBob`): the
-weapon bobs with your speed -- a figure eight that dips on each footfall,
-in step with your body's walk or run animation -- tucks aside in a sprint pose,
-leans into strafes and breathes standing still; the camera bobs gently with
-each step and drops on landings. All of it eases, fades in the air and
-shrinks crouched. Settings -> Camera -> View bob (`cl_bob_amount`,
+**View bob.** Modern by default (`cl_bobStyle 1`, `Player/ViewBob`; the sums are
+`GlacierModules/HeadBob`): the view goes as a head does on a body. It dips as
+each foot of your own body comes down, whatever animation that plays, and goes
+over the leg it stands on; walking it rolls from side to side, running it drops
+sharply and sails; no two steps are quite alike. The eyes stay on what is ahead,
+so the crosshair hardly moves. The weapon is a weight in the hands: it comes after
+you, dips as a foot lands and settles. Setting off leaves you behind for a moment,
+stopping carries you on, and after a sprint you breathe quicker and deeper for a
+while. On top of that the gun tucks aside in a sprint and leans into strafes, and
+the view drops on landings. All of it eases, fades in the air, shrinks crouched,
+and the view's is mostly gone down the sights. Settings -> Camera -> View bob (`cl_bob_amount`,
 `cl_bob_camera_amount`, `cl_bob_sprintpose`, `cl_bob_tilt`, `cl_bob_idle`,
 `cl_bob_rate`, `cl_bob_sync`; `cl_bobCamera 0` keeps the camera still). `cl_bobStyle 0` is
 the Source viewmodel bob.

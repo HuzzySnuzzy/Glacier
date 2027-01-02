@@ -1,13 +1,14 @@
 -- ModuleScript: ViewBob
 --
 -- TWO STYLES (cl_bobStyle):
---   1  MODERN (default) -- what current shooters do: the weapon bobs in a
---      figure eight that dips on each footfall, stronger and quicker the
---      faster you go, and plainly different sprinting, when the gun also
---      tucks down and turns aside (the sprint pose); it leans into strafes
---      and breathes when you stand still. The CAMERA bobs too, gently -- a
---      dip on each step and a little roll, more sprinting -- and drops on a
---      landing and springs back. Fades out in the air, smaller crouched.
+--   1  MODERN (default) -- a head on a body that walks (GlacierModules/HeadBob has
+--      the sums): the view goes down and up with each foot your own body puts
+--      down, and over whichever leg it stands on, eyes on what is ahead; a walk
+--      and a run are not alike, nor are two steps. The weapon comes after it on
+--      springs, and dips as a foot lands. Breath, deeper after a sprint. On top,
+--      here: sprinting the gun tucks down and turns aside (the sprint pose), it
+--      leans into strafes, and the camera drops on a landing and springs back.
+--      Fades out in the air, smaller crouched, and the view's mostly gone aiming.
 --      Tuned by cl_bob_amount, cl_bob_camera_amount (cl_bobCamera on/off),
 --      cl_bob_sprintpose, cl_bob_tilt, cl_bob_idle, cl_bob_rate.
 --   0  SOURCE -- the HL2 / CS:GO viewmodel bob, below, unchanged in shape
@@ -20,6 +21,8 @@
 -- Produces two offsets each frame:
 --   ViewBob.camOffset -- punch only. Source's punchangle is a VIEW angle.
 --   ViewBob.vmOffset  -- bob only. Source bobs the viewmodel, never the view.
+--   ViewBob.steps     -- of camOffset, what is the steps' and the breath's alone: what
+--                        hangs in front of the camera leaves it out (HudMotion).
 --
 -- The split is load-bearing. Visuals sets cam.CFrame from camOffset and THEN
 -- builds the viewmodel from cam.CFrame, so the gun already inherits
@@ -36,13 +39,16 @@
 -- readable here. Scaling on OUTPUT keeps the shape and dodges the (-7,+4)
 -- unit clamp, which would otherwise flatten the top of the sine.
 
-local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules"):WaitForChild("Config"))
+local Modules = game:GetService("ReplicatedStorage"):WaitForChild("GlacierModules")
+local Config  = require(Modules:WaitForChild("Config"))
+local HeadBob = require(Modules:WaitForChild("HeadBob"))
 local State  = require(script.Parent.State)
 
 local ViewBob = {}
 
 ViewBob.camOffset = CFrame.identity
 ViewBob.vmOffset  = CFrame.identity
+ViewBob.steps     = CFrame.identity
 
 -- Published for the debug HUD.
 ViewBob.verticalBob = 0
@@ -202,15 +208,15 @@ end
 --=====================================================================
 -- MODERN
 --=====================================================================
--- Everything eased (nothing steps when speed or stance does), and in real
--- units: studs of travel and degrees of turn, at run speed, before the
--- cl_bob_* scales.
+-- The steps, the weight and the breath are HeadBob's; here is what is asked of it, and
+-- what goes on top. Everything eased (nothing jumps when speed or stance does).
 
 local M = {
-	phase = 0, idle = 0,
-	move = 0, sprint = 0, tilt = 0, push = 0, freq = 0,
+	bob = HeadBob.New(), see = {},
+	sprint = 0, tilt = 0, push = 0,
 	dropPos = 0, dropVel = 0,        -- the camera's landing drop (a spring)
 }
+local AIMING = 0.6                   -- of the view's bob is gone down the sights
 
 local function ease(current, target, rate, dt)
 	return current + (target - current) * (1 - math.exp(-rate * dt))
@@ -222,88 +228,68 @@ local function cfg(name, default)
 	return v
 end
 
--- THE BODY'S STRIDE: cycles a second of the walk or run animation playing
--- on your own body (its speed over its length; one loop is two steps), so
--- the bob steps when the legs do. nil when neither is playing or it has not
--- loaded, or with cl_bob_sync 0.
-local function animStride()
+-- HOW FAR THE RIGHT FOOT IS AHEAD OF THE LEFT on your own body, in studs, as you see it:
+-- an R15 one's as its own animation has it (R15Drive says), an R6 one's here. nil when
+-- there are no such legs, or with cl_bob_sync 0.
+local function swing()
 	if Config.cl_bob_sync == false then return nil end
-	local state, track = State.cycleState, State.currentTrack
-	if not track or (state ~= "Walk" and state ~= "Sprint") then return nil end
-	local ok, length = pcall(function() return track.Length end)
-	if not ok or type(length) ~= "number" or length < 0.25 then return nil end
-	return math.clamp((tonumber(State.cycleRate) or 1) / length, 0.4, 2.2)
+	if State.legSwing and os.clock() - (State.legSwingAt or -1) < 0.1 then return State.legSwing end
+	local puppet = State.playerPuppet
+	local root = puppet and puppet.PrimaryPart
+	local left, right = root and puppet:FindFirstChild("Left Leg"), root and puppet:FindFirstChild("Right Leg")
+	if not (left and right) then return nil end
+	local function ahead(leg)
+		return -root.CFrame:PointToObjectSpace(leg.CFrame:PointToWorldSpace(Vector3.new(0, -leg.Size.Y / 2, 0))).Z
+	end
+	return ahead(right) - ahead(left)
 end
 
 local function modernUpdate(dt, speed)
 	local run = math.max(cfg("sv_maxspeed", 22.7), 0.1)
 	local sprintSpeed = math.max(cfg("sv_sprintspeed", 29.1), run + 0.01)
 	local grounded = State.isGrounded == true and not State.onLadder
-	local frac = math.min(speed / run, sprintSpeed / run)
-
-	-- How much of the walk is in it: nothing in the air or on a ladder,
-	-- less crouched or swimming.
-	local target = grounded and frac or 0
-	if State.isCrouching then target = target * 0.6 end
-	if State.waterLevel and (tonumber(State.waterLevel) or 0) >= 2 then target = frac * 0.35 end
-	M.move = ease(M.move, target, target > M.move and 7 or 5, dt)
-
+	local swims = (tonumber(State.waterLevel) or 0) >= 2
 	local sprinting = State.isSprinting == true and grounded and speed > run + 0.5
-	local sprintTarget = sprinting and math.clamp((speed - run) / (sprintSpeed - run), 0, 1) or 0
-	M.sprint = ease(M.sprint, sprintTarget, 6, dt)
+	local vel = State.velocity or Vector3.zero
 
-	-- The stride: the body's own (animStride) when its walk or run plays;
-	-- otherwise about 1.65 cycles a second at a run (a cycle is two steps),
-	-- 1.3 walking, a little more sprinting -- a sprint is longer strides,
-	-- not much quicker ones. Eased, so changing walk for run does not jolt.
-	local freq = 0
-	if speed > 0.5 and grounded then
-		freq = animStride() or ((0.85 + 0.8 * math.min(frac, 1)) + 0.15 * M.sprint)
-	end
-	M.freq = ease(M.freq, freq, 5, dt)
-	M.phase = (M.phase + math.pi * 2 * M.freq * cfg("cl_bob_rate", 1) * dt) % (math.pi * 4)
-	M.idle = M.idle + dt
-
-	local ph = M.phase
-	local stepDip = (math.cos(2 * ph) - 1) * 0.5        -- 0 .. -1, twice a cycle: each footfall
-	local sway = math.sin(ph)                            -- -1 .. 1, once a cycle: side to side
-	local amount = math.max(cfg("cl_bob_amount", 1), 0)
-	local strength = (M.move ^ 1.1) * (1 + 0.25 * M.sprint) * amount
+	-- No steps in the air, on a ladder, swimming or sliding; small ones crouched.
+	local see = M.see
+	see.speed, see.run, see.sprintSpeed, see.sprinting = speed, run, sprintSpeed, sprinting
+	see.steps = grounded and not swims and State.sliding ~= true
+	see.adrift = swims and 0.35 or nil
+	see.low = State.isCrouching == true or State.isProne == true
+	see.little = see.low and 0.6 or 1
+	see.swing, see.rate = swing(), cfg("cl_bob_rate", 1)
+	see.vx, see.vz, see.yaw = vel.X, vel.Z, math.rad(State.cameraX or 0)
+	see.breathe = cfg("cl_bob_idle", 1)
+	local head, hands = HeadBob.Step(M.bob, dt, see)
+	M.sprint = M.bob.sprint
 
 	-- Leaning into a strafe, and the gun pulled back a touch going forward,
 	-- from the velocity in view space.
-	local vel = State.velocity or Vector3.zero
-	local yaw = CFrame.Angles(0, math.rad(State.cameraX or 0), 0)
+	local yaw = CFrame.Angles(0, see.yaw, 0)
 	local localVel = yaw:VectorToObjectSpace(Vector3.new(vel.X, 0, vel.Z))
 	M.tilt = ease(M.tilt, math.clamp(-localVel.X / run, -1.3, 1.3) * (grounded and 1 or 0.5), 8, dt)
 	M.push = ease(M.push, math.clamp(-localVel.Z / run, -1, 1.3), 6, dt)
-	local tilt = cfg("cl_bob_tilt", 1)
-
-	-- Breathing, standing still.
-	local still = math.max(1 - M.move * 1.5, 0) * cfg("cl_bob_idle", 1)
-	local breath = math.sin(M.idle * 1.6)
 
 	-- THE WEAPON.
+	local amount = math.max(cfg("cl_bob_amount", 1), 0)
 	local pose = M.sprint * math.max(cfg("cl_bob_sprintpose", 1), 0)
-	local vmX = sway * 0.05 * strength
-	local vmY = stepDip * 0.04 * strength + breath * 0.008 * still - 0.12 * pose
-	local vmZ = M.push * 0.035 * amount + 0.05 * pose
-	local vmPitch = math.cos(2 * ph) * 0.7 * strength + breath * 0.3 * still - 7 * pose
-	local vmYaw = sway * 0.9 * strength + 16 * pose
-	local vmRoll = sway * 1.6 * strength + M.tilt * 3.5 * tilt + math.sin(M.idle * 0.8) * 0.2 * still - 9 * pose
-	ViewBob.vmOffset = CFrame.new(vmX + 0.07 * pose, vmY, vmZ)
-		* CFrame.Angles(math.rad(vmPitch), math.rad(vmYaw), math.rad(vmRoll))
+	ViewBob.vmOffset = CFrame.new(
+			hands.x * amount + 0.07 * pose,
+			hands.y * amount - 0.12 * pose,
+			(hands.z + M.push * 0.035) * amount + 0.05 * pose)
+		* CFrame.Angles(
+			math.rad(hands.pitch * amount - 7 * pose),
+			math.rad(hands.yaw * amount + 16 * pose),
+			math.rad(hands.roll * amount + M.tilt * 3.5 * cfg("cl_bob_tilt", 1) - 9 * pose))
 
-	-- THE CAMERA: gentle, and off with cl_bobCamera 0.
-	local camX, camY, camPitch, camRoll = 0, 0, 0, 0
-	if Config.cl_bobCamera ~= false then
-		local camAmount = math.max(cfg("cl_bob_camera_amount", 1), 0)
-		local camStrength = (M.move ^ 1.2) * (1 + 0.15 * M.sprint) * camAmount
-		camY = stepDip * 0.075 * camStrength
-		camX = sway * 0.025 * camStrength
-		camPitch = math.cos(2 * ph) * 0.18 * camStrength
-		camRoll = sway * 0.4 * camStrength
-	end
+	-- THE CAMERA: off with cl_bobCamera 0, and held steadier aiming.
+	local k = Config.cl_bobCamera ~= false and math.max(cfg("cl_bob_camera_amount", 1), 0) or 0
+	k = k * (1 - AIMING * math.clamp(tonumber(State.adsAmount) or 0, 0, 1))
+	ViewBob.steps = CFrame.new(head.x * k, head.y * k, head.z * k)
+		* CFrame.Angles(math.rad(head.pitch * k), math.rad(head.yaw * k), math.rad(head.roll * k))
+
 	-- The landing drop: a spring, in small steps so a slow frame cannot
 	-- throw it.
 	local left = dt
@@ -313,9 +299,6 @@ local function modernUpdate(dt, speed)
 		M.dropPos = M.dropPos + M.dropVel * h
 		left = left - h
 	end
-	camY = camY + M.dropPos
-
-	return camX, camY, camPitch, camRoll
 end
 
 -- A landing, from Physics: how fast you came down (studs/s). The camera
@@ -345,16 +328,19 @@ function ViewBob.Reset()
 	lowerAmt = 0
 	punchPitch, punchRoll = 0, 0
 	punchPitchVel, punchRollVel = 0, 0
-	M.phase, M.move, M.sprint, M.tilt, M.push, M.dropPos, M.dropVel = 0, 0, 0, 0, 0, 0, 0
+	M.bob = HeadBob.New()
+	M.sprint, M.tilt, M.push, M.dropPos, M.dropVel = 0, 0, 0, 0, 0
 	ViewBob.verticalBob, ViewBob.lateralBob, ViewBob.bobSpeed = 0, 0, 0
 	ViewBob.camOffset = CFrame.identity
 	ViewBob.vmOffset  = CFrame.identity
+	ViewBob.steps     = CFrame.identity
 end
 
 function ViewBob.Update(deltaTime, speed)
 	if Config.cl_bobEnabled == false then
 		ViewBob.camOffset = CFrame.identity
 		ViewBob.vmOffset  = CFrame.identity
+		ViewBob.steps     = CFrame.identity
 		return
 	end
 
@@ -369,12 +355,13 @@ function ViewBob.Update(deltaTime, speed)
 
 	-- MODERN (the default): its own weapon and camera bob; punch on top.
 	if (tonumber(Config.cl_bobStyle) or 1) >= 1 then
-		local camX, camY, camPitch, camRoll = modernUpdate(deltaTime, speed or 0)
-		ViewBob.verticalBob, ViewBob.lateralBob, ViewBob.bobSpeed = M.move, M.sprint, speed or 0
-		ViewBob.camOffset = CFrame.new(camX, camY, 0)
-			* CFrame.Angles(math.rad(punchPitch + camPitch), 0, math.rad(punchRoll + camRoll))
+		modernUpdate(deltaTime, speed or 0)
+		ViewBob.verticalBob, ViewBob.lateralBob, ViewBob.bobSpeed = M.bob.move, M.sprint, speed or 0
+		ViewBob.camOffset = CFrame.new(0, M.dropPos, 0) * ViewBob.steps
+			* CFrame.Angles(math.rad(punchPitch), 0, math.rad(punchRoll))
 		return
 	end
+	ViewBob.steps = CFrame.identity
 
 	local vBob, lBob, speedRatio = calcBob(deltaTime, speed or 0)
 

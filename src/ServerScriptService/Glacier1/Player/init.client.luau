@@ -423,6 +423,7 @@ local function frame(deltaTime)
 
 	local sdt = deltaTime * ts
 	State.gameTime += sdt
+	State.stepsSeen = nil           -- (said again by Visuals, where the view bobs)
 
 	Spectate.Update(deltaTime)      -- REAL time: freecam should stay responsive
 	ServerDebug.Update(deltaTime)   -- REAL time: it's a HUD
@@ -607,7 +608,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
 	draw(Flares.Update, deltaTime)
 	draw(Hud.Update)
 	-- The HUD hangs in front of the camera, wherever that ended up.
-	draw(HudMotion.Update, deltaTime, State.adsAmount)
+	draw(HudMotion.Update, deltaTime, State.adsAmount, State.stepsSeen)
 	-- Out here for the same reason: it decides for itself when to hide --
 	-- dead, spectating, a menu open -- and inside frame() a death froze it
 	-- on screen as it was.

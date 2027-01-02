@@ -18,9 +18,11 @@
 -- to the next.) At rest it is exactly where it was put.
 --
 -- What moves it is the camera alone, wherever that is and whatever moves it (on
--- foot, in a car, watching somebody). How much: STRENGTH below, for the game; and
--- times that cl_hud_motion, the player's own (Settings > HUD > HUD movement), 0 to 2,
--- 0 not at all; nor with Roblox's Reduce Motion on.
+-- foot, in a car, watching somebody) -- but for the view's own bob at each step: it goes
+-- with your head there, and is as still to read at a run as standing. How much:
+-- STRENGTH below, for the game; and times that cl_hud_motion, the player's own
+-- (Settings > HUD > HUD movement), 0 to 2, 0 not at all; nor with Roblox's Reduce
+-- Motion on.
 
 local HudMotion = {}
 
@@ -28,7 +30,7 @@ local HudMotion = {}
 -- HOW IT MOVES (degrees; and shares of the screen's height)
 --=====================================================================
 
-HudMotion.STRENGTH = 0.5                    -- OF ALL OF IT: 1 is twice this, 0 none
+HudMotion.STRENGTH = 0.25                   -- OF ALL OF IT: 1 is four times this, 0 none
 
 local LOOK, LOOK_MAX = 0.0075, 1.0          -- a degree a second of turning
 local TILT, TILT_MAX = 0.010, 1.2           -- ...of the camera's own roll
@@ -221,11 +223,13 @@ end
 local LYING = { yaw = 0, pitch = 0, roll = 0, right = 0, up = 0, ahead = 0 }
 
 -- Every frame, once the camera is where it will be drawn from (Player/init).
--- `aim`: how far down the sights.
-function HudMotion.Update(dt, aim)
+-- `aim`: how far down the sights. `steps`: of where the camera is, what is only the
+-- bob of your steps (a CFrame, in its own space), or nil.
+function HudMotion.Update(dt, aim, steps)
 	local cam = workspace.CurrentCamera
 	if not cam or #mounts == 0 then return end
 	local see, now = LYING, cam.CFrame
+	if steps then now = now * steps:Inverse() end
 	if last and dt > 0 then
 		local pitch, yaw, roll = (last.Rotation:Inverse() * now.Rotation):ToEulerAnglesYXZ()
 		pitch, yaw, roll = math.deg(pitch), math.deg(yaw), math.deg(roll)

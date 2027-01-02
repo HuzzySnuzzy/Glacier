@@ -18,7 +18,7 @@
 
 local Version = {}
 
-Version.NUMBER = "1.9.0"
+Version.NUMBER = "1.9.1"
 
 -- "1.2", "1.2.3" or 1.2: { 1, 2, 3 }. Nil when it is not one.
 function Version.Read(v)

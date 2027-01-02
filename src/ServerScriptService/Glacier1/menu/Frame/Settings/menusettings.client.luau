@@ -1481,17 +1481,17 @@ slider("viewmodel_offset_y", "Weapon up / down", "Moves it up and down. More neg
 slider("viewmodel_offset_z", "Weapon near / far", "Moves it toward or away from you.", -1.5, 1.5, 0.05, two, { keywords = "viewmodel offset position" })
 section("View bob")
 toggle("cl_bobEnabled", "Bob as you move", "The weapon, and the view, move with your steps.")
-choice("cl_bobStyle", "Style", "Modern: with your speed, a sprint pose, a gentle camera. Source: the HL2 and CS:GO weapon bob.", {
+choice("cl_bobStyle", "Style", "Modern: like a real head and hands, in step with your feet. Source: the HL2 and CS:GO weapon bob.", {
 	{ label = "Modern", value = 1 },
 	{ label = "Source", value = 0 },
 }, { needs = "cl_bobEnabled", keywords = "bob modern source" })
 slider("cl_bob_amount", "Weapon bob", "How much the weapon moves with your steps (modern).", 0, 2, 0.05, times, { needs = "cl_bobEnabled", keywords = "bob weapon viewmodel" })
-toggle("cl_bobCamera", "Bob the camera too", "The view dips with each step and drops on landings (modern), or bobs as in GoldSrc (Source).", { needs = "cl_bobEnabled", keywords = "bob camera head" })
+toggle("cl_bobCamera", "Bob the camera too", "The view goes with each foot you put down and drops on landings (modern), or bobs as in GoldSrc (Source).", { needs = "cl_bobEnabled", keywords = "bob camera head" })
 slider("cl_bob_camera_amount", "Camera bob", "How much (modern). Lower it if the motion bothers you.", 0, 2, 0.05, times, { needs = "cl_bobCamera", keywords = "bob camera head motion sickness" })
 slider("cl_bob_sprintpose", "Sprint pose", "How far the gun tucks aside while you sprint (modern).", 0, 1.5, 0.05, times, { needs = "cl_bobEnabled", keywords = "sprint pose weapon" })
 slider("cl_bob_tilt", "Lean into strafes", "How far the weapon tilts as you move sideways (modern).", 0, 2, 0.05, times, { needs = "cl_bobEnabled", keywords = "tilt strafe weapon" })
-slider("cl_bob_idle", "Breathing", "The weapon's slight sway standing still (modern).", 0, 2, 0.05, times, { needs = "cl_bobEnabled", keywords = "idle breathing sway" })
-toggle("cl_bob_sync", "In step with your legs", "Bob at the pace of your body's walk and run animations (modern). Off: a fixed pace by speed.", { needs = "cl_bobEnabled", keywords = "bob sync stride pace animation" })
+slider("cl_bob_idle", "Breathing", "How much you see yourself breathe, standing still; more after a sprint (modern).", 0, 2, 0.05, times, { needs = "cl_bobEnabled", keywords = "idle breathing sway" })
+toggle("cl_bob_sync", "In step with your legs", "Each dip as your body's own foot comes down (modern). Off: a fixed pace by speed.", { needs = "cl_bobEnabled", keywords = "bob sync stride pace animation" })
 slider("cl_bob_rate", "Stride pace", "Quicker or slower steps than the legs (modern).", 0.5, 1.5, 0.05, times, { needs = "cl_bobEnabled", keywords = "bob rate pace stride speed" })
 slider("cl_bobamt_vert", "Up and down (Source)", "How far it bobs vertically, Source style.", 0, 8, 0.1, two, { needs = "cl_bobEnabled" })
 slider("cl_bobamt_lat", "Side to side (Source)", "How far it bobs sideways, Source style.", 0, 8, 0.1, two, { needs = "cl_bobEnabled" })
@@ -1661,7 +1661,7 @@ field("Crosshair code", "Your crosshair as console commands. Copy it from the bo
 newPage("hud", "HUD", "What is drawn over the game.")
 section("On screen")
 toggle("cl_hud", "Health and ammo", "Health and armour bottom left; what you hold and its ammo bottom right.")
-slider("cl_hud_motion", "HUD movement", "It hangs in front of you: swings after you as you look round, leans as you run, jumps with each shot. 0 keeps it still.", 0, 2, 0.1, times, { keywords = "sway 3d overlay motion shake" })
+slider("cl_hud_motion", "HUD movement", "It hangs in front of you: swings after you a little as you look round, leans as you strafe, jumps with each shot. 0 keeps it still, 2 is twice as much.", 0, 2, 0.1, times, { keywords = "sway 3d overlay motion shake" })
 toggle("cl_hud_dial", "Instrument", "Ammo, grenades and the d-pad on a steel instrument in the corner, with a compass. Off: the plain ammo. Zombies and Multiplayer have their own.", { keywords = "dial dpad d-pad compass steel ammo hud" })
 slider("cl_hud_device_size", "Ammo device size", "How big the device in the corner is: the instrument, or the one Zombies or Multiplayer has.", 0.6, 1.6, 0.05, times, { keywords = "dial dpad d-pad hud scale" })
 toggle("cl_hotbar", "Hotbar", "Every slot along the bottom: its key, what is in it, its ammo.")
