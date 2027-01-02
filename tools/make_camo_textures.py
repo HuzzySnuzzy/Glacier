@@ -17,7 +17,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # (Zombies' own: its folder beside this one.)
-FOLDERS = ("src/ReplicatedStorage/GlacierContent/Camos", "src/ServerStorage/Packs/Zombies/Camos", "../Glacier-Zombies/src/ServerStorage/Packs/Zombies/Camos")
+FOLDERS = ("src/ReplicatedStorage/GlacierContent/Camos", "src/ServerStorage/Packs/Enfrosted/Games/Zombies/Camos",
+           "../Glacier-Zombies/src/ServerStorage/Packs/Enfrosted/Games/Zombies/Camos")
 MODULES = os.path.join(ROOT, "src/ReplicatedStorage/GlacierModules")
 OUT = os.path.join(ROOT, "assets/camos")
 SIZE = 1024
