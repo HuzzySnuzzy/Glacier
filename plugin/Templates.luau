@@ -29,6 +29,18 @@ return {
 }
 ]]
 
+local GAME_INFO = [[
+-- $name -- a game of $within: laid out as a pack of its own (docs/PACKS.md, Several
+-- games in one pack). Its Glacier, Version and Author are $within's PackInfo's.
+return {
+	Name = "$name",
+	-- Off until it is played: from the main menu (Hub, docs/HUB.md), by `pack_load
+	-- $name`, or at Play with Dev Tools' Autoload tick.
+	Enabled = false,
+	-- Gamemode = "$name",   -- its module in Gamemodes, started at Play when it is ticked
+}
+]]
+
 local MAP_TAGS = [[
 -- $name/MapTags -- the tags this pack's systems read off a map, so Glacier
 -- Dev Tools can offer them, edit their attributes and check them. The
@@ -244,6 +256,11 @@ end
 
 function Templates.PackInfo(name, author, glacier)
 	return fill(PACK_INFO, { name = name, author = author or "you", glacier = glacier or "1.2.0" })
+end
+
+-- A game's in a pack of games (Games/<name>).
+function Templates.GameInfo(name, within)
+	return fill(GAME_INFO, { name = name, within = within })
 end
 
 function Templates.MapTags(name)

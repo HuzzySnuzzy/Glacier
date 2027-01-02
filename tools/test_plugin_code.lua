@@ -9,6 +9,7 @@
 -- a facade written a new way, a table renamed -- or when a pack's code uses
 -- a name the engine does not have.
 local repo = arg[1] or "."
+local packAt = dofile((arg[1] or ".") .. "/tools/pack_there.lua")
 local function read(p) local f = io.open(p) if not f then return nil end local t = f:read("*a") f:close() return t end
 
 -- Instances
@@ -74,8 +75,11 @@ end
 p:close()
 
 -- Plugin modules.
+local PackTree = dofile(repo .. "/plugin/PackTree.luau")
 local Registry = {
 	PacksFolder = function() return packs end,
+	Packs = function() return PackTree.Roots(packs) end,
+	PackOf = function(inst) return PackTree.Of(packs, inst) end,
 	Definitions = function()
 		-- MapTags is Luau but a plain table: load it as Lua.
 		local src = read(repo .. "/src/ReplicatedStorage/GlacierModules/MapTags.luau")
@@ -138,7 +142,7 @@ check(index.configMembers.Set and index.configMembers.OnChange, "Config's own fu
 check(index.sounds.door_open and index.sounds.step_Marble, "sound keys (door_open, step_Marble) not read")
 check(index.tags.Mover and index.tags.PowerBreaker, "tags not read from MapTags")
 check(index.attributes.MoverLocked and index.attributes.Power_Grid, "attributes not read")
-check(count(index.items) > 0 or not dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Zombies"), "no items found in the packs")
+check(count(index.items) > 0 or not packAt("Zombies"), "no items found in the packs")
 local documented, functions = 0, 0
 for _, m in pairs(index.members) do
 	if m.kind == "function" then
@@ -577,9 +581,9 @@ do
 	local readBack = sets and WS.ReadSets(sets) or {}
 	check(#readBack == 1 and readBack[1].name == "The Tester" and #readBack[1].pieces == 2 and #readBack[1].bonuses == 1
 		and readBack[1].description == 'Twenty "percent"', "WeaponSource.ReadSets: reads a set back")
-	local entropySets = read(repo .. "/src/ServerStorage/Packs/Entropy_Station/ArmorSets.luau")
+	local entropySets = read(repo .. "/" .. (packAt("Entropy_Station") or "src/ServerStorage/Packs/Entropy_Station") .. "/ArmorSets.luau")
 	local esets = entropySets and WS.ReadSets(entropySets) or {}
-	check(#esets == 5 or not dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Entropy_Station"), "WeaponSource.ReadSets: Entropy Station's five sets (got " .. #esets .. ")")
+	check(#esets == 5 or not packAt("Entropy_Station"), "WeaponSource.ReadSets: Entropy Station's five sets (got " .. #esets .. ")")
 	-- The plugin's class keys are the engine's (ReplicatedStorage.GlacierModules.Classes.KEYS).
 	local classesSrc = read(repo .. "/src/ReplicatedStorage/GlacierModules/Classes.luau") or ""
 	local keysBlock = classesSrc:match("Classes%.KEYS = (%b{})") or ""

@@ -148,6 +148,8 @@ RiflePack                (Model or Folder; the name is up to you)
   Materials/             Folder, optional: MaterialVariants (Materials, below)
   DevTools               ModuleScript, optional: the pack's own sections on Dev Tools'
                            Hooks tab (Dev Tools hooks, below); Studio only
+  Games                  Folder, optional: several games in the one pack, each laid
+                           out as all of this (Several games in one pack, below)
 ```
 
 Where each part ends up:
@@ -581,6 +583,45 @@ The module is required on the server **and on every client**, so anything at
 its top must be safe on both. `ReplicatedStorage.Glacier` is; a
 ServerScriptService module is not.
 
+## Several games in one pack
+
+A pack can hold more than one game, with a `Games` folder. Each child of it is a game,
+laid out exactly as a pack is:
+
+```
+MyGame
+  PackInfo               { Name = "MyGame", Author = "you", Version = "1", Glacier = "1.11.0" }
+  Weapons, Items, Maps, Camos, Assets, Sounds ...
+                         what the games share, if anything: any part of a pack
+  Games                  Folder
+    Survival             a game: PackInfo (its Name, Hub and Gamemode), Gamemodes, Systems,
+                           Maps, Sounds, Commands, MapTags, DevTools ...
+    Versus               another
+```
+
+It is one thing to keep, sync, publish and update. To everything else **each game is a pack
+by its own name**, as if it stood alone: what players have saved under it, its guns' ids
+(`Survival/Crossbow`), `pack_load Survival`, `Glacier.OpenPacks("Survival")`, its tags, its
+own weapon balance and its page in Dev Tools. So two packs can be put together, or taken
+apart again, with nothing lost and no code changed.
+
+- **The main menu** has a line for each game with a `Hub`, and a server installs only the one
+  it plays. Custom games do not offer the pack itself to turn on: only its games.
+- **What is beside `Games`** is for all of them. It goes in with the first one that is
+  installed, before it. Maps there are official for each game they suit.
+- **Glacier, Version and Author** can be left out of a game's PackInfo: the pack's are used.
+- **At Play in Studio** the game with its Autoload ticked (Dev Tools, Packs) is installed.
+  Ticking one unticks the others: two at once would both start their mode.
+- **From Roblox** (PackList, Load by id) it is one asset. The first game that is not
+  `Enabled = false` is installed; if all are, they wait for the main menu or `pack_load`.
+- A game's name has to be its own: not the pack's, nor another pack's. Dev Tools' Check tab and
+  `tools/check_place.py` say so, and when a game has no PackInfo.
+- A game has no `Games` of its own.
+
+In Dev Tools the Packs tab shows `MyGame / Survival`, and NEW IN has **Game** for another one.
+[Enfrosted](https://github.com/HuzzySnuzzy/Glacier-Zombies) is made this way: Zombies and
+Multiplayer.
+
 ## Classes, projectiles and gear
 
 A weapon can say which class it fights as (`class = "rogue"`), throw or
@@ -690,7 +731,7 @@ on the server (and every screen, late joiners too, and any upgraded or
 kitted copy of those guns, scaled as the copy is), and
 `Glacier.ClearWeaponBalance(source)` to put the modules' back. Zombies
 keeps its own in `Gamemodes/Zombies/Balance` ([ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/ZOMBIES.md), Weapon
-balance), and Multiplayer in `Gamemodes/TeamDeathmatch/Balance` ([MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Multiplayer/blob/main/docs/MULTIPLAYER.md)),
+balance), and Multiplayer in `Gamemodes/TeamDeathmatch/Balance` ([MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/MULTIPLAYER.md)),
 edited in Dev Tools' Balance with the pack picked (one set for all of a
 pack's modes, kept in the mode its PackInfo names as `Gamemode`). The sheet lists
 every stat that changes how a weapon fights (`plugin/Balance.luau`, FIELDS):
@@ -1438,16 +1479,16 @@ src/ServerStorage/Packs/MyPack/
 
 ## Packs in repositories of their own
 
-Zombies, Multiplayer, Tycoon and Entropy Station are not in Glacier's repository: each has its
-own, in a folder **beside** Glacier's. Inside, everything is where it would be in Glacier
+Enfrosted (Zombies and Multiplayer, in Glacier-Zombies), Tycoon and Entropy Station are not in
+Glacier's repository: each has its own, in a folder **beside** Glacier's. Inside, everything is where it would be in Glacier
 (`src/ServerStorage/Packs/<Name>`, `docs`, `tools`, `art`, `assets`), so the two can be laid on top
 of each other.
 
 - **Its `default.project.json`** is Glacier's with the pack in, both read from where they are
   (`../Glacier/src/...`). `rojo serve` there is Glacier and that game, live, and a change to
   either shows.
-- **`all.project.json` and `online.project.json`**, in Glacier, are Glacier with all four, and
-  with the two on the main menu. For another choice:
+- **`all.project.json` and `online.project.json`**, in Glacier, are Glacier with all of them, and
+  with Enfrosted alone. For another choice:
   `python3 tools/packs.py project mine.project.json ../Glacier-Zombies ../Glacier-Tycoon`.
 - **When Glacier's own `default.project.json` changes**, the others have to follow:
   `python3 tools/packs.py refresh all.project.json ../Glacier-Tycoon/default.project.json`. The

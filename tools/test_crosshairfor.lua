@@ -32,15 +32,15 @@ local function field(path, name)
 	s = s:gsub("%-%-[^\n]*", "")
 	return s:match("[\n{,]%s*" .. name .. "%s*=%s*\"?([%w%._]+)")
 end
-local W = "src/ServerStorage/Packs/"
 local B = "docs/examples/Base/Weapons/"
-local there = dofile((arg[1] or ".") .. "/tools/pack_there.lua")
+local packAt = dofile((arg[1] or ".") .. "/tools/pack_there.lua")
+local E, Z = packAt("Entropy_Station") or "no/", packAt("Zombies") or "no/"
 for path, want in pairs({
 	[B .. "ak47.luau"] = true, [B .. "USP.luau"] = true, [B .. "negev.luau"] = true, [B .. "flintlock.luau"] = true,
 	[B .. "Knife.luau"] = false, [B .. "Non.luau"] = false,
-	[W .. "Entropy_Station/Weapons/MendingWand.luau"] = true, [W .. "Entropy_Station/Weapons/ThrowingKnife.luau"] = true,
-	[W .. "Entropy_Station/Weapons/PipeClub.luau"] = false, [W .. "Zombies/Weapons/ZombieShield.luau"] = false,
-}) do if there(path:match("^" .. W .. "([^/]+)") or "") or path:sub(1, #B) == B then
+	[E .. "/Weapons/MendingWand.luau"] = true, [E .. "/Weapons/ThrowingKnife.luau"] = true,
+	[E .. "/Weapons/PipeClub.luau"] = false, [Z .. "/Weapons/ZombieShield.luau"] = false,
+}) do if path:sub(1, 3) ~= "no/" then
 	local s = { slot = field(path, "slot"), range = tonumber(field(path, "range")), fireRate = tonumber(field(path, "fireRate")) }
 	ok(s.fireRate ~= nil, path .. " read")
 	ok(For.Held(s) == want, path)

@@ -7,7 +7,8 @@
 --   lua5.1 tools/test_weapon_balance.lua <repo root>
 
 local root = arg[1] or "."
-local ZOMBIES = root .. "/src/ServerStorage/Packs/Zombies/Gamemodes/Zombies/"
+local packAt = dofile((arg[1] or ".") .. "/tools/pack_there.lua")
+local ZOMBIES = root .. "/" .. (packAt("Zombies") or "src/ServerStorage/Packs/Zombies") .. "/Gamemodes/Zombies/"
 local MODULES = root .. "/src/ReplicatedStorage/GlacierModules/"
 
 local fails = 0
@@ -169,7 +170,7 @@ load("WeaponTuning", MODULES .. "WeaponTuning.luau")
 local BulletPath = load("BulletPath", MODULES .. "BulletPath.luau")
 load("WeaponTuneServer", root .. "/src/ServerScriptService/Glacier1/WeaponTuneServer.server.luau", "WeaponTune.OnServerEvent")
 local WeaponBalance = registryModule.WeaponBalance
-if dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Zombies") then
+if packAt("Zombies") then
 local Balance = dofile(ZOMBIES .. "Balance.luau")
 local Loot = dofile(ZOMBIES .. "Loot.luau")
 local Upgrader = load("Upgrader", ZOMBIES .. "Upgrader.luau")
@@ -270,8 +271,8 @@ end
 
 -- 5. MULTIPLAYER'S (TeamDeathmatch's Balance): how many hits kill, near and
 -- far, as its comment says.
-if dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Multiplayer") then
-local Multiplayer = dofile(root .. "/src/ServerStorage/Packs/Multiplayer/Gamemodes/TeamDeathmatch/Balance.luau")
+if packAt("Multiplayer") then
+local Multiplayer = dofile(root .. "/" .. (packAt("Multiplayer") or "src/ServerStorage/Packs/Multiplayer") .. "/Gamemodes/TeamDeathmatch/Balance.luau")
 local _, gone = WeaponBalance.Apply("Multiplayer", Multiplayer)
 check(#gone == 1 and gone[1]:match("Knife$") ~= nil, "every gun Multiplayer's lists is found: " .. table.concat(gone, ", "))
 local function hits(class, at)

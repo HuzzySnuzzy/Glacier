@@ -492,7 +492,10 @@ local function renderPacks()
 	else
 		local grid = UI.Grid(section, 150, 22)
 		for _, p in ipairs(list) do
-			UI.Button(grid, p.Name, function()
+			local outer, games = Packs.Within(p), #Packs.Games(p)
+			local text = (outer and outer.Name .. " / " or "") .. p.Name
+			if games > 0 then text = ("%s (%d game%s)"):format(text, games, games == 1 and "" or "s") end
+			UI.Button(grid, text, function()
 				chosenPack = p.Name
 				build()
 			end, { active = p == pack })
@@ -501,10 +504,12 @@ local function renderPacks()
 
 	if pack then
 		local info = Packs.Info(pack)
+		local games = Packs.Games(pack)
 		local this = UI.Section(body, string.upper(pack.Name))
 		local auto, why = Packs.AutoLoad(pack, info)
 		local when = "installs when Play starts"
 		if not auto then when = "off when Play starts: pack_load " .. info.name end
+		if #games > 0 then when = "a pack of games" end
 		local line = ("%s  v%s  by %s  --  %s"):format(info.name, tostring(info.version or "?"), tostring(info.author or "?"), when)
 		if info.broken then line = "PackInfo does not load -- open it" end
 		UI.Label(this, line, { small = true, color = info.broken and "ErrorText" or "MainText" })
@@ -513,18 +518,32 @@ local function renderPacks()
 		UI.Label(this, ("%d weapons, %d items, %d maps, %d systems, %d vehicles, %d assets, %d NPC kinds, %d materials")
 			:format(s.weapons, s.items, s.maps, s.systems, s.vehicles, s.assets, s.npcs, s.materials or 0), { dim = true, small = true })
 
-		local autoRow = UI.Row(this)
-		UI.Label(autoRow, "Autoload", { width = UDim.new(0, 70) })
-		UI.Button(autoRow, auto and "On" or "Off", function()
-			local ok, err = Packs.SetAutoLoad(pack, not auto)
-			report(ok, err, (not auto) and (pack.Name .. " installs when Play starts") or (pack.Name .. " stays off until pack_load"))
-			build()
-		end, { width = 60, active = auto })
-		local whyText = "(PackInfo's Enabled)"
-		if why == "ticked" then whyText = "(ticked here)" end
-		UI.Label(autoRow, whyText, { width = UDim.new(1, -142), dim = true })
+		-- (One of them at a time in a pack of games: ticking one unticks the others.)
+		local function autoload(which, label, width, on, reason)
+			local autoRow = UI.Row(this)
+			UI.Label(autoRow, label, { width = UDim.new(0, width) })
+			UI.Button(autoRow, on and "On" or "Off", function()
+				local ok, err = Packs.SetAutoLoad(which, not on)
+				report(ok, err, (not on) and (which.Name .. " installs when Play starts") or (which.Name .. " stays off until pack_load"))
+				build()
+			end, { width = 60, active = on })
+			UI.Label(autoRow, reason == "ticked" and "(ticked here)" or "(PackInfo's Enabled)", { width = UDim.new(1, -72 - width), dim = true })
+		end
+		for _, game_ in ipairs(games) do
+			local on, reason = Packs.AutoLoad(game_)
+			autoload(game_, game_.Name, 120, on, reason)
+		end
+		if #games > 0 then
+			UI.Label(this, "Autoload starts one of them at Play. Each is a pack of its own to the engine: pick it above for its weapons, maps and tools. What is in this pack beside Games goes in with whichever is played.",
+				{ dim = true, small = true })
+		else
+			autoload(pack, "Autoload", 70, auto, why)
+		end
 		local source = tonumber(pack:GetAttribute("SourceAssetId"))
-		if source then
+		if source and #games > 0 then
+			UI.Label(this, ("A copy of asset %d. It is used instead of that asset in PackList, so your edits are what plays."):format(source),
+				{ dim = true, small = true })
+		elseif source then
 			UI.Label(this, ("A copy of asset %d. With Autoload on it installs INSTEAD of that asset in PackList, so your edits are what plays; off, the original loads as usual."):format(source),
 				{ dim = true, small = true })
 		end
@@ -562,6 +581,16 @@ local function renderPacks()
 		UI.Button(kinds, "Map", function()
 			report(Packs.NewMap(pack, nameBox.Text), nil, "Made map " .. nameBox.Text .. " -- it is open; Play tests it")
 		end)
+		if #games > 0 or not (Packs.Within(pack) or pack:FindFirstChild("Gamemodes") or pack:FindFirstChild("Systems")) then
+			UI.Button(kinds, "Game", function()
+				local ok, err, made = Packs.CreateGame(pack, nameBox.Text)
+				report(ok, err, made and ("Made the game " .. made.Name .. " in " .. pack.Name) or nil)
+				if ok and made then
+					chosenPack = made.Name
+					build()
+				end
+			end)
+		end
 		UI.Label(new, "From a template, opened for editing. Items and weapons get a placeholder box for a world model; a map gets a floor and a spawn, and opens.",
 			{ dim = true, small = true })
 

@@ -19,17 +19,14 @@
       "$path": "src/ServerStorage",
       "Packs": {
         "$className": "Folder",
+        "Enfrosted": {
+          "$path": "../Glacier-Zombies/src/ServerStorage/Packs/Enfrosted"
+        },
         "Entropy_Station": {
           "$path": "../Glacier-Entropy-Station/src/ServerStorage/Packs/Entropy_Station"
         },
-        "Multiplayer": {
-          "$path": "../Glacier-Multiplayer/src/ServerStorage/Packs/Multiplayer"
-        },
         "Tycoon": {
           "$path": "../Glacier-Tycoon/src/ServerStorage/Packs/Tycoon"
-        },
-        "Zombies": {
-          "$path": "../Glacier-Zombies/src/ServerStorage/Packs/Zombies"
         }
       }
     },

@@ -4,6 +4,7 @@
 -- FAIL: lines.   lua5.1 tools/test_press.lua <repo root>
 
 local root = arg[1] or "."
+local packAt = dofile((arg[1] or ".") .. "/tools/pack_there.lua")
 local bad, n = 0, 0
 local function check(ok, what) n = n + 1 if not ok then bad = bad + 1 print("FAIL: " .. what) end end
 local function read(p) local f = assert(io.open(root .. "/src/" .. p)) local s = f:read("*a") f:close() return s end
@@ -194,9 +195,9 @@ gui.SelectedObject = nil for _ = 1, 60 do Press.Own() menus(1, true) check(gui.S
 menus(20, true) check(gui.SelectedObject == "first", "that one covered: selected again") menus(1, false) check(gui.SelectedObject == nil, "in play, nothing")
 
 -- ---- everything that listens and leaves takes its press
-for _, p in ipairs({ "ServerStorage/Packs/Zombies/Systems/Zombies/Lobby.luau", "ServerScriptService/Glacier1/Player/GunsmithMenu.luau",
+for _, p in ipairs({ (packAt("Zombies") or "src/ServerStorage/Packs/Zombies"):sub(5) .. "/Systems/Zombies/Lobby.luau", "ServerScriptService/Glacier1/Player/GunsmithMenu.luau",
 	"ServerScriptService/Glacier1/menu/Frame/Settings/menusettings.client.luau", "ReplicatedStorage/GlacierModules/MenuScreen.luau", "ServerScriptService/Glacier1/Player/FriendsMenu.luau" }) do
-	if p:find("/Packs/", 1, true) and not dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Zombies") then else check(read(p):find("Press.Take(input)", 1, true), p .. " takes the press it acts on") end
+	if p:find("/Packs/", 1, true) and not packAt("Zombies") then else check(read(p):find("Press.Take(input)", 1, true), p .. " takes the press it acts on") end
 end
 print(("press: %d ok, %d bad"):format(n - bad, bad))
 if bad > 0 then os.exit(1) end

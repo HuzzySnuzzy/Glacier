@@ -5,6 +5,7 @@
 --   lua5.1 tools/test_weather.lua <repo root>
 
 local root = arg[1] or "."
+local packAt = dofile((arg[1] or ".") .. "/tools/pack_there.lua")
 local fails = 0
 local function check(cond, what) if not cond then fails = fails + 1 print("FAIL: " .. what) end end
 local function near(a, b) return math.abs(a - b) < 1e-6 end
@@ -53,8 +54,8 @@ local turning = W.Blend(pour, flakes, 0.5)
 check(turning.chill > pour.chill and turning.chill < flakes.chill, "rain into snow turns by degrees")
 check(near(W.Blend(W.Blend(none, flakes, 0.5), none, 0.5).chill, flakes.chill), "turned back half way it is snow still")
 -- The Tycoon's blizzard, on a map a few degrees over freezing.
-if dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Tycoon") then
-local mine = (function() local f = assert(io.open(root .. "/src/ServerStorage/Packs/Tycoon/Gamemodes/Tycoon/Mine.luau")) local s = f:read("*a") f:close() return s end)()
+if packAt("Tycoon") then
+local mine = (function() local f = assert(io.open(root .. "/" .. packAt("Tycoon") .. "/Gamemodes/Tycoon/Mine.luau")) local s = f:read("*a") f:close() return s end)()
 local cold = tonumber(mine:match("local BLIZZARD = {.-frost = { amount = ([%d%.]+) }"))
 check(cold and T.Snow(6, cold) == 1 and T.Snow(21, cold) == 1, "a blizzard is snow, all of it")
 end
@@ -76,14 +77,14 @@ check(near(W.Blend(mid, pour, 0).rain, 0.8) and near(W.Blend(mid, pour, 1).rain,
 
 -- The Depot rains, and Zombies puts the map's weather back after a special round.
 local function read(p) local f = assert(io.open(root .. "/" .. p)); local s = f:read("*a"); f:close(); return s end
-if dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Zombies") then
-local kind = read("src/ServerStorage/Packs/Zombies/Maps/Zombies_Depot.model.json"):match('"Weather": "(%w+)"')
+if packAt("Zombies") then
+local kind = read(packAt("Zombies") .. "/Maps/Zombies_Depot.model.json"):match('"Weather": "(%w+)"')
 check(kind == "downpour" and W.Get(kind), "the Depot's weather is a downpour")
 
 -- Luau allows 200 locals at a file's top level, and Zombies' main module is
 -- at the edge: one over and the whole mode fails to load.
 local count = 0
-for line in read("src/ServerStorage/Packs/Zombies/Gamemodes/Zombies/init.luau"):gmatch("[^\n]+") do
+for line in read(packAt("Zombies") .. "/Gamemodes/Zombies/init.luau"):gmatch("[^\n]+") do
 	if line:match("^local function") then count = count + 1
 	elseif line:match("^local ") then
 		local names = line:sub(7):gsub("%-%-.*", ""):gsub("=.*", "")

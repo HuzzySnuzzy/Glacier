@@ -2,6 +2,7 @@
 -- pack's own map, from every drone's dock to the ice it goes for, with nothing built on
 -- the plots and with all of it:   lua5.1 tools/test_airroute.lua .  [show]
 local root = arg[1] or "."
+local packAt = dofile((arg[1] or ".") .. "/tools/pack_there.lua")
 local SHOW = arg[2] == "show"
 local bad, n = 0, 0
 local function ok(v, what)
@@ -205,8 +206,8 @@ local function decode(s)
 	return value()
 end
 
-if dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Tycoon") then
-local file = assert(io.open(root .. "/src/ServerStorage/Packs/Tycoon/Maps/TY_IceWorks.model.json"))
+if packAt("Tycoon") then
+local file = assert(io.open(root .. "/" .. packAt("Tycoon") .. "/Maps/TY_IceWorks.model.json"))
 local map = decode(file:read("*a"))
 file:close()
 local START = { Ground = true }                 -- (of a plot: what is there before anything is bought)

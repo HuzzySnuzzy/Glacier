@@ -27,6 +27,7 @@ local ReplicatedStorage  = game:GetService("ReplicatedStorage")
 local ServerStorage      = game:GetService("ServerStorage")
 
 local Modules   = ReplicatedStorage:WaitForChild("GlacierModules")
+local PackTree  = require(Modules:WaitForChild("PackTree"))
 local ShopRules = require(Modules:WaitForChild("ShopRules"))
 local OnlyFor   = require(Modules:WaitForChild("OnlyFor"))
 local Config    = require(Modules:WaitForChild("Config"))
@@ -231,8 +232,7 @@ Registry.Shop = API
 
 -- Every pack's list, from the start (above).
 task.spawn(function()
-	local packs = ServerStorage:FindFirstChild("Packs")
-	for _, pack in ipairs(packs and packs:GetChildren() or {}) do
+	for _, pack in ipairs(PackTree.Roots(ServerStorage:FindFirstChild("Packs"))) do
 		local module = pack:FindFirstChild("Shop")
 		if module and module:IsA("ModuleScript") then
 			local ok, list = pcall(require, module)

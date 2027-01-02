@@ -52,17 +52,21 @@
 -- Gamemodes of its own is not offered; AddOn in its PackInfo (true or false)
 -- says otherwise.
 --
+-- A PACK OF GAMES (GlacierModules.PackTree: Games in it) puts each of them on the menu,
+-- as if each were a pack by itself. Maps at its own top are all its games', official
+-- matches' too.
+--
 -- With the same Game in two packs, the first (by its folder's name) that has a
 -- Title says what it is; the modes of both are in it.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerStorage = game:GetService("ServerStorage")
 
 local HubLogic = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HubLogic"))
 local OnlyFor = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("OnlyFor"))
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
 local Version = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Version"))
+local PackTree = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PackTree"))
 local HubRole = require(script.Parent:WaitForChild("HubRole"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 
@@ -167,14 +171,13 @@ end
 -- from Roblox (PackList).
 local function eachPack()
 	local list, seen = {}, {}
-	local folder = ServerStorage:FindFirstChild("Packs")
-	for _, root in ipairs(folder and folder:GetChildren() or {}) do
-		if root:IsA("Folder") or root:IsA("Model") then
-			local info = HubRole.PackInfo(root)
-			local name = tostring(info.Name or root.Name)
-			seen[string.lower(name)] = true
-			table.insert(list, { root = root, info = info, name = name })
-		end
+	for _, root in ipairs(HubRole.Packs()) do
+		local info = HubRole.PackInfo(root)
+		local name = tostring(info.Name or root.Name)
+		local outer = PackTree.Within(root)
+		seen[string.lower(name)] = true
+		table.insert(list, { root = root, info = info, name = name, several = #PackTree.Games(root) > 0,
+			within = outer and tostring(HubRole.PackInfo(outer).Name or outer.Name) or nil })
 	end
 	table.sort(list, function(a, b) return a.name < b.name end)
 	for _, p in ipairs(Registry.Packs and Registry.Packs.Installed or {}) do
@@ -208,12 +211,19 @@ function HubCatalog.Read()
 
 	local out = {}
 	local maps, packs = {}, {}
-	local gameOfPack = {}   -- [pack] = the game it is, or false
+	local gamesOf = {}   -- [pack] = { [the game it is] = true }, every one of a pack of games
 	for _, p in ipairs(eachPack()) do
 		local root, info, name = p.root, p.info, p.name
-		local hub = info.Hub
+		local hub = not p.several and info.Hub or nil
 		local gameOf = gameName(hub)
-		gameOfPack[name] = gameOf or false
+		if gameOf then
+			gamesOf[name] = gamesOf[name] or {}
+			gamesOf[name][gameOf] = true
+			if p.within then
+				gamesOf[p.within] = gamesOf[p.within] or {}
+				gamesOf[p.within][gameOf] = true
+			end
+		end
 		-- (One that needs another Glacier: on the menu, saying so, and nothing of it to play.)
 		local suits, short = Version.Suits(info.Glacier)
 		if gameOf then
@@ -247,7 +257,7 @@ function HubCatalog.Read()
 				addOn = not gameOf and not p.whole
 			end
 		end
-		if suits then table.insert(packs, {
+		if suits and not p.several then table.insert(packs, {
 			name = name, desc = tostring(info.Desc or ""), version = info.Version and tostring(info.Version) or nil,
 			author = info.Author and tostring(info.Author) or nil, maps = count,
 			on = installed[string.lower(name)] == true or nil, addOn = addOn, game = gameOf,
@@ -274,7 +284,7 @@ function HubCatalog.Read()
 					image = picture(m.inst, "MapImage"), top = picture(m.inst, "MapTopDown"),
 					-- Official matches keep to this game's own maps and the
 					-- place's, not some other pack's, and to those for everyone.
-					official = (m.pack == nil or gameOfPack[m.pack] == id) and m.inst:GetAttribute("HubOfficial") ~= false
+					official = (m.pack == nil or (gamesOf[m.pack] or {})[id] == true) and m.inst:GetAttribute("HubOfficial") ~= false
 						and OnlyFor.Ids(OnlyFor.Of(m.inst)) == nil or nil,
 					only = OnlyFor.Of(m.inst),
 				})

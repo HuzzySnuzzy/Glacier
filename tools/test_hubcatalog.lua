@@ -25,6 +25,7 @@ local function inst(class, name, kids, attributes, tags)
 	function i:FindFirstChild(want) for _, k in ipairs(self.kids) do if k.Name == want then return k end end end
 	function i:WaitForChild(want) return assert(self:FindFirstChild(want), want) end
 	function i:GetAttribute(k) return self.attributes[k] end
+	for _, k in ipairs(i.kids) do k.Parent = i end
 	return i
 end
 local function map(name, tags, attributes) return inst("Folder", name, { inst("Part", "Spawn", nil, nil, tags) }, attributes) end
@@ -42,7 +43,6 @@ local mapsHere = inst("Folder", "Maps")
 local modules = {
 	Config = { GetDefault = function(k) return k .. "!" end },
 	OnlyFor = { Of = function(m) return m.attributes.OnlyFor end, Ids = function(v) return v end, Allows = function(plr, e) return e.onlyFor == nil or e.onlyFor == plr end },
-	HubRole = { PackInfo = function(r) local m = r:FindFirstChild("PackInfo") return m and m.info or {} end },
 	Registry = { Packs = { Installed = installed } },
 }
 local function handle(name) return { mod = name } end
@@ -63,6 +63,12 @@ local function load(path)
 	setfenv(f, env)
 	return f()
 end
+modules.PackTree = dofile(root .. "/src/ReplicatedStorage/GlacierModules/PackTree.luau")
+-- (HubRole's own two, without the rest of it.)
+modules.HubRole = {
+	PackInfo = function(r) return modules.PackTree.Info(r, function(at) local m = at:FindFirstChild("PackInfo") return m and m.info or {} end) end,
+	Packs = function() return modules.PackTree.Roots(packs) end,
+}
 modules.Version = dofile(root .. "/src/ReplicatedStorage/GlacierModules/Version.luau")
 modules.HubLogic = load("src/ReplicatedStorage/GlacierModules/HubLogic.luau")
 local Catalog = load("src/ServerScriptService/Glacier1/HubCatalog.luau")
@@ -118,6 +124,29 @@ packs.kids = { pack("Late", { Glacier = "99.0", Hub = { Game = "late", Title = "
 c = Catalog.Read()
 check(c.late and #c.late.modes == 0 and #c.late.maps == 0 and string.find(c.late.blocked or "", "Late: it needs Glacier 99.0", 1, true) and names(c.late.packs) == "Fine", "one for a newer Glacier is on the menu, with why it cannot be played: " .. tostring(c.late and c.late.blocked))
 
+-- A PACK OF GAMES: each of them on the menu as if it stood alone; the maps at its top are
+-- for the official matches of both; it is no pack to turn on itself.
+mapsHere.kids = {}
+packs.kids = {
+	pack("Both", { Version = "3", Glacier = modules.Version.NUMBER, Author = "me" }, {
+		inst("Folder", "Maps", { map("Shared", { "b", "zed" }) }), inst("Folder", "Weapons"),
+		inst("Folder", "Games", {
+			pack("Fight", { Hub = { Game = "mp", Title = "FIGHT", Packs = "any", Modes = { { Mode = "Duel", Needs = { "b" } } } } }, { inst("Folder", "Maps", { map("MP_Pit", { "b" }) }) }),
+			pack("Zed", { Author = "you", Hub = { Game = "zm", Title = "ZED", Modes = { { Mode = "Zed", Needs = { "zed" } } } } }, { inst("Folder", "Maps", { map("Zombies_Farm", { "zed", "b" }) }) }),
+		}),
+	}),
+	pack("Guns", {}, { inst("Folder", "Weapons") }),
+}
+c = Catalog.Read()
+check(c.mp and c.zm and c.mp.title == "FIGHT" and c.zm.title == "ZED" and c.mp.modes[1].pack == "Fight" and c.zm.modes[1].pack == "Zed", "two games of one pack, each its own line and its own pack to install")
+check(names(Catalog.OfficialMaps(c, "mp")) == "MP_Pit Shared" and names(Catalog.OfficialMaps(c, "zm")) == "Zombies_Farm Shared", "official: a game's own maps and those they share: " .. names(Catalog.OfficialMaps(c, "mp")) .. " / " .. names(Catalog.OfficialMaps(c, "zm")))
+check(names(c.mp.maps) == "Zombies_Farm MP_Pit Shared", "custom: any that suits: " .. names(c.mp.maps))
+check(names(c.mp.packs) == "Guns Zed" and names(c.zm.packs) == "Guns", "the pack they are in is not one to turn on: " .. names(c.mp.packs) .. " / " .. names(c.zm.packs))
+check(c.mp.packs[2].version == "3" and c.mp.packs[2].author == "you", "its version is that of the whole unless it has its own")
+packs.kids[1]:FindFirstChild("PackInfo").info.Glacier = "99.0"
+c = Catalog.Read()
+check(c.mp.blocked and c.zm.blocked and #c.mp.modes == 0, "one Glacier too old for the whole is too old for each of them")
+
 -- Names that will not do.
 packs.kids = { pack("X", { Hub = { Game = "a b" } }), pack("Y", { Hub = { Game = "" } }), pack("Z", { Hub = { Game = 5 } }), pack("W", { Hub = "mp" }), pack("V", { Hub = { Game = string.rep("a", 25) } }), pack("U", { Hub = { Game = "my_game" } }) }
 c = Catalog.Read()
@@ -136,9 +165,8 @@ check(c.kart and names(c.kart.maps) == "Kart_Loop" and c.kart.maps[1].official a
 packs.kids, installed[1], installed[2] = {}, nil, nil
 local own = {}
 for _, name in ipairs({ "Multiplayer", "Zombies", "Tycoon" }) do
-	local path = root .. "/src/ServerStorage/Packs/" .. name .. "/PackInfo.luau"
-	local f = io.open(path)
-	if f then f:close() table.insert(packs.kids, pack(name, dofile(path))) own[name] = true end
+	local at = dofile((arg[1] or ".") .. "/tools/pack_there.lua")(name)
+	if at then table.insert(packs.kids, pack(name, dofile(root .. "/" .. at .. "/PackInfo.luau"))) own[name] = true end
 end
 c = Catalog.Read()
 if own.Multiplayer then check(c.mp and c.mp.title == "MULTIPLAYER" and #c.mp.modes == 5 and c.mp.versus and c.mp.any and c.mp.class == "mp", "Multiplayer's") end

@@ -3,6 +3,7 @@
 -- tools/check_place.py; prints FAIL: lines.
 --   lua5.1 tools/test_padoverlay.lua <repo root>
 local root = arg[1] or "."
+local packAt = dofile((arg[1] or ".") .. "/tools/pack_there.lua")
 local bad, n = 0, 0
 local function check(ok, what) n = n + 1 if not ok then bad = bad + 1 print("FAIL: " .. what) end end
 local function read(p) local f = assert(io.open(root .. "/src/" .. p)) local s = f:read("*a") f:close() return s end
@@ -33,7 +34,7 @@ local code = table.concat({
 }, "\n")
 local t = assert(loadstring(code, "=overlay"))()
 -- (Zombies' own where the pack is there; as it was when it moved out, where it is not.)
-local pad = dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Zombies") and read("ServerStorage/Packs/Zombies/Systems/Zombies/Pad.luau"):match("Pad%.OVERLAY = (%b{})")
+local pad = packAt("Zombies") and read(packAt("Zombies"):sub(5) .. "/Systems/Zombies/Pad.luau"):match("Pad%.OVERLAY = (%b{})")
 	or [[ { dpadup = "+zombies_card", dpaddown = "zombies_shield", dpadright = "zombies_gear", dpadleft = "zombies_item" } ]]
 local OVERLAY = assert(loadstring("return " .. pad))()
 local b, Input, go = t.binds, t.Input, t.commandFor

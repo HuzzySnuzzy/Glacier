@@ -23,6 +23,7 @@ local Selection = game:GetService("Selection")
 
 local History = require(script.Parent.History)
 local MapTerrain = require(script.Parent.MapTerrain)
+local PackTree = require(script.Parent.PackTree)
 
 local Maps = {}
 
@@ -87,12 +88,7 @@ function Maps.List()
 		for _, map in ipairs(maps) do table.insert(out, { map = map, where = where }) end
 	end
 	from(Maps.Folder(), "place")
-	local packs = ServerStorage:FindFirstChild("Packs")
-	if packs then
-		local list = packs:GetChildren()
-		table.sort(list, function(a, b) return a.Name < b.Name end)
-		for _, pack in ipairs(list) do from(pack:FindFirstChild("Maps"), pack.Name) end
-	end
+	for _, pack in ipairs(PackTree.Roots(ServerStorage:FindFirstChild("Packs"))) do from(pack:FindFirstChild("Maps"), pack.Name) end
 	return out
 end
 
@@ -213,7 +209,8 @@ end
 -- Where the open map lives when it is not open: "place" or a pack's name.
 function Maps.Home(map)
 	local path = map:GetAttribute(Maps.FROM_ATTR)
-	local pack = type(path) == "string" and string.match(path, "^ServerStorage%.Packs%.([^%.]+)%.Maps$")
+	-- (ServerStorage.Packs.<pack>.Maps, or <pack>.Games.<game>.Maps.)
+	local pack = type(path) == "string" and string.match(path, "^ServerStorage%.Packs%..-([^%.]+)%.Maps$")
 	return pack or "place"
 end
 

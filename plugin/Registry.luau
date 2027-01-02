@@ -12,6 +12,8 @@ local ServerStorage = game:GetService("ServerStorage")
 local CollectionService = game:GetService("CollectionService")
 local Teams = game:GetService("Teams")
 
+local PackTree = require(script.Parent.PackTree)
+
 local Registry = {}
 
 Registry.ENGINE = "Engine"
@@ -82,6 +84,16 @@ function Registry.PacksFolder()
 	return ServerStorage:FindFirstChild("Packs")
 end
 
+-- Every pack, in name order, a pack of games followed by its games (PackTree).
+function Registry.Packs()
+	return PackTree.Roots(Registry.PacksFolder())
+end
+
+-- The pack `inst` is in -- the game, in a pack of games -- or nil.
+function Registry.PackOf(inst)
+	return PackTree.Of(Registry.PacksFolder(), inst)
+end
+
 -- Every definition, families ("spawn_*") left as they are: the engine's
 -- first, then each pack's in name order.
 function Registry.Definitions()
@@ -94,17 +106,12 @@ function Registry.Definitions()
 		if def then table.insert(out, def) end
 	end
 
-	local packs = Registry.PacksFolder()
-	if packs then
-		local list = packs:GetChildren()
-		table.sort(list, function(a, b) return a.Name < b.Name end)
-		for _, pack in ipairs(list) do
-			local entries = readList(pack:FindFirstChild("MapTags"))
-			if entries then
-				for _, entry in ipairs(entries) do
-					local def = normalize(entry, pack.Name)
-					if def then table.insert(out, def) end
-				end
+	for _, pack in ipairs(Registry.Packs()) do
+		local entries = readList(pack:FindFirstChild("MapTags"))
+		if entries then
+			for _, entry in ipairs(entries) do
+				local def = normalize(entry, pack.Name)
+				if def then table.insert(out, def) end
 			end
 		end
 	end

@@ -599,7 +599,7 @@ seconds and is as big as `PoseActHeight` studs. Bodies in an act are not foot-pl
   puts the NPC among who a dead player spectates (after the players), named
   by its `SpectateName` attribute. Zombies' companion soldiers are. Seen in
   first person with their aim, up and down as well. A number in `SpectateId`
-  is for `SpectateOnly` ([MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Multiplayer/blob/main/docs/MULTIPLAYER.md#dead)).
+  is for `SpectateOnly` ([MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/MULTIPLAYER.md#dead)).
 - A game mode can also set `reloadScale` and `fireScale` on the NPC's table
   (the second thing `SpawnNPC` returns): 0.5 reloads in half the time, or
   fires twice as often.
@@ -618,7 +618,7 @@ knife and blasts don't hurt those players, nor theirs it.
 **`sides = true`** in its definition goes by team alone, for NPCs that play
 in a match: its own team's players and NPCs are friends, whatever their
 kind, and everyone else is not (on the team `FFA`, everyone). Multiplayer's
-bots have it ([MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Multiplayer/blob/main/docs/MULTIPLAYER.md#bots)). `Glacier.SideOf(x)` is the side a player or an
+bots have it ([MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/MULTIPLAYER.md#bots)). `Glacier.SideOf(x)` is the side a player or an
 NPC's body is on, and `Glacier.SameSide(a, b)` whether two share one.
 `Glacier.Friendly(a, b)` is what to ask before picking a target: the same side, two
 players in a co-op game, or an NPC that is nobody's enemy.

@@ -5,6 +5,7 @@
 --   lua5.1 tools/test_mapclean.lua .
 
 local root = arg[1] or "."
+local packAt = dofile((arg[1] or ".") .. "/tools/pack_there.lua")
 local fails = 0
 local function check(ok, what) if not ok then fails = fails + 1 print("FAIL: " .. what) end end
 local function read(path)
@@ -43,8 +44,8 @@ for owner, verb in map:gmatch('\ttidy%("(%w+)", "(%w+)"%)') do
 end
 check(asked == 8, "eight things to put right on the server: " .. asked)
 check(map:find("if removed then\n\t\tsweep()", 1, true) ~= nil, "another map is swept too")
-if dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Multiplayer") then
-local core = read("ServerStorage/Packs/Multiplayer/Gamemodes/TeamDeathmatch/Core/init.luau")
+if packAt("Multiplayer") then
+local core = read(packAt("Multiplayer"):sub(5) .. "/Gamemodes/TeamDeathmatch/Core/init.luau")
 local kick = core:match("function Match:kickoff%(seconds%)(.-)\nend\n")
 check(kick and kick:find("G.CleanMap", 1, true) and kick:find("G.CleanMap", 1, true) < kick:find("self:spawn(", 1, true),
 	"every round and match starts on a clean map, cleaned before anyone is back in")

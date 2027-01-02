@@ -89,15 +89,7 @@ local state = {
 -- WHAT THERE IS
 --=====================================================================
 
-local function packRoots()
-	local out = {}
-	local packs = Registry.PacksFolder()
-	if packs then
-		for _, root in ipairs(packs:GetChildren()) do table.insert(out, root) end
-	end
-	table.sort(out, function(a, b) return a.Name < b.Name end)
-	return out
-end
+local packRoots = Registry.Packs
 
 local function load(module)
 	local copy = module:Clone()

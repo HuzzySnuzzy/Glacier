@@ -181,11 +181,11 @@ local function pack(name, main, modes)
 	return node("Folder", name, { node("ModuleScript", "PackInfo", nil, { Gamemode = main }), node("Folder", "Gamemodes", modes) })
 end
 -- (The repo's own packs, as they are there; and Hardpoint with a sheet from before.)
-local MODES = "/src/ServerStorage/Packs/%s/Gamemodes/%s/Balance.luau"
+local MODES = "/%s/Gamemodes/%s/Balance.luau"
 local function packIn(name, others)
 	local here = dofile((arg[1] or ".") .. "/tools/pack_there.lua")(name)
-	local main = here and dofile(root .. "/src/ServerStorage/Packs/" .. name .. "/PackInfo.luau").Gamemode or ({ Multiplayer = "TeamDeathmatch" })[name] or name
-	local list = { mode(main, here and dofile(root .. MODES:format(name, main)) or { ["Base/ak47"] = { damage = 30, fireRate = 500 }, ["Base/Bayonet"] = { damage = 60 } }) }
+	local main = here and dofile(root .. "/" .. here .. "/PackInfo.luau").Gamemode or ({ Multiplayer = "TeamDeathmatch" })[name] or name
+	local list = { mode(main, here and dofile(root .. MODES:format(here, main)) or { ["Base/ak47"] = { damage = 30, fireRate = 500 }, ["Base/Bayonet"] = { damage = 60 } }) }
 	for _, m in ipairs(others) do table.insert(list, m) end
 	return pack(name, main, list)
 end

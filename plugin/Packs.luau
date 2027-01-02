@@ -19,6 +19,7 @@ local CollectionService = game:GetService("CollectionService")
 local History = require(script.Parent.History)
 local Templates = require(script.Parent.Templates)
 local Registry = require(script.Parent.Registry)
+local PackTree = require(script.Parent.PackTree)
 local Maps = require(script.Parent.Maps)
 
 local Packs = {}
@@ -27,9 +28,7 @@ Packs.FOLDERS = { "Weapons", "Items", "Maps", "Systems", "Vehicles", "Assets", "
 
 -- What a pack's own children are called (PackServer's KNOWN): a thing loaded
 -- with one of these names is a pack's contents, not a pack.
-local PACK_CHILD = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true,
-	Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true, Ammo = true,
-	ArmorSets = true, Materials = true, Gamemodes = true, Commands = true, DevTools = true }
+local PACK_CHILD = PackTree.HOLDS
 
 local plugin
 
@@ -61,21 +60,16 @@ local function ensure(parent, name)
 	return child
 end
 
-function Packs.List()
-	local out = {}
-	local folder = Packs.Folder()
-	if folder then
-		for _, child in ipairs(folder:GetChildren()) do
-			if child:IsA("Folder") or child:IsA("Model") then table.insert(out, child) end
-		end
-	end
-	table.sort(out, function(a, b) return a.Name < b.Name end)
-	return out
-end
+-- Every pack, a pack of games followed by its games: each of those is used here as the
+-- pack it is to the engine (GlacierModules.PackTree).
+Packs.List = Registry.Packs
+
+-- The games in a pack (none: it is one thing itself), and the pack a game is in.
+Packs.Games = PackTree.Games
+Packs.Within = PackTree.Within
 
 function Packs.Find(name)
-	local folder = Packs.Folder()
-	return folder and folder:FindFirstChild(name) or nil
+	return PackTree.Find(Packs.Folder(), name)
 end
 
 -- The place's own Glacier: GlacierModules/Version, read from a copy; nil in a place
@@ -92,8 +86,14 @@ end
 
 -- PackInfo, read from a copy (require caches). Never errors: a broken
 -- PackInfo reads as the folder's name.
+-- A game's has the Glacier, version and author of the pack it is in, unless it says.
 function Packs.Info(pack)
 	local info = { name = pack.Name }
+	local outer = PackTree.Within(pack)
+	if outer then
+		local whole = Packs.Info(outer)
+		info.author, info.version, info.glacier, info.short = whole.author, whole.version, whole.glacier, whole.short
+	end
 	local module = pack:FindFirstChild("PackInfo")
 	if module and module:IsA("ModuleScript") then
 		local copy = module:Clone()
@@ -101,10 +101,10 @@ function Packs.Info(pack)
 		copy:Destroy()
 		if ok and type(value) == "table" then
 			info.name = tostring(value.Name or pack.Name)
-			info.author = value.Author
-			info.version = value.Version
+			if value.Author ~= nil then info.author = value.Author end
+			if value.Version ~= nil then info.version = value.Version end
 			info.enabled = value.Enabled
-			info.glacier = value.Glacier
+			if value.Glacier ~= nil then info.glacier, info.short = value.Glacier, nil end
 			-- (Why it would not be installed: it needs another Glacier.)
 			local glacier = value.Glacier ~= nil and Packs.Glacier()
 			if glacier then
@@ -367,6 +367,30 @@ function Packs.Create(name, author)
 	return ok, err
 end
 
+-- A GAME IN A PACK: a pack of its own in the pack's Games folder, off until it is
+-- chosen on the menu or ticked, as one of several has to be.
+function Packs.CreateGame(pack, name)
+	pack = PackTree.Within(pack) or pack
+	name = string.match(name or "", "^%s*(.-)%s*$")
+	if not string.match(name, "^[%a][%w_]*$") then
+		return false, "a game's name is letters, digits and _, starting with a letter"
+	end
+	if Packs.Find(name) then return false, ("there is already a pack called %s"):format(name) end
+	local made
+	local ok, err = History.Record(("New game %s in %s"):format(name, pack.Name), function()
+		made = Instance.new("Folder")
+		made.Name = name
+		newModule("PackInfo", Templates.GameInfo(name, pack.Name), made)
+		newModule("MapTags", Templates.MapTags(name), made)
+		made.Parent = ensure(pack, PackTree.GAMES)
+	end)
+	if ok and made then
+		Selection:Set({ made })
+		Registry.Invalidate()
+	end
+	return ok, err, made
+end
+
 -- kind: "Items" or "Weapons". The module from its template and a
 -- placeholder model beside it; the module opens for editing.
 function Packs.NewItem(pack, name, kind)
@@ -529,6 +553,11 @@ end
 function Packs.SetAutoLoad(pack, on)
 	return History.Record((on and "Autoload " or "No autoload ") .. pack.Name, function()
 		pack:SetAttribute("AutoLoad", on)
+		-- One game of a pack at a time: the one ticked is the one Play is to start.
+		local outer = on and PackTree.Within(pack)
+		for _, other in ipairs(outer and PackTree.Games(outer) or {}) do
+			if other ~= pack and Packs.AutoLoad(other) then other:SetAttribute("AutoLoad", false) end
+		end
 	end)
 end
 
@@ -633,6 +662,7 @@ function Packs.Insert(text)
 		root.Name = name
 		root:SetAttribute("SourceAssetId", id)
 		root:SetAttribute("AutoLoad", false)
+		for _, game_ in ipairs(PackTree.Games(root)) do game_:SetAttribute("AutoLoad", false) end
 		root.Parent = ensurePacksFolder()
 	end)
 	if not done then

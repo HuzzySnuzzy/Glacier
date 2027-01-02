@@ -4,6 +4,7 @@
 --   lua5.1 tools/test_npc_look.lua <repo root>
 
 local root = arg[1] or "."
+local packAt = dofile((arg[1] or ".") .. "/tools/pack_there.lua")
 local fails = 0
 local function check(cond, what) if not cond then fails = fails + 1 print("FAIL: " .. what) end end
 local function read(path) local f = assert(io.open(root .. "/" .. path)) local s = f:read("*a") f:close() return s end
@@ -141,7 +142,7 @@ end
 -- THE ZOMBIES' --------------------------------------------------------------------
 do
 	local faces = dofile(root .. "/src/ReplicatedStorage/GlacierModules/FaceImages.luau")
-	local mode = dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Zombies") and read("src/ServerStorage/Packs/Zombies/Gamemodes/Zombies/init.luau")
+	local mode = packAt("Zombies") and read(packAt("Zombies") .. "/Gamemodes/Zombies/init.luau")
 	for name, id in pairs(faces) do
 		check(type(id) == "number", name .. "'s id is a number")
 		check(not mode or mode:find("Faces." .. name .. " }", 1, true), "a zombie wears " .. name)

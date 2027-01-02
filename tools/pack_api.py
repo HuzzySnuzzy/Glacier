@@ -66,11 +66,21 @@ def engine(root=ROOT):
     return names, shared, number
 
 
-def check_pack(pack, root=ROOT, open_=None):
+def games_in(pack):
+    """The games of a pack (GlacierModules/PackTree): { name: path }."""
+    at = os.path.join(pack, "Games")
+    return {n: os.path.join(at, n) for n in sorted(os.listdir(at)) if os.path.isdir(os.path.join(at, n))} if os.path.isdir(at) else {}
+
+
+def check_pack(pack, root=ROOT, open_=None, within=False):
     names, shared, number = open_ or engine(root)
     errors = []
     title = os.path.basename(os.path.normpath(pack))
+    for path in games_in(pack).values():
+        errors += check_pack(path, root, open_, within=True)
     for at, dirs, files in os.walk(pack):
+        if os.path.normpath(at) == os.path.normpath(pack) and "Games" in dirs:
+            dirs.remove("Games")
         dirs.sort()
         for file in sorted(files):
             if not file.endswith((".luau", ".lua")):
@@ -106,7 +116,9 @@ def check_pack(pack, root=ROOT, open_=None):
     else:
         m = re.search(r'^\s*Glacier\s*=\s*["\']?([^"\',\s]+)', code(read(info)), re.M)
         need, have = m and version(m.group(1)), version(number)
-        if not m:
+        if not m and within:
+            pass    # the pack it is in says
+        elif not m:
             errors.append(f"{title}/PackInfo: does not say which Glacier it needs (Glacier = \"{number}\")")
         elif not need:
             errors.append(f"{title}/PackInfo: Glacier = {m.group(1)} is not a version")

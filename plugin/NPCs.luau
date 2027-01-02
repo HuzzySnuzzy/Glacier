@@ -28,6 +28,7 @@ local Selection = game:GetService("Selection")
 
 local History = require(script.Parent.History)
 local Packs = require(script.Parent.Packs)
+local Registry = require(script.Parent.Registry)
 
 local NPCs = {}
 
@@ -76,16 +77,7 @@ end
 -- FINDING KINDS
 --=====================================================================
 
-local function packOf(inst)
-	local packs = Packs.Folder()
-	if not packs then return nil end
-	local node = inst
-	while node and node.Parent do
-		if node.Parent == packs then return node end
-		node = node.Parent
-	end
-	return nil
-end
+local packOf = Registry.PackOf
 
 -- Comments out, so a DefineNPC in one is not a kind.
 local function stripComments(src)

@@ -364,17 +364,44 @@ def check(place, place_rules=True):
 
 
 def local_packs(root):
+    """Every pack there, a pack of games followed by its games (GlacierModules/PackTree)."""
     storage = root.child("ServerStorage")
     folder = storage.child("Packs") if storage else None
-    return [p for p in (folder.children if folder else []) if p.cls in ("Folder", "Model")]
+    packs = [p for p in (folder.children if folder else []) if p.cls in ("Folder", "Model")]
+    return [q for p in packs for q in [p] + games_of(p)]
 
 
-PACK_CHILDREN = {"NPCs", "Ammo", "Sounds", "ArmorSets", "Materials", "Weapons", "Items", "Maps", "Vehicles", "Systems", "Gamemodes", "Commands", "Assets", "PackInfo", "MapTags", "DevTools", "Attachments", "Camos", "Behaviors"}
+def games_of(pack):
+    games = pack.child("Games")
+    return [g for g in (games.children if games else []) if g.cls in ("Folder", "Model")]
+
+
+def pack_children():
+    """What a pack may have at its top: PackTree.HOLDS."""
+    with open(os.path.join(ROOT, "src", "ReplicatedStorage", "GlacierModules", "PackTree.luau"), encoding="utf-8") as f:
+        return set(re.findall(r"(\w+) = true", re.search(r"PackTree\.HOLDS = \{(.*?)\n\}", f.read(), re.S).group(1)))
+
+
+PACK_CHILDREN = pack_children()
 
 
 def check_packs(packs, shared, errors, warnings):
     """What PackServer would do with each pack in ServerStorage.Packs, done
     ahead of time: anything it would skip, strip or warn about at boot."""
+    names = {}
+    for pack in packs:
+        games = games_of(pack)
+        if pack.child("Games") and not games:
+            errors.append(f"{pack.path()}.Games has no game in it: each is a folder laid out as a pack")
+        for game in games:
+            if games_of(game):
+                errors.append(f"{game.path()}.Games: a game cannot have games of its own")
+        info = pack.child("PackInfo")
+        m = re.search(r'^\s*Name\s*=\s*"([^"]+)"', info.source or "", re.M) if info else None
+        name = m.group(1) if m else pack.name
+        if name.lower() in names:
+            errors.append(f"{pack.path()} is called {name}, as {names[name.lower()]} is: only one of them would be installed")
+        names[name.lower()] = pack.path()
     engine = {c.name: c.cls for c in (shared.children if shared else [])}
     world = {c.name for c in (shared.children if shared else []) if c.cls == "Model"}
     for pack in packs:
@@ -383,8 +410,10 @@ def check_packs(packs, shared, errors, warnings):
 
     missing = []
     for pack in packs:
-        where = f"ServerStorage.Packs.{pack.name}"
+        where = pack.path()
         for node in pack.walk():
+            if games_of(pack) and ".Games." in node.path()[len(where):]:
+                continue   # said with the game
             if node.cls in ("Script", "LocalScript"):
                 warnings.append(f"{node.path()} is a {node.cls}; packs carry no scripts that "
                                 f"run on their own, so it is removed at install")

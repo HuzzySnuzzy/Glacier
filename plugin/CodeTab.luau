@@ -211,19 +211,14 @@ end
 -- SOUNDS
 --=====================================================================
 
-local function packRoots()
-	local packs = Registry.PacksFolder()
-	local out = {}
-	if not packs then return out end
-	for _, root in ipairs(packs:GetChildren()) do table.insert(out, root) end
-	table.sort(out, function(a, b) return a.Name < b.Name end)
-	return out
-end
+local packRoots = Registry.Packs
 
 local function chosenRoot()
 	if not soundPack then return nil end
-	local packs = Registry.PacksFolder()
-	return packs and packs:FindFirstChild(soundPack) or nil
+	for _, root in ipairs(packRoots()) do
+		if root.Name == soundPack then return root end
+	end
+	return nil
 end
 
 local function renderSounds(section, ctx)

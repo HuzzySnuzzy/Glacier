@@ -136,15 +136,7 @@ local GRAVITY = 72.7   -- sv_gravity's default, for the drop table
 local function trim(s) return (tostring(s or ""):match("^%s*(.-)%s*$")) end
 
 -- The pack a module is in (the folder under ServerStorage.Packs), or nil.
-local function packOf(module)
-	local packs = Registry.PacksFolder()
-	local node = module
-	while node and node.Parent do
-		if node.Parent == packs then return node end
-		node = node.Parent
-	end
-	return nil
-end
+local packOf = Registry.PackOf
 
 --=====================================================================
 -- WHAT DOESN'T APPLY: greyed, with why

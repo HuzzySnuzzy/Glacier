@@ -5,10 +5,11 @@
 --   lua5.1 tools/test_hudholo.lua <repo root>
 
 local root = arg[1] or "."
+local packAt = dofile((arg[1] or ".") .. "/tools/pack_there.lua")
 local bad, n = 0, 0
 local function check(ok, what) n = n + 1 if not ok then bad = bad + 1 print("FAIL: " .. what) end end
 local function read(path) local f = assert(io.open(root .. "/src/" .. path)) local s = f:read("*a") f:close() return s end
-local GM, MP = "ReplicatedStorage/GlacierModules/", "ServerStorage/Packs/Multiplayer/Systems/Multiplayer/"
+local GM, MP = "ReplicatedStorage/GlacierModules/", (packAt("Multiplayer") or "src/ServerStorage/Packs/Multiplayer"):sub(5) .. "/Systems/Multiplayer/"
 
 function math.clamp(v, a, b) return math.max(a, math.min(b, v)) end
 local clock = 100
@@ -103,7 +104,7 @@ for name, p in pairs(Holo.PIECES) do
 end
 
 -- ---- Multiplayer's ----
-if dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Multiplayer") then
+if packAt("Multiplayer") then
 local defined, laid = {}, "none"
 G.Input = {
 	UsingPad = function() return false end, UsingTouch = function() return false end, KeyLabel = function(c) return ({ ["+showscores"] = "Tab", drop = "H", mp_classes = "L" })[c] end,

@@ -19,11 +19,8 @@
       "$path": "src/ServerStorage",
       "Packs": {
         "$className": "Folder",
-        "Multiplayer": {
-          "$path": "../Glacier-Multiplayer/src/ServerStorage/Packs/Multiplayer"
-        },
-        "Zombies": {
-          "$path": "../Glacier-Zombies/src/ServerStorage/Packs/Zombies"
+        "Enfrosted": {
+          "$path": "../Glacier-Zombies/src/ServerStorage/Packs/Enfrosted"
         }
       }
     },

@@ -47,7 +47,7 @@ the top of the 3D view and fades, rather than in the panel.
 | Tab | Does |
 |-----|------|
 | **Tag** | The selection's tags: every tag the engine reads (`ReplicatedStorage.GlacierModules.MapTags`) and every tag a pack reads (its own `MapTags` module), grouped by who reads them, with a search box. A tag on the selection shows what it does and an editor for the attributes it reads -- a loot box's `LootTable`, a station's `Station` -- typed, with the allowed values as buttons; an attribute that names other tagged things (a zombie spawn's `Window`) offers their names as buttons to pick. Adding a tag fills in its defaults. **Labels** puts a label over every tagged thing in the world ("Loot box  office"). **Centre mark** (on the panel on the 3D view): a cross and dot at the exact middle of the view, with faint lines right across it -- the line of fire, for lining up a gun's sights in an aim animation with the camera on **Eyes**. **Debug** (also on a small panel on the 3D view itself, with each kind switchable) draws what the engine will do with the map: each mover's path and a ghost where it ends up, a door's unlock side (green) and locked side (red), call buttons' links to what they call, trigger boxes and what they do, ladders' climb faces, water, what is saved as what (two things under one save id in red), links (a line from each thing to what its attribute names, e.g. zombie spawns to their windows, dimmer to the nearest; a name that matches nothing in red), prop brushes, player-only clips and NPC clips -- with the labels. **CREATE** makes a trigger, a door, a lift, a call button, or locks a door from the camera's side. |
-| **Packs** | Packs in `ServerStorage.Packs` (what Play installs). **New pack** makes one with its folders, a `PackInfo` and an empty `MapTags`. In a pack: new **Item**, **Weapon**, **System** or **Map** from a template, opened for editing (items and weapons get a placeholder box for a world model; an item in a pack that uses Entropy Station's `survival` block gets one too). **World models** lists modules with none and makes the selection one; **Grip it here** sets the part (or Attachment) a held model is held by. **Autoload** says whether Play installs it. **Export** saves the pack to a file. **Load a pack** inserts one from Roblox by asset id (or from PackList) to edit with every tab: it stays off until you tick Autoload, then plays instead of the original. See [docs/PACKS.md](docs/PACKS.md). |
+| **Packs** | Packs in `ServerStorage.Packs` (what Play installs). **New pack** makes one with its folders, a `PackInfo` and an empty `MapTags`. A pack can hold several games ([docs/PACKS.md](docs/PACKS.md#several-games-in-one-pack)): each is listed as `Pack / Game` with its own Autoload, and **Game** in NEW IN makes another. In a pack: new **Item**, **Weapon**, **System** or **Map** from a template, opened for editing (items and weapons get a placeholder box for a world model; an item in a pack that uses Entropy Station's `survival` block gets one too). **World models** lists modules with none and makes the selection one; **Grip it here** sets the part (or Attachment) a held model is held by. **Autoload** says whether Play installs it. **Export** saves the pack to a file. **Load a pack** inserts one from Roblox by asset id (or from PackList) to edit with every tab: it stays off until you tick Autoload, then plays instead of the original. See [docs/PACKS.md](docs/PACKS.md). |
 | **Props** | Every pack's `Assets/Props`, browsed like shelves: its folders (`Props/Warehouse`) are buttons to go into, hovering a prop shows it big in a preview in the bottom right of the 3D view (there while the tab is open), turning slowly as the camera orbits it -- drag across it to turn it yourself -- clicking one picks it -- then click the world to put it down (it's then selected and placing stops, for Studio's own tools; **After a click: keep placing** puts one down every click), each standing on what the mouse is over by the middle of its base (wherever its pivot is), anchored unless switched off, each mesh in it given an invisible box to be walked on (a `PlayerClip` part rounds go straight through; a prop's own `PlayerClip`/`Collision`/`Hull` parts are used instead; **Add collision boxes to selected meshes** does the same to meshes already in the map; the debug view shows them as *Prop brushes*; **Edit collision of** a picked prop opens a copy far above the map to draw its brushes by hand -- **Add box**, **Add slope** (a wedge tagged `slope`), **Box selected meshes**, **A box per mesh**, **Hide mesh** -- moved and scaled with Studio's tools, then **Save** puts them in the library prop and every copy already in a map), on a grid (none, 0.5, 1, 2, 4 studs), **R**/**T** turning it by 90, 45 or 15 degrees. They go into a folder selected in the workspace, else the open map (its `Props` folder if it has one); each one is one Ctrl+Z, tagged `PropAsset` with where it came from. The library itself stays in the pack at Play. |
 | **Maps** | Every map -- `ReplicatedStorage.Maps` and every pack's `Maps`. *Open* moves one into Workspace to edit; press **Play** and the open map is the one that loads; *Close* puts it back where it came from (a pack's map back in its pack); *Export* saves it to a file. A map is a Folder, so clicking a part selects the part, not the whole map: **New** makes Folders, and *Open* turns a map that is still a Model into one (Ctrl+Z undoes it; a map already open as a Model has a **Make it a folder** button). The open map's **Picture** (its `MapImage` id, with a preview) is what its loading screen and menus show. |
 | **Regions** | Boxes of any size -- two corners, clicked in the viewport or put round the selection, no part size limit -- each with a display name ("The Office"), priority, and its own Lighting, Atmosphere, Sky and Ambience settings (**Capture current** copies the place's look in). **Region looks in the view** (on by default) shows them in Studio as the camera moves through the open map, as in play; the place's own lighting comes back when it's off or the map closes. The map's default region and the engine's (`ReplicatedStorage.GlacierContent.DefaultRegion`, ambience ids empty until set here). Every region is drawn as a box with its name while the panel is open. See [docs/REGIONS.md](docs/REGIONS.md). |
@@ -125,12 +125,11 @@ docs/examples/Base/           the old starter pack, to copy weapons and items fr
 
 ### The games
 
-Each game is a content pack in a repository of its own, that sits in a folder beside this one:
+Each is a content pack in a repository of its own, that sits in a folder beside this one:
 
 | Repository | |
 |---|---|
-| [Glacier-Zombies](https://github.com/HuzzySnuzzy/Glacier-Zombies) | round-based survival: barricades, wall buys, perks, cards, companions, the Depot |
-| [Glacier-Multiplayer](https://github.com/HuzzySnuzzy/Glacier-Multiplayer) | team deathmatch, free for all, hardpoint, domination, search and destroy, bots, two maps |
+| [Glacier-Zombies](https://github.com/HuzzySnuzzy/Glacier-Zombies) | Enfrosted, two games in one pack. **Zombies**: round-based survival with barricades, wall buys, perks, cards, companions, the Depot. **Multiplayer**: team deathmatch, free for all, hardpoint, domination, search and destroy, bots, two maps |
 | [Glacier-Tycoon](https://github.com/HuzzySnuzzy/Glacier-Tycoon) | Iceworks: mine ice, race it home before it melts, build, be reborn |
 | [Glacier-Entropy-Station](https://github.com/HuzzySnuzzy/Glacier-Entropy-Station) | Abiotic Factor in space: scavenging, crafting, building, needs |
 
@@ -138,7 +137,6 @@ Each game is a content pack in a repository of its own, that sits in a folder be
 some folder/
   Glacier/
   Glacier-Zombies/
-  Glacier-Multiplayer/
   Glacier-Tycoon/
   Glacier-Entropy-Station/
 ```
@@ -146,12 +144,17 @@ some folder/
 | Open | for |
 |---|---|
 | `rojo serve` in `Glacier-Tycoon` (or another pack's folder) | Glacier and that game |
-| `rojo serve online.project.json` here | Glacier with Zombies and Multiplayer, for the main menu that has both |
-| `rojo serve all.project.json` here | Glacier with all four |
+| `rojo serve` in `Glacier-Zombies`, or `rojo serve online.project.json` here | Glacier with Zombies and Multiplayer, for the main menu that has both |
+| `rojo serve all.project.json` here | Glacier with all of them |
 | `rojo serve` here | Glacier alone |
 
 **Serve a project that has the packs your place has.** Rojo makes `ServerStorage` what the project
 says, so Glacier alone, served into a place with packs in, can take them out of it.
+
+**A pack that has moved stays in your place** where it was: Rojo leaves what it does not know in
+`ServerStorage.Packs` alone. A place saved when Zombies and Multiplayer were packs of their own has
+both there still, beside `Enfrosted`: move out what you made in them, then delete the two. Dev Tools'
+Check tab says when a pack is there twice.
 
 How it works, and a new pack of your own: [docs/PACKS.md](docs/PACKS.md#packs-in-repositories-of-their-own).
 
@@ -570,7 +573,7 @@ width, so they go round corners rather than into them.
   `ads.moveSpeed` or `scope.moveSpeed`.
 
   All of these, but Shift sprinting, are off by default. Multiplayer turns
-  them on ([docs/MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Multiplayer/blob/main/docs/MULTIPLAYER.md#how-it-feels)).
+  them on ([docs/MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/MULTIPLAYER.md#how-it-feels)).
 
 ## Props
 
@@ -794,7 +797,7 @@ none with Roblox's Reduce Motion. A pack's HUD can hang there too:
 energy in the middle and a pouch for a card on top, frozen over. Zombies uses it
 ([docs/ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/ZOMBIES.md), The d-pad). **The hologram**
 (`GlacierModules/HudHolo`) is the other look of it, thin light and no ice:
-Multiplayer's ([docs/MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Multiplayer/blob/main/docs/MULTIPLAYER.md#on-the-screen)). Any mode can put up
+Multiplayer's ([docs/MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/MULTIPLAYER.md#on-the-screen)). Any mode can put up
 any of them with its own things on it: `Glacier.HudDevice`
 ([docs/PACKS.md](docs/PACKS.md)). How big is `SIZE` at the top of each module,
 times each player's Settings > HUD > Ammo device size (`cl_hud_device_size`, 0.6
@@ -1190,7 +1193,7 @@ rounds are yours, with the Scavenger ability or `sv_pickupAmmo all`
 
 Dead, your camera pulls back to watch your body fall before spectating
 starts. In a Multiplayer match with respawns it is then whoever got you that
-you see through, and in Search and Destroy your own side ([docs/MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Multiplayer/blob/main/docs/MULTIPLAYER.md#dead)). Bodies fade after `avi_ragdoll_time` seconds (10), the oldest first past
+you see through, and in Search and Destroy your own side ([docs/MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/MULTIPLAYER.md#dead)). Bodies fade after `avi_ragdoll_time` seconds (10), the oldest first past
 `avi_ragdoll_max` (10). Settings -> Effects -> Bodies has these and
 `avi_ragdoll_force`, `avi_ragdoll_friction` and `cl_deathcam`; `avi_ragdolls 0`
 brings the death animation back.

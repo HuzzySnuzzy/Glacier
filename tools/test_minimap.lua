@@ -6,6 +6,7 @@
 --   lua5.1 tools/test_minimap.lua <repo root>
 
 local root = arg[1] or "."
+local packAt = dofile((arg[1] or ".") .. "/tools/pack_there.lua")
 local bad, n = 0, 0
 local function check(ok, what) n = n + 1 if not ok then bad = bad + 1 print("FAIL: " .. what) end end
 local function near(a, b, by) return type(a) == "number" and math.abs(a - b) <= (by or 0.01) end
@@ -511,7 +512,7 @@ check(not myArrow():FindFirstChild("picture").Visible and myArrow():FindFirstChi
 check(type(uploaded) == "number", "MapIcons.SHEET is a number")
 
 -- ---- Zombies' own: the perk machines and the guns on the walls -----------
-if dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Zombies") then
+if packAt("Zombies") then
 	local loop
 	task = { spawn = function(fn) loop = coroutine.create(fn) assert(coroutine.resume(loop)) end, wait = function() coroutine.yield() end }
 	local again = function() assert(coroutine.resume(loop)) end
@@ -520,7 +521,7 @@ if dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Zombies") then
 	game = { GetService = function(_, k) return k == "ReplicatedStorage" and setmetatable({ WaitForChild = function(_, m) return RS:WaitForChild(m) end }, { __index = info }) or was:GetService(k) end }
 	local real = METHODS.GetAttribute
 	METHODS.GetAttribute = function(o, k) return real(props[o] and o or info, k) end
-	local M = assert(loadstring(read("src/ServerStorage/Packs/Zombies/Systems/Zombies/MapMarks.luau"), "@MapMarks"))()
+	local M = assert(loadstring(read(packAt("Zombies") .. "/Systems/Zombies/MapMarks.luau"), "@MapMarks"))()
 	local pics = M.Pictures("perk:ironhide=123;item:Fuse=456;perk:FleetFoot=9")
 	check(pics.ironhide == "rbxassetid://123" and pics.fleetfoot == "rbxassetid://9" and pics.fuse == nil, "the perks' pictures out of ZombiesIcons")
 	info:SetAttribute("ZombiesActive", true)

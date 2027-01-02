@@ -52,6 +52,10 @@
 --               -> ReplicatedStorage.GlacierContent.Attachments, the model in the module.
 --   Camos       (Folder) gun camos: a module each -> ReplicatedStorage.GlacierContent.Camos.
 --   PackInfo    (ModuleScript, optional) { Name, Author, Version, Enabled }
+--   Games       (Folder) SEVERAL GAMES IN ONE PACK (GlacierModules.PackTree): each
+--               child is laid out as a pack of its own and is one by its own name --
+--               off or on, `pack_load <game>`, a line on the main menu. Anything else
+--               at the pack's top is what they share, installed with the first of them.
 --   DevTools    (ModuleScript, optional) the pack's own sections on Glacier
 --               Dev Tools' Hooks tab, run by the plugin in Studio only:
 --               left where it is, never sent to players.
@@ -89,6 +93,7 @@ local SoundKeys = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitF
 local AmmoTypes = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("AmmoTypes"))
 local HandlePart = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("HandlePart"))
 local Version = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Version"))
+local PackTree = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PackTree"))
 local VehicleDefs = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("VehicleDefs"))
 local Registry = require(script.Parent:WaitForChild("Registry"))
 local PackListModule = require(script.Parent:WaitForChild("PackList"))
@@ -110,7 +115,7 @@ local FCVAR = Config.FCVAR
 
 local ITEM_FOLDERS = { Weapons = true, Items = true }
 -- MapTags is for the editor (Glacier Dev Tools reads a pack's tags from it); the install leaves it be.
-local KNOWN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true, Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true, Ammo = true, ArmorSets = true, Materials = true, Gamemodes = true, Commands = true, DevTools = true, Attachments = true, Camos = true, Behaviors = true }
+local KNOWN = PackTree.HOLDS
 
 -- GAME MODES (Gamemodes/<Name>): ModuleScripts put in Glacier1.Gamemode,
 -- where `gamemode <Name>` (and mp_gamemode) finds them. The engine's own
@@ -625,13 +630,18 @@ local function installMaterials(source, pack)
 	end
 end
 
-local function readMeta(root)
+local function readInfo(root)
 	local info = root:FindFirstChild("PackInfo")
 	if info and info:IsA("ModuleScript") then
 		local ok, value = pcall(require, info)
 		if ok and type(value) == "table" then return value end
 	end
 	return {}
+end
+
+-- (A game in a pack of games: with what it leaves to that pack.)
+local function readMeta(root)
+	return PackTree.Info(root, readInfo)
 end
 
 local function install(root, source)
@@ -646,7 +656,8 @@ local function install(root, source)
 		version = meta.Version,
 		-- The game mode this pack is played as (PackInfo's Gamemode):
 		-- GamemodeServer starts it at boot (mp_packmode).
-		gamemode = type(meta.Gamemode) == "string" and meta.Gamemode or nil,
+		-- (A pack of games is not played itself: each of them says.)
+		gamemode = #PackTree.Games(root) == 0 and type(meta.Gamemode) == "string" and meta.Gamemode or nil,
 		info = meta,
 		source = source,
 		classes = {}, maps = {}, vehicles = {}, systems = {}, assets = {}, npcs = {},
@@ -723,7 +734,7 @@ local function install(root, source)
 				end
 			end
 		elseif not KNOWN[child.Name] then
-			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Gamemodes, Commands, Assets, NPCs, Behaviors, Sounds, Ammo, ArmorSets, Materials, Attachments, Camos, DevTools and PackInfo")
+			table.insert(pack.notes, ("ignored %s -- a pack holds Weapons, Items, Maps, Vehicles, Systems, Gamemodes, Commands, Assets, NPCs, Behaviors, Sounds, Ammo, ArmorSets, Materials, Attachments, Camos, Shop, DevTools, Games and PackInfo")
 				:format(child.Name))
 		end
 	end
@@ -751,7 +762,69 @@ local function installedNamed(name)
 	return nil
 end
 
+-- PACKS OF GAMES there are: [name, small] = { name, root, games = { names } }.
+local ofGames = {}
+
+-- A pack, after what it shares with the other games of its pack.
+local function bringIn(root, source)
+	local outer = PackTree.Within(root)
+	if outer and PackTree.Shares(outer) then
+		local name = tostring(readInfo(outer).Name or outer.Name)
+		if not installedNamed(name) then
+			local ok, why = pcall(install, outer, source)
+			if not ok then error(("what it shares, %s, did not install: %s"):format(name, tostring(why)), 0) end
+		end
+	end
+	return install(root, source)
+end
+
+local standIns = {}    -- [asset id] = the local copy that stands in for it (SourceAssetId, above)
 local loadedIds = {}   -- [asset id] = the pack's name, once installed from it
+
+-- A pack of the place, or a game in one: installed now, or left for `pack_load` and the
+-- menu. AutoLoad (Dev Tools' tick) when set; otherwise PackInfo's Enabled. The pack
+-- when it went in.
+local function takeIn(root, source)
+	local meta = readMeta(root)
+	local name = tostring(meta.Name or root.Name)
+	local outer = PackTree.Within(root)
+	local auto = root:GetAttribute("AutoLoad")
+	local on = meta.Enabled ~= false
+	if type(auto) == "boolean" then on = auto end
+	if installedNamed(name) or (not on and available[name:lower()]) then
+		warn(("[Packs] %s is %s, there already from another copy -- left out"):format(root:GetFullName(), name))
+	elseif not on then
+		available[name:lower()] = { name = name, root = root, meta = meta, within = outer and outer.Name }
+		print(("[Packs] %s is off -- `pack_load %s` installs it"):format(name, name))
+	else
+		-- One broken pack is reported and skipped; it must not take
+		-- every pack after it, and every system, down with it.
+		local ok, pack = pcall(bringIn, root, source)
+		if ok then
+			local other = available[name:lower()]   -- (another copy of it, that is off)
+			if other then
+				warn(("[Packs] %s is here twice: the one in use is %s, as its Autoload is ticked; the other is %s")
+					:format(name, root:GetFullName(), other.root:GetFullName()))
+				available[name:lower()] = nil
+			end
+			return pack
+		end
+		warn(("[Packs] %s failed to install: %s"):format(name, tostring(pack)))
+	end
+	return nil
+end
+
+-- A pack of games: each of them, as above. Nothing else of it goes in by itself.
+local function takeGames(root, source)
+	local entry = { name = tostring(readInfo(root).Name or root.Name), root = root, games = {} }
+	ofGames[entry.name:lower()] = entry
+	local first = nil
+	for _, game_ in ipairs(PackTree.Games(root)) do
+		table.insert(entry.games, tostring(readMeta(game_).Name or game_.Name))
+		first = takeIn(game_, source) or first
+	end
+	return entry, first
+end
 
 -- LoadAsset wraps what was published in a Model of its own: the pack is that
 -- wrapper's only child -- or the wrapper itself, when what was published was
@@ -778,10 +851,25 @@ local function loadAsset(id)
 	-- is not loaded over.
 	local meta = readMeta(root)
 	local same = installedNamed(meta.Name or root.Name)
+	local games = ofGames[tostring(meta.Name or root.Name):lower()]
+	if games then
+		wrapper:Destroy()
+		return nil, ("asset %d is %s, which is here already -- left out"):format(id, games.name), true
+	end
 	if same then
 		wrapper:Destroy()
 		return nil, ("asset %d is %s, installed already (%s) -- left out, so it isn't loaded over it")
 			:format(id, same.name, same.source), true
+	end
+
+	-- A pack of games stays, in ServerStorage.Packs, for those of them that are off.
+	if #PackTree.Games(root) > 0 then
+		if root == wrapper then root.Name = tostring(meta.Name or "Pack_" .. id) end
+		root.Parent = ensureFolder(ServerStorage, "Packs")
+		if root ~= wrapper then wrapper:Destroy() end
+		local entry, first = takeGames(root, "asset " .. id)
+		loadedIds[id] = entry.name
+		return entry, nil, nil, first
 	end
 
 	local ok2, pack = pcall(install, root, "asset " .. id)
@@ -832,47 +920,32 @@ end
 ReplicatedStorage:SetAttribute("GlacierPacksReady", false)
 do
 	local folder = ServerStorage:FindFirstChild("Packs")
-	packTotal = #PackList + (folder and #folder:GetChildren() or 0)
+	packTotal = #PackList
+	for _, root in ipairs(PackTree.Roots(folder)) do
+		if #PackTree.Games(root) == 0 then packTotal += 1 end
+	end
 	progress("Installing packs...")
 end
 
 -- The repo's packs: no yields, so they are in before anything has had a
 -- chance to ask for a weapon.
--- Assets that a local copy stands in for (SourceAssetId, above): [id] = its name.
-local standIns = {}
-
-local localPacks = ServerStorage:FindFirstChild("Packs")
-if localPacks then
-	local packs = localPacks:GetChildren()
-	table.sort(packs, function(a, b) return a.Name < b.Name end)
-	for _, root in ipairs(packs) do
-		packDone += 1
+for _, root in ipairs(PackTree.Roots(ServerStorage:FindFirstChild("Packs"))) do
+	if not PackTree.Within(root) then
+		local games = #PackTree.Games(root)
+		packDone += math.max(games, 1)
 		progress("Installing " .. root.Name)
-		if root:IsA("Folder") or root:IsA("Model") then
-			local meta = readMeta(root)
-			local name = tostring(meta.Name or root.Name)
-			-- AutoLoad (Dev Tools' tick) when set; otherwise PackInfo's Enabled.
-			local auto = root:GetAttribute("AutoLoad")
-			local on = meta.Enabled ~= false
-			if type(auto) == "boolean" then on = auto end
-			if not on then
-				available[name:lower()] = { name = name, root = root, meta = meta }
-				print(("[Packs] %s is off -- `pack_load %s` installs it"):format(name, name))
-			elseif installedNamed(name) then
-				warn(("[Packs] ServerStorage.Packs.%s is %s, installed already from another copy -- left out")
-					:format(root.Name, name))
-			else
-				local sourceId = tonumber(root:GetAttribute("SourceAssetId"))
-				-- One broken pack is reported and skipped; it must not take
-				-- every pack after it, and every system, down with it.
-				local ok, err = pcall(install, root, "local")
-				if not ok then
-					warn(("[Packs] %s failed to install: %s"):format(root.Name, tostring(err)))
-				elseif sourceId then
-					standIns[sourceId] = name
-					loadedIds[sourceId] = name
-				end
-			end
+		local stands, pack
+		if games > 0 then
+			-- (Its games are here, on or off: the same pack from Roblox has nothing to add.)
+			stands = takeGames(root, "local")
+		else
+			pack = takeIn(root, "local")
+			stands = pack
+		end
+		local sourceId = tonumber(root:GetAttribute("SourceAssetId"))
+		if stands and sourceId then
+			standIns[sourceId] = stands.name
+			loadedIds[sourceId] = stands.name
 		end
 	end
 end
@@ -970,7 +1043,7 @@ Config.Command("pack_list", {
 		end
 		for _, entry in ipairs(off) do
 			table.insert(lines, colour(OFF, "  OFF  " .. entry.name)
-				.. colour(DIM, ("  [local]%s   pack_load %s"):format(
+				.. colour(DIM, ("  [%s]%s   pack_load %s"):format(entry.within and "in " .. entry.within or "local",
 					entry.meta.Version and ("  v" .. tostring(entry.meta.Version)) or "", entry.name)))
 			local suits, short = Version.Suits(entry.meta.Glacier)
 			if not suits then table.insert(lines, colour(WARN, "         " .. short)) end
@@ -988,7 +1061,7 @@ function Registry.Packs.Install(name)
 	local wanted = tostring(name):lower()
 	local entry = available[wanted]
 	if not entry then return false, ("there is no pack called %s"):format(tostring(name)) end
-	local ok, result = pcall(install, entry.root, "local")
+	local ok, result = pcall(bringIn, entry.root, "local")
 	if not ok then return false, ("%s failed to install: %s"):format(entry.name, tostring(result)) end
 	available[wanted] = nil
 	startSystems()
@@ -1011,16 +1084,21 @@ Config.Command("pack_load", {
 			local names = {}
 			for _, e in pairs(available) do table.insert(names, e.name) end
 			for _, already in ipairs(installed) do table.insert(names, already.name) end
+			for _, several in pairs(ofGames) do table.insert(names, several.name) end
 			local match, why = Config.Match(tostring(id), names, "pack")
 			if not match then return false, why .. " (pack_list shows them)" end
 			wanted = match:lower()
 		end
 		local entry = available[wanted]
+		local several = not entry and ofGames[wanted]
+		if several then
+			return false, ("%s is a pack of games: pack_load %s"):format(several.name, table.concat(several.games, ", or "))
+		end
 		if entry and installedNamed(entry.name) then
 			return false, ("%s is already installed (%s)"):format(entry.name, installedNamed(entry.name).source)
 		end
 		if entry then
-			local ok, result = pcall(install, entry.root, "local")
+			local ok, result = pcall(bringIn, entry.root, "local")
 			if not ok then return false, ("%s failed to install: %s"):format(entry.name, tostring(result)) end
 			available[wanted] = nil
 			pack = result
@@ -1033,7 +1111,13 @@ Config.Command("pack_load", {
 			if not tonumber(id) then
 				return false, ("no pack called %s -- pack_list shows them"):format(tostring(id))
 			end
-			pack, err = loadAsset(id)
+			local _, first
+			pack, err, _, first = loadAsset(id)
+			if pack and pack.games then
+				reply(ctx, ("[Packs] %s is here, a pack of games: %s"):format(pack.name, table.concat(pack.games, ", ")))
+				if not first then return true end
+				pack = first
+			end
 		end
 		if not pack then return false, err end
 		-- Installed after boot, so its systems start now rather than never.

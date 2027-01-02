@@ -394,7 +394,7 @@ function CodeIndex.KindOf(script)
 	end
 	local x = script.Parent
 	while x and x ~= game do
-		if x.Name == "Systems" and x.Parent and x.Parent.Parent == Registry.PacksFolder() then return "system" end
+		if x.Name == "Systems" and x.Parent and Registry.PackOf(x.Parent) == x.Parent then return "system" end
 		x = x.Parent
 	end
 	return nil
@@ -412,17 +412,9 @@ end
 -- The same rules the install applies, so what it would refuse is said here
 -- first.
 
--- The pack a thing is in (its folder under ServerStorage.Packs), or nil.
-function CodeIndex.PackRootOf(inst)
-	local packs = Registry.PacksFolder()
-	if not packs then return nil end
-	local x = inst
-	while x and x.Parent do
-		if x.Parent == packs then return x end
-		x = x.Parent
-	end
-	return nil
-end
+-- The pack a thing is in (its folder under ServerStorage.Packs; the game's, in a pack
+-- of games), or nil.
+CodeIndex.PackRootOf = Registry.PackOf
 
 -- A pack's name as it installs: PackInfo's Name, else its folder's.
 function CodeIndex.PackName(root)
@@ -510,11 +502,7 @@ function CodeIndex.SoundIdProblem(written)
 end
 
 local function readPackSounds(index)
-	local packs = Registry.PacksFolder()
-	if not packs then return end
-	local roots = packs:GetChildren()
-	table.sort(roots, function(a, b) return a.Name < b.Name end)
-	for _, root in ipairs(roots) do
+	for _, root in ipairs(Registry.Packs()) do
 		local module = root:FindFirstChild("Sounds")
 		local text = sourceOf(module)
 		if text then
@@ -558,9 +546,10 @@ local function readPackSounds(index)
 end
 
 local function readPacks(index)
-	local packs = Registry.PacksFolder()
-	if not packs then return end
-	for _, pack in ipairs(packs:GetChildren()) do
+	-- (The games of a pack first: what one defines is said to be that one's.)
+	local roots = Registry.Packs()
+	for i = #roots, 1, -1 do
+		local pack = roots[i]
 		for _, folderName in ipairs({ "Items", "Weapons" }) do
 			local folder = pack:FindFirstChild(folderName)
 			if folder then

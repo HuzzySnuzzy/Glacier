@@ -399,7 +399,8 @@ mods.UI = {
 	Item = function(_, text, _, press) pressed[text] = { press = press } return widget() end,
 	TextBox = widget, Color = function() return nil end,
 }
-mods.Registry = { PacksFolder = function() return packs end }
+mods.PackTree = dofile((arg[1] or ".") .. "/plugin/PackTree.luau")
+mods.Registry = { PacksFolder = function() return packs end, Packs = function() return mods.PackTree.Roots(packs) end }
 local shown
 mods.ScenePreview = { Show = function(_, model) shown = model and model:Clone() or nil end, Hide = function() end, Owner = function() return "gunsmith" end, Copy = function() return shown end }
 mods.ShotTest = { Held = function() return CFrame.new(0, 0, 0) end }

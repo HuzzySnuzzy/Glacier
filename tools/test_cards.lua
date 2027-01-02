@@ -5,6 +5,7 @@
 --   lua5.1 tools/test_cards.lua <repo root>
 
 local root = arg[1] or "."
+local packAt = dofile((arg[1] or ".") .. "/tools/pack_there.lua")
 local at = root .. "/src/ReplicatedStorage/GlacierModules/"
 local Cards = dofile(at .. "Cards.luau")
 local S = dofile(at .. "CardSettings.luau")
@@ -202,7 +203,7 @@ check(#Loadouts.CleanOne({ cards = { "A", "A", 4, "B", "C", "D", "E", "F" } }, 1
 check(Loadouts.CleanOne({ cards = { "A" } }, 1, "mp").cards == nil, "a multiplayer class has none")
 
 -- ---- every card does something: the mode has each ----
-local effects = dofile((arg[1] or ".") .. "/tools/pack_there.lua")("Zombies") and read(root .. "/src/ServerStorage/Packs/Zombies/Gamemodes/Zombies/Cards.luau")
+local effects = packAt("Zombies") and read(root .. "/" .. packAt("Zombies") .. "/Gamemodes/Zombies/Cards.luau")
 if effects then
 	for _, id in ipairs(Cards.All()) do check(effects:find("DO%." .. id .. " = ") ~= nil, "Zombies has an effect for " .. id) end
 end

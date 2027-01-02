@@ -120,17 +120,7 @@ local function load(module)
 	return entry.hooks, entry.error
 end
 
-local function packs()
-	local out = {}
-	local folder = ServerStorage:FindFirstChild("Packs")
-	if folder then
-		for _, child in ipairs(folder:GetChildren()) do
-			if child:IsA("Folder") or child:IsA("Model") then table.insert(out, child) end
-		end
-	end
-	table.sort(out, function(a, b) return string.lower(a.Name) < string.lower(b.Name) end)
-	return out
-end
+local packs = Registry.Packs
 
 local function devToolsOf(pack)
 	local m = pack:FindFirstChild("DevTools")

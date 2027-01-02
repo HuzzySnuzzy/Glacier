@@ -1,6 +1,7 @@
 -- tools/test_medals.lua: MEDALS (GlacierModules/Medals): when each is won, and the order they
 -- cross the screen in. Outside Roblox:   lua5.1 tools/test_medals.lua .
 local ROOT = (arg and arg[1]) or "."
+local packAt = dofile((arg[1] or ".") .. "/tools/pack_there.lua")
 local function read(p) local f = assert(io.open(ROOT .. "/" .. p)) local s = f:read("*a") f:close() return s end
 local bad, n = 0, 0
 local function check(ok, what) n = n + 1 if not ok then bad = bad + 1 print("BAD " .. what) end end
@@ -129,12 +130,11 @@ s:Clear() for _, id in ipairs({ "headshot", "payback" }) do s:Add(def(id)) end
 check(run(4, 0.1) == "headshot payback", "a slow screen")
 
 -- ---- and the engine and the packs ask for ones there are
-local there = dofile((arg[1] or ".") .. "/tools/pack_there.lua")
-local function asked(p, pattern) local from = p:match("/Packs/([^/]+)/") if from and not there(from) then return end for id in read(p):gmatch(pattern) do check(ids[id], p .. " asks for " .. id) end end
+local function asked(p, pattern) if p:find("/Packs/", 1, true) and not io.open(ROOT .. "/" .. p) then return end for id in read(p):gmatch(pattern) do check(ids[id], p .. " asks for " .. id) end end
 for _, p in ipairs({ "TeamDeathmatch/Core/init.luau", "Domination.luau", "Hardpoint.luau", "SearchAndDestroy.luau" }) do
-	asked("src/ServerStorage/Packs/Multiplayer/Gamemodes/" .. p, ':medal%([^,\n]+, "(%w+)"')
+	asked((packAt("Multiplayer") or "src/ServerStorage/Packs/Multiplayer") .. "/Gamemodes/" .. p, ':medal%([^,\n]+, "(%w+)"')
 end
-asked("src/ServerStorage/Packs/Zombies/Gamemodes/Zombies/init.luau", 'G%.Medal, [^,\n]+, "(%w+)"')
+asked((packAt("Zombies") or "src/ServerStorage/Packs/Zombies") .. "/Gamemodes/Zombies/init.luau", 'G%.Medal, [^,\n]+, "(%w+)"')
 asked("src/ServerScriptService/Glacier1/Player/MedalStrip.luau", '"(%l+%d*)", "double"')
 
 print(("medals: %d checks, %d bad"):format(n, bad))

@@ -44,13 +44,10 @@ local ROLE_TEXT = { round = "round", case = "case", thrown = "thrown" }
 -- A name, found where Play would find it: a pack's Assets, or the
 -- ReplicatedStorage root.
 local function findAsset(name)
-	local packs = Registry.PacksFolder()
-	if packs then
-		for _, pack in ipairs(packs:GetChildren()) do
-			local assets = pack:FindFirstChild("Assets")
-			local found = assets and assets:FindFirstChild(name)
-			if found and (found:IsA("Model") or found:IsA("BasePart")) then return found, pack.Name end
-		end
+	for _, pack in ipairs(Registry.Packs()) do
+		local assets = pack:FindFirstChild("Assets")
+		local found = assets and assets:FindFirstChild(name)
+		if found and (found:IsA("Model") or found:IsA("BasePart")) then return found, pack.Name end
 	end
 	local root = ReplicatedStorage:FindFirstChild(name)
 	if root and (root:IsA("Model") or root:IsA("BasePart")) then return root, "ReplicatedStorage" end
@@ -61,19 +58,16 @@ end
 -- name a weapon module gives its bullet, shells or projectile.
 local function candidates()
 	local names = { { "BulletProjectile", "round" }, { "Case", "case" } }
-	local packs = Registry.PacksFolder()
-	if packs then
-		for _, pack in ipairs(packs:GetChildren()) do
-			local weapons = pack:FindFirstChild("Weapons")
-			for _, m in ipairs(weapons and weapons:GetDescendants() or {}) do
-				if m:IsA("ModuleScript") then
-					local ok, src = pcall(function() return m.Source end)
-					if ok and type(src) == "string" then
-						for key, role in pairs({ bullet = "round", shells = "case", projectile = "thrown" }) do
-							local block = string.match(src, key .. "%s*=%s*(%b{})")
-							local name = block and string.match(block, "model%s*=%s*\"([%w_]+)\"")
-							if name and name ~= "self" then table.insert(names, { name, role }) end
-						end
+	for _, pack in ipairs(Registry.Packs()) do
+		local weapons = pack:FindFirstChild("Weapons")
+		for _, m in ipairs(weapons and weapons:GetDescendants() or {}) do
+			if m:IsA("ModuleScript") then
+				local ok, src = pcall(function() return m.Source end)
+				if ok and type(src) == "string" then
+					for key, role in pairs({ bullet = "round", shells = "case", projectile = "thrown" }) do
+						local block = string.match(src, key .. "%s*=%s*(%b{})")
+						local name = block and string.match(block, "model%s*=%s*\"([%w_]+)\"")
+						if name and name ~= "self" then table.insert(names, { name, role }) end
 					end
 				end
 			end
@@ -183,8 +177,7 @@ end
 
 local function weaponList()
 	local out = {}
-	local packs = Registry.PacksFolder()
-	for _, pack in ipairs(packs and packs:GetChildren() or {}) do
+	for _, pack in ipairs(Registry.Packs()) do
 		for _, entry in ipairs(Packs.Modules(pack:FindFirstChild("Weapons"))) do
 			entry.pack = pack.Name
 			table.insert(out, entry)

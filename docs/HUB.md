@@ -172,7 +172,7 @@ the screen (`Player/InvitePop`) needs nothing from a pack. In Studio there is on
 server, so nobody can be joined or invited there; that needs the published game.
 
 **Bots are your friends too**: a bot takes the name and avatar of a friend of
-somebody in the server who is **not** online ([Bots](https://github.com/HuzzySnuzzy/Glacier-Multiplayer/blob/main/docs/MULTIPLAYER.md#bots), and
+somebody in the server who is **not** online ([Bots](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/MULTIPLAYER.md#bots), and
 [Zombies' companions](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/ZOMBIES.md#the-companion)). `Glacier.OfflineFriend(taken)`
 gives a mode of your own one, `sv_bot_friends 0` turns it off. The rules are
 in `GlacierModules/Friends` (`tools/test_friends.lua`).

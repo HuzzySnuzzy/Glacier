@@ -149,15 +149,7 @@ local ITEM_STAT_FIELDS = {
 	{ "survival.stack", "number", "how many fit in one slot (survival packs)" },
 }
 
-local function packRoots()
-	local out = {}
-	local packs = Registry.PacksFolder()
-	if packs then
-		for _, root in ipairs(packs:GetChildren()) do table.insert(out, root) end
-	end
-	table.sort(out, function(a, b) return a.Name < b.Name end)
-	return out
-end
+local packRoots = Registry.Packs
 
 -- Every weapon (or, in the Items tab, item) module: { module, label }.
 local function weaponModules()

@@ -25,21 +25,30 @@ local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("Config"))
+local PackTree = require(ReplicatedStorage:WaitForChild("GlacierModules"):WaitForChild("PackTree"))
 
 local HubRole = {}
 
--- A pack's PackInfo, or {}.
-function HubRole.PackInfo(root)
+local function readInfo(root)
 	local mod = root:FindFirstChild("PackInfo")
 	if not (mod and mod:IsA("ModuleScript")) then return {} end
 	local ok, info = pcall(require, mod)
 	return ok and type(info) == "table" and info or {}
 end
 
+-- A pack's PackInfo, or {}; a game's in a pack of games with what it leaves to that.
+function HubRole.PackInfo(root)
+	return PackTree.Info(root, readInfo)
+end
+
+-- The place's packs, and the games in them (GlacierModules.PackTree).
+function HubRole.Packs()
+	return PackTree.Roots(ServerStorage:FindFirstChild("Packs"))
+end
+
 -- A pack ticked to load at Play that is a game of its own.
 local function ownGame()
-	local packs = ServerStorage:FindFirstChild("Packs")
-	for _, root in ipairs(packs and packs:GetChildren() or {}) do
+	for _, root in ipairs(HubRole.Packs()) do
 		local info = HubRole.PackInfo(root)
 		local on = info.Enabled ~= false
 		local auto = root:GetAttribute("AutoLoad")
@@ -51,8 +60,7 @@ end
 
 -- Whether there is a game to put on the menu.
 local function anyGame()
-	local packs = ServerStorage:FindFirstChild("Packs")
-	for _, root in ipairs(packs and packs:GetChildren() or {}) do
+	for _, root in ipairs(HubRole.Packs()) do
 		if type(HubRole.PackInfo(root).Hub) == "table" then return true end
 	end
 	return false

@@ -24,14 +24,13 @@ local Teams = game:GetService("Teams")
 local Registry = require(script.Parent.Registry)
 local Attributes = require(script.Parent.Attributes)
 local Packs = require(script.Parent.Packs)
+local PackTree = require(script.Parent.PackTree)
 local Maps = require(script.Parent.Maps)
 local CodeIndex = require(script.Parent.CodeIndex)
 
 local Check = {}
 
-local PACK_CHILDREN = { Weapons = true, Items = true, Maps = true, Vehicles = true, Systems = true,
-	Assets = true, NPCs = true, PackInfo = true, MapTags = true, Sounds = true, Ammo = true,
-	ArmorSets = true, Materials = true, Gamemodes = true, Commands = true, DevTools = true }
+local PACK_CHILDREN = PackTree.HOLDS
 
 local function add(out, level, text, insts)
 	if insts and typeof(insts) == "Instance" then insts = { insts } end
@@ -129,17 +128,32 @@ local function checkItems(out, pack, kind, owners, held)
 end
 
 local function checkPack(out, pack, owners, held)
+	local games = Packs.Games(pack)
 	for _, d in ipairs(pack:GetDescendants()) do
-		if d:IsA("Script") then   -- LocalScript is a Script
+		-- (A game's own, in a pack of games, are said with the game.)
+		if d:IsA("Script") and (#games == 0 or CodeIndex.PackRootOf(d) == pack) then   -- LocalScript is a Script
 			add(out, "error", ("%s: %s %s is removed at install -- packs carry no scripts that run on their own; make it a ModuleScript in Systems")
 				:format(pack.Name, d.ClassName, d:GetFullName()), d)
 		end
 	end
 	for _, child in ipairs(pack:GetChildren()) do
 		if not PACK_CHILDREN[child.Name] then
-			add(out, "warn", ("%s: %s is ignored -- a pack holds Weapons, Items, Maps, Systems, Vehicles, Gamemodes, Commands, Assets, NPCs, Sounds, Ammo, ArmorSets, Materials, DevTools, PackInfo and MapTags")
+			add(out, "warn", ("%s: %s is ignored -- a pack holds Weapons, Items, Maps, Systems, Vehicles, Gamemodes, Commands, Assets, NPCs, Behaviors, Sounds, Ammo, ArmorSets, Materials, Attachments, Camos, Shop, DevTools, Games, PackInfo and MapTags")
 				:format(pack.Name, child.Name), child)
 		end
+	end
+	for _, game_ in ipairs(games) do
+		if Packs.Info(game_).name == Packs.Info(pack).name then
+			add(out, "error", ("%s: its game %s has the same name as the pack -- to the engine each is a pack, so one of them is left out"):format(pack.Name, game_.Name), game_)
+		end
+		if #Packs.Games(game_) > 0 then
+			add(out, "warn", ("%s: its game %s has Games in it, which are ignored -- games go in the pack's own Games"):format(pack.Name, game_.Name), game_)
+		end
+	end
+	local holder = pack:FindFirstChild("Games")
+	if holder and #games == 0 then add(out, "warn", ("%s: there is no game in Games -- each is a folder laid out as a pack"):format(pack.Name), holder) end
+	if holder and Packs.Within(pack) == nil and #games > 0 and not pack:FindFirstChild("PackInfo") then
+		add(out, "warn", ("%s: it has no PackInfo, so its games say by themselves which Glacier they need"):format(pack.Name), pack)
 	end
 	local npcs = pack:FindFirstChild("NPCs")
 	if npcs then
@@ -383,6 +397,23 @@ end
 
 --=====================================================================
 
+-- The same pack there twice (an old copy, of before it moved into a pack of games, say):
+-- the engine installs one of them, and which depends on what is ticked.
+function Check.Twice(out, packs)
+	local byName = {}
+	for _, pack in ipairs(packs) do
+		local name = string.lower(Packs.Info(pack).name)
+		local other = byName[name]
+		local outer = Packs.Within(pack)
+		if not other then
+			byName[name] = pack
+		elseif other ~= outer then   -- (a game called as its own pack is: checkPack)
+			add(out, "error", ("%s is there twice: %s and %s. Only one of them is ever installed -- move what you made out of the old one, and delete it")
+				:format(Packs.Info(pack).name, other:GetFullName(), pack:GetFullName()), { other, pack })
+		end
+	end
+end
+
 local ORDER = { error = 1, warn = 2, info = 3 }
 
 function Check.Run()
@@ -392,6 +423,7 @@ function Check.Run()
 	local packs = Packs.List()
 	local owners, held = {}, heldModelsAvailable(packs)
 	for _, pack in ipairs(packs) do checkPack(out, pack, owners, held) end
+	Check.Twice(out, packs)
 
 	for _, entry in ipairs(Maps.List()) do checkMap(out, entry.map, entry.where) end
 	local open = Maps.Current()
