@@ -88,16 +88,16 @@ end
 -- HOW THEY MOVE
 --=====================================================================
 
-local SPRING, SETTLES = 260, 15          -- about two and a half swings a second, gone in a third of one
+local SPRING, SETTLES = 400, 23          -- gristle, not cloth: about three swings a second, gone in a fifth of one
 local LAG = 0.8                          -- how far they are left behind,
 local HARD = 140                         -- ...at no more than this (studs a second a second)
-local BACK = math.rad(15)                -- at a run
-local BOUNCE, STEP = math.rad(4), 5      -- with the steps; studs each
-local PRICK = math.rad(6)                -- forward: hearing something, or falling
+local BACK = math.rad(12)                -- at a run
+local BOUNCE, STEP = math.rad(2.6), 5    -- with the steps; studs each
+local PRICK = math.rad(5)                -- forward: hearing something, or falling
 local BREATH = math.rad(1.2)
-local FLICK, DIP = 3.4, 5.5              -- a flick, back and to one side (radians a second)
-local TRAIL, MOSTTRAIL = 0.03, math.rad(8)     -- behind a head that turns
-local FORE, AFT, SIDE = math.rad(-9), math.rad(24), math.rad(14)
+local FLICK, DIP = 3.4, 5.8              -- a flick, back and to one side (radians a second)
+local TRAIL, MOSTTRAIL = 0.022, math.rad(6)     -- behind a head that turns
+local FORE, AFT, SIDE = math.rad(-7), math.rad(19), math.rad(11)
 local FAR = 6                            -- studs in a frame: put somewhere else, not moved
 local MOMENT = 1 / 120
 

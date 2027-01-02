@@ -19,12 +19,13 @@ local function play(speed, o)
 		t, leg = t + dt, leg + TURN * (o.f or 1.6) * dt
 		local swing = nil
 		if not o.free then swing = (o.part or 2.6) * (math.cos(leg) + 0.12 * math.cos(3 * leg + 0.4)) end
-		local h, g = H.Step(s, dt, { speed = speed, run = 22.7, sprintSpeed = 29.1, steps = not o.air, adrift = o.adrift, little = o.low and 0.6 or 1, low = o.low,
+		local h, g, a = H.Step(s, dt, { speed = speed, run = 22.7, sprintSpeed = 29.1, steps = not o.air, adrift = o.adrift, little = o.low and 0.6 or 1, low = o.low,
 			sprinting = speed > 24, swing = swing, rate = o.rate or 1, vx = o.vx or 0, vz = o.vz or -speed, yaw = o.yaw or 0, breathe = o.breathe or 1 })
 		if t >= (o.from or 5) then
 			local row = { t = t, leg = leg, step = s.step, pace = s.pace, winded = s.winded }
 			for k, v in pairs(h) do row[k] = v end
 			for k, v in pairs(g) do row["g" .. k] = v end
+			for k, v in pairs(a) do row["a" .. k] = v end
 			table.insert(out.rows, row)
 			if not o.free then out.off = math.max(out.off, math.abs((s.phase - leg + math.pi) % TURN - math.pi)) end
 		end
@@ -105,15 +106,37 @@ for _, p in ipairs({ walk, run, sprint, play(29.1, { f = 1.8, fps = 240 }) }) do
 end
 
 -- WHAT IS IN THE HANDS goes its own way, late, and not far.
-check(span(run, "gx") > 0.05 and span(run, "gx") < 0.16 and span(run, "gy") > 0.03 and span(run, "gy") < 0.1, "the weapon moves, a little")
-check(span(run, "groll") < 4 and span(run, "gyaw") < 3 and span(run, "gpitch") < 2, "and turns, a little")
+check(span(run, "gx") > 0.15 and span(run, "gx") < 0.25 and span(run, "gy") > 0.07 and span(run, "gy") < 0.13, "the weapon swings")
+check(span(run, "gyaw") > 3 and span(run, "gyaw") < 6 and span(run, "groll") > 4 and span(run, "groll") < 7 and span(run, "gpitch") > 1.5 and span(run, "gpitch") < 3.5, "and turns as it does")
 local best, lag = -math.huge, 0
 for d = 0, 18 do
 	local sum = 0
 	for i = 1, #run.rows - 20 do sum = sum + run.rows[i].x * run.rows[i + d].gx end
 	if sum > best then best, lag = sum, d end
 end
-check(lag >= 3 and lag <= 14, ("after the body: %d frames"):format(lag))
+check(lag >= 2 and lag <= 8, ("after the body: %d frames"):format(lag))
+
+-- LOOSE: where it points comes after where it is, and how it leans after that; stopped
+-- dead, it swings on past the middle before it is still.
+local function after(a, b, sign)
+	local best, at = -math.huge, 0
+	for d = -6, 18 do
+		local sum = 0
+		for i = 7, #run.rows - 20 do sum = sum + sign * run.rows[i][a] * run.rows[i + d][b] end
+		if sum > best then best, at = sum, d end
+	end
+	return at
+end
+local points, leans = after("gx", "gyaw", -1), after("gx", "groll", 1)
+check(points >= 2 and leans > points and leans <= 10, ("the muzzle trails the hands by %d frames, the lean by %d"):format(points, leans))
+
+-- AIMED it is next to nothing, whatever you do.
+for name, p in pairs({ still = still, walk = walk, run = run, sprint = sprint }) do
+	local _, lo, hi = span(p, "apitch")
+	local _, left, right = span(p, "ayaw")
+	check(math.max(-lo, hi, -left, right) < 0.2, ("%s, aimed: %.2f up or down, %.2f across"):format(name, math.max(-lo, hi), math.max(-left, right)))
+	check(span(p, "aroll") < 2.2, name .. ", aimed: hardly over")
+end
 
 -- A FIGURE EIGHT ON ITS SIDE: wider than it is high, down twice for once across, and
 -- through the middle the same way up both times.
@@ -178,8 +201,8 @@ check(span(play(0, { free = true, breathe = 0 }), "gy") == 0, "none where it is 
 -- However long a frame, or none at all.
 s = H.New()
 for _, dt in ipairs({ 0, 1 / 15, 0, 1 / 15, 1e-5, 1 / 240 }) do
-	local a, b = H.Step(s, dt, { speed = 29.1, run = 22.7, sprintSpeed = 29.1, steps = true, sprinting = true, swing = 1, rate = 1, vx = 29, vz = 3, yaw = 1, breathe = 1 })
-	for _, q in ipairs({ a, b }) do for k, v in pairs(q) do check(v == v and math.abs(v) < 30, "a frame of " .. dt .. ": " .. k) end end
+	local a, b, c = H.Step(s, dt, { speed = 29.1, run = 22.7, sprintSpeed = 29.1, steps = true, sprinting = true, swing = 1, rate = 1, vx = 29, vz = 3, yaw = 1, breathe = 1 })
+	for _, q in ipairs({ a, b, c }) do for k, v in pairs(q) do check(v == v and math.abs(v) < 30, "a frame of " .. dt .. ": " .. k) end end
 end
 
 print(("headbob: %d checks, %d failed"):format(n, bad))

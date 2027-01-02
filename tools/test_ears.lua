@@ -63,15 +63,15 @@ check((w.turn * w.e.root - w.e.root).Magnitude < 1e-6, "turned about where they 
 w.vz = -20
 local most = 0
 w.run(0.4, function() most = math.max(most, w.back) end)
-check(most > 14 and most <= 24.1, ("setting off, left behind: %.0f"):format(most))
+check(most > 10 and most <= 19.1, ("setting off, left behind: %.0f"):format(most))
 w.run(1)
 local lo, hi, sum, count = 99, -99, 0, 0
 w.run(2, function() lo, hi, sum, count = math.min(lo, w.back), math.max(hi, w.back), sum + w.back, count + 1 end)
-check(sum / count > 10 and sum / count < 19 and hi - lo > 3 and hi - lo < 14, ("at a run they lie back and bounce: %.0f, %.0f to %.0f"):format(sum / count, lo, hi))
+check(sum / count > 9 and sum / count < 15 and hi - lo > 2 and hi - lo < 8, ("at a run they lie back and bounce: %.0f, %.0f to %.0f"):format(sum / count, lo, hi))
 w.vz = 0
 local fore = 99
 w.run(0.5, function() fore = math.min(fore, w.back) end)
-check(fore < -4 and fore >= -9.1, ("stopping, thrown forward: %.0f"):format(fore))
+check(fore < -3 and fore >= -7.1, ("stopping, thrown forward: %.0f"):format(fore))
 w.run(1.5)
 check(math.abs(w.back) < 2, "and up again")
 -- Sideways: they lean the other way.
@@ -95,6 +95,16 @@ w.run(0.3, function() w.yaw = w.yaw + 8 / 60 local look = w.turn.LookVector yawe
 check(yawed > 4 and yawed <= 14, ("round to the left, they come after it: %.0f"):format(yawed))
 w.run(2)
 check(math.abs(w.back) < 2 and math.abs(w.side) < 0.5, "at rest at the end of it")
+
+-- STIFF: a knock is gone in a third of a second, and swings back by less than a sixth.
+w = wearer().quiet()
+w.run(1)
+w.e.vs = math.rad(250)
+local far, over, late = 0, 0, 0
+local t = 0
+w.run(1, function() t = t + 1 / 60 far, over = math.max(far, w.side), math.min(over, w.side) if t > 0.33 then late = math.max(late, math.abs(w.side)) end end)
+local way = math.max(far, -over)
+check(math.min(far, -over) < way / 6 and late < way / 25, ("a knock of %.1f: back past by %.1f, %.2f left"):format(way, math.min(far, -over), late))
 
 -- BY THEMSELVES: a flick now and then (never a fidget), quick, and gone again.
 for seed = 0, 9 do

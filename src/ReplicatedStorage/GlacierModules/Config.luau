@@ -766,6 +766,7 @@ Define("vm_lagPosX", -0.0022)     -- studs of lateral slide per deg/s
 Define("vm_lagPosY", -0.0018)
 Define("vm_lagPosMax", 0.35)      -- studs clamp
 Define("vm_lagSmooth", 11)        -- response rate; lower = floatier
+Define("vm_lagDamp", 0.55)        -- how soon it is still again; 1: never swings past
 
 -- Movement sway
 Define("vm_moveSide", 0.020)      -- studs per stud/s of strafe velocity

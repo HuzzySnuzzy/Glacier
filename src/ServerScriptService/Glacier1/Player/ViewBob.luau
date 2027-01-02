@@ -4,9 +4,9 @@
 --   1  MODERN (default) -- a head on a body that walks (GlacierModules/HeadBob has
 --      the sums): the view goes down and up with each foot your own body puts
 --      down, and over whichever leg it stands on, eyes on what is ahead; a walk
---      and a run are not alike, nor are two steps. The weapon swings after it in
---      a wide, flat figure eight, and is carried lower and closer in the faster you
---      go, as in the first Modern Warfare. Breath, deeper after a sprint. On top,
+--      and a run are not alike, nor are two steps. The weapon swings loosely after
+--      it in a wide, flat figure eight, and is carried lower and closer in the faster
+--      you go, as in the first Modern Warfare. Breath, deeper after a sprint. On top,
 --      here: sprinting the gun tucks down and turns aside (the sprint pose), it
 --      leans into strafes, and the camera drops on a landing and springs back.
 --      Fades out in the air, smaller crouched, and the view's mostly gone aiming.
@@ -22,6 +22,8 @@
 -- Produces two offsets each frame:
 --   ViewBob.camOffset -- punch only. Source's punchangle is a VIEW angle.
 --   ViewBob.vmOffset  -- bob only. Source bobs the viewmodel, never the view.
+--   ViewBob.aimOffset -- instead of it, down the sights: the gun turned about the EYE by
+--                        next to nothing, so the sights stay on what is shot at.
 --   ViewBob.steps     -- of camOffset, what is the steps' and the breath's alone: what
 --                        hangs in front of the camera leaves it out (HudMotion).
 --
@@ -49,6 +51,7 @@ local ViewBob = {}
 
 ViewBob.camOffset = CFrame.identity
 ViewBob.vmOffset  = CFrame.identity
+ViewBob.aimOffset = CFrame.identity
 ViewBob.steps     = CFrame.identity
 
 -- Published for the debug HUD.
@@ -220,6 +223,9 @@ local M = {
 -- Where a gun is carried at a run, off where it is standing: studs, and degrees.
 local CARRY = { x = -0.035, y = -0.085, z = 0, pitch = -1.2, yaw = 0.8, roll = -2 }
 local AIMING = 0.6                   -- of the view's bob is gone down the sights
+-- Where a gun is held, from the arms' own root: it swings about there, not about your waist.
+local GRIP = CFrame.new(1.2, 0.95, -1.6)
+local UNGRIP = GRIP:Inverse()
 
 local function ease(current, target, rate, dt)
 	return current + (target - current) * (1 - math.exp(-rate * dt))
@@ -265,7 +271,7 @@ local function modernUpdate(dt, speed)
 	see.swing, see.rate = swing(), cfg("cl_bob_rate", 1)
 	see.vx, see.vz, see.yaw = vel.X, vel.Z, math.rad(State.cameraX or 0)
 	see.breathe = cfg("cl_bob_idle", 1)
-	local head, hands = HeadBob.Step(M.bob, dt, see)
+	local head, hands, aim = HeadBob.Step(M.bob, dt, see)
 	M.sprint = M.bob.sprint
 
 	-- Leaning into a strafe, and the gun pulled back a touch going forward,
@@ -279,18 +285,21 @@ local function modernUpdate(dt, speed)
 	local amount = math.max(cfg("cl_bob_amount", 1), 0)
 	local pose = M.sprint * math.max(cfg("cl_bob_sprintpose", 1), 0)
 	local carry = hands.carry * math.max(cfg("cl_bob_movepose", 1), 0)
+	local lean = M.tilt * cfg("cl_bob_tilt", 1)
 	ViewBob.vmOffset = CFrame.new(
 			hands.x * amount + 0.07 * pose + CARRY.x * carry,
 			hands.y * amount - 0.12 * pose + CARRY.y * carry,
 			(hands.z + M.push * 0.035) * amount + 0.05 * pose + CARRY.z * carry)
 		* CFrame.Angles(
-			math.rad(hands.pitch * amount - 7 * pose + CARRY.pitch * carry),
-			math.rad(hands.yaw * amount + 16 * pose + CARRY.yaw * carry),
-			math.rad(hands.roll * amount + M.tilt * 3.5 * cfg("cl_bob_tilt", 1) - 9 * pose + CARRY.roll * carry))
+			math.rad(-7 * pose + CARRY.pitch * carry),
+			math.rad(16 * pose + CARRY.yaw * carry),
+			math.rad(3.5 * lean - 9 * pose + CARRY.roll * carry))
+		* GRIP * CFrame.Angles(math.rad(hands.pitch * amount), math.rad(hands.yaw * amount), math.rad(hands.roll * amount)) * UNGRIP
+	ViewBob.aimOffset = CFrame.Angles(math.rad(aim.pitch * amount), math.rad(aim.yaw * amount), math.rad(aim.roll * amount + 0.6 * lean))
 
 	-- THE CAMERA: off with cl_bobCamera 0, and held steadier aiming.
 	local k = Config.cl_bobCamera ~= false and math.max(cfg("cl_bob_camera_amount", 1), 0) or 0
-	k = k * (1 - AIMING * math.clamp(tonumber(State.adsAmount) or 0, 0, 1))
+	k = k * (1 - AIMING * math.clamp(tonumber(State.aimAmount) or 0, 0, 1))
 	ViewBob.steps = CFrame.new(head.x * k, head.y * k, head.z * k)
 		* CFrame.Angles(math.rad(head.pitch * k), math.rad(head.yaw * k), math.rad(head.roll * k))
 
@@ -337,6 +346,7 @@ function ViewBob.Reset()
 	ViewBob.verticalBob, ViewBob.lateralBob, ViewBob.bobSpeed = 0, 0, 0
 	ViewBob.camOffset = CFrame.identity
 	ViewBob.vmOffset  = CFrame.identity
+	ViewBob.aimOffset = CFrame.identity
 	ViewBob.steps     = CFrame.identity
 end
 
@@ -344,6 +354,7 @@ function ViewBob.Update(deltaTime, speed)
 	if Config.cl_bobEnabled == false then
 		ViewBob.camOffset = CFrame.identity
 		ViewBob.vmOffset  = CFrame.identity
+		ViewBob.aimOffset = CFrame.identity
 		ViewBob.steps     = CFrame.identity
 		return
 	end
@@ -429,6 +440,7 @@ function ViewBob.Update(deltaTime, speed)
 			math.rad(-lBob * YAW_PER_STUD),
 			math.rad(vBob * ROLL_PER_STUD)
 		)
+	ViewBob.aimOffset = CFrame.Angles(math.rad(-vBob * 0.15), math.rad(-lBob * 0.15), math.rad(vBob * ROLL_PER_STUD * 0.3))
 	-- No punch term. The viewmodel is built from cam.CFrame downstream, so it
 	-- has already inherited every punch degree from camOffset above.
 end

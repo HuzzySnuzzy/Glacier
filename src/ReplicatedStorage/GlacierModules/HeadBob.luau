@@ -15,10 +15,14 @@
 --   * NO TWO STEPS ALIKE: each a little higher or lower, wider or narrower than the last.
 --   * WEIGHT: setting off leaves the head behind for a moment, and stopping carries it on.
 --   * WHAT IS IN THE HANDS swings as in the first Modern Warfare: a wide, flat figure
---     eight lying on its side, out over each leg in turn and down twice on the way, the
---     whole gun round your eyes. On springs: it comes after the body, late, and drops as a
---     foot lands. And moving it is CARRIED lower and closer in (`carry`, 0 to 1, by how
---     fast you go), up again where you stop.
+--     eight lying on its side, out over each leg in turn and down twice on the way. It is
+--     LOOSE: held on soft springs, each turn of it slower to come than the last (the hands
+--     first, then where it points, then how it leans), so it trails, and swings past; it
+--     drops as a foot lands, and is left behind as you set off, stop or change your mind.
+--     And moving it is CARRIED lower and closer in (`carry`, 0 to 1, by how fast you go),
+--     up again where you stop.
+--   * AIMED it does none of that, or the sights would be off what you shoot at. What is
+--     left (`aim`) is a breath of it, turned about the eye.
 --   * BREATH: in quicker than out, then a rest. Sprinting makes it quick and deep, and it
 --     takes a while to come back.
 --
@@ -72,7 +76,7 @@ function HeadBob.New()
 		step = 0, high = 1, wide = 1,    -- which step, and how it differs
 		winded = 0, breath = 0, idle = 0,
 		jolt = spring(), back = spring(), aside = spring(),
-		gx = spring(), gy = spring(), pitch = spring(), yaw = spring(), roll = spring(),
+		gx = spring(), gy = spring(), gz = spring(), pitch = spring(), yaw = spring(), roll = spring(),
 		vx = 0, vz = 0,
 	}
 end
@@ -107,6 +111,9 @@ local function height(u, gait)
 	return mix(walk, -(cos(a) + 0.18 * cos(2 * a)), gait)      -- (a run: a sharp dip, and a long way through the air)
 end
 
+-- The hands down and up, twice in two steps: sharper at the bottom than over the top.
+local function bounce(a) return 0.14 * cos(4 * a) - sin(2 * a) end
+
 -- In (0 to 1) quicker than out, and then nothing for a moment.
 local function lungs(u)
 	if u < 0.38 then return smooth(u / 0.38) end
@@ -120,9 +127,10 @@ end
 --   low                       crouched: more side to side
 --   sprinting, swing, rate (times the legs' own pace), vx, vz (the world's, so it does not
 --   matter that you look round), yaw (radians), breathe (times)
--- Gives two lots, the same tables every time: the head's x, y, z, pitch, yaw, roll; and
--- what is in the hands, over and above the head: the same, and carry (0 to 1).
-local head, hands = {}, {}
+-- Gives three lots, the same tables every time: the head's x, y, z, pitch, yaw, roll; what
+-- is in the hands, over and above the head: the same (turned about where it is held), and
+-- carry (0 to 1); and aimed: pitch, yaw and roll about the eye.
+local head, hands, aim = {}, {}, {}
 function HeadBob.Step(s, dt, see)
 	local run = max(see.run, 0.1)
 	local sprint = max(see.sprintSpeed, run + 0.01)
@@ -150,9 +158,9 @@ function HeadBob.Step(s, dt, see)
 		if see.steps and m > 0.08 then
 			local hard, side = strength * mix(0.45, 1, gait) * (1 + 0.2 * odd(step, 3)), step % 2 == 0 and 1 or -1
 			s.jolt.v = s.jolt.v - 0.42 * hard * gait
-			s.gy.v = s.gy.v - 0.5 * hard
-			s.pitch.v = s.pitch.v - 17 * hard
-			s.roll.v = s.roll.v - 9 * hard * side
+			s.gy.v = s.gy.v - 0.34 * hard
+			s.pitch.v = s.pitch.v - 13 * hard
+			s.roll.v = s.roll.v - 10 * hard * side
 		end
 	end
 	s.high, s.wide = ease(s.high, s.toHigh or 1, 9, dt), ease(s.wide, s.toWide or 1, 9, dt)
@@ -176,6 +184,9 @@ function HeadBob.Step(s, dt, see)
 	local right, behind = dx * c - dz * n, dx * n + dz * c
 	s.back.v = s.back.v - behind * 0.085
 	s.aside.v = s.aside.v - right * 0.045
+	-- (The gun more than the head: it is only held.)
+	s.gz.v, s.pitch.v = s.gz.v - behind * 0.07, s.pitch.v + behind * 1.1
+	s.gx.v, s.yaw.v, s.roll.v = s.gx.v - right * 0.06, s.yaw.v + right * 1.5, s.roll.v + right * 1.7
 	local back = clamp(go(s.back, 0, dt, 2.3, 0.55), -0.09, 0.09)
 	local aside = clamp(go(s.aside, 0, dt, 2.3, 0.55), -0.05, 0.05)
 
@@ -200,19 +211,23 @@ function HeadBob.Step(s, dt, see)
 	head.yaw = math.deg(math.atan2(x, AHEAD))
 	head.roll = -over * mix(ROLL[1], ROLL[2], gait) * much * s.wide - drift * 0.08 * m
 
-	-- THE HANDS: late after the body, on springs (which the 0.15 makes up for, in part).
-	local a = s.phase + pi * mix(-0.05, 0.15, gait)
-	local sway, bounce = sin(a), 0.2 * cos(4 * a) - sin(2 * a)      -- (sharp at the bottom, slow over the top)
+	-- THE HANDS: late after the body, on springs (which the 0.2 makes up for, in part).
+	local a = s.phase + pi * mix(0, 0.2, gait)
+	local sway = sin(a)
+	strength = strength * (1 - 0.2 * s.sprint)
 	s.carry = ease(s.carry, clamp((see.speed - 2) / (run - 2), 0, 1), 7, dt)
 	hands.carry = s.carry * (1 - s.sprint)
-	strength = strength * (1 - 0.14 * s.sprint)
-	hands.x = go(s.gx, sway * 0.058 * strength * s.wide, dt, 5, 0.6)
-	hands.y = go(s.gy, bounce * 0.030 * strength * s.high, dt, 5.5, 0.55) + air * 0.022 * (1 + 1.4 * s.winded)
-	hands.z = -back * 0.5
-	hands.pitch = go(s.pitch, bounce * 0.55 * strength, dt, 5, 0.55) + air * 0.8 * (1 + 1.2 * s.winded)
-	hands.yaw = go(s.yaw, -sway * 0.85 * strength * s.wide, dt, 5, 0.6) + sin(s.idle * 0.9 + 2) * 0.12 * still
-	hands.roll = go(s.roll, sway * 0.8 * strength * s.wide, dt, 4.5, 0.55) + (sin(s.idle * 0.8) * 0.2 + drift * 0.1) * still
-	return head, hands
+	hands.x = go(s.gx, sway * 0.088 * strength * s.wide, dt, 3.6, 0.5)
+	hands.y = go(s.gy, bounce(a) * 0.040 * strength * s.high, dt, 4.2, 0.5) + air * 0.022 * (1 + 1.4 * s.winded)
+	hands.z = go(s.gz, -cos(2 * a) * 0.018 * strength, dt, 3.2, 0.45)
+	hands.pitch = go(s.pitch, bounce(a - 0.3) * 1.1 * strength, dt, 3.4, 0.45) + air * 0.8 * (1 + 1.2 * s.winded)
+	hands.yaw = go(s.yaw, -sin(a - 0.45) * 1.9 * strength * s.wide, dt, 2.9, 0.45) + sin(s.idle * 0.9 + 2) * 0.12 * still
+	hands.roll = go(s.roll, sin(a - 0.8) * 2.1 * strength * s.wide, dt, 2.5, 0.42) + (sin(s.idle * 0.8) * 0.2 + drift * 0.1) * still
+
+	-- AIMED: under a sixth of a degree off, running; a lean about the sights may be more.
+	aim.pitch, aim.yaw = hands.pitch * 0.05, hands.yaw * 0.04
+	aim.roll = hands.roll * 0.25
+	return head, hands, aim
 end
 
 return HeadBob

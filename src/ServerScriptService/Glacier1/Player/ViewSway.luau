@@ -7,6 +7,10 @@
 -- forward). Visuals composes it onto the pivot; nothing here touches the
 -- camera, so the gun can lag without the crosshair lagging with it.
 --
+-- AIMED DOWN THE SIGHTS it is another (aimOffset), about the EYE: a shot's
+-- kick, a landing, a hint of the turn and a lean about the sights. Pushed
+-- aside or leaned about the waist, the sights would be degrees off the shot.
+--
 -- Everything is a smoothed chase toward a target derived from current
 -- state, so there is no accumulation and no drift. A teleport or respawn
 -- produces one large angular delta, which is discarded rather than fed in.
@@ -20,6 +24,7 @@ local Flip   = require(script.Parent:WaitForChild("Flip"))
 local ViewSway = {}
 
 ViewSway.offset = CFrame.identity
+ViewSway.aimOffset = CFrame.identity
 
 --=====================================================================
 -- INTERNAL STATE
@@ -27,8 +32,10 @@ ViewSway.offset = CFrame.identity
 
 local lastCamX, lastCamY = nil, nil
 
+-- (Each on a spring: turned, the gun comes late; stopped, it swings a little past.)
 local lagYaw, lagPitch     = 0, 0
 local lagPosX, lagPosY     = 0, 0
+local lagYawVel, lagPitchVel, lagPosXVel, lagPosYVel = 0, 0, 0, 0
 local movX, movY, movZ     = 0, 0, 0
 local movRoll              = 0
 local sprintBlend          = 0
@@ -125,12 +132,14 @@ function ViewSway.Reset()
 	lastCamX, lastCamY = nil, nil
 	lagYaw, lagPitch = 0, 0
 	lagPosX, lagPosY = 0, 0
+	lagYawVel, lagPitchVel, lagPosXVel, lagPosYVel = 0, 0, 0, 0
 	movX, movY, movZ = 0, 0, 0
 	movRoll = 0
 	sprintBlend = 0
 	springPos, springVel = 0, 0
 	kick, kickVel = 0, 0
 	ViewSway.offset = CFrame.identity
+	ViewSway.aimOffset = CFrame.identity
 end
 
 --=====================================================================
@@ -146,6 +155,7 @@ function ViewSway.Update(deltaTime, speed)
 
 	if Config.vm_sway == false then
 		ViewSway.offset = CFrame.identity
+		ViewSway.aimOffset = CFrame.identity
 		return
 	end
 
@@ -175,14 +185,17 @@ function ViewSway.Update(deltaTime, speed)
 	local lagMax  = Config.vm_lagMax or 6
 	local posMax  = Config.vm_lagPosMax or 0.35
 
-	lagYaw   = approach(lagYaw,
-		clampAbs(yawRate * (Config.vm_lagYaw or -0.010), lagMax), lagRate, dt)
-	lagPitch = approach(lagPitch,
-		clampAbs(pitchRate * (Config.vm_lagPitch or -0.008), lagMax), lagRate, dt)
-	lagPosX  = approach(lagPosX,
-		clampAbs(yawRate * (Config.vm_lagPosX or -0.0022), posMax), lagRate, dt)
-	lagPosY  = approach(lagPosY,
-		clampAbs(pitchRate * (Config.vm_lagPosY or -0.0018), posMax), lagRate, dt)
+	-- (As quick to come as easing at lagRate would be.)
+	local freq = lagRate * 1.35 / (2 * math.pi)
+	local damp = math.clamp(tonumber(Config.vm_lagDamp) or 0.55, 0.2, 1)
+	local function lag(x, v, target)
+		x, v = stepSpring(x - target, v, dt, freq, damp)
+		return x + target, v
+	end
+	lagYaw, lagYawVel = lag(lagYaw, lagYawVel, clampAbs(yawRate * (Config.vm_lagYaw or -0.010), lagMax))
+	lagPitch, lagPitchVel = lag(lagPitch, lagPitchVel, clampAbs(pitchRate * (Config.vm_lagPitch or -0.008), lagMax))
+	lagPosX, lagPosXVel = lag(lagPosX, lagPosXVel, clampAbs(yawRate * (Config.vm_lagPosX or -0.0022), posMax))
+	lagPosY, lagPosYVel = lag(lagPosY, lagPosYVel, clampAbs(pitchRate * (Config.vm_lagPosY or -0.0018), posMax))
 
 	--------------------------------------------------------------
 	-- 2. MOVEMENT SWAY
@@ -272,6 +285,14 @@ function ViewSway.Update(deltaTime, speed)
 
 	ViewSway.offset = CFrame.new(px, py, pz)
 		* CFrame.Angles(math.rad(rPitch), math.rad(rYaw), math.rad(rRoll))
+
+	-- AIMED. (Where a shot goes is the middle of the view: off it by half a degree at
+	-- most however fast you turn, and only a shot or a landing throws it further.)
+	ViewSway.aimOffset = CFrame.new(0, 0, kick * 0.9 + movZ * 0.15)
+		* CFrame.Angles(
+			math.rad(clampAbs(lagPitch * 0.15, 0.5) + springPitch * 0.15 + kick * (Config.vm_fireKickPitch or 85) * 0.28),
+			math.rad(clampAbs(lagYaw * 0.15, 0.5) + kick * kickSide * (Config.vm_fireKickYaw or 10) * 0.2),
+			math.rad(movRoll * 0.08 + kick * kickSide * (Config.vm_fireKickRoll or 7) * 0.5))
 end
 
 return ViewSway

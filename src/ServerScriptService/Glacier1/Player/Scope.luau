@@ -412,6 +412,7 @@ function Scope.Drop()
 		State.isThirdPerson = true
 	end
 	State.adsAmount = 0
+	State.aimAmount = 0
 	State.aimMoveScale = 1
 	State.adsSpec = nil
 	State.scopeFov = nil
@@ -521,6 +522,7 @@ function Scope.Update(deltaTime)
 	-- What the rest reads: the view, the mouse, the crosshair, the gun.
 	local eased = progress * progress * (3 - 2 * progress)
 	State.adsAmount = (sc and sc.ads) and eased or 0
+	State.aimAmount = sc and eased or 0                                  -- (any scope: the gun held still, ViewBob and Visuals)
 	State.aimMoveScale = sc and 1 + (sc.moveSpeed - 1) * eased or 1   -- (Physics)
 	State.adsSpec = (sc and sc.ads) and sc or nil
 	State.adsAnimated = aimTrack ~= nil or aimTrackOf() ~= nil

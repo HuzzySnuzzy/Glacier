@@ -2289,16 +2289,23 @@ local function updateViewmodel(viewPunch, deltaTime)
 		end
 	end
 
-	-- Aimed down the sights: the bob and sway mostly gone.
+	-- Aimed (down the sights, or through a scope the gun is seen with): none of the bob
+	-- and sway, which are about the arms' root and would have the sights off the shot.
+	-- What there is instead is about your eye, whatever brought the gun up (Aim or ScopeIn
+	-- animation, its sight, ads.offset).
 	local ads = tonumber(State.adsAmount) or 0
+	local aimed = math.clamp(tonumber(State.aimAmount) or 0, 0, 1)
 	local bob, sway = ViewBob.vmOffset, ViewSway.offset
-	if ads > 0 then
-		bob = CFrame.identity:Lerp(bob, 1 - 0.85 * ads)
-		sway = CFrame.identity:Lerp(sway, 1 - 0.7 * ads)
+	if aimed > 0 then
+		bob = CFrame.identity:Lerp(bob, 1 - aimed)
+		sway = CFrame.identity:Lerp(sway, 1 - aimed)
 	end
 	local desired = base * offset * bob * sway
 	if ads > 0 and State.adsSpec and not State.adsAnimated then
 		desired = adsPlace(vm, desired, ads, State.adsSpec)
+	end
+	if aimed > 0 then
+		desired = cam.CFrame * CFrame.identity:Lerp(ViewBob.aimOffset * ViewSway.aimOffset, aimed) * cam.CFrame:ToObjectSpace(desired)
 	end
 	-- The melee's push (the knife's dip, the shove) LAST, so aiming -- which
 	-- puts the gun back at the sights -- cannot undo it.

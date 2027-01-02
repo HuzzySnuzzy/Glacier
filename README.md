@@ -1123,9 +1123,12 @@ each foot of your own body comes down, whatever animation that plays, and goes
 over the leg it stands on; walking it rolls from side to side, running it drops
 sharply and sails; no two steps are quite alike. The eyes stay on what is ahead,
 so the crosshair hardly moves. The weapon goes as in the first Modern Warfare: it
-swings after you in a wide, flat figure eight, dipping with each step, and is
-carried lower and closer in the faster you move (`CARRY` in `ViewBob`), up again as
-you stop. Setting off leaves you behind for a moment,
+swings loosely after you in a wide, flat figure eight, dipping with each step, the
+muzzle trailing the hands, and is carried lower and closer in the faster you move
+(`CARRY` in `ViewBob`), up again as you stop. Turn and it comes late, and swings a
+little past as you stop (`vm_lagDamp`). Down the sights all of that is gone, so they
+stay on what you shoot at, whatever brought the gun up; what is left is a breath of
+it, turned about your eye, and the shot's kick. Setting off leaves you behind for a moment,
 stopping carries you on, and after a sprint you breathe quicker and deeper for a
 while. On top of that the gun tucks aside in a sprint and leans into strafes, and
 the view drops on landings. All of it eases, fades in the air, shrinks crouched,
