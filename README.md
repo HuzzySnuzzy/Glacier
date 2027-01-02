@@ -56,7 +56,7 @@ the top of the 3D view and fades, rather than in the panel.
 | **Bullets** | Turn what flies the right way round. Lists the models the game flies and throws out of guns (`BulletProjectile`, `Case`, and any a weapon's `bullet.model`, `shells.model` or `projectile.model` names, from packs' Assets), or the selected one; the preview places it exactly as the game does, with an arrow the way it goes, as a round, a case or a thrown thing, from the side or above. **Nose** picks the side that points along the arrow, **Flip** turns it end for end, **Auto** goes back to its longest side -- written on the model as `ForwardAxis`. **Shot test**: one shot of any weapon played out in Studio without Play -- full speed, slow motion, then both following the round and the case. **Textures**: every surface's impact images and the muzzle flash's. See [docs/BULLETS.md](docs/BULLETS.md). |
 | **Gunsmith** | Every attachment and camo, each pack's and the engine's camos. Pick one and change it: an attachment's name, who it is only for (UserIds, or examples), slot, what it does to the numbers (a row each: times, plus or instead), the parts it hides, an optic's zoom, aim time and scope, a laser and light, a keychain's picture and chain; **Use selected** makes the selected Model its model; **Guns it goes on**: it can only be put on the guns you give it a place on -- **Put it on** a gun as it sits, or **Place it by hand** in a black room (an optic's AimPoint and a rail's Emitter as markers), **Take it off** again; the guns that can have it are marked ✓. A camo's picture, tile, tint, colour, material and how it moves, and **which parts of a gun take it**: each part listed, glass left bare by itself, and a switch per part (the `camo_ignored` tag). The preview in the 3D view's corner puts it on any gun you pick, placed as the game places it, a moving camo moving. **Save** writes the module; **New** makes one in a pack. **Levels**: the game's weapon levels (the curve, XP a kill, and what unlocks at each level, for every gun or one gun; [docs/WEAPON_LEVELS.md](docs/WEAPON_LEVELS.md)). The points they start from, and what goes on a gun, are in the Weapons tab, **4. Attachment points** (Guess all, or Place by hand with markers; Take it off; Any, None or only some per slot). See [docs/ATTACHMENTS.md](docs/ATTACHMENTS.md). |
 | **Anims** | Makes an R6 animation out of an R15 one (everybody in Glacier is R6, and an R15 animation does nothing to an R6 body). Paste an id or a link and press **Load** (several at once, emotes too), or select animations in the Explorer and take those. Both play side by side in the panel: drag to turn them, the wheel to come closer, the bar to pick a moment, **Slow**, **Over each other**. **Fit** says what a bent arm or leg does, which parts it moves (Arms only, for something played over a walk), whether it loops and its priority. **Make** puts it in `ServerStorage.R6Animations`; **Publish** gives it an id to paste where animations go, and later publishes over that same id. See [docs/PACKS.md](docs/R15.md) |
-| **Hooks** | What the packs in the place add to Dev Tools themselves: each pack with a `DevTools` module gets its own part of the tab, under its name, drawn by its own code (a pack not in the place adds nothing; **Add DevTools** gives one of yours a module to start from). The **Zombies** pack's: which guns are in the Mystery Crate and how often (the list follows packs being loaded or taken out), what each gun upgrades into (another weapon, or its own name and better numbers, with a preview of each), the power-ups' chance, length and which are on, and how each looks -- a mesh id in neon of its colour, with a shared size and glow; **See** puts one in the corner of the 3D view, **Show them where I look** puts all six in the world glowing and turning as in a game -- and the HUD's icons, each map's own crate list, and the special weapons (the gun each is made from, chain lightning or an air blast, and their numbers). Save writes the pack's `Gamemodes/Zombies/Loot`. Also puts a crate place, an upgrader, a trap (handle and zone) or a teleporter (pad, mainframe, destination, scene camera) down where you look. See [docs/PACKS.md](docs/PACKS.md), Dev Tools hooks, and [docs/ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/ZOMBIES.md). |
+| **Hooks** | What the packs in the place add to Dev Tools themselves: each pack with a `DevTools` module gets its own part of the tab, under its name, drawn by its own code (a pack not in the place adds nothing; **Add DevTools** gives one of yours a module to start from). The **Zombies** pack's: which guns are in the Mystery Crate and how often (the list follows packs being loaded or taken out), what each gun upgrades into (another weapon, or its own name and better numbers, with a preview of each), the power-ups' chance, length and which are on, and how each looks -- a mesh id in neon of its colour, with a shared size and glow; **See** puts one in the corner of the 3D view, **Show them where I look** puts all six in the world glowing and turning as in a game -- and the HUD's icons, each map's own crate list, and the special weapons (the gun each is made from, chain lightning or an air blast, and their numbers). Save writes the pack's `Gamemodes/Zombies/Loot`. Also puts a crate place, an upgrader, a trap (handle and zone) or a teleporter (pad, mainframe, destination, scene camera) down where you look. See [docs/PACKS.md](docs/PACKS.md), Dev Tools hooks, and [docs/ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Enfrosted/blob/main/docs/ZOMBIES.md). |
 | **Items** | The Weapons tab's tools for items (preview, position, animating, animations and sounds, stats), plus: **New item** (heal, material, placeable, held or gear); **New armour** -- worn gear with its slot, class bonuses, the set it is in and how it looks on the body (shirt, pants, t-shirt and accessory catalog ids; links paste fine), one box for its model; **Armour sets** -- the pack's `ArmorSets` module: pick the pieces, the bonus they give only all worn, and its description (warns when two pieces share a slot). **Recipe** (here and in the Weapons tab): what the picked item or weapon is made from -- inputs and counts from a search of every item and weapon, the station (or by hand) and how many it makes -- written into its `survival.recipe`. See [docs/CLASSES.md](docs/CLASSES.md). |
 | **Check** | What would go wrong, before Play: what the pack install would strip or skip (scripts, engine names, stray folders, models with no module), modules with no world model, a `heldModel` nothing provides, systems with no Server/Client, vehicles `vehicle_spawn` cannot use, maps with no spawn or with loose parts, and anything tagged that is the wrong kind of thing or missing an attribute its tag needs. Click a finding to select it. |
 | **Code** | Help writing code for Glacier and packs. **In the script editor**: autocomplete for the engine's names -- `G.` (the facade, each function with its own comment and whether it is server or client only), `ctx.`, `Config.`, and inside `On("`, `SoundKeyAt("`, `GetAttribute("`, `HasTag(x, "`, `GiveWeapon(p, "`, `SpawnNPC("`, `SetPower("` -- and, on a new line in a Behavior or a System, its hooks as functions to fill; warnings in Script Analysis where Studio allows it. **Check code** reads every pack's and map's scripts for names the engine does not have (a facade function, signal, sound key, cvar or hook), with the nearest real one; click to open the line. **Sounds**: add a sound key to a pack -- checked first (its name, each id, and whether it would take over a key the engine or another pack has, which needs Replace), previewed, then written into the pack's `Sounds` module as one line. **Snippets** to insert at the cursor or make the selection's Behavior. **Reference**: everything searchable. All of it read from the engine's own source in the place, so it matches whichever version is there. See [docs/PACKS.md](docs/PACKS.md), Writing code. |
@@ -129,14 +129,14 @@ Each is a content pack in a repository of its own, that sits in a folder beside 
 
 | Repository | |
 |---|---|
-| [Glacier-Zombies](https://github.com/HuzzySnuzzy/Glacier-Zombies) | Enfrosted, two games in one pack. **Zombies**: round-based survival with barricades, wall buys, perks, cards, companions, the Depot. **Multiplayer**: team deathmatch, free for all, hardpoint, domination, search and destroy, bots, two maps |
+| [Glacier-Enfrosted](https://github.com/HuzzySnuzzy/Glacier-Enfrosted) | Enfrosted, two games in one pack. **Zombies**: round-based survival with barricades, wall buys, perks, cards, companions, the Depot. **Multiplayer**: team deathmatch, free for all, hardpoint, domination, search and destroy, bots, two maps |
 | [Glacier-Tycoon](https://github.com/HuzzySnuzzy/Glacier-Tycoon) | Iceworks: mine ice, race it home before it melts, build, be reborn |
 | [Glacier-Entropy-Station](https://github.com/HuzzySnuzzy/Glacier-Entropy-Station) | Abiotic Factor in space: scavenging, crafting, building, needs |
 
 ```
 some folder/
   Glacier/
-  Glacier-Zombies/
+  Glacier-Enfrosted/
   Glacier-Tycoon/
   Glacier-Entropy-Station/
 ```
@@ -144,7 +144,7 @@ some folder/
 | Open | for |
 |---|---|
 | `rojo serve` in `Glacier-Tycoon` (or another pack's folder) | Glacier and that game |
-| `rojo serve` in `Glacier-Zombies`, or `rojo serve online.project.json` here | Glacier with Zombies and Multiplayer, for the main menu that has both |
+| `rojo serve` in `Glacier-Enfrosted`, or `rojo serve online.project.json` here | Glacier with Zombies and Multiplayer, for the main menu that has both |
 | `rojo serve all.project.json` here | Glacier with all of them |
 | `rojo serve` here | Glacier alone |
 
@@ -503,7 +503,7 @@ onto.
   you can't use anything. An armed NPC lies there as you do and keeps
   shooting (docs/NPC.md). A tagged use target with `UseNotFor` set to a
   UserId is hidden from that player (their own revive). Zombies revives
-  this way ([docs/ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/ZOMBIES.md)).
+  this way ([docs/ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Enfrosted/blob/main/docs/ZOMBIES.md)).
 
 Prone has its animations (`AnimDefs.PUPPET`'s `Prone` and `ProneMove`, the
 crawl playing at 1 at full crawl speed). Downed has none yet, so its limbs
@@ -573,7 +573,7 @@ width, so they go round corners rather than into them.
   `ads.moveSpeed` or `scope.moveSpeed`.
 
   All of these, but Shift sprinting, are off by default. Multiplayer turns
-  them on ([docs/MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/MULTIPLAYER.md#how-it-feels)).
+  them on ([docs/MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Enfrosted/blob/main/docs/MULTIPLAYER.md#how-it-feels)).
 
 ## Props
 
@@ -781,7 +781,7 @@ put its id in `GlacierModules/HudImages` (`SHEET`). At 0, plain shapes stand
 in. The same module has its font and colours (`Look`), which the Zombies HUD
 uses too. A gun's module can say which round it shows: `hudRound = "shell"`
 (pistol, rifle, shell, big, rocket, rod, knife).
-`tools/art/hud_examples.py` in Glacier-Zombies draws the HUD as its code lays it out.
+`tools/art/hud_examples.py` in Glacier-Enfrosted draws the HUD as its code lays it out.
 
 **It hangs in front of you** (`GlacierModules/HudMotion`): it lags a little as you
 look round and swings after you, leans as you strafe, drops as you jump and bounces
@@ -795,9 +795,9 @@ none with Roblox's Reduce Motion. A pack's HUD can hang there too:
 
 **The device** (`GlacierModules/HudDevice`): ammo and d-pad in one, a ball of
 energy in the middle and a pouch for a card on top, frozen over. Zombies uses it
-([docs/ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/ZOMBIES.md), The d-pad). **The hologram**
+([docs/ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Enfrosted/blob/main/docs/ZOMBIES.md), The d-pad). **The hologram**
 (`GlacierModules/HudHolo`) is the other look of it, thin light and no ice:
-Multiplayer's ([docs/MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/MULTIPLAYER.md#on-the-screen)). Any mode can put up
+Multiplayer's ([docs/MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Enfrosted/blob/main/docs/MULTIPLAYER.md#on-the-screen)). Any mode can put up
 any of them with its own things on it: `Glacier.HudDevice`
 ([docs/PACKS.md](docs/PACKS.md)). How big is `SIZE` at the top of each module,
 times each player's Settings > HUD > Ammo device size (`cl_hud_device_size`, 0.6
@@ -1193,7 +1193,7 @@ rounds are yours, with the Scavenger ability or `sv_pickupAmmo all`
 
 Dead, your camera pulls back to watch your body fall before spectating
 starts. In a Multiplayer match with respawns it is then whoever got you that
-you see through, and in Search and Destroy your own side ([docs/MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/MULTIPLAYER.md#dead)). Bodies fade after `avi_ragdoll_time` seconds (10), the oldest first past
+you see through, and in Search and Destroy your own side ([docs/MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Enfrosted/blob/main/docs/MULTIPLAYER.md#dead)). Bodies fade after `avi_ragdoll_time` seconds (10), the oldest first past
 `avi_ragdoll_max` (10). Settings -> Effects -> Bodies has these and
 `avi_ragdoll_force`, `avi_ragdoll_friction` and `cl_deathcam`; `avi_ragdolls 0`
 brings the death animation back.
@@ -1438,7 +1438,7 @@ air hangs there, and all of it goes on from where it was.
 
 With `sv_pause_all 1` the game pauses for you: when **every** player has the
 pause menu up it slows down and stops, until any one of them resumes. Zombies
-turns it on ([docs/ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/ZOMBIES.md)); multiplayer leaves it off.
+turns it on ([docs/ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Enfrosted/blob/main/docs/ZOMBIES.md)); multiplayer leaves it off.
 
 The big moments are slowed by themselves, and time comes back by itself:
 
@@ -1744,7 +1744,7 @@ looks and sounds like `base`. Zombies' Upgrader makes its guns this way
 on)` (client) keeps the menu holding the input but shows none of it, and F1
 leaves it alone. `Glacier.OpenSettings()` opens Options over your screen, and
 `Glacier.SettingsOpen()` says whether it is up. The Zombies lobby uses all
-three ([docs/ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/ZOMBIES.md)).
+three ([docs/ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Enfrosted/blob/main/docs/ZOMBIES.md)).
 
 ## Console names
 

@@ -20,7 +20,7 @@
       "Packs": {
         "$className": "Folder",
         "Enfrosted": {
-          "$path": "../Glacier-Zombies/src/ServerStorage/Packs/Enfrosted"
+          "$path": "../Glacier-Enfrosted/src/ServerStorage/Packs/Enfrosted"
         }
       }
     },

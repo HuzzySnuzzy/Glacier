@@ -101,7 +101,7 @@ Hill and on the Rooftops. They are on the minimap, `MapColor` and
 ## Burning it
 
 D-pad up or Z burns the card in your hand. It is on the screen, in the pouch on
-top of the device your ammo is in ([ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/ZOMBIES.md), The d-pad).
+top of the device your ammo is in ([ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Enfrosted/blob/main/docs/ZOMBIES.md), The d-pad).
 
 - One that would do nothing is not spent: Cold Snap with no zombie near, On
   the House with every perk, Boarded In on a map with no windows. You are told
@@ -166,7 +166,7 @@ Roblox's PolicyService says may not be sold one. Have it looked at first.
 2. What it does, in `Gamemodes/Zombies/Cards`: `DO.<id> = function(self, plr,
    env, card)`. Return `false, "why"` if it came to nothing. `CAN.<id>` says
    why it cannot be burnt now; `END.<id>` takes off what lasted.
-3. `tools/test_zombies_cards.lua` (in Glacier-Zombies, run by its check) burns every card there is, and works the machines.
+3. `tools/test_zombies_cards.lua` (in Glacier-Enfrosted, run by its check) burns every card there is, and works the machines.
 
 An Exotic for a mission of your own: a line in `CardSettings.missions`, and
 `Glacier.CardMission(plr, what, n)` where it is done.

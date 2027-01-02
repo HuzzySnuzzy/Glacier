@@ -619,7 +619,7 @@ apart again, with nothing lost and no code changed.
 - A game has no `Games` of its own.
 
 In Dev Tools the Packs tab shows `MyGame / Survival`, and NEW IN has **Game** for another one.
-[Enfrosted](https://github.com/HuzzySnuzzy/Glacier-Zombies) is made this way: Zombies and
+[Enfrosted](https://github.com/HuzzySnuzzy/Glacier-Enfrosted) is made this way: Zombies and
 Multiplayer.
 
 ## Classes, projectiles and gear
@@ -730,8 +730,8 @@ runs and leave the modules alone -- `Glacier.ApplyWeaponBalance(source,
 on the server (and every screen, late joiners too, and any upgraded or
 kitted copy of those guns, scaled as the copy is), and
 `Glacier.ClearWeaponBalance(source)` to put the modules' back. Zombies
-keeps its own in `Gamemodes/Zombies/Balance` ([ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/ZOMBIES.md), Weapon
-balance), and Multiplayer in `Gamemodes/TeamDeathmatch/Balance` ([MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/MULTIPLAYER.md)),
+keeps its own in `Gamemodes/Zombies/Balance` ([ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Enfrosted/blob/main/docs/ZOMBIES.md), Weapon
+balance), and Multiplayer in `Gamemodes/TeamDeathmatch/Balance` ([MULTIPLAYER.md](https://github.com/HuzzySnuzzy/Glacier-Enfrosted/blob/main/docs/MULTIPLAYER.md)),
 edited in Dev Tools' Balance with the pack picked (one set for all of a
 pack's modes, kept in the mode its PackInfo names as `Gamemode`). The sheet lists
 every stat that changes how a weapon fights (`plugin/Balance.luau`, FIELDS):
@@ -949,7 +949,7 @@ A system replaced by a later pack before it starts is simply the later one.
 One that has already started keeps running until the server restarts.
 
 The Entropy Station pack ([ENTROPY_STATION.md](https://github.com/HuzzySnuzzy/Glacier-Entropy-Station/blob/main/docs/ENTROPY_STATION.md)) is a complete example. The Zombies
-pack ([ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/ZOMBIES.md)) is the other kind: its rules are a **game
+pack ([ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Enfrosted/blob/main/docs/ZOMBIES.md)) is the other kind: its rules are a **game
 mode** (`Gamemodes/Zombies`), and its system is only the HUD and its lobby
 (the screen before a game, in place of the main menu: `Glacier.CoverMenu`).
 
@@ -1217,7 +1217,7 @@ if Glacier.HasPass(plr, "double") then ... end                  -- on a client t
 
 ### The device in the corner, in your own mode
 
-Ammo, d-pad, a ball of energy and a card pouch in one ([ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Zombies/blob/main/docs/ZOMBIES.md), The
+Ammo, d-pad, a ball of energy and a card pouch in one ([ZOMBIES.md](https://github.com/HuzzySnuzzy/Glacier-Enfrosted/blob/main/docs/ZOMBIES.md), The
 d-pad, shows what Zombies has on it). It draws the ammo, the gun's name and the
 grenades by itself; the four plates, the ball and the pouch are yours. In your
 pack's client module:
@@ -1479,7 +1479,7 @@ src/ServerStorage/Packs/MyPack/
 
 ## Packs in repositories of their own
 
-Enfrosted (Zombies and Multiplayer, in Glacier-Zombies), Tycoon and Entropy Station are not in
+Enfrosted (Zombies and Multiplayer, in Glacier-Enfrosted), Tycoon and Entropy Station are not in
 Glacier's repository: each has its own, in a folder **beside** Glacier's. Inside, everything is where it would be in Glacier
 (`src/ServerStorage/Packs/<Name>`, `docs`, `tools`, `art`, `assets`), so the two can be laid on top
 of each other.
@@ -1489,7 +1489,7 @@ of each other.
   either shows.
 - **`all.project.json` and `online.project.json`**, in Glacier, are Glacier with all of them, and
   with Enfrosted alone. For another choice:
-  `python3 tools/packs.py project mine.project.json ../Glacier-Zombies ../Glacier-Tycoon`.
+  `python3 tools/packs.py project mine.project.json ../Glacier-Enfrosted ../Glacier-Tycoon`.
 - **When Glacier's own `default.project.json` changes**, the others have to follow:
   `python3 tools/packs.py refresh all.project.json ../Glacier-Tycoon/default.project.json`. The
   checks say so if you forget.
@@ -1502,7 +1502,7 @@ of each other.
 - **A new one**: a folder beside Glacier with `src/ServerStorage/Packs/MyPack/PackInfo.luau` in it, then
   `python3 tools/packs.py setup ../My-Pack` gives it the project, the GitHub check and the rest.
 - **A tool that wants both** (one that draws a pack's screen, say) runs in a folder made of the two:
-  `python3 tools/packs.py join ../joined ../Glacier-Zombies`.
+  `python3 tools/packs.py join ../joined ../Glacier-Enfrosted`.
 
 ## When things happen
 

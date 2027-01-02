@@ -2,7 +2,7 @@
 """Packs that live in folders (repositories) of their own, beside this one:
 
     Glacier/                  the engine
-    Glacier-Zombies/          src/ServerStorage/Packs/Enfrosted, and its docs, tools, art
+    Glacier-Enfrosted/        src/ServerStorage/Packs/Enfrosted, and its docs, tools, art
     Glacier-Tycoon/           ...
 
     python3 tools/packs.py check ../Glacier-Tycoon
@@ -12,7 +12,7 @@
     python3 tools/packs.py join OUT ../Glacier-Tycoon ...
         Glacier and the packs in one folder, as if they had never been apart: for a tool
         that wants both. OUT is made; it must not be there, or be empty.
-    python3 tools/packs.py project FILE ../Glacier-Zombies ../Glacier-Tycoon ...
+    python3 tools/packs.py project FILE ../Glacier-Enfrosted ../Glacier-Tycoon ...
         a Rojo project that is Glacier with those packs in. What was in FILE of its own
         stays (name, ports, a pack's $attributes).
     python3 tools/packs.py refresh FILE ...
