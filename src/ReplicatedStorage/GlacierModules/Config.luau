@@ -655,13 +655,14 @@ Define("cl_smoothstairs_rate", 16, FCVAR.CLIENT)
 Define("cl_bobEnabled", true, FCVAR.CLIENT)
 -- 1 MODERN (Player/ViewBob, HeadBob): the view goes as a head does on a body
 -- that walks or runs, a dip for each foot your own body puts down and over
--- whichever leg it stands on, eyes on what is ahead; the weapon comes after it
--- as a weight in the hands; a sprint pose, a lean into strafes, breath (deeper
+-- whichever leg it stands on, eyes on what is ahead; the weapon swings after it
+-- in a wide figure eight and is carried lower as you move; a sprint pose, a lean into strafes, breath (deeper
 -- after a sprint), a drop on landings. 0 SOURCE: the HL2/CS:GO viewmodel bob
 -- (the cl_bob* below), the camera only punched.
 Define("cl_bobStyle", 1, FCVAR.CLIENT)
 Define("cl_bob_amount", 1, FCVAR.CLIENT)          -- modern: the weapon's bob, times
 Define("cl_bob_camera_amount", 1, FCVAR.CLIENT)   -- modern: the camera's bob and landing drop, times (cl_bobCamera turns it off; less aiming)
+Define("cl_bob_movepose", 1, FCVAR.CLIENT)        -- modern: how much lower and closer in the gun is carried as you move; 0 as standing
 Define("cl_bob_sprintpose", 1, FCVAR.CLIENT)      -- modern: how far the gun tucks aside sprinting; 0 none
 Define("cl_bob_tilt", 1, FCVAR.CLIENT)            -- modern: how far it leans into a strafe
 Define("cl_bob_idle", 1, FCVAR.CLIENT)            -- modern: breathing, standing still: the weapon and, a little, the view

@@ -105,7 +105,7 @@ for _, p in ipairs({ walk, run, sprint, play(29.1, { f = 1.8, fps = 240 }) }) do
 end
 
 -- WHAT IS IN THE HANDS goes its own way, late, and not far.
-check(span(run, "gx") > 0.05 and span(run, "gx") < 0.12 and span(run, "gy") > 0.02 and span(run, "gy") < 0.07, "the weapon moves, a little")
+check(span(run, "gx") > 0.05 and span(run, "gx") < 0.16 and span(run, "gy") > 0.03 and span(run, "gy") < 0.1, "the weapon moves, a little")
 check(span(run, "groll") < 4 and span(run, "gyaw") < 3 and span(run, "gpitch") < 2, "and turns, a little")
 local best, lag = -math.huge, 0
 for d = 0, 18 do
@@ -114,6 +114,32 @@ for d = 0, 18 do
 	if sum > best then best, lag = sum, d end
 end
 check(lag >= 3 and lag <= 14, ("after the body: %d frames"):format(lag))
+
+-- A FIGURE EIGHT ON ITS SIDE: wider than it is high, down twice for once across, and
+-- through the middle the same way up both times.
+for name, p in pairs({ walk = walk, run = run, sprint = sprint }) do
+	check(span(p, "gx") > 1.3 * span(p, "gy"), ("%s: wide %.3f, high %.3f"):format(name, span(p, "gx"), span(p, "gy")))
+	check(math.abs(turns(p, "gy") - 2 * turns(p, "gx")) <= 2, name .. ": down twice for once across")
+	local _, lo, hi = span(p, "gx")
+	local right, left, was = {}, {}, nil
+	for _, r in ipairs(p.rows) do
+		if was and (was.gx < 0) ~= (r.gx < 0) then table.insert(r.gx > 0 and right or left, r.gy) end
+		was = r
+	end
+	local function mean(t) local sum = 0 for _, v in ipairs(t) do sum = sum + v end return sum / #t end
+	check(math.abs(mean(right) - mean(left)) < 0.3 * span(p, "gy"), name .. ": crossing in the middle")
+end
+
+-- CARRIED LOWER as you go, by how fast; up again as you stop; sprinting has its own way.
+local function carried(p) return p.rows[#p.rows].gcarry end
+check(carried(still) == 0 and carried(run) > 0.98, "standing: none; at a run: all")
+check(carried(walk) > 0.25 and carried(walk) < 0.6, ("walking: %.2f of it"):format(carried(walk)))
+check(carried(sprint) < 0.05, "sprinting: the sprint's own")
+check(carried(play(22.7, { air = true })) > 0.9, "a jump does not bring it up")
+local stop = play(22.7).s
+local p1 = play(0, { s = stop, free = true, time = 0.1, from = 0 })
+check(carried(p1) > 0.3 and carried(p1) < 0.8, "it comes up in no hurry")
+check(carried(play(0, { s = stop, free = true, time = 0.8, from = 0 })) < 0.02, "but is up in under a second")
 
 -- WEIGHT: stopping carries you on, setting off leaves you behind, whichever way you look.
 local function change(from, to, yaw)

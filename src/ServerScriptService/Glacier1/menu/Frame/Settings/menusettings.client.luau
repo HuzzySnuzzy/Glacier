@@ -1488,6 +1488,7 @@ choice("cl_bobStyle", "Style", "Modern: like a real head and hands, in step with
 slider("cl_bob_amount", "Weapon bob", "How much the weapon moves with your steps (modern).", 0, 2, 0.05, times, { needs = "cl_bobEnabled", keywords = "bob weapon viewmodel" })
 toggle("cl_bobCamera", "Bob the camera too", "The view goes with each foot you put down and drops on landings (modern), or bobs as in GoldSrc (Source).", { needs = "cl_bobEnabled", keywords = "bob camera head" })
 slider("cl_bob_camera_amount", "Camera bob", "How much (modern). Lower it if the motion bothers you.", 0, 2, 0.05, times, { needs = "cl_bobCamera", keywords = "bob camera head motion sickness" })
+slider("cl_bob_movepose", "Lower while moving", "How much lower and closer in you carry the gun as you move, up again as you stop (modern).", 0, 2, 0.05, times, { needs = "cl_bobEnabled", keywords = "weapon move lower carry run pose viewmodel" })
 slider("cl_bob_sprintpose", "Sprint pose", "How far the gun tucks aside while you sprint (modern).", 0, 1.5, 0.05, times, { needs = "cl_bobEnabled", keywords = "sprint pose weapon" })
 slider("cl_bob_tilt", "Lean into strafes", "How far the weapon tilts as you move sideways (modern).", 0, 2, 0.05, times, { needs = "cl_bobEnabled", keywords = "tilt strafe weapon" })
 slider("cl_bob_idle", "Breathing", "How much you see yourself breathe, standing still; more after a sprint (modern).", 0, 2, 0.05, times, { needs = "cl_bobEnabled", keywords = "idle breathing sway" })

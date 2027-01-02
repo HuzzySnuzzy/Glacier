@@ -14,8 +14,11 @@
 --     and the crosshair with it, while what is near goes by it.
 --   * NO TWO STEPS ALIKE: each a little higher or lower, wider or narrower than the last.
 --   * WEIGHT: setting off leaves the head behind for a moment, and stopping carries it on.
---   * WHAT IS IN THE HANDS hangs from springs. It comes after the body, late, drops as a
---     foot lands, and comes up past where it was.
+--   * WHAT IS IN THE HANDS swings as in the first Modern Warfare: a wide, flat figure
+--     eight lying on its side, out over each leg in turn and down twice on the way, the
+--     whole gun round your eyes. On springs: it comes after the body, late, and drops as a
+--     foot lands. And moving it is CARRIED lower and closer in (`carry`, 0 to 1, by how
+--     fast you go), up again where you stop.
 --   * BREATH: in quicker than out, then a rest. Sprinting makes it quick and deep, and it
 --     takes a while to come back.
 --
@@ -65,7 +68,7 @@ function HeadBob.New()
 	return {
 		phase = 0, pace = 0,             -- where in two steps (0: the right foot down, pi: the left), radians a second
 		legs = 0,                        -- the same of the legs themselves, where another pace is asked for
-		move = 0, gait = 0, sprint = 0,  -- how much of it there is; 0 a walk, 1 a run; 0 to 1
+		carry = 0, move = 0, gait = 0, sprint = 0,  -- how much of it there is; 0 a walk, 1 a run; 0 to 1
 		step = 0, high = 1, wide = 1,    -- which step, and how it differs
 		winded = 0, breath = 0, idle = 0,
 		jolt = spring(), back = spring(), aside = spring(),
@@ -118,7 +121,7 @@ end
 --   sprinting, swing, rate (times the legs' own pace), vx, vz (the world's, so it does not
 --   matter that you look round), yaw (radians), breathe (times)
 -- Gives two lots, the same tables every time: the head's x, y, z, pitch, yaw, roll; and
--- what is in the hands, over and above the head: the same.
+-- what is in the hands, over and above the head: the same, and carry (0 to 1).
 local head, hands = {}, {}
 function HeadBob.Step(s, dt, see)
 	local run = max(see.run, 0.1)
@@ -197,15 +200,18 @@ function HeadBob.Step(s, dt, see)
 	head.yaw = math.deg(math.atan2(x, AHEAD))
 	head.roll = -over * mix(ROLL[1], ROLL[2], gait) * much * s.wide - drift * 0.08 * m
 
-	-- THE HANDS: late after the body, on springs.
-	local sway = cos(s.phase - pi * mix(0.5, 0.3, gait) - 0.5)
-	local bounce = height((u - 0.08) % 1, gait)
-	hands.x = go(s.gx, sway * 0.036 * strength * s.wide, dt, 5, 0.6)
-	hands.y = go(s.gy, bounce * 0.016 * strength * s.high, dt, 5.5, 0.5) + air * 0.022 * (1 + 1.4 * s.winded)
+	-- THE HANDS: late after the body, on springs (which the 0.15 makes up for, in part).
+	local a = s.phase + pi * mix(-0.05, 0.15, gait)
+	local sway, bounce = sin(a), 0.2 * cos(4 * a) - sin(2 * a)      -- (sharp at the bottom, slow over the top)
+	s.carry = ease(s.carry, clamp((see.speed - 2) / (run - 2), 0, 1), 7, dt)
+	hands.carry = s.carry * (1 - s.sprint)
+	strength = strength * (1 - 0.14 * s.sprint)
+	hands.x = go(s.gx, sway * 0.058 * strength * s.wide, dt, 5, 0.6)
+	hands.y = go(s.gy, bounce * 0.030 * strength * s.high, dt, 5.5, 0.55) + air * 0.022 * (1 + 1.4 * s.winded)
 	hands.z = -back * 0.5
-	hands.pitch = go(s.pitch, bounce * 0.36 * strength, dt, 5, 0.5) + air * 0.8 * (1 + 1.2 * s.winded)
-	hands.yaw = go(s.yaw, sway * 0.75 * strength * s.wide, dt, 4.5, 0.6) + sin(s.idle * 0.9 + 2) * 0.12 * still
-	hands.roll = go(s.roll, sway * 1.15 * strength * s.wide, dt, 4.5, 0.55) + (sin(s.idle * 0.8) * 0.2 + drift * 0.1) * still
+	hands.pitch = go(s.pitch, bounce * 0.55 * strength, dt, 5, 0.55) + air * 0.8 * (1 + 1.2 * s.winded)
+	hands.yaw = go(s.yaw, -sway * 0.85 * strength * s.wide, dt, 5, 0.6) + sin(s.idle * 0.9 + 2) * 0.12 * still
+	hands.roll = go(s.roll, sway * 0.8 * strength * s.wide, dt, 4.5, 0.55) + (sin(s.idle * 0.8) * 0.2 + drift * 0.1) * still
 	return head, hands
 end
 

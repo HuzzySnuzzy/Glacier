@@ -1122,13 +1122,15 @@ The menu is `menu/Frame/Settings/menusettings`, built on `menu/MenuKit`.
 each foot of your own body comes down, whatever animation that plays, and goes
 over the leg it stands on; walking it rolls from side to side, running it drops
 sharply and sails; no two steps are quite alike. The eyes stay on what is ahead,
-so the crosshair hardly moves. The weapon is a weight in the hands: it comes after
-you, dips as a foot lands and settles. Setting off leaves you behind for a moment,
+so the crosshair hardly moves. The weapon goes as in the first Modern Warfare: it
+swings after you in a wide, flat figure eight, dipping with each step, and is
+carried lower and closer in the faster you move (`CARRY` in `ViewBob`), up again as
+you stop. Setting off leaves you behind for a moment,
 stopping carries you on, and after a sprint you breathe quicker and deeper for a
 while. On top of that the gun tucks aside in a sprint and leans into strafes, and
 the view drops on landings. All of it eases, fades in the air, shrinks crouched,
 and the view's is mostly gone down the sights. Settings -> Camera -> View bob (`cl_bob_amount`,
-`cl_bob_camera_amount`, `cl_bob_sprintpose`, `cl_bob_tilt`, `cl_bob_idle`,
+`cl_bob_camera_amount`, `cl_bob_movepose`, `cl_bob_sprintpose`, `cl_bob_tilt`, `cl_bob_idle`,
 `cl_bob_rate`, `cl_bob_sync`; `cl_bobCamera 0` keeps the camera still). `cl_bobStyle 0` is
 the Source viewmodel bob.
 

@@ -4,13 +4,14 @@
 --   1  MODERN (default) -- a head on a body that walks (GlacierModules/HeadBob has
 --      the sums): the view goes down and up with each foot your own body puts
 --      down, and over whichever leg it stands on, eyes on what is ahead; a walk
---      and a run are not alike, nor are two steps. The weapon comes after it on
---      springs, and dips as a foot lands. Breath, deeper after a sprint. On top,
+--      and a run are not alike, nor are two steps. The weapon swings after it in
+--      a wide, flat figure eight, and is carried lower and closer in the faster you
+--      go, as in the first Modern Warfare. Breath, deeper after a sprint. On top,
 --      here: sprinting the gun tucks down and turns aside (the sprint pose), it
 --      leans into strafes, and the camera drops on a landing and springs back.
 --      Fades out in the air, smaller crouched, and the view's mostly gone aiming.
 --      Tuned by cl_bob_amount, cl_bob_camera_amount (cl_bobCamera on/off),
---      cl_bob_sprintpose, cl_bob_tilt, cl_bob_idle, cl_bob_rate.
+--      cl_bob_movepose, cl_bob_sprintpose, cl_bob_tilt, cl_bob_idle, cl_bob_rate.
 --   0  SOURCE -- the HL2 / CS:GO viewmodel bob, below, unchanged in shape
 --      (cl_bob*, cl_bobamt_*); the camera only takes punch.
 --
@@ -216,6 +217,8 @@ local M = {
 	sprint = 0, tilt = 0, push = 0,
 	dropPos = 0, dropVel = 0,        -- the camera's landing drop (a spring)
 }
+-- Where a gun is carried at a run, off where it is standing: studs, and degrees.
+local CARRY = { x = -0.035, y = -0.085, z = 0, pitch = -1.2, yaw = 0.8, roll = -2 }
 local AIMING = 0.6                   -- of the view's bob is gone down the sights
 
 local function ease(current, target, rate, dt)
@@ -275,14 +278,15 @@ local function modernUpdate(dt, speed)
 	-- THE WEAPON.
 	local amount = math.max(cfg("cl_bob_amount", 1), 0)
 	local pose = M.sprint * math.max(cfg("cl_bob_sprintpose", 1), 0)
+	local carry = hands.carry * math.max(cfg("cl_bob_movepose", 1), 0)
 	ViewBob.vmOffset = CFrame.new(
-			hands.x * amount + 0.07 * pose,
-			hands.y * amount - 0.12 * pose,
-			(hands.z + M.push * 0.035) * amount + 0.05 * pose)
+			hands.x * amount + 0.07 * pose + CARRY.x * carry,
+			hands.y * amount - 0.12 * pose + CARRY.y * carry,
+			(hands.z + M.push * 0.035) * amount + 0.05 * pose + CARRY.z * carry)
 		* CFrame.Angles(
-			math.rad(hands.pitch * amount - 7 * pose),
-			math.rad(hands.yaw * amount + 16 * pose),
-			math.rad(hands.roll * amount + M.tilt * 3.5 * cfg("cl_bob_tilt", 1) - 9 * pose))
+			math.rad(hands.pitch * amount - 7 * pose + CARRY.pitch * carry),
+			math.rad(hands.yaw * amount + 16 * pose + CARRY.yaw * carry),
+			math.rad(hands.roll * amount + M.tilt * 3.5 * cfg("cl_bob_tilt", 1) - 9 * pose + CARRY.roll * carry))
 
 	-- THE CAMERA: off with cl_bobCamera 0, and held steadier aiming.
 	local k = Config.cl_bobCamera ~= false and math.max(cfg("cl_bob_camera_amount", 1), 0) or 0
